@@ -78,7 +78,7 @@ Note: Simulation state (train positions, signal aspects, block occupancy) does N
 | **Error reporting** | `issues[].path` + `z.prettifyError` | Issues + `flatten` | JSON Schema errors |
 | **Ecosystem** | **Mature** (React Hook Form, tRPC) | Growing | JSON Schema focused |
 
-**Verdict: Zod (v4).** This was planned as Valibot and switched once the schemas were written. Zod is now the one validation library across the repo: map files (`shared/src/railway/map/map-schema.ts`), track data (`shared/src/railway/track/track-schema.ts`), and the worker's message protocol (`app/src/transport/schemas.ts`). The reasons:
+**Verdict: Zod (v4).** This was planned as Valibot and switched once the schemas were written. Zod is now the one validation library across the repo: map files (`shared/src/railway/map/map-schema.ts`), track data (`shared/src/railway/track/track-schema.ts`), timetables (`shared/src/railway/timetable/timetable-schema.ts`), and the worker's message protocol (`app/src/transport/schemas.ts`). The reasons:
 
 - Every schema is checked with `satisfies z.ZodType<T>` against the type it guards. The hand-written types stay the source of truth, and a schema that drifts from its type fails to compile.
 - `z.enum` takes the TypeScript enums in `railway/enums.ts` directly, and `z.exactOptional` matches `exactOptionalPropertyTypes`, so the schemas need no casts.

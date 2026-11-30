@@ -15,8 +15,11 @@ format:
 }
 ```
 
-`parseTimetable` is strict: an action whose `kind` this build does not know is
-a parse error, not something dropped quietly.
+`parseTimetable` checks the document against a Zod schema
+(`timetable/timetable-schema.ts`) and is strict: an action whose `kind` this
+build does not know is a parse error, not something dropped quietly. Fields a
+kind does not declare are dropped. Rules beyond shape (times in order,
+cross-references, positions on the map) are `validate.ts`'s job.
 
 ## Time
 

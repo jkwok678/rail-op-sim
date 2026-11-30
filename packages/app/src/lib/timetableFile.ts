@@ -13,13 +13,9 @@ import {
 } from "#/lib/documentFile";
 
 /**
- * Saving and loading a {@link Timetable} as a local JSON or YAML file, over the
- * same helpers the map uses.
- *
- * There is no structural check here to match `mapFile`'s: `parseTimetable` in
- * the shared package already is one, and a stricter one — it rebuilds every
- * action field by field and refuses an unknown kind outright. All this file
- * adds is the encoding and the filename.
+ * why: no structural check here to match `mapFile`'s, because `parseTimetable`
+ * in the shared package runs the timetable through its Zod schema. All this
+ * file adds is the encoding and the filename.
  */
 
 /** On-disk encodings of a {@link Timetable}. Same object, different text. */

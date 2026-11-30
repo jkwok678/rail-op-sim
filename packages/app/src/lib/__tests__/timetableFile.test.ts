@@ -98,7 +98,7 @@ describe("encodeTimetable / parseTimetableText", () => {
 			'"kind": "teleport"',
 		);
 		expect(() => parseTimetableText(text, "json")).toThrow(
-			/unknown kind "teleport"/,
+			/"teleport" is not a known kind/,
 		);
 	});
 });

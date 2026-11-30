@@ -109,8 +109,6 @@ export {
 export {
 	createDefaultTrainSpec,
 	createEmptyTimetable,
-	InvalidTimetableError,
-	parseTimetable,
 	SERIALIZED_TIMETABLE_VERSION,
 	type SerializedTimetable,
 } from "./timetable/serialization";
@@ -126,6 +124,10 @@ export {
 	type SimTime,
 	tryParseSimTime,
 } from "./timetable/time";
+export {
+	InvalidTimetableError,
+	parseTimetable,
+} from "./timetable/timetable-schema";
 // Timetable — the data model
 export type {
 	Action,
