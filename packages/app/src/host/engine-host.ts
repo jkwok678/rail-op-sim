@@ -2,7 +2,6 @@ import {
 	createEngine,
 	deserializeMap,
 	type Engine,
-	parseTimetable,
 	Map as RailMap,
 } from "@rail-op-sim/shared";
 import type { Cancel } from "#/lib/timers";
@@ -102,7 +101,7 @@ export function startEngineHost(
 		lastVersion = -1;
 		engine = createEngine({
 			map,
-			timetable: parseTimetable(message.timetable),
+			timetable: message.timetable,
 		});
 		transport.send({ type: "ready" });
 		publish();

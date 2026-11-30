@@ -1,3 +1,8 @@
+import {
+	createEmptyTimetable,
+	Map as Map_,
+	serializeMap,
+} from "@rail-op-sim/shared";
 import { describe, expect, it } from "vitest";
 import { parseHostMessage } from "#/transport/schemas";
 
@@ -50,17 +55,52 @@ describe("parseHostMessage", () => {
 		expect(bad.ok).toBe(false);
 	});
 
-	it("checks a load carries a versioned map and timetable", () => {
-		expect(
-			parseHostMessage({
-				type: "load",
-				map: { version: 1 },
-				timetable: { version: 1 },
-			}).ok,
-		).toBe(true);
-		expect(
-			parseHostMessage({ type: "load", map: {}, timetable: { version: 1 } }).ok,
-		).toBe(false);
+	it("parses a load's map and timetable", () => {
+		const map = serializeMap(new Map_());
+		const timetable = createEmptyTimetable();
+		const ok = parseHostMessage({ type: "load", map, timetable });
+		expect(ok).toEqual({
+			ok: true,
+			message: { type: "load", map, timetable },
+		});
 		expect(parseHostMessage({ type: "nonsense" }).ok).toBe(false);
+	});
+
+	it("rejects a load whose map or timetable does not parse", () => {
+		const map = serializeMap(new Map_());
+		const timetable = createEmptyTimetable();
+		const noMap = parseHostMessage({ type: "load", map: {}, timetable });
+		expect(noMap).toMatchObject({
+			ok: false,
+			error: expect.stringContaining("Unsupported map version"),
+		});
+		const badTrack = parseHostMessage({
+			type: "load",
+			map: {
+				...map,
+				tracks: [
+					{
+						data: { kind: "straight", subtype: "SWITCH1" },
+						x: 0,
+						y: 0,
+						mainSpeed: 1,
+						mainLength: 1,
+						secondarySpeed: -1,
+						secondaryLength: -1,
+					},
+				],
+			},
+			timetable,
+		});
+		expect(badTrack).toMatchObject({
+			ok: false,
+			error: expect.stringContaining("tracks.0.data.subtype"),
+		});
+		const noTimetable = parseHostMessage({
+			type: "load",
+			map,
+			timetable: { version: 1 },
+		});
+		expect(noTimetable.ok).toBe(false);
 	});
 });

@@ -1,4 +1,5 @@
-import { parseTimetable } from "@rail-op-sim/shared";
+import { parseSerializedMap, parseTimetable } from "@rail-op-sim/shared";
+import { z } from "zod";
 import { PlacementController } from "#/editor/PlacementController";
 import {
 	AUTOSAVE_SESSION_ID,
@@ -9,7 +10,6 @@ import {
 	saveSession,
 } from "#/lib/db";
 import { debugLog } from "#/lib/debugLogger";
-import { assertSerializedMap } from "#/lib/mapFile";
 import { useEditorStore } from "#/store/editor-store";
 import { useTimetableStore } from "#/store/timetable-store";
 
@@ -22,6 +22,14 @@ import { useTimetableStore } from "#/store/timetable-store";
  */
 
 const AUTOSAVE_NAME = "Autosave";
+
+/** why: the map and timetable have their own parsers with readable errors; this checks only what wraps them. */
+const sessionEnvelope = z.object({
+	version: z.literal(SESSION_STATE_VERSION),
+	saveFormat: z.enum(["json", "yaml"]),
+	map: z.unknown(),
+	timetable: z.unknown(),
+});
 
 /** The current session, or null before the placement controller exists. */
 export function captureSession(): SessionState | null {
@@ -44,20 +52,11 @@ export function applySession(state: unknown): boolean {
 	const controller = PlacementController.instance;
 	if (!controller) return false;
 	try {
-		if (typeof state !== "object" || state === null) {
-			throw new Error("session is not an object");
-		}
-		const s = state as Partial<SessionState>;
-		if (s.version !== SESSION_STATE_VERSION) {
-			throw new Error(`unsupported session version: ${String(s.version)}`);
-		}
-		if (s.saveFormat !== "json" && s.saveFormat !== "yaml") {
-			throw new Error("session has no valid save format");
-		}
-		assertSerializedMap(s.map);
+		const s = sessionEnvelope.parse(state);
+		const map = parseSerializedMap(s.map);
 		const timetable = parseTimetable(s.timetable);
 
-		controller.loadFromData(s.map);
+		controller.loadFromData(map);
 		useTimetableStore.getState().replaceTimetable(timetable, controller.map);
 		useEditorStore.getState().setSaveFormat(s.saveFormat);
 		return true;

@@ -1,5 +1,6 @@
 import {
-	SERIALIZED_MAP_VERSION,
+	InvalidMapError,
+	parseSerializedMap,
 	type SerializedMap,
 } from "@rail-op-sim/shared";
 import {
@@ -64,8 +65,7 @@ export function parseMapText(
 		format,
 		(message) => new InvalidMapFileError(message),
 	);
-	assertSerializedMap(parsed);
-	return parsed;
+	return readSerializedMap(parsed);
 }
 
 /** Trigger a browser download of `data` in `format` (JSON if omitted). */
@@ -77,26 +77,14 @@ export function downloadMap(
 	downloadDocument(data, format, options.filename ?? mapFileName(format));
 }
 
-/** Minimal structural check that a parsed object is a supported SerializedMap. */
-export function assertSerializedMap(
-	value: unknown,
-): asserts value is SerializedMap {
-	if (typeof value !== "object" || value === null) {
-		throw new InvalidMapFileError("File is not a valid map (not an object).");
-	}
-	const v = value as Partial<SerializedMap>;
-	if (v.version !== SERIALIZED_MAP_VERSION) {
-		throw new InvalidMapFileError(
-			`Unsupported map version: ${String(v.version)} (expected ${SERIALIZED_MAP_VERSION}).`,
-		);
-	}
-	if (
-		!Array.isArray(v.tracks) ||
-		!Array.isArray(v.namedLocations) ||
-		!Array.isArray(v.concourses) ||
-		!Array.isArray(v.parapets) ||
-		!Array.isArray(v.texts)
-	) {
-		throw new InvalidMapFileError("File is missing required map sections.");
+/** why: rethrown as {@link InvalidMapFileError} so a bad file and bad syntax reach the UI as one error class. */
+function readSerializedMap(value: unknown): SerializedMap {
+	try {
+		return parseSerializedMap(value);
+	} catch (err) {
+		if (err instanceof InvalidMapError) {
+			throw new InvalidMapFileError(err.message);
+		}
+		throw err;
 	}
 }

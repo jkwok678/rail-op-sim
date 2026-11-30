@@ -1,19 +1,7 @@
-import type {
-	BridgeUnderpassType,
-	BufferType,
-	CrossoverType,
-	CurvedType,
-	DirectedType,
-	ExitType,
-	FlyoverType,
-	LinkedType,
-	SignalType,
-	StraightType,
-	SwitchType,
-} from "../enums";
+import type { z } from "zod";
 import { SignalAspect } from "./signal-aspects";
 import type { TrackData, TrackKind } from "./track-data";
-import { isValidSubtype, KIND_META } from "./track-data";
+import { SUBTYPE_SCHEMAS } from "./track-schema";
 
 /** Options for constructing a new track's data. */
 export interface CreateTrackDataOptions {
@@ -52,15 +40,6 @@ export function createTrackData(
 	subtype: string,
 	options: CreateTrackDataOptions = {},
 ): TrackData {
-	// Validate subtype for known kinds — unknown kinds are caught by the
-	// exhaustiveness check in the switch's default branch.
-	if (kind in KIND_META && !isValidSubtype(kind, subtype)) {
-		throw new Error(
-			`Invalid subtype "${subtype}" for track kind "${kind}". ` +
-				`Ensure the subtype matches the kind.`,
-		);
-	}
-
 	const {
 		platform1 = false,
 		platform2 = false,
@@ -72,7 +51,7 @@ export function createTrackData(
 		case "straight":
 			return {
 				kind: "straight",
-				subtype: subtype as StraightType,
+				subtype: parseSubtype(SUBTYPE_SCHEMAS.straight, kind, subtype),
 				platform1,
 				platform2,
 				levelCrossing,
@@ -80,27 +59,36 @@ export function createTrackData(
 		case "directed":
 			return {
 				kind: "directed",
-				subtype: subtype as DirectedType,
+				subtype: parseSubtype(SUBTYPE_SCHEMAS.directed, kind, subtype),
 				platform1,
 				platform2,
 			};
 		case "curved":
-			return { kind: "curved", subtype: subtype as CurvedType };
+			return {
+				kind: "curved",
+				subtype: parseSubtype(SUBTYPE_SCHEMAS.curved, kind, subtype),
+			};
 		case "linked":
-			return { kind: "linked", subtype: subtype as LinkedType };
+			return {
+				kind: "linked",
+				subtype: parseSubtype(SUBTYPE_SCHEMAS.linked, kind, subtype),
+			};
 		case "exit":
-			return { kind: "exit", subtype: subtype as ExitType };
+			return {
+				kind: "exit",
+				subtype: parseSubtype(SUBTYPE_SCHEMAS.exit, kind, subtype),
+			};
 		case "buffer":
 			return {
 				kind: "buffer",
-				subtype: subtype as BufferType,
+				subtype: parseSubtype(SUBTYPE_SCHEMAS.buffer, kind, subtype),
 				platform1,
 				platform2,
 			};
 		case "signal":
 			return {
 				kind: "signal",
-				subtype: subtype as SignalType,
+				subtype: parseSubtype(SUBTYPE_SCHEMAS.signal, kind, subtype),
 				aspect,
 				platform1,
 				platform2,
@@ -108,25 +96,46 @@ export function createTrackData(
 		case "bridgeUnderpass":
 			return {
 				kind: "bridgeUnderpass",
-				subtype: subtype as BridgeUnderpassType,
+				subtype: parseSubtype(SUBTYPE_SCHEMAS.bridgeUnderpass, kind, subtype),
 				platform1,
 				platform2,
 			};
 		case "switch":
 			return {
 				kind: "switch",
-				subtype: subtype as SwitchType,
+				subtype: parseSubtype(SUBTYPE_SCHEMAS.switch, kind, subtype),
 				platform1,
 				platform2,
 			};
 		case "crossover":
-			return { kind: "crossover", subtype: subtype as CrossoverType };
+			return {
+				kind: "crossover",
+				subtype: parseSubtype(SUBTYPE_SCHEMAS.crossover, kind, subtype),
+			};
 		case "flyover":
-			return { kind: "flyover", subtype: subtype as FlyoverType };
+			return {
+				kind: "flyover",
+				subtype: parseSubtype(SUBTYPE_SCHEMAS.flyover, kind, subtype),
+			};
 		default: {
 			// Exhaustiveness guard — a new kind must be handled above.
 			const _never: never = kind;
 			throw new Error(`Unknown track kind: ${String(_never)}`);
 		}
 	}
+}
+
+function parseSubtype<T>(
+	schema: z.ZodType<T>,
+	kind: TrackKind,
+	subtype: string,
+): T {
+	const result = schema.safeParse(subtype);
+	if (!result.success) {
+		throw new Error(
+			`Invalid subtype "${subtype}" for track kind "${kind}". ` +
+				`Ensure the subtype matches the kind.`,
+		);
+	}
+	return result.data;
 }
