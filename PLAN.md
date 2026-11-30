@@ -66,19 +66,27 @@ Note: Simulation state (train positions, signal aspects, block occupancy) does N
 | **Transferable support** | Native | Manual via `Comlink.transfer()` |
 | **Bundle size** | 0KB | ~1.1KB |
 
-**Verdict: Raw postMessage.** Our worker sends state updates at 20–60Hz. Comlink makes every property access an async RPC call — terrible for high-frequency streaming. With raw postMessage, we define a typed message protocol once (in `transport/types.ts`), validate with Valibot on both ends, and get zero-overhead communication. The boilerplate is minimal and contained in two files.
+**Verdict: Raw postMessage.** Our worker sends state updates at 20–60Hz. Comlink makes every property access an async RPC call — terrible for high-frequency streaming. With raw postMessage, we define a typed message protocol once (in `transport/types.ts`), validate with Zod on both ends, and get zero-overhead communication. The boilerplate is minimal and contained in two files.
 
-### 5. Schema Validation — **Valibot**
+### 5. Schema Validation — **Zod**
 
-| Criterion | Valibot | Zod v4 | TypeBox |
-|-----------|---------|--------|---------|
-| **Bundle size (gzipped)** | **~2KB** | ~15–47KB | ~8KB |
-| **Tree-shaking** | **Excellent** (modular by design) | Poor (v4 mini helps, ~5KB) | Poor (planned) |
-| **TypeScript inference** | Good | Excellent | Good |
-| **Ecosystem** | Growing | Mature (React Hook Form, tRPC) | JSON Schema focused |
-| **Speed** | ~2x faster than Zod v4 | v3 fastest, v4 slower | Good |
+| Criterion | Zod v4 | Valibot | TypeBox |
+|-----------|--------|---------|---------|
+| **Bundle size (gzipped)** | ~15KB (`zod/mini` ~5KB) | **~2KB** | ~8KB |
+| **TypeScript inference** | **Excellent** | Good | Good |
+| **`satisfies` against hand-written types** | **Yes** (`z.ZodType<T>`) | Yes | Partial |
+| **Error reporting** | `issues[].path` + `z.prettifyError` | Issues + `flatten` | JSON Schema errors |
+| **Ecosystem** | **Mature** (React Hook Form, tRPC) | Growing | JSON Schema focused |
 
-**Verdict: Valibot.** It runs in the Web Worker where every KB counts. At ~2KB gzipped vs Zod's 15KB+, the difference is meaningful for worker startup time. Valibot's functional API (`v.object({...})`) is clean, and inference works well. The smaller ecosystem isn't a concern — we're using it for message validation between transport layers, not form libraries.
+**Verdict: Zod (v4).** This was planned as Valibot and switched once the schemas were written. Zod is now the one validation library across the repo: map files (`shared/src/railway/map/map-schema.ts`), track data (`shared/src/railway/track/track-schema.ts`), and the worker's message protocol (`app/src/transport/schemas.ts`). The reasons:
+
+- Every schema is checked with `satisfies z.ZodType<T>` against the type it guards. The hand-written types stay the source of truth, and a schema that drifts from its type fails to compile.
+- `z.enum` takes the TypeScript enums in `railway/enums.ts` directly, and `z.exactOptional` matches `exactOptionalPropertyTypes`, so the schemas need no casts.
+- Issue paths make load errors name the bad field (`tracks.12.data.subtype: …`) without writing a message for each field.
+
+The bundle cost matters less than first thought. The worker validates once at its door (the `load` message and each command), not on every state update it streams out, so Zod's size affects the worker's first load and not its frame rate. If that load ever becomes a problem, `zod/mini` has the same schemas with a tree-shakable API, and moving to it is a change of imports, not a rewrite.
+
+**Rule:** data entering from outside (files, `postMessage`, saved sessions) is parsed with a Zod schema where it enters. Rules that go beyond shape, such as times never decreasing or cross-references between services, stay in plain TypeScript validators that run on the parsed data.
 
 ### 6. IndexedDB Wrapper — **Dexie.js**
 
@@ -811,7 +819,7 @@ Restated, as M20 was, against what the codebase actually is: a grid of cells wit
   - `engine.ts`: `createEngine({ map, timetable })` → `handle(cmd)` / `advance(seconds)` / `view()` / `drainLog()`.
 - [x] Fixed-step clock: `SIM_DT` = 0.1 s of timetable time. Speeds run ×¼ to ×16; the run state is PreStart → Running ⇄ Paused.
 - [x] Hosted in a Web Worker behind the transport from this plan:
-  - `transport/types.ts`, `postmessage-transport.ts`, and Valibot schemas for everything the engine accepts;
+  - `transport/types.ts`, `postmessage-transport.ts`, and Zod schemas for everything the engine accepts;
   - `host/engine-host.ts`: a wall-clock accumulator with the clock injected, publishing at 20 Hz;
   - `store/sim-bridge.ts` and `store/operate-store.ts` on the page side.
 - [x] RailOS route setting: automatic-signals, preferred and unrestricted routes, found by BFS over directed cell segments.
@@ -1207,7 +1215,7 @@ This means the **entire engine** (`engine/*.ts`) stays identical between single-
 ```bash
 pnpm add pixi.js                   # Rendering engine (PixiJS v8)
 pnpm add nanoid                     # ID generation
-pnpm add valibot                   # Runtime validation (~2KB, tree-shakable)
+pnpm add zod                       # Runtime validation (schemas checked against our types)
 pnpm add zustand                   # UI state management (~1KB)
 pnpm add dexie                     # IndexedDB wrapper (Promise-based API)
 pnpm dlx shadcn@latest add button tooltip dialog select input separator label dropdown-menu tabs sheet popover
