@@ -346,10 +346,12 @@ function parseAction(input: unknown, ref: string, index: number): Action {
 // rather than only that something was wrong somewhere.
 
 function asRecord(value: unknown, message: string): Record<string, unknown> {
-	if (typeof value !== "object" || value === null || Array.isArray(value)) {
-		throw new InvalidTimetableError(message);
-	}
-	return value as Record<string, unknown>;
+	if (!isRecord(value)) throw new InvalidTimetableError(message);
+	return value;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function asString(value: unknown, what: string): string {

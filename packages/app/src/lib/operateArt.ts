@@ -3,6 +3,7 @@ import {
 	getRails,
 	SignalAspect,
 	type SimView,
+	SwitchType,
 } from "@rail-op-sim/shared";
 import { SHUNT_SVG_MAP, SVG_MAP } from "#/lib/svgMap";
 import { signalLamp } from "#/renderer/operateGeometry";
@@ -29,7 +30,9 @@ const pairKey = (a: number, b: number): string =>
  * (or left-fork) rail, then the diverging (or right-fork) one. From the
  * points' link table in railway-dot-exe's TrackUnit.cpp.
  */
-const FILLET_LINKS: Record<string, [[number, number], [number, number]]> = {
+const FILLET_LINKS: Partial<
+	Record<SwitchType, [[number, number], [number, number]]>
+> = {
 	SWITCHTIGHT1: [
 		[3, 5],
 		[3, 1],
@@ -167,12 +170,15 @@ const FILLET_LINKS: Record<string, [[number, number], [number, number]]> = {
  * matches neither takes the fillet the other rail left over: our SWITCHSPLIT3–6
  * pair their links differently from RailOS for the same art.
  */
+const FILLETED_SWITCHES = Object.values(SwitchType).flatMap((subtype) => {
+	const fillets = FILLET_LINKS[subtype];
+	return fillets ? [{ subtype, fillets }] : [];
+});
+
 const FILLET_BY_RAIL: Record<string, Map<string, 0 | 1>> = Object.fromEntries(
-	Object.entries(FILLET_LINKS).map(([subtype, fillets]) => {
+	FILLETED_SWITCHES.map(({ subtype, fillets }) => {
 		const keys = fillets.map(([a, b]) => pairKey(a, b));
-		const rails = getRails("switch", subtype as never).map((r) =>
-			pairKey(r.a, r.b),
-		);
+		const rails = getRails("switch", subtype).map((r) => pairKey(r.a, r.b));
 		const byRail = new Map<string, 0 | 1>();
 		for (const rail of rails) {
 			const i = keys.indexOf(rail);
@@ -358,8 +364,8 @@ function collectSignalArtFiles(files: Set<string>): void {
 }
 
 function collectPointArtFiles(files: Set<string>): void {
-	for (const subtype of Object.keys(FILLET_LINKS)) {
-		for (const r of getRails("switch", subtype as never)) {
+	for (const { subtype } of FILLETED_SWITCHES) {
+		for (const r of getRails("switch", subtype)) {
 			for (const f of pointsArt(subtype, r.a, r.b) ?? []) files.add(f);
 		}
 	}

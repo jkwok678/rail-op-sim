@@ -1,8 +1,8 @@
 {
 	"prod": {
 		"as any": 1,
-		"as unknown as": 2,
-		"as never": 6,
+		"as unknown as": 1,
+		"as never": 0,
 		"@ts-ignore": 0,
 		"@ts-expect-error": 0,
 		"@ts-nocheck": 0,
@@ -11,7 +11,7 @@
 		"v8 ignore": 0,
 		"c8 ignore": 0,
 		"istanbul ignore": 0,
-		"type assertion": 58
+		"type assertion": 44
 	},
 	"test": {
 		"as any": 0,
@@ -28,7 +28,7 @@
 		"type assertion": 65
 	},
 	"ceilings": {
-		"unmarked comments": 2234,
+		"unmarked comments": 2224,
 		"useEffect": 20,
 		"useLayoutEffect": 2,
 		"timers": 0

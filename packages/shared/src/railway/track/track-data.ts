@@ -66,6 +66,9 @@ export type TrackData =
 
 export type TrackKind = TrackData["kind"];
 
+/** why: a template type so both enum members and their string literals are accepted, while any other string is not. */
+export type TrackSubtypeName = `${TrackData["subtype"]}`;
+
 // ============================================================================
 // TrackKindMeta — single source of truth for per-kind behavioral flags
 // ============================================================================
@@ -351,7 +354,7 @@ const LINK_TABLES: Record<TrackKind, Record<SubtypeKey, number[]>> = {
 /** Map from subtype enum value → active link indices for every track kind. */
 export function getLinksForSubtype(
 	kind: TrackKind,
-	subtype: SubtypeKey,
+	subtype: TrackSubtypeName,
 ): number[] {
 	return LINK_TABLES[kind]?.[subtype] ?? [];
 }
@@ -398,7 +401,7 @@ const DIRECTED_FLOW: Record<SubtypeKey, { entry: number; exit: number }> = {
 
 /** The permitted entry→exit pair of a one-way `directed` subtype, if known. */
 export function getDirectedFlow(
-	subtype: SubtypeKey,
+	subtype: TrackSubtypeName,
 ): { entry: number; exit: number } | null {
 	return DIRECTED_FLOW[subtype] ?? null;
 }
@@ -569,7 +572,7 @@ const SWITCH_PAIRS: Readonly<Partial<Record<SubtypeKey, ReadonlySet<number>>>> =
  */
 export function isTraversableLinkPair(
 	kind: TrackKind,
-	subtype: SubtypeKey,
+	subtype: TrackSubtypeName,
 	entry: number,
 	exit: number,
 	respectOneWay = false,
@@ -610,7 +613,7 @@ export interface Rail {
  * Tracks without a secondary path return a single main rail, or none when the
  * cell is a dead end (buffer, exit, portal mouth) with a single link.
  */
-export function getRails(kind: TrackKind, subtype: SubtypeKey): Rail[] {
+export function getRails(kind: TrackKind, subtype: TrackSubtypeName): Rail[] {
 	const links = getLinksForSubtype(kind, subtype);
 	const rails: { a: number; b: number }[] = [];
 	for (const [i, a] of links.entries()) {
@@ -665,7 +668,7 @@ const SIGNAL_EXIT_LINK: Record<SubtypeKey, number> = {
  * The exit link of a signal subtype: a train leaving the cell through this
  * link has passed the signal facing it. Null for a non-signal subtype.
  */
-export function signalFacingExit(subtype: SubtypeKey): number | null {
+export function signalFacingExit(subtype: TrackSubtypeName): number | null {
 	return SIGNAL_EXIT_LINK[subtype] ?? null;
 }
 
@@ -831,7 +834,10 @@ const CODE_TABLES: Record<TrackKind, Record<SubtypeKey, string>> = {
 };
 
 /** Convert a subtype enum value to its short string code for serialization. */
-export function subtypeToCode(kind: TrackKind, subtype: SubtypeKey): string {
+export function subtypeToCode(
+	kind: TrackKind,
+	subtype: TrackSubtypeName,
+): string {
 	return CODE_TABLES[kind][subtype] ?? subtype;
 }
 

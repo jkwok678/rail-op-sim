@@ -120,8 +120,30 @@ describe("encodeMap / parseMapText", () => {
 	it("rejects a well-formed document that is not a map", () => {
 		expect(() => parseMapText("{}", "json")).toThrow("Unsupported map version");
 		expect(() => parseMapText("version: 1\n", "yaml")).toThrow(
-			"missing required map sections",
+			/not a valid map.*imageSize/,
 		);
+	});
+
+	it("rejects a track whose subtype does not belong to its kind", () => {
+		const doc = serializeMap(new Map_());
+		doc.tracks.push({
+			data: {
+				kind: "straight",
+				subtype: StraightType.STRAIGHTH,
+				platform1: false,
+				platform2: false,
+				levelCrossing: false,
+			},
+			x: 0,
+			y: 0,
+			mainSpeed: 1,
+			mainLength: 1,
+			secondarySpeed: -1,
+			secondaryLength: -1,
+		});
+		const text = encodeMap(doc, "json").replace("STRAIGHTH", "SWITCH1");
+		expect(() => parseMapText(text, "json")).toThrow(InvalidMapFileError);
+		expect(() => parseMapText(text, "json")).toThrow("tracks.0.data.subtype");
 	});
 });
 

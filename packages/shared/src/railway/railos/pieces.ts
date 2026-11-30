@@ -8,6 +8,7 @@
 
 import type { TrackKind } from "../track/track-data";
 import { getLinksForSubtype, getRails } from "../track/track-data";
+import { SUBTYPE_SCHEMAS, type SubtypeOf } from "../track/track-schema";
 
 /** Four RailOS compass codes per SpeedTag (`-1` where unused). */
 type LinkRow = readonly [number, number, number, number];
@@ -139,75 +140,21 @@ export const linksOf = (tag: number): number[] =>
 		.filter((l) => l > 0)
 		.map(linkOf);
 
-/** Every subtype of `kind`, from the link table (the factory validates names). */
-export const SUBTYPES: Readonly<Record<TrackKind, readonly string[]>> = {
-	straight: ["STRAIGHTH", "STRAIGHTV", "STRAIGHTLEFTUP", "STRAIGHTRIGHTUP"],
-	directed: [
-		"DIRECTEDLEFT",
-		"DIRECTEDRIGHT",
-		"DIRECTEDUP",
-		"DIRECTEDDOWN",
-		"DIRECTEDLEFTUP",
-		"DIRECTEDRIGHTDOWN",
-		"DIRECTEDRIGHTUP",
-		"DIRECTEDLEFTDOWN",
-	],
-	curved: [
-		"TIGHTCURVE1",
-		"TIGHTCURVE2",
-		"TIGHTCURVE3",
-		"TIGHTCURVE4",
-		...Array.from({ length: 8 }, (_, i) => `CURVE${i + 1}`),
-	],
-	linked: [
-		"LINKLEFT",
-		"LINKRIGHT",
-		"LINKUP",
-		"LINKDOWN",
-		"LINKLEFTUP",
-		"LINKRIGHTDOWN",
-		"LINKLEFTDOWN",
-		"LINKRIGHTUP",
-	],
-	exit: [
-		"EXITLEFT",
-		"EXITRIGHT",
-		"EXITUP",
-		"EXITDOWN",
-		"EXITLEFTUP",
-		"EXITRIGHTUP",
-		"EXITLEFTDOWN",
-		"EXITRIGHTDOWN",
-	],
-	buffer: [
-		"BUFFERLEFT",
-		"BUFFERRIGHT",
-		"BUFFERUP",
-		"BUFFERDOWN",
-		"BUFFERLEFTUP",
-		"BUFFERRIGHTUP",
-		"BUFFERLEFTDOWN",
-		"BUFFERRIGHTDOWN",
-	],
-	signal: [
-		"SIGNALLEFT",
-		"SIGNALRIGHT",
-		"SIGNALUP",
-		"SIGNALDOWN",
-		"SIGNALLEFTUP",
-		"SIGNALRIGHTDOWN",
-		"SIGNALRIGHTUP",
-		"SIGNALLEFTDOWN",
-	],
-	bridgeUnderpass: ["BRIDGE1", "UNDERPASS1", "BRIDGE2", "UNDERPASS2"],
-	switch: [
-		...Array.from({ length: 8 }, (_, i) => `SWITCHTIGHT${i + 1}`),
-		...Array.from({ length: 8 }, (_, i) => `SWITCHSPLIT${i + 1}`),
-		...Array.from({ length: 16 }, (_, i) => `SWITCH${i + 1}`),
-	],
-	crossover: Array.from({ length: 6 }, (_, i) => `CROSSOVER${i + 1}`),
-	flyover: Array.from({ length: 12 }, (_, i) => `FLYOVER${i + 1}`),
-};
+/** why: derived from the schemas so the import cannot list a subtype the factory would refuse. */
+export const SUBTYPES: { readonly [K in TrackKind]: readonly SubtypeOf<K>[] } =
+	{
+		straight: SUBTYPE_SCHEMAS.straight.options,
+		directed: SUBTYPE_SCHEMAS.directed.options,
+		curved: SUBTYPE_SCHEMAS.curved.options,
+		linked: SUBTYPE_SCHEMAS.linked.options,
+		exit: SUBTYPE_SCHEMAS.exit.options,
+		buffer: SUBTYPE_SCHEMAS.buffer.options,
+		signal: SUBTYPE_SCHEMAS.signal.options,
+		bridgeUnderpass: SUBTYPE_SCHEMAS.bridgeUnderpass.options,
+		switch: SUBTYPE_SCHEMAS.switch.options,
+		crossover: SUBTYPE_SCHEMAS.crossover.options,
+		flyover: SUBTYPE_SCHEMAS.flyover.options,
+	};
 
 const sameSet = (a: number[], b: number[]): boolean =>
 	a.length === b.length && a.every((x) => b.includes(x));
@@ -220,9 +167,8 @@ export function subtypeByLinks(
 	links: number[],
 ): string | null {
 	return (
-		SUBTYPES[kind].find((s) =>
-			sameSet(getLinksForSubtype(kind, s as never), links),
-		) ?? null
+		SUBTYPES[kind].find((s) => sameSet(getLinksForSubtype(kind, s), links)) ??
+		null
 	);
 }
 
@@ -235,7 +181,7 @@ export function switchSubtype(tag: number): string | null {
 	].sort();
 	return (
 		SUBTYPES.switch.find((s) => {
-			const rails = getRails("switch", s as never)
+			const rails = getRails("switch", s)
 				.map((r) => pairKey(r.a, r.b))
 				.sort();
 			return rails.length === 2 && rails[0] === want[0] && rails[1] === want[1];

@@ -306,7 +306,7 @@ class RailwayBuilder {
 		const one = pairs.length === 1 ? pairs[0] : null;
 		const directed = one
 			? SUBTYPES.directed.find((s) => {
-					const flow = getDirectedFlow(s as never);
+					const flow = getDirectedFlow(s);
 					return flow?.entry === one.entry && flow.exit === one.exit;
 				})
 			: undefined;
@@ -445,9 +445,7 @@ const TRACK_BUILDERS: Partial<
 	signal: (el, links) => {
 		const end = SIGNAL_END[el.tag];
 		const exit = end === undefined ? undefined : links[end];
-		const s = SUBTYPES.signal.find(
-			(st) => signalFacingExit(st as never) === exit,
-		);
+		const s = SUBTYPES.signal.find((st) => signalFacingExit(st) === exit);
 		return s
 			? createTrackData("signal", s, { aspect: signalAspect(el.marker) })
 			: null;

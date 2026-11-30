@@ -735,11 +735,7 @@ export class PlacementController {
 	 * first so stale cells from the previous map are removed).
 	 */
 	loadFromData(data: SerializedMap): void {
-		// Validate by building into a throwaway map first: assertSerializedMap only
-		// checks the top-level shape, so a structurally-valid file with malformed
-		// element entries would otherwise throw *after* clearAll and destroy the
-		// user's unsaved work. If this deserialize succeeds, the same data is safe
-		// to apply to the live map below.
+		// why: the schema checks shapes, not that the pieces fit together; a throwaway build first means a failure cannot follow clearAll and lose unsaved work.
 		deserializeMap(data, new Map_());
 
 		this.resetTools();

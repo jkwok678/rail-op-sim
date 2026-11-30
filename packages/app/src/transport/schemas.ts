@@ -1,12 +1,21 @@
+import { parseSerializedMap, parseTimetable } from "@rail-op-sim/shared";
 import { z } from "zod";
 import type { HostToEngine } from "./types";
 
-/**
- * Zod schemas for what the engine accepts. Everything arriving at the engine
- * is checked here before it is acted on; the map and timetable carry their own
- * deeper validation (`deserializeMap`, `parseTimetable`), so they are only
- * checked for shape.
- */
+/** why: the map and timetable already have parsers with readable errors; wrapping them keeps one door, not two. */
+function parsedBy<T>(parse: (input: unknown) => T) {
+	return z.unknown().transform((input, ctx): T => {
+		try {
+			return parse(input);
+		} catch (err) {
+			ctx.addIssue({
+				code: "custom",
+				message: err instanceof Error ? err.message : String(err),
+			});
+			return z.NEVER;
+		}
+	});
+}
 
 const cell = z.object({ gx: z.number(), gy: z.number() });
 const routeKind = z.enum(["auto", "preferred", "unrestricted"]);
@@ -54,8 +63,8 @@ const simCommand = z.discriminatedUnion("type", [
 const hostToEngine = z.discriminatedUnion("type", [
 	z.object({
 		type: z.literal("load"),
-		map: z.looseObject({ version: z.number() }),
-		timetable: z.looseObject({ version: z.literal(1) }),
+		map: parsedBy(parseSerializedMap),
+		timetable: parsedBy(parseTimetable),
 	}),
 	z.object({ type: z.literal("command"), id: z.number(), cmd: simCommand }),
 	z.object({ type: z.literal("dispose") }),
@@ -67,7 +76,7 @@ export function parseHostMessage(
 ): { ok: true; message: HostToEngine } | { ok: false; error: string } {
 	const result = hostToEngine.safeParse(message);
 	if (result.success) {
-		return { ok: true, message: result.data as unknown as HostToEngine };
+		return { ok: true, message: result.data };
 	}
 	return { ok: false, error: z.prettifyError(result.error) };
 }

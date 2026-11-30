@@ -75,6 +75,7 @@ export {
 	revalidatePreferredDirections,
 	setPreferredDirectionsAlongPath,
 } from "./map/map-connectivity";
+export { InvalidMapError, parseSerializedMap } from "./map/map-schema";
 export type {
 	SerializedMap,
 	SerializedNamedElement,
