@@ -28,7 +28,7 @@ This project is based on [**AlbertBall/railway-dot-exe**](https://github.com/Alb
 ### Prerequisites
 
 - Node.js
-- `pnpm` (configured with `pnpm@10.30.3`)
+- `pnpm` (configured with `pnpm@12.23.0` via `packageManager`)
 
 ### Installation & Development
 
