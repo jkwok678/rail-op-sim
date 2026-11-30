@@ -3,11 +3,10 @@ import { defined } from "../../__tests__/test-helpers";
 import {
 	createDefaultTrainSpec,
 	createEmptyTimetable,
-	InvalidTimetableError,
-	parseTimetable,
 	SERIALIZED_TIMETABLE_VERSION,
 } from "../serialization";
 import { parseSimTime } from "../time";
+import { InvalidTimetableError, parseTimetable } from "../timetable-schema";
 import type { Timetable } from "../types";
 import { validateTimetableStructure } from "../validate";
 import { TRAIN, timetable, twoServiceTimetable } from "./fixtures";
@@ -237,15 +236,18 @@ describe("parseTimetable — rejections", () => {
 	});
 
 	it("rejects a document with no services", () => {
-		reject({ version: 1, startTime: 0 }, /no list of services/);
+		reject({ version: 1, startTime: 0 }, /services: missing/);
 	});
 
 	it("rejects a start time that is not a time", () => {
 		reject(
 			{ version: 1, startTime: "half past six", services: [] },
-			/clock time/,
+			/startTime: expected a clock time/,
 		);
-		reject({ version: 1, startTime: -60, services: [] }, /negative/);
+		reject(
+			{ version: 1, startTime: -60, services: [] },
+			/startTime: must not be negative/,
+		);
 	});
 
 	it("rejects an unknown action kind rather than dropping it", () => {
@@ -257,7 +259,7 @@ describe("parseTimetable — rejections", () => {
 				startTime: 0,
 				services: [{ ref: "1A01", actions: [{ kind: "teleport", time: 0 }] }],
 			},
-			/unknown kind "teleport"/,
+			/action 1 of "1A01", kind: "teleport" is not a known kind/,
 		);
 	});
 
@@ -273,7 +275,7 @@ describe("parseTimetable — rejections", () => {
 					},
 				],
 			},
-			/action 1 of "1A01"'s location/,
+			/action 1 of "1A01", location: expected text/,
 		);
 	});
 
@@ -296,7 +298,7 @@ describe("parseTimetable — rejections", () => {
 					},
 				],
 			},
-			/rear's y/,
+			/action 1 of "1A01", rear.gy: missing/,
 		);
 	});
 
@@ -307,21 +309,21 @@ describe("parseTimetable — rejections", () => {
 				startTime: 0,
 				services: [{ ref: "1A01", actions: [{ kind: "finishExit", time: 0 }] }],
 			},
-			/no list of exits/,
+			/action 1 of "1A01", exits: missing/,
 		);
 	});
 
 	it("rejects a service with no actions array", () => {
 		reject(
 			{ version: 1, startTime: 0, services: [{ ref: "1A01" }] },
-			/"1A01" has no list of actions/,
+			/"1A01", actions: missing/,
 		);
 	});
 
 	it("rejects a service with no headcode", () => {
 		reject(
 			{ version: 1, startTime: 0, services: [{ actions: [] }] },
-			/service 1's headcode/,
+			/service 1, ref: missing/,
 		);
 	});
 
@@ -332,8 +334,46 @@ describe("parseTimetable — rejections", () => {
 				startTime: 0,
 				services: [{ ref: "1A01", actions: [], train: { startSpeedKmh: 0 } }],
 			},
-			/"1A01"'s maximum speed/,
+			/"1A01", train.maxSpeedKmh: missing/,
 		);
+	});
+});
+
+describe("parseTimetable — schema behaviour", () => {
+	it("drops fields an action's kind does not declare", () => {
+		const parsed = parseTimetable({
+			version: 1,
+			startTime: 0,
+			services: [
+				{
+					ref: "1A01",
+					actions: [{ kind: "finishRemainHere", time: 60, smuggled: true }],
+				},
+			],
+		});
+		expect(parsed.services[0]?.actions[0]).toEqual({
+			kind: "finishRemainHere",
+		});
+	});
+
+	it("rejects an action with no kind", () => {
+		expect(() =>
+			parseTimetable({
+				version: 1,
+				startTime: 0,
+				services: [{ ref: "1A01", actions: [{ time: 0 }] }],
+			}),
+		).toThrow(/action 1 of "1A01", kind: missing/);
+	});
+
+	it("lists the first three problems and counts the rest", () => {
+		expect(() =>
+			parseTimetable({
+				version: 1,
+				startTime: 0,
+				services: [{ ref: "1A01", actions: [], train: {} }],
+			}),
+		).toThrow(/maxSpeedKmh: missing; .*…and 2 more$/);
 	});
 });
 

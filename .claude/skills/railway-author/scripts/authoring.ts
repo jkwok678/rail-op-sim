@@ -48,10 +48,8 @@ import {
 	getLocationNames,
 	trackAtCell,
 } from "../../../../packages/shared/src/railway/timetable/locations";
-import {
-	parseTimetable,
-	SERIALIZED_TIMETABLE_VERSION,
-} from "../../../../packages/shared/src/railway/timetable/serialization";
+import { SERIALIZED_TIMETABLE_VERSION } from "../../../../packages/shared/src/railway/timetable/serialization";
+import { parseTimetable } from "../../../../packages/shared/src/railway/timetable/timetable-schema";
 import {
 	formatSimTime,
 	parseSimTime,
