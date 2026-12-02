@@ -11,7 +11,7 @@
 		"v8 ignore": 0,
 		"c8 ignore": 0,
 		"istanbul ignore": 0,
-		"type assertion": 2
+		"type assertion": 1
 	},
 	"test": {
 		"as any": 0,
