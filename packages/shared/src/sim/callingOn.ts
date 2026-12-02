@@ -1,16 +1,9 @@
-/**
- * Calling-on (§5.13): permitting a train stopped at a red signal to draw onto
- * an already-occupied platform at low speed (up to 30 km/h).
- *
- * Follows railway-dot-exe's `CallingOnAllowed` (`TrainUnit.cpp:5402`) and
- * `CallingOnButton` / signal click handler (`InterfaceUnit.cpp:8709`).
- */
-
 import type { Cell, Timetable } from "../railway/timetable/types";
 import { lowerCrossingsOn } from "./crossings";
 import {
 	endsAtBuffers,
 	isFacingSignal,
+	LINKS_PER_NODE,
 	leavesMap,
 	type NodeId,
 	nodeAt,
@@ -32,13 +25,13 @@ import type { CommandResult, Route, SimState, Train } from "./types";
 const serviceByRef = (tt: Timetable, ref: string) =>
 	tt.services.find((s) => s.ref === ref);
 
-/** Maximum look-ahead distance past the protecting signal (RailOS: 4 km). */
+/** why: RailOS only calls on toward a platform within 4 km of the protecting signal. */
 const CALL_ON_RANGE_M = 4000;
 
-/** Maximum speed while moving under calling-on authority (RailOS: 30 km/h). */
+/** why: calling-on authority is capped at 30 km/h, RailOS's restricted speed onto an occupied platform. */
 export const CALL_ON_MAX_SPEED_MS = 30 / 3.6;
 
-/** Actions a facing train at the platform may be waiting on for calling-on. */
+/** why: the facing train must be waiting to join, reverse, or stay, or it is not a platform the caller may draw onto. */
 const ALLOWED_FACING_ACTIONS = new Set([
 	"finishJoin",
 	"joinedBy",
@@ -114,7 +107,8 @@ function routeConflicts(state: SimState, graph: RailGraph, seg: Seg): boolean {
 	return false;
 }
 
-const segKey = (seg: Seg): number => (seg.node * 9 + seg.entry) * 9 + seg.exit;
+const segKey = (seg: Seg): number =>
+	(seg.node * LINKS_PER_NODE + seg.entry) * LINKS_PER_NODE + seg.exit;
 
 function isEligibleForCallingOn(state: SimState, train: Train): boolean {
 	if (state.pending) return false;
@@ -240,11 +234,6 @@ function walkCallingOnRoute(
 	return null;
 }
 
-/**
- * Determine whether `train` qualifies for calling-on (§5.13), and if so return
- * the protecting signal node and the unrestricted route segments to the first
- * platform element.
- */
 function callingOnCheck(
 	graph: RailGraph,
 	state: SimState,
@@ -271,7 +260,6 @@ function callingOnCheck(
 	return routeSegs ? { signalNode: firstAhead.node, routeSegs } : null;
 }
 
-/** Recompute `callingOnAllowed` for every live train. */
 export function refreshCallingOnFlags(
 	graph: RailGraph,
 	state: SimState,
@@ -283,16 +271,11 @@ export function refreshCallingOnFlags(
 	}
 }
 
-/** Clear calling-on indicator from a signal node if present. */
 export function clearCallingOnSignal(state: SimState, nodeId: NodeId): void {
 	if (!state.callingOnSignals.includes(nodeId)) return;
 	state.callingOnSignals = state.callingOnSignals.filter((id) => id !== nodeId);
 }
 
-/**
- * Call a waiting train past the protecting red signal at `at` into its next
- * stop platform under restricted 30 km/h authority.
- */
 export function callOn(
 	graph: RailGraph,
 	state: SimState,
@@ -317,8 +300,7 @@ export function callOn(
 		train.callingOnAllowed = false;
 		train.allowedCallOnNode = signalNode;
 
-		// Set an unrestricted route up to the first platform cell unless the
-		// segments are already covered by an existing route or part-route.
+		// why: skip segments a route or a train already holds, so calling-on does not lock the same rail twice.
 		const existingRoutes = routeKeys(graph, state);
 		const occupied = trainKeys(graph, state.trains);
 		const uncovered = match.routeSegs.filter(

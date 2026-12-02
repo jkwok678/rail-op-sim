@@ -1,14 +1,13 @@
 /**
- * A partial update to a plain data object. Setting a key to `undefined`
- * clears that optional field rather than storing `undefined` in it.
+ * why: a key set to `undefined` clears that optional field. Storing
+ * `undefined` would fail `exactOptionalPropertyTypes`.
  */
 export type Patch<T> = { [K in keyof T]?: T[K] | undefined };
 
 /**
- * Returns `base` with `patch` applied. Keys left `undefined` are omitted from
- * the result, so an optional field is absent rather than present-but-undefined,
- * which `exactOptionalPropertyTypes` relies on. Only for plain data objects:
- * the result is a fresh object literal, not an instance of `base`'s class.
+ * why: undefined keys are omitted, so an optional field is absent rather than
+ * present-but-undefined. The result is a fresh object, not an instance of
+ * `base`'s class.
  */
 export function applyPatch<T extends object>(
 	base: T,

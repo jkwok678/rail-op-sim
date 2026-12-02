@@ -1,11 +1,7 @@
 /**
- * Globals that every runtime the engine can run in (browser main thread, Web
- * Worker, Node) provides, but that the ES2022 lib does not declare.
- *
- * packages/shared builds without the DOM lib so that PLAN.md's rule, "engine
- * modules never import from react, pixi.js, or any browser API", is checked by
- * the compiler. Only add a name here if it exists in workers and in Node too;
- * anything browser-only belongs in packages/app.
+ * why: shared builds without the DOM lib, so an engine import of a browser-only
+ * API fails the typecheck. A name belongs here only when workers and Node have
+ * it too.
  */
 
 declare function structuredClone<T>(

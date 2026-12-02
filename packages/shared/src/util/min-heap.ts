@@ -1,4 +1,4 @@
-/** A binary min-heap ordered by `before`: what comes out first. */
+/** why: `before` decides what comes out first. The heap does not assume a numeric key. */
 export class MinHeap<T> {
 	private readonly items: T[] = [];
 
@@ -11,7 +11,6 @@ export class MinHeap<T> {
 	push(item: T): void {
 		const items = this.items;
 		let i = items.push(item) - 1;
-		// Move parents down into the hole until `item` fits.
 		while (i > 0) {
 			const parent = (i - 1) >> 1;
 			const up = items[parent];
@@ -27,7 +26,6 @@ export class MinHeap<T> {
 		const top = items[0];
 		const last = items.pop();
 		if (items.length === 0 || last === undefined) return top;
-		// Sift `last` down from the root, moving the smaller child up each step.
 		let i = 0;
 		for (;;) {
 			const l = i * 2 + 1;

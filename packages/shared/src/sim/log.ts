@@ -1,11 +1,3 @@
-/**
- * The performance log and the counters it feeds, after RailOS's `LogAction`
- * and `LogActionError` (OPERATE-MODE §10).
- *
- * Every line starts with the timetable clock. Lateness is whole minutes,
- * truncated toward zero — 59 seconds late is on time.
- */
-
 import { formatSimTime } from "../railway/timetable/time";
 import type { Counters, LogLevel, LogLine } from "./types";
 
@@ -13,12 +5,11 @@ function clockText(time: number): string {
 	return formatSimTime(time, true);
 }
 
-/** Whole minutes late (positive) or early (negative), truncated toward zero. */
+/** why: whole minutes, truncated toward zero, so 59 seconds late is still on time. */
 function minutesLate(now: number, booked: number): number {
 	return Math.trunc((now - booked) / 60);
 }
 
-/** RailOS's lateness suffix: " on time", " 1 minute late", " 3 minutes early". */
 function latenessText(mins: number): string {
 	if (mins === 0) return " on time";
 	const n = Math.abs(mins);
@@ -28,7 +19,6 @@ function latenessText(mins: number): string {
 
 type TimedKind = "arrival" | "pass" | "departure" | "exit";
 
-/** The counters each kind of timed event feeds. */
 const COUNTED: Record<
 	TimedKind,
 	{
@@ -53,7 +43,7 @@ const COUNTED: Record<
 		lateMins: "totLatePassMins",
 		earlyMins: "totEarlyPassMins",
 	},
-	// A train cannot leave early, so an early departure counts as on time.
+	// why: a train cannot leave early, so an early departure counts as on time.
 	departure: {
 		onTime: "onTimeDeps",
 		late: "lateDeps",
@@ -97,7 +87,6 @@ export class PerformanceLog {
 		this.add(time, "error", text);
 	}
 
-	/** A timetabled event, logged with its lateness and counted. */
 	timed(time: number, booked: number, text: string, kind: TimedKind): void {
 		const mins = minutesLate(time, booked);
 		this.count(kind, mins);
