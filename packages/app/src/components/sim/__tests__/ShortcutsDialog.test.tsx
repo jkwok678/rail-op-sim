@@ -1,8 +1,16 @@
 // @vitest-environment jsdom
+
 import { cleanup, render, screen, within } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ShortcutsDialog } from "#/components/sim/ShortcutsDialog";
-import { SHORTCUTS, type ShortcutId, shortcutKeys } from "#/lib/shortcuts";
+import { expectInstance } from "#/lib/__tests__/test-helpers";
+import {
+	SHORTCUT_IDS,
+	SHORTCUTS,
+	type ShortcutId,
+	shortcutKeys,
+} from "#/lib/shortcuts";
 import { useEditorStore } from "#/store/editor-store";
 
 /**
@@ -15,7 +23,7 @@ const rowFor = (id: ShortcutId) => {
 		.getAllByText(SHORTCUTS[id].label)
 		.find((el) => el.tagName === "DT");
 	if (!term) throw new Error(`no row for ${id}`);
-	return term.closest("div") as HTMLElement;
+	return expectInstance(term.closest("div"), HTMLElement, `${id} row`);
 };
 
 const capsIn = (row: HTMLElement) =>
@@ -32,7 +40,7 @@ describe("ShortcutsDialog", () => {
 	// grouping, not something to remember to update.
 	it("lists every shortcut in the registry", () => {
 		render(<ShortcutsDialog />);
-		for (const id of Object.keys(SHORTCUTS) as ShortcutId[]) {
+		for (const id of SHORTCUT_IDS) {
 			expect(rowFor(id), `${id} is missing`).toBeTruthy();
 		}
 	});
@@ -47,6 +55,12 @@ describe("ShortcutsDialog", () => {
 		render(<ShortcutsDialog />);
 		expect(capsIn(rowFor("toolAdd"))).toEqual(["2"]);
 		expect(capsIn(rowFor("help"))).toEqual(["?"]);
+	});
+
+	it("holds platform-dependent keys back on the server", () => {
+		const html = renderToString(<ShortcutsDialog />);
+		expect(html).not.toContain("Ctrl");
+		expect(html).not.toContain("⌘");
 	});
 
 	it("stays closed when the store says so", () => {

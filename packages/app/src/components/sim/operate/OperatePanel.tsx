@@ -4,7 +4,7 @@ import {
 	type RouteKind,
 	type TrainView,
 } from "@rail-op-sim/shared";
-import { Fragment, useEffect, useMemo, useRef } from "react";
+import { Fragment, useCallback, useMemo } from "react";
 import { Button } from "#/components/ui/button";
 import { Spinner } from "#/components/ui/spinner";
 import { PlacementController } from "#/editor/PlacementController";
@@ -34,18 +34,13 @@ import { useModeStore } from "#/store/mode-store";
 import { useOperateStore } from "#/store/operate-store";
 import { restartSimSession } from "#/store/sim-bridge";
 
-/** The route kinds, coloured as RailOS draws them. */
+/** why: the swatches use the colours RailOS draws for each route kind. */
 const ROUTE_KINDS: { kind: RouteKind; label: string; swatch: string }[] = [
 	{ kind: "auto", label: "Automatic", swatch: "bg-sky-500" },
 	{ kind: "preferred", label: "Preferred", swatch: "bg-emerald-500" },
 	{ kind: "unrestricted", label: "Unrestricted", swatch: "bg-red-500" },
 ];
 
-/**
- * The signalling panel docked beside the canvas in operate mode: the clock,
- * the route controls, the trains on the railway, the performance summary and
- * the performance log.
- */
 export function OperatePanel() {
 	const notice = useOperateStore((s) => s.notice);
 	const showLog = useOperateStore((s) => s.showLog);
@@ -78,7 +73,6 @@ export function OperatePanel() {
 	);
 }
 
-/** Whether the session has died, leaving its controls with nothing to drive. */
 function useErrored(): boolean {
 	return useOperateStore((s) => s.status === "error");
 }
@@ -246,7 +240,7 @@ function RouteControls() {
 	);
 }
 
-/** Centre the canvas on a train's front. */
+/** why: a train's front is its last segment, and that is the cell to centre on. */
 function showTrain(train: TrainView): void {
 	const front = train.segs[train.segs.length - 1];
 	if (!front) return;
@@ -254,14 +248,9 @@ function showTrain(train: TrainView): void {
 	PlacementController.instance?.viewport.centreOn(x, y);
 }
 
-/** One shared empty list, so the selector is stable before the first view. */
+/** why: one shared empty list keeps the train selector stable before the first view. */
 const NO_TRAINS: TrainView[] = [];
 
-/**
- * The session died: say so and what can be done. The clock and route controls
- * above are disabled meanwhile; the performance log below stays, since it may
- * say what went wrong.
- */
 function SessionError() {
 	const error = useOperateStore((s) => s.error);
 	return (
@@ -507,12 +496,14 @@ const LEVEL_CLASS = {
 
 function PerformanceLog() {
 	const log = useOperateStore((s) => s.log);
-	const end = useRef<HTMLDivElement>(null);
-	// Keep the newest line in view as the log grows.
+	// why: the ref runs again when the log grows, which keeps the newest line in view.
 	const lines = log.length;
-	useEffect(() => {
-		if (lines > 0) end.current?.scrollIntoView?.({ block: "end" });
-	}, [lines]);
+	const scrollEnd = useCallback(
+		(node: HTMLDivElement | null) => {
+			if (lines > 0) node?.scrollIntoView?.({ block: "end" });
+		},
+		[lines],
+	);
 	return (
 		<div
 			role="log"
@@ -524,7 +515,7 @@ function PerformanceLog() {
 					{line.text}
 				</div>
 			))}
-			<div ref={end} />
+			<div ref={scrollEnd} />
 		</div>
 	);
 }

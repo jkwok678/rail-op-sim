@@ -6,12 +6,8 @@ import { closeSimSession, openSimSession } from "#/store/sim-bridge";
 import { useTimetableStore } from "#/store/timetable-store";
 
 /**
- * Open an operate session when operate mode is entered, and close it when it
- * is left. Mount once, from the layout.
- *
- * The engine gets a snapshot of the railway and timetable as they stood on
- * entry. Neither can be edited in operate mode, so the snapshot cannot go
- * stale while the session runs.
+ * why: the engine gets the railway and timetable as they stood on entry.
+ * Neither can be edited in operate mode, so the snapshot cannot go stale.
  */
 export function useOperateSession(): void {
 	const mode = useModeStore((s) => s.mode);

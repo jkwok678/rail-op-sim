@@ -1,14 +1,8 @@
 /**
- * Signal aspects, worked out from scratch from routes and occupancy.
- *
- * RailOS updates aspects incrementally as trains move and routes change; here
- * every aspect is recomputed each step instead, which is correct by
- * construction and cheap at the scale of a hand-built railway.
- *
- * A signal clears only along a set route. Walking each route back from its far
- * end, every signal shows one step better than the next signal ahead — red,
- * yellow, double yellow, green — and red when a train stands anywhere between
- * it and that next signal, or a level crossing there is not yet down.
+ * why: every aspect is recomputed each step. RailOS updates them incrementally;
+ * recomputing is correct by construction and cheap on a hand-built railway.
+ * A signal clears only along a set route, one step better than the next signal
+ * ahead, and stays red while a train or a crossing that is not down stands between.
  */
 
 import { crossingOpen } from "./crossings";
@@ -21,27 +15,19 @@ import {
 import { beyondRoute } from "./routes";
 import type { Route, SimState } from "./types";
 
-/** Aspect values. */
 const RED = 0;
 const GREEN = 3;
 
-/**
- * Nothing to step up from: a train, a level crossing that is not down, or the
- * plain end of a route lies ahead.
- */
+/** why: nothing to step up from. A train, a crossing that is not down, or the end of the route lies ahead. */
 const BLOCKED = -1;
 
-/** As many passes as aspects can step up, so every chain settles. */
+/** why: four passes is enough for red to step up to green along any chain. */
 const PASSES = 4;
 
-/**
- * The aspect a signal shows when the next signal ahead shows `ahead`
- * ({@link BLOCKED} for a train or a dead end in between).
- */
+/** why: one step less restrictive than the signal ahead, and red when that ahead is blocked. */
 const behind = (ahead: number): number =>
 	ahead < 0 ? RED : Math.min(GREEN, ahead + 1);
 
-/** What the far end of `route` looks like to the last signal on it. */
 function endValue(
 	graph: RailGraph,
 	state: SimState,
@@ -50,7 +36,7 @@ function endValue(
 ): number {
 	const last = route.segs.at(-1);
 	if (!last) return BLOCKED;
-	// The world beyond an exit is assumed clear; buffers count as a red signal.
+	// why: the world beyond an exit is clear. Buffers count as a red signal.
 	if (leavesMap(graph, last)) return GREEN;
 	if (endsAtBuffers(graph, last)) return RED;
 	const next = beyondRoute(graph, state, route);
@@ -79,10 +65,6 @@ function setRouteAspects(
 	}
 }
 
-/**
- * Every signal's aspect, given the routes set and where trains stand.
- * `isOccupied(route, index)` says whether a train is on that route segment.
- */
 export function computeAspects(
 	graph: RailGraph,
 	state: SimState,

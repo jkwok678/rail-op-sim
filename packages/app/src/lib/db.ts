@@ -3,20 +3,17 @@ import Dexie, { type EntityTable } from "dexie";
 import type { DocumentFileFormat } from "#/lib/documentFile";
 
 /**
- * The browser-local session store: one Dexie database with a `sessions` table.
- *
- * Opened lazily, on first use, so importing this module on the server (TanStack
- * Start renders there) never touches `indexedDB`. Where there is no IndexedDB
- * every function resolves to nothing rather than throwing.
+ * why: opened lazily, so importing this module during SSR never touches
+ * `indexedDB`. With none, every call resolves to nothing rather than throwing.
  */
 
-/** Current shape of {@link SessionState}. */
+/** why: bump when {@link SessionState} changes shape, so an old autosave is not read as the new one. */
 export const SESSION_STATE_VERSION = 1;
 
-/** The session the editor keeps up to date by itself. */
+/** why: the one session the editor writes itself, distinct from a named save. */
 export const AUTOSAVE_SESSION_ID = "autosave";
 
-/** Everything a refresh must not lose: the railway, its timetable, the encoding. */
+/** why: a refresh must not lose the railway, its timetable, or the encoding. */
 export interface SessionState {
 	version: typeof SESSION_STATE_VERSION;
 	map: SerializedMap;
@@ -33,26 +30,24 @@ export interface SessionRecord {
 	state: SessionState;
 }
 
-type SessionDatabase = Dexie & {
-	sessions: EntityTable<SessionRecord, "id">;
-};
+class SessionDatabase extends Dexie {
+	sessions!: EntityTable<SessionRecord, "id">;
+
+	constructor() {
+		super("rail-op-sim");
+		this.version(1).stores({ sessions: "id, updatedAt" });
+	}
+}
 
 let database: SessionDatabase | null = null;
 
 function getDatabase(): SessionDatabase | null {
 	if (typeof indexedDB === "undefined") return null;
-	if (!database) {
-		const db = new Dexie("rail-op-sim") as SessionDatabase;
-		db.version(1).stores({ sessions: "id, updatedAt" });
-		database = db;
-	}
+	if (!database) database = new SessionDatabase();
 	return database;
 }
 
-/**
- * Write `record`, keeping the `createdAt` of any record it replaces.
- * Resolves `false` when there is no IndexedDB to write to.
- */
+/** why: keep the `createdAt` of a record being replaced. Resolves false when there is no IndexedDB. */
 export async function saveSession(record: SessionRecord): Promise<boolean> {
 	const db = getDatabase();
 	if (!db) return false;
@@ -72,7 +67,6 @@ export async function loadSession(id: string): Promise<SessionRecord | null> {
 	return (await db.sessions.get(id)) ?? null;
 }
 
-/** Every saved session, most recently updated first. */
 export async function listSessions(): Promise<SessionRecord[]> {
 	const db = getDatabase();
 	if (!db) return [];

@@ -1,29 +1,25 @@
-import {
-	createEmptyTimetable,
-	Map as Map_,
-	parseSimTime,
-	type Service,
-} from "@rail-op-sim/shared";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// @vitest-environment jsdom
+import { createEmptyTimetable, parseSimTime } from "@rail-op-sim/shared";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { mountPlacementController } from "#/editor/__tests__/mountController";
 import { PlacementController } from "#/editor/PlacementController";
 import { clearTimetable, newRailway } from "#/lib/documentActions";
 import { useTimetableStore } from "#/store/timetable-store";
 import { defined } from "./test-helpers";
 
-const loadFromData = vi.fn();
-const stub = { map: new Map_(), loadFromData };
+let loadFromData: ReturnType<typeof mountPlacementController>["loadFromData"];
 
 /** A timetable with one (not necessarily valid) service in it. */
 function busyTimetable() {
 	return {
 		...createEmptyTimetable(parseSimTime("06:00")),
-		services: [{ ref: "1A01" } as Service],
+		services: [{ ref: "1A01", actions: [] }],
 	};
 }
 
 describe("new / clear", () => {
 	beforeEach(() => {
-		PlacementController.instance = stub as unknown as PlacementController;
+		loadFromData = mountPlacementController().loadFromData;
 		useTimetableStore.setState({
 			timetable: busyTimetable(),
 			selectedServiceRef: "1A01",

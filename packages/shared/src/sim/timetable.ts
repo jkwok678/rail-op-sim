@@ -1,10 +1,6 @@
 /**
- * Working trains to the timetable: bringing them on, calling at stations,
- * carrying out what they are booked to do there, and seeing them off.
- *
- * The runner never moves a train. It decides when a train may go and where it
- * next has to stop, and listens for what the train reports — arriving, passing
- * a location, leaving the railway.
+ * why: the runner never moves a train. It decides when a train may go and
+ * where it next stops, and listens for what the train reports.
  */
 
 import { formatSimTime } from "../railway/timetable/time";
@@ -46,9 +42,9 @@ import type {
 	TrainWorking,
 } from "./types";
 
-/** RailOS's floor between any two timetabled actions of one train. */
+/** why: RailOS refuses a second timetabled action within 30 seconds of the last. */
 const MIN_ACTION_GAP = 30;
-/** Default time at a platform, when a stop gives none. */
+/** why: a stop that gives no dwell still holds the train for RailOS's default half minute. */
 const DEFAULT_DWELL = 30;
 
 export interface RunnerContext {
@@ -62,14 +58,13 @@ export function serviceByRef(tt: Timetable, ref: string): Service | undefined {
 	return tt.services.find((s) => s.ref === ref);
 }
 
-/** Every run of every service that brings on a train of its own. */
 export function expandRuns(tt: Timetable): ServiceRun[] {
 	return tt.services.flatMap((service) => {
 		const start = service.actions[0];
 		if (start?.kind !== "startNew" && start?.kind !== "startNewShuttle") {
 			return [];
 		}
-		// A shuttle re-uses the one train; only its first repeat is introduced.
+		// why: a shuttle re-uses the one train, so only its first repeat is introduced.
 		const count =
 			start.kind === "startNewShuttle" ? 1 : 1 + (service.repeat?.count ?? 0);
 		return Array.from({ length: count }, (_, repeat) => ({
@@ -82,14 +77,14 @@ export function expandRuns(tt: Timetable): ServiceRun[] {
 	});
 }
 
-/** Seconds a repeat runs after the first. */
+/** why: `intervalMinutes` is minutes and the clock is seconds. */
 function repeatOffset(service: Service, repeat: number): number {
 	return repeat * (service.repeat?.intervalMinutes ?? 0) * 60;
 }
 
 /**
- * The headcode of repeat `repeat`: the last four characters of the ref, its
- * last two digits advanced by the repeat's increment, as RailOS does.
+ * why: RailOS advances the last two digits of the four-character headcode,
+ * wrapping at 100, and leaves the ref unchanged when those digits are not a number.
  */
 export function repeatHeadcode(service: Service, repeat: number): string {
 	const headcode = service.ref.slice(-4);
@@ -99,7 +94,6 @@ export function repeatHeadcode(service: Service, repeat: number): string {
 	return headcode.slice(0, -2) + String((tail + step) % 100).padStart(2, "0");
 }
 
-/** How a log line names a cell: its location, or its grid position. */
 export function placeName(node: GraphNode): string {
 	return node.location ?? `(${node.cell.gx}, ${node.cell.gy})`;
 }
@@ -112,11 +106,6 @@ const offsetOf = (ctx: RunnerContext, w: TrainWorking): number => {
 	return service ? repeatOffset(service, w.repeat) : 0;
 };
 
-// ============================================================================
-// Bringing trains on
-// ============================================================================
-
-/** Start every run that is due and has room to start. */
 export function dispatchDue(ctx: RunnerContext): void {
 	for (const run of ctx.state.runs) {
 		if (run.status !== "pending") continue;
@@ -243,14 +232,9 @@ function introduce(
 	}
 }
 
-// ============================================================================
-// Where a train is going
-// ============================================================================
-
 const isCommand = (a: Action): boolean =>
 	a.kind !== "stop" && a.kind !== "pass" && a.kind !== "finishExit";
 
-/** The location a running train is next due to stop at, or null. */
 export function stopTarget(ctx: RunnerContext, train: Train): string | null {
 	const w = train.working;
 	if (w.done || train.control.mode === "signaller") return null;
@@ -262,7 +246,6 @@ export function stopTarget(ctx: RunnerContext, train: Train): string | null {
 	return null;
 }
 
-/** What a train does next, for the train list. */
 export function nextActionText(ctx: RunnerContext, train: Train): string {
 	const w = train.working;
 	if (train.status === "crashed") return "crashed";
@@ -271,7 +254,7 @@ export function nextActionText(ctx: RunnerContext, train: Train): string {
 	return a ? describeAction(a, w.at, offsetOf(ctx, w)) : "";
 }
 
-/** Short words for the train list; anything missing shows its kind. */
+/** why: a kind with no short word falls through to the kind itself, so a new action still shows up. */
 const ACTION_WORDS: Partial<Record<Action["kind"], string>> = {
 	pass: "pass",
 	changeDirection: "reverse",
@@ -418,19 +401,14 @@ const TIMETABLE_ACTION_FORMATTERS: TimetableActionFormatters = {
 	}),
 };
 
-function formatTimetableAction(
-	a: Action,
+function formatTimetableAction<K extends Action["kind"]>(
+	a: ActionOf<K>,
 	offset: number,
 ): Pick<TrainTimetableEntry, "time" | "label"> {
-	return (
-		TIMETABLE_ACTION_FORMATTERS[a.kind] as (
-			action: Action,
-			offset: number,
-		) => Pick<TrainTimetableEntry, "time" | "label">
-	)(a, offset);
+	return TIMETABLE_ACTION_FORMATTERS[a.kind](a, offset);
 }
 
-/** Booked timetable rows for `train`'s working, formatted once with repeat offsets applied. */
+/** why: formatted once, with the repeat offset already applied, because a working's booked rows do not change. */
 export function trainTimetableRows(
 	ctx: RunnerContext,
 	train: Train,
@@ -441,9 +419,8 @@ export function trainTimetableRows(
 }
 
 /**
- * Where step `i` of a working stands: done once passed (or once a finished
- * working's train has run its course), next while it is the current action of
- * a live train, otherwise upcoming.
+ * why: a finished working marks every remaining step done. A live train's
+ * current action is next, and anything after it is still to come.
  */
 export function timetableStepState(
 	i: number,
@@ -456,7 +433,6 @@ export function timetableStepState(
 	return "upcoming";
 }
 
-/** Rows with their step states derived from a train view's position in them. */
 export function timetableEntries(
 	rows: readonly TrainTimetableRow[],
 	train: Pick<TrainView, "timetableIndex" | "workingDone" | "status">,
@@ -472,18 +448,12 @@ export function timetableEntries(
 	}));
 }
 
-// ============================================================================
-// At a location
-// ============================================================================
-
-/** Carry out whatever a dwelling train is due to do, and let it go when due. */
 export function workDwelling(ctx: RunnerContext, train: Train): void {
 	for (let guard = 0; guard < 16 && train.status === "dwelling"; guard++) {
 		if (!workOne(ctx, train)) return;
 	}
 }
 
-/** One action; true when the train moved on to its next action. */
 function workOne(ctx: RunnerContext, train: Train): boolean {
 	const w = train.working;
 	const a = actionsOf(ctx, w)[w.index];
@@ -526,7 +496,7 @@ function workOne(ctx: RunnerContext, train: Train): boolean {
 const minDwell = (a: ActionOf<"stop">): number =>
 	a.minDwellSeconds ?? DEFAULT_DWELL;
 
-/** RailOS's release time: the booked time, the minimum dwell, and the action gap. */
+/** why: the train may not leave before the booked time, the dwell, and the gap since its last action. */
 function releaseTime(w: TrainWorking, booked: number, dwell: number): number {
 	const floors = [booked, w.lastActionAt + MIN_ACTION_GAP];
 	if (w.arrivedAt !== null) floors.push(w.arrivedAt + dwell + w.extraDwell);
@@ -552,7 +522,6 @@ function departFromStop(
 	setOff(ctx, train);
 }
 
-/** The train's next booking is elsewhere: go once the dwell and gap are up. */
 function leaveWhenReady(ctx: RunnerContext, train: Train): void {
 	const w = train.working;
 	w.releaseAt ??= releaseTime(w, Number.NEGATIVE_INFINITY, DEFAULT_DWELL);
@@ -662,7 +631,7 @@ export function becomeService(
 	return true;
 }
 
-/** Turn a train round where it stands: the old rear becomes the front. */
+/** why: the old rear becomes the front, so the train leaves back the way it came without changing cells. */
 export function reverse(graph: RailGraph, train: Train): void {
 	const lengths = train.segs.map((s) => segLengthOf(graph, s));
 	const behind =
@@ -682,20 +651,13 @@ export function segLengthOf(graph: RailGraph, seg: Seg): number {
 	);
 }
 
-// ============================================================================
-// Splits and joins
-// ============================================================================
-
-/** A segment walked from the train, and whether the points on it lie against it. */
 interface Walked {
 	seg: Seg;
+	/** why: the points lie against the train, so a portion stood here would derail. */
 	derail: boolean;
 }
 
-/**
- * The next segment in the train's direction (`dir` 1) or back the way it came
- * (`dir` -1). The returned segment always faces the train's direction.
- */
+/** why: `1` walks ahead and `-1` walks back. The segment returned always faces the train. */
 function walk(ctx: RunnerContext, from: Seg, dir: 1 | -1): Walked | null {
 	const facing = dir === 1 ? from : flip(from);
 	const next = nextSeg(ctx.graph, ctx.state.lies, facing);
@@ -712,7 +674,6 @@ const flip = (seg: Seg): Seg => ({
 	exit: seg.entry,
 });
 
-/** Where a dwelling train is, for a log line. */
 function standingAt(ctx: RunnerContext, train: Train): string {
 	if (train.working.at) return train.working.at;
 	const seg = train.segs[train.segs.length - 1];
@@ -720,8 +681,8 @@ function standingAt(ctx: RunnerContext, train: Train): string {
 }
 
 /**
- * The named location a split is attempted at: where the working says it is
- * stopped, else the front cell's name, else the rear cell's.
+ * why: the working's stop wins, then the front cell, then the rear, so a split
+ * is still named when the stop label is missing.
  */
 function splitLocation(ctx: RunnerContext, train: Train): string | null {
 	if (train.working.at) return train.working.at;
@@ -734,14 +695,13 @@ function splitLocation(ctx: RunnerContext, train: Train): string | null {
 	return mid ? nodeOf(ctx.graph, mid.node).location : null;
 }
 
-/** Say `report` once per action, until the action is carried out. */
+/** why: a hold is logged once per action, not on every tick it stays held. */
 function reportOnce(train: Train, report: () => void): void {
 	if (train.working.heldReported) return;
 	train.working.heldReported = true;
 	report();
 }
 
-/** Booked time reached, and 30 s since this train's previous action. */
 function actionDue(ctx: RunnerContext, train: Train, time: number): boolean {
 	const w = train.working;
 	return (
@@ -750,10 +710,7 @@ function actionDue(ctx: RunnerContext, train: Train, time: number): boolean {
 	);
 }
 
-/**
- * Headcode of the service a split or join names, advanced by this train's own
- * repeat — RailOS takes the increment from the train that is acting.
- */
+/** why: RailOS takes the headcode increment from the train that is acting, not from the service it names. */
 function linkedHeadcode(ctx: RunnerContext, train: Train, ref: string): string {
 	const service = serviceByRef(ctx.timetable, ref);
 	if (!service) return ref.slice(-4);
@@ -765,10 +722,9 @@ function linkedHeadcode(ctx: RunnerContext, train: Train, ref: string): string {
 }
 
 interface SplitEnds {
-	/** Rear portion, rear cell then front cell, facing the original train. */
 	rear: [Seg, Seg];
 	front: [Seg, Seg];
-	/** Cells the original train does not already occupy, which must be clear. */
+	/** why: cells the original train does not already occupy. They must be clear or the portion has nowhere to stand. */
 	check: Walked[];
 }
 
@@ -854,10 +810,8 @@ function tryOverhangSplit(w: SplitWalks): SplitEnds | null {
 }
 
 /**
- * Four cells for a split, preferring the front portion on the named location.
- * The order is RailOS's `ThisLocationLongEnoughForSplit`: two cells ahead,
- * then one ahead and one behind, then two behind, then the same with the
- * front allowed to overhang the name.
+ * why: RailOS tries two cells ahead, then one each way, then two behind, and
+ * only then lets the front overhang the name. The first arrangement that fits wins.
  */
 function splitEnds(
 	ctx: RunnerContext,
@@ -907,7 +861,6 @@ function splitEnds(
 	return occupied ? "train" : chosen;
 }
 
-/** Stand on two cells with the front at the far edge of the second. */
 function placePortion(
 	graph: RailGraph,
 	train: Train,
@@ -922,9 +875,8 @@ function placePortion(
 }
 
 /**
- * Divide a dwelling train. The continuing train keeps one half and a new train
- * is created for `newRef`, which starts at `startFromSplit`. Mass and power
- * are shared equally; brake rate and maximum speed are not.
+ * why: mass and power are shared equally. Brake rate and maximum speed are
+ * not, because neither is a quantity of the train that splits in half.
  */
 function splitTrain(
 	ctx: RunnerContext,
@@ -953,7 +905,7 @@ function splitTrain(
 		return false;
 	}
 	if (ends === "points" || ends === "train") {
-		// Retry every 30 s, once the other train moves or the points are changed.
+		// why: stamping the action time now makes the next attempt wait out the action gap.
 		train.working.lastActionAt = ctx.state.time;
 		const why =
 			ends === "points" ? "points set wrongly" : "other train obstructing";
@@ -1024,7 +976,6 @@ function splitTrain(
 	return true;
 }
 
-/** The train a split creates, standing in for `service` at the same repeat. */
 function portionTrain(
 	ctx: RunnerContext,
 	parent: Train,
@@ -1069,9 +1020,8 @@ function portionTrain(
 }
 
 /**
- * Where a shuttle finish sends the train: the next repeat of the service it
- * alternates with, or — on the last repeat — the non-repeating service it
- * forms. `finishShuttleRemainHere` ends the day instead.
+ * why: repeats still left return to the alternating service. The last repeat
+ * forms the non-repeating service, unless this finish is to stay here.
  */
 function runShuttleFinish(
 	ctx: RunnerContext,
@@ -1105,14 +1055,12 @@ function runShuttleFinish(
 }
 
 /**
- * The follow-on a train can become, and which repeat of it. A shuttle that
- * still has repeats left returns to the service it alternates with; its last
- * repeat forms the non-repeating service, when it has one.
+ * why: a shuttle with repeats left returns to the service it alternates with.
+ * Its last repeat forms the non-repeating service, when it has one.
  */
 export interface ServiceHandover {
 	ref: string;
 	repeat: number;
-	/** Index of the finish action this handover comes from. */
 	actionIndex: number;
 }
 
@@ -1153,8 +1101,8 @@ const JOIN_PARTNER = {
 } as const;
 
 /**
- * The train named by a join, stopped on the matching action for the same
- * repeat, and pointing back at this one.
+ * why: the partner must be the same repeat and stopped on the matching
+ * action, or the two ends are not this couple.
  */
 function joinPartner(
 	ctx: RunnerContext,
@@ -1172,7 +1120,6 @@ function joinPartner(
 	});
 }
 
-/** Whether either end of `a` is the next cell off either end of `b`. */
 function trainsAdjacent(ctx: RunnerContext, a: Train, b: Train): boolean {
 	const touches = (from: Train, to: Train): boolean => {
 		const [rear] = from.segs;
@@ -1189,9 +1136,8 @@ function trainsAdjacent(ctx: RunnerContext, a: Train, b: Train): boolean {
 }
 
 /**
- * A train that has stopped beside the train it is booked to join can dwell
- * there even when the stop was forced by the train ahead rather than by the
- * end of the platform.
+ * why: a stop forced by the train ahead still counts as arriving for the join.
+ * The platform end is not the only place the couple can form.
  */
 export function dwellForJoin(ctx: RunnerContext, train: Train): void {
 	if (train.status === "dwelling" || train.speed > 0) return;
@@ -1207,7 +1153,6 @@ export function dwellForJoin(ctx: RunnerContext, train: Train): void {
 	train.working.releaseAt = null;
 }
 
-/** `joinedBy` couples the adjacent train on and deletes it. */
 function joinedBy(
 	ctx: RunnerContext,
 	train: Train,
@@ -1228,7 +1173,7 @@ function joinedBy(
 	return couple(ctx, train, partner, where);
 }
 
-/** `finishJoin` waits; the train it couples onto does the work. */
+/** why: the train being joined onto does the couple. This end only waits. */
 function awaitJoin(
 	ctx: RunnerContext,
 	train: Train,
@@ -1246,9 +1191,8 @@ function awaitJoin(
 }
 
 /**
- * Merge `absorbed` physically and operationally into `into`, release any
- * route segments `absorbed` no longer holds, and remove `absorbed` from the
- * railway. Used by both timetabled joins and signaller joins.
+ * why: a timetabled join and a signaller join both remove the absorbed train,
+ * so the route locks it held have to be released too.
  */
 export function mergeTrainInto(
 	ctx: RunnerContext,
@@ -1295,11 +1239,7 @@ export function mergeTrainInto(
 	ctx.state.trains = ctx.state.trains.filter((t) => t !== absorbed);
 }
 
-/**
- * Add `partner` into `train` and remove `partner`. Both must already be
- * adjacent and stopped. The join itself waits 30 s after the later of the
- * two trains reached its action.
- */
+/** why: the join waits out the action gap after the later of the two trains reached its action. */
 function couple(
 	ctx: RunnerContext,
 	train: Train,
@@ -1334,16 +1274,10 @@ function couple(
 	return true;
 }
 
-// ============================================================================
-// What trains report
-// ============================================================================
-
-/** Where a missed action was booked to happen. */
 function missedWhere(ctx: RunnerContext, train: Train, a: Action): string {
 	return actionLocation(a) ?? standingAt(ctx, train);
 }
 
-/** Actions from `from` to before `to`, logged as missed. */
 function missBetween(
 	ctx: RunnerContext,
 	train: Train,
@@ -1381,7 +1315,7 @@ const MISSED_EVENT_PHRASE: Partial<Record<Action["kind"], string>> = {
 	finishRemainHere: "failed to terminate at",
 };
 
-/** RailOS's wording for an action a train ran past, or null when it is not counted. */
+/** why: null when that kind is not a counted miss, so it is neither logged nor numbered. */
 function missedEvent(
 	headcode: string,
 	a: Action,
@@ -1392,8 +1326,8 @@ function missedEvent(
 }
 
 /**
- * The index of the next stop or pass at `location`, before the train next
- * does anything else, or -1.
+ * why: -1 when something other than a stop or pass comes first, so a later
+ * booking of the same name is not this call.
  */
 function findBooking(
 	actions: Action[],
@@ -1407,7 +1341,6 @@ function findBooking(
 	return -1;
 }
 
-/** A train's front has come onto a location it was not on before. */
 export function onEnterLocation(
 	ctx: RunnerContext,
 	train: Train,
@@ -1432,7 +1365,6 @@ export function onEnterLocation(
 	w.lastActionAt = ctx.state.time;
 }
 
-/** A train has come to rest at the end of the platforms it was due to stop at. */
 export function onStationStop(
 	ctx: RunnerContext,
 	train: Train,
@@ -1453,11 +1385,10 @@ export function onStationStop(
 	w.lastActionAt = ctx.state.time;
 	w.releaseAt = null;
 	train.status = "dwelling";
-	// A stop with one time is an arrival only; with both, the departure waits.
+	// why: a stop with one time is an arrival only. With both, the departure is still to come.
 	if (a.arrive === undefined || a.depart === undefined) w.index++;
 }
 
-/** A train has left the railway through the exit `seg`. */
 export function onLeftRailway(
 	ctx: RunnerContext,
 	train: Train,

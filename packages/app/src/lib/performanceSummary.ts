@@ -1,8 +1,6 @@
 import type { Counters } from "@rail-op-sim/shared";
 
-/**
- * Pure summary of the simulation's performance counters for the operate panel.
- */
+/** why: pure, so the scorecard tests without the operate panel. */
 
 export interface EventSummaryRow {
 	label: string;
@@ -19,7 +17,7 @@ export interface IncidentRow {
 	label: string;
 	value: number;
 	severity: IncidentSeverity;
-	/** A count of events, or a duration in minutes (shown with `formatMinutes`). */
+	/** why: minutes go through `formatMinutes`; a count is shown as a bare number. */
 	unit: "count" | "minutes";
 }
 
@@ -30,24 +28,19 @@ export interface PerformanceSummary {
 	punctuality: number | null;
 	incidents: IncidentRow[];
 	/**
-	 * Distinct incident events: missed events, wrong exits and SPADs. Crashed
-	 * trains are left out because the engine counts trains, not events (a
-	 * collision adds 2, a level-crossing crash 1), so they get their own
-	 * headline part instead.
+	 * why: crashed trains are left out. The engine counts trains, not events
+	 * (a collision adds 2), so they get their own headline part.
 	 */
 	incidentCount: number;
-	/** The collapsed one-line scorecard, in display order. */
 	headline: HeadlinePart[];
 }
 
-/** One `·`-separated item of the collapsed summary line. */
 export interface HeadlinePart {
 	text: string;
-	/** Colour cue; null for neutral. */
+	/** why: null is neutral; a severity only colours a part that needs attention. */
 	severity: IncidentSeverity | null;
 }
 
-/** Summarise raw engine counters into event rows, punctuality and incidents. */
 export function summariseCounters(c: Counters): PerformanceSummary {
 	const events: EventSummaryRow[] = [
 		{
@@ -171,13 +164,13 @@ export function summariseCounters(c: Counters): PerformanceSummary {
 	};
 }
 
-/** Format a punctuality fraction as a whole percentage, or "—" before any timed event. */
+/** why: "—" before any timed event, so 0% is not shown for a session that has not started. */
 export function formatPunctuality(p: number | null): string {
 	if (p === null) return "—";
 	return `${Math.round(p * 100)}%`;
 }
 
-/** Format minutes as whole ("12 min") or one decimal ("2.5 min") when fractional. */
+/** why: one decimal only when fractional, so 12 stays "12 min" and 2.5 is not rounded away. */
 export function formatMinutes(m: number): string {
 	const rounded = Math.round(m * 10) / 10 || 0;
 	return Number.isInteger(rounded)

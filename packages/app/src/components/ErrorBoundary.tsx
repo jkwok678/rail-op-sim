@@ -2,9 +2,7 @@ import { Component, type ErrorInfo, type ReactNode } from "react";
 import { debugLog } from "#/lib/debugLogger";
 
 interface ErrorBoundaryProps {
-	/** What this boundary guards, for the log and the fallback's message. */
 	name: string;
-	/** What to show instead of the children; `reset` retries them. */
 	fallback: (args: { error: Error; reset: () => void }) => ReactNode;
 	children: ReactNode;
 }
@@ -14,14 +12,8 @@ interface ErrorBoundaryState {
 }
 
 /**
- * Keeps a render error in one part of the screen from taking down the rest.
- *
- * React unmounts everything up to the nearest boundary when a component throws,
- * and with none the whole app goes blank. Each panel gets its own so that a bug
- * in one leaves the others usable. `reset` clears the error, which remounts the
- * children from scratch.
- *
- * A class because React has no hook for catching render errors.
+ * why: React unmounts up to the nearest boundary, and with none the app goes
+ * blank. A class because React has no hook for catching render errors.
  */
 export class ErrorBoundary extends Component<
 	ErrorBoundaryProps,

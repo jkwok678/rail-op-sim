@@ -14,11 +14,8 @@ import { useEditorStore } from "#/store/editor-store";
 import { useTimetableStore } from "#/store/timetable-store";
 
 /**
- * Capture and restore the editing session — the railway and its timetable —
- * through the session store, so a page refresh does not wipe a tester's work.
- *
- * Like `mapActions`, the railway is applied before the timetable, because the
- * timetable is validated against the map.
+ * why: a refresh must not wipe the session. The railway is applied before the
+ * timetable, which is validated against the map.
  */
 
 const AUTOSAVE_NAME = "Autosave";
@@ -31,7 +28,6 @@ const sessionEnvelope = z.object({
 	timetable: z.unknown(),
 });
 
-/** The current session, or null before the placement controller exists. */
 export function captureSession(): SessionState | null {
 	const controller = PlacementController.instance;
 	if (!controller) return null;
@@ -43,11 +39,7 @@ export function captureSession(): SessionState | null {
 	};
 }
 
-/**
- * Put a captured session back. Everything is validated before anything is
- * applied, so a bad record leaves the editor exactly as it was; returns false
- * (after a warning) for one.
- */
+/** why: validated before anything is applied, so a bad record leaves the editor as it was. */
 export function applySession(state: unknown): boolean {
 	const controller = PlacementController.instance;
 	if (!controller) return false;
@@ -66,10 +58,7 @@ export function applySession(state: unknown): boolean {
 	}
 }
 
-/**
- * Write the current session to the autosave slot. Resolves true only when it
- * was written — false when there is nothing to capture yet or no storage.
- */
+/** why: resolves true only when a write happened. False means nothing to capture yet, or no storage. */
 export async function autosaveNow(): Promise<boolean> {
 	const state = captureSession();
 	if (!state) return false;
@@ -87,13 +76,9 @@ export async function autosaveNow(): Promise<boolean> {
 }
 
 /**
- * Apply the autosave slot, if there is one. A record that cannot be read or
- * applied is deleted so it cannot trip every later boot; resolves true only
- * when a session was restored.
- *
- * `shouldApply` is asked once the record has been read: the editor is usable
- * while the read is in flight, and work done in that gap is newer than the
- * autosave, so it must not be overwritten.
+ * why: a record that cannot be applied is deleted so it cannot trip every
+ * later boot. `shouldApply` runs after the read: work done while it was in
+ * flight is newer and must not be overwritten.
  */
 export async function restoreAutosave(
 	shouldApply: () => boolean = () => true,
@@ -116,7 +101,7 @@ export async function restoreAutosave(
 		try {
 			await deleteSession(AUTOSAVE_SESSION_ID);
 		} catch {
-			// Storage is unusable; boot carries on with an empty railway.
+			// why: storage is unusable; boot carries on with an empty railway.
 		}
 		return false;
 	}

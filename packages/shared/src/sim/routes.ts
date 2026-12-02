@@ -1,15 +1,8 @@
 /**
- * Setting, cancelling and releasing routes.
- *
- * A signal stands at the *entry* edge of its cell for the direction it faces,
- * so a train waits for it in the cell behind. A route therefore starts *on*
- * its entry signal's cell and stops short of its end signal: the route ahead
- * of that one starts on it, and routes never share a rail. A preferred or
- * automatic route may pass through signals between, each clearing in turn.
- *
- * No route starts or ends on a level crossing, and an automatic route may not
- * pass over one: its barriers must come down for each train, which only a
- * route set for that train does.
+ * why: a route starts on its entry signal's cell and stops short of the end
+ * signal, so two routes never share a rail. An automatic route may not pass
+ * over a level crossing: the barriers must come down for each train, which
+ * only a route set for that train does.
  */
 
 import type { Cell } from "../railway/timetable/types";
@@ -20,6 +13,7 @@ import {
 	endsAtBuffers,
 	type GraphNode,
 	isFacingSignal,
+	LINKS_PER_NODE,
 	leavesMap,
 	type NodeId,
 	nodeAt,
@@ -40,10 +34,11 @@ import {
 } from "./occupancy";
 import type { CommandResult, Route, RouteKind, SimState } from "./types";
 
-/** How long a route takes to set, in timetable seconds. */
+/** why: timetable seconds a route spends setting before it locks the rails. */
 const SIGNALS_DELAY = 0.5;
+/** why: moving points take longer to set than signals alone. */
 const POINTS_DELAY = 2.5;
-/** Most segments a route search will look at before giving up. */
+/** why: a loop must not search forever. Past this many segments the route is refused. */
 const SEARCH_LIMIT = 20000;
 
 type RouteFound =
@@ -69,10 +64,9 @@ const prefers = (
 	node.preferred.some((p) => p.entry === seg.entry && p.exit === seg.exit);
 
 /**
- * The ways a route of `kind` may start on `node` (at least one), or a reason
- * it may not. Signals start in the direction they face; buffers and exits
- * start heading into the railway; unrestricted routes start on any plain cell
- * either way.
+ * why: signals start facing the way they protect, buffers and exits start
+ * heading into the railway, and an unrestricted route may start either way
+ * on a plain cell. A string result is the reason it may not start here.
  */
 function startSegs(node: GraphNode, kind: RouteKind): [Seg, ...Seg[]] | string {
 	if (node.crossing !== null)
@@ -85,19 +79,19 @@ function startSegs(node: GraphNode, kind: RouteKind): [Seg, ...Seg[]] | string {
 			}
 			return [{ node: node.id, entry: seg.entry, exit: seg.exit }];
 		}
-		const leaving = node.deadEnd !== null && node.kind !== "linked";
-		if (!leaving) return "A route must start at a signal, buffers or an exit.";
+		if (node.deadEnd === null || node.kind === "linked") {
+			return "A route must start at a signal, buffers or an exit.";
+		}
 		if (kind === "auto" && node.kind === "buffer") {
 			return "An automatic signals route cannot start at buffers.";
 		}
-		const dead = node.deadEnd as number;
+		const dead = node.deadEnd;
 		return [{ node: node.id, entry: dead, exit: 8 - dead }];
 	}
 	if (isJunction(node)) return "A route cannot start on points or a crossing.";
 	return throughSegs(node);
 }
 
-/** Every way through `node`, or why there is none. */
 function throughSegs(node: GraphNode): [Seg, ...Seg[]] | string {
 	const [first, ...rest] = node.paths.map((p) => ({
 		node: node.id,
@@ -107,7 +101,6 @@ function throughSegs(node: GraphNode): [Seg, ...Seg[]] | string {
 	return first ? [first, ...rest] : "There is no way through that track.";
 }
 
-/** Why a route of `kind` cannot start at `at`, or ok. */
 export function checkRouteStart(
 	graph: RailGraph,
 	state: SimState,
@@ -140,7 +133,6 @@ interface SearchNode {
 	parent: SearchNode | null;
 }
 
-/** Whether a search reaching `seg` has found `end`, and if so where to stop. */
 function arrival(
 	graph: RailGraph,
 	kind: RouteKind,
@@ -163,10 +155,9 @@ function unwind(found: SearchNode | null): Seg[] {
 }
 
 /**
- * Search for the shortest route of `kind` from `from` to `to` (see {@link search}).
- * Each step must be free of trains and other routes; preferred routes follow
- * preferred directions, through any signals on the way, and stop short of an
- * end signal.
+ * why: each step must be free of trains and other routes. Preferred routes
+ * follow preferred directions and stop short of the end signal, so the next
+ * route can start on it.
  */
 function findRoute(
 	graph: RailGraph,
@@ -214,21 +205,19 @@ function findRoute(
 }
 
 /**
- * How costly a route is, compared in order: its length in metres, then the
- * number of diverging legs of points it takes, then the number of points it
- * has to move. The shortest route wins, and of routes as short, the
- * straightest, then the one that disturbs least.
+ * why: compared in this order, so the shortest route wins, then the
+ * straightest, then the one that moves fewest points. The order keeps the
+ * search deterministic.
  */
 type Cost = readonly [lengthM: number, diverging: number, moves: number];
 
 const cheaper = (a: Cost, b: Cost): boolean =>
 	a[0] !== b[0] ? a[0] < b[0] : a[1] !== b[1] ? a[1] < b[1] : a[2] < b[2];
 
-/** The cost of running along `seg`, given how the points lie now. */
 function segCost(graph: RailGraph, lies: readonly number[], seg: Seg): Cost {
 	const node = nodeOf(graph, seg.node);
 	const path = pathOf(graph, seg);
-	// A cell with no length set still counts, so nothing is free to run over.
+	// why: a cell with no length set still costs a metre, so a zero-length cell is not free to run over.
 	const length = Math.max(path?.lengthM ?? 0, 1);
 	if (node.kind !== "switch" || !path || path.rail < 0) return [length, 0, 0];
 	const diverging = node.rails[path.rail]?.secondary ? 1 : 0;
@@ -241,7 +230,6 @@ const plus = (a: Cost, b: Cost): Cost => [
 	a[2] + b[2],
 ];
 
-/** A searched route so far; `done` once it has arrived. */
 interface Candidate {
 	at: SearchNode;
 	cost: Cost;
@@ -249,11 +237,9 @@ interface Candidate {
 }
 
 /**
- * Cheapest-first (Dijkstra) from `starts` until `end` is reached, or null —
- * see {@link Cost}. A route counts as found only when it is the cheapest left,
- * so a longer one that happens to arrive first does not win. `overCrossings`
- * lets an automatic route over level crossings, to tell whether they are all
- * that stand in its way.
+ * why: a route counts as found only when it is the cheapest left, so a longer
+ * one that arrives first does not win. `overCrossings` asks whether crossings
+ * are all that stop an automatic route.
  */
 function search(
 	graph: RailGraph,
@@ -264,8 +250,9 @@ function search(
 	free: (seg: Seg) => boolean,
 	overCrossings = false,
 ): Seg[] | null {
-	// The exit counts too: facing points have two legs from one node and entry.
-	const key = (seg: Seg): number => (seg.node * 9 + seg.entry) * 9 + seg.exit;
+	// why: the exit is part of the key. Facing points have two legs from one node and entry.
+	const key = (seg: Seg): number =>
+		(seg.node * LINKS_PER_NODE + seg.entry) * LINKS_PER_NODE + seg.exit;
 	const queue = new MinHeap<Candidate>((a, b) => cheaper(a.cost, b.cost));
 	const best = new Map<number, Cost>();
 	const settled = new Set<number>();
@@ -281,8 +268,13 @@ function search(
 	for (const seg of starts)
 		offer({ seg, parent: null }, segCost(graph, lies, seg));
 
-	for (let looked = 0; queue.size > 0 && looked < SEARCH_LIMIT; looked++) {
-		const next = queue.pop() as Candidate;
+	let looked = 0;
+	for (
+		let next = queue.pop();
+		next && looked < SEARCH_LIMIT;
+		next = queue.pop()
+	) {
+		looked += 1;
 		if (next.done) return unwind(next.at);
 		const k = key(next.at.seg);
 		if (settled.has(k)) continue;
@@ -292,7 +284,6 @@ function search(
 	return null;
 }
 
-/** Look one step on from `current`, offering each way on — or its arrival. */
 function expand(
 	graph: RailGraph,
 	lies: readonly number[],
@@ -321,7 +312,6 @@ function expand(
 	}
 }
 
-/** Whether a route of `kind` may carry on through `seg`. */
 function canExtend(
 	graph: RailGraph,
 	kind: RouteKind,
@@ -347,9 +337,9 @@ function withLies(graph: RailGraph, state: SimState, segs: Seg[]): RouteFound {
 }
 
 /**
- * Find and set a route. Outside prestart it is held as pending for the
- * setting delay — longer when points have to move — and committed by
- * {@link commitPendingRoute}.
+ * why: outside prestart the route stays pending for the setting delay, longer
+ * when points must move, so a train can still be refused if it occupies the
+ * rails before the route locks.
  */
 export function setRoute(
 	graph: RailGraph,
@@ -380,10 +370,7 @@ export function setRoute(
 	return { ok: true };
 }
 
-/**
- * Commit the pending route once its delay is up. A train that has moved onto
- * it while it was setting abandons it, as RailOS does.
- */
+/** why: a train that occupied the rails while the route was setting abandons it, as RailOS does. */
 export function commitPendingRoute(graph: RailGraph, state: SimState): void {
 	const pending = state.pending;
 	if (!pending || state.time + 1e-9 < pending.commitAt) return;
@@ -397,16 +384,9 @@ export function commitPendingRoute(graph: RailGraph, state: SimState): void {
 }
 
 /**
- * Set an automatic signals route on every plain section of line that does not
- * have one: from each signal, or each exit leading in, along preferred
- * directions to just short of the next signal, or onto an exit.
- *
- * Only sections the signaller has no choice about are set — a section through
- * points or a crossing, over a level crossing, into buffers, onto an unpaired linked track, or on
- * track preferred both ways (where an automatic route would lock out the other
- * direction) is left for setting by hand. Paired linked tracks are plain line:
- * a section carries on through the hop to the partner. Nothing moves, so the
- * routes set at once.
+ * why: only sections with no choice are set. Points, a crossing, buffers, an
+ * unpaired linked track, or track preferred both ways would lock out the other
+ * direction, so those stay for the signaller. Nothing moves, so they set at once.
  */
 export function setAllAutoRoutes(
 	graph: RailGraph,
@@ -436,15 +416,12 @@ export function setAllAutoRoutes(
 	};
 }
 
-/** Points and crossings: places a route needs the signaller to choose. */
 const needsChoosing = (node: GraphNode): boolean =>
 	node.kind === "switch" || node.kind === "crossover";
 
-/** Whether `seg` runs on track preferred the other way too. */
 const twoWay = (node: GraphNode, seg: Seg): boolean =>
 	prefers(node, { entry: seg.exit, exit: seg.entry });
 
-/** Whether `seg` is somewhere an automatic route may run through. */
 function plainSeg(
 	graph: RailGraph,
 	seg: Seg,
@@ -460,7 +437,7 @@ function plainSeg(
 	);
 }
 
-/** The one preferred way on from `step`, or null when there is none or a choice. */
+/** why: null when the preferred ways are none or more than one, so an automatic route is not guessing. */
 function soleWayOn(graph: RailGraph, step: Step): Seg | null {
 	const ways = pathsFrom(graph, step.node, step.entry).filter((p) =>
 		prefers(nodeOf(graph, step.node), p),
@@ -470,10 +447,7 @@ function soleWayOn(graph: RailGraph, step: Step): Seg | null {
 	return { node: step.node, entry: way.entry, exit: way.exit };
 }
 
-/**
- * The plain section from `start` to just short of the next signal, or onto an
- * exit, or null when it is not plain all the way.
- */
+/** why: null unless the section is plain all the way, so a doubtful section is left unset. */
 function plainAutoRoute(
 	graph: RailGraph,
 	start: Seg,
@@ -499,9 +473,9 @@ function plainAutoRoute(
 }
 
 /**
- * Cancel the route through `at`, whole. Refused while a train is on it or
- * running towards its entry close enough that it could not stop, and while a
- * level crossing on it is still moving.
+ * why: refused while a train is on the route, too close to stop for it, or a
+ * crossing on it is still moving. Cancelling then would leave a train with no
+ * signal to stop it.
  */
 export function cancelRoute(
 	graph: RailGraph,
@@ -527,7 +501,6 @@ export function cancelRoute(
 	return { ok: true };
 }
 
-/** Throw the points at `at` over, when nothing holds them. */
 export function togglePoints(
 	graph: RailGraph,
 	state: SimState,
@@ -547,10 +520,7 @@ export function togglePoints(
 	return { ok: true };
 }
 
-/**
- * A train's rear has cleared `seg`: release it from any route that is not an
- * automatic signals route, along with whatever of that route lies behind it.
- */
+/** why: automatic routes stay set after the train passes. The signals step back up behind it. */
 export function releaseBehind(state: SimState, seg: Seg): void {
 	state.routes = state.routes.filter((route) => {
 		if (route.kind === "auto") return true;
@@ -561,9 +531,8 @@ export function releaseBehind(state: SimState, seg: Seg): void {
 }
 
 /**
- * A train's front has entered `seg` from `from`. A route entered anywhere but
- * at its start, or from somewhere other than the segment before, is cancelled:
- * RailOS's wrong-end entry. Returns the cancelled route, if any.
+ * why: RailOS cancels a route entered from the wrong end, or from anywhere but
+ * its start. An automatic route entered the right way is left set.
  */
 export function cancelOnWrongEntry(
 	state: SimState,
@@ -586,7 +555,6 @@ export function cancelOnWrongEntry(
 	return null;
 }
 
-/** Follow `segs` from the end of a route into whatever is beyond, by the lie. */
 export function beyondRoute(
 	graph: RailGraph,
 	state: SimState,

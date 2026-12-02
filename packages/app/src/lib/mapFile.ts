@@ -12,21 +12,13 @@ import {
 	type LoadedDocument,
 } from "#/lib/documentFile";
 
-/**
- * Saving and loading a {@link SerializedMap} as a local JSON or YAML file.
- *
- * The file handling itself lives in `documentFile` and is shared with the
- * timetable; what is left here is the part that is specific to a map — what
- * counts as one, what a map file is called, and the error a bad one raises.
- */
+/** why: encoding lives in `documentFile`; this file only says what counts as a map. */
 
-/** On-disk encodings of a {@link SerializedMap}. Same object, different text. */
 export type MapFileFormat = DocumentFileFormat;
 
-/** A map document plus the encoding it was read from (so a later save can match). */
+/** why: remembers the encoding so a later save can match the file that was opened. */
 export type LoadedMapFile = LoadedDocument<SerializedMap>;
 
-/** Thrown when a picked file cannot be parsed as a supported map document. */
 export class InvalidMapFileError extends Error {
 	constructor(message: string) {
 		super(message);
@@ -34,15 +26,10 @@ export class InvalidMapFileError extends Error {
 	}
 }
 
-/** Default download name for each encoding. */
 export function mapFileName(format: MapFileFormat): string {
 	return format === "yaml" ? "railway.yaml" : "railway.json";
 }
 
-/**
- * Pick an encoding from a filename, falling back to the first non-whitespace
- * character of the text (JSON objects/arrays start with `{`/`[`).
- */
 export function inferMapFileFormat(
 	filename?: string,
 	text?: string,
@@ -50,12 +37,10 @@ export function inferMapFileFormat(
 	return inferDocumentFormat(filename, text);
 }
 
-/** Serialise `data` as pretty-printed JSON or block-style YAML. */
 export function encodeMap(data: SerializedMap, format: MapFileFormat): string {
 	return encodeDocument(data, format);
 }
 
-/** Parse `text` as `format` and check it is a supported {@link SerializedMap}. */
 export function parseMapText(
 	text: string,
 	format: MapFileFormat,
@@ -68,7 +53,6 @@ export function parseMapText(
 	return readSerializedMap(parsed);
 }
 
-/** Trigger a browser download of `data` in `format` (JSON if omitted). */
 export function downloadMap(
 	data: SerializedMap,
 	options: { format?: MapFileFormat; filename?: string } = {},

@@ -5,16 +5,9 @@ import { Toolbar } from "#/components/sim/Toolbar";
 import { TooltipProvider } from "#/components/ui/tooltip";
 import { SHORTCUTS } from "#/lib/shortcuts";
 import { useEditorStore } from "#/store/editor-store";
+import { installBrowserStubs } from "#/test/browser-stubs";
 
-// Radix measures its floating content, and jsdom ships no ResizeObserver. The
-// tooltip only needs to render here, not to be positioned.
-class ResizeObserverStub {
-	observe() {}
-	unobserve() {}
-	disconnect() {}
-}
-globalThis.ResizeObserver ??=
-	ResizeObserverStub as unknown as typeof ResizeObserver;
+installBrowserStubs();
 
 function renderToolbar() {
 	render(

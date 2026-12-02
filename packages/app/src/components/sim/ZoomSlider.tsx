@@ -1,6 +1,9 @@
 import { Minus, Plus } from "@phosphor-icons/react";
 import type React from "react";
-import type { ViewportController } from "#/editor/ViewportController";
+import {
+	type ViewportController,
+	zoomViewport,
+} from "#/editor/ViewportController";
 import { shortcutDisplay } from "#/lib/shortcuts";
 import { zoomIn, zoomOut } from "#/lib/viewportActions";
 import {
@@ -18,15 +21,13 @@ interface ZoomSliderProps {
 export function ZoomSlider({ viewportRef }: ZoomSliderProps) {
 	const zoom = useEditorStore((s) => s.zoom);
 
-	// The clamping lives in viewportActions so these buttons and their hotkeys
-	// can't drift apart.
+	// why: clamping lives in viewportActions so these buttons and their hotkeys cannot drift apart.
 	const handleZoomIn = () => zoomIn(viewportRef.current);
 	const handleZoomOut = () => zoomOut(viewportRef.current);
 
 	const handleSliderChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-		if (viewportRef.current) {
-			viewportRef.current.zoomTo(Number(e.target.value));
-		}
+		const viewport = viewportRef.current;
+		if (viewport) zoomViewport(viewport, Number(e.target.value));
 	};
 
 	return (

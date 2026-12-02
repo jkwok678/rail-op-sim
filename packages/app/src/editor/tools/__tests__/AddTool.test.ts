@@ -1,4 +1,4 @@
-import { Platform, StraightType } from "@rail-op-sim/shared";
+import { ParapetType, Platform, StraightType } from "@rail-op-sim/shared";
 import { beforeEach, describe, expect, it } from "vitest";
 import { AddTool } from "#/editor/tools/AddTool";
 import { gridToWorld } from "#/lib/grid";
@@ -56,6 +56,26 @@ describe("AddTool", () => {
 		tool.click(at(0, 0));
 		expect(h.map.getTrackAt(0, 0)).toBeNull();
 		expect(h.commits).toHaveLength(0);
+	});
+
+	it("places a parapet and leaves a non-parapet subtype unplaced", () => {
+		const editor = useEditorStore.getState();
+		editor.setTool("add");
+		editor.selectKind("parapet");
+		editor.selectSubtype(ParapetType.PARAPET3);
+		tool.click(at(4, 5));
+
+		expect(h.map.getParapetAt(4, 5)?.getParapetType()).toBe(
+			ParapetType.PARAPET3,
+		);
+		expect(h.commits.at(-1)?.label).toBe("Add parapet");
+
+		editor.selectSubtype("NOT_A_PARAPET");
+		tool.click(at(6, 6));
+		expect(h.map.getParapetAt(6, 6)).toBeNull();
+		expect(h.map.getParapetAt(4, 5)?.getParapetType()).toBe(
+			ParapetType.PARAPET3,
+		);
 	});
 
 	it("places a platform on an existing track", () => {

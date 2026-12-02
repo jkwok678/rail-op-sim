@@ -18,18 +18,15 @@ import {
  * file adds is the encoding and the filename.
  */
 
-/** On-disk encodings of a {@link Timetable}. Same object, different text. */
 export type TimetableFileFormat = DocumentFileFormat;
 
-/** A timetable plus the encoding it was read from (so a later save can match). */
+/** why: remembers the encoding so a later save can match the file that was opened. */
 export type LoadedTimetableFile = LoadedDocument<Timetable>;
 
-/** Default download name for each encoding. */
 export function timetableFileName(format: TimetableFileFormat): string {
 	return format === "yaml" ? "timetable.yaml" : "timetable.json";
 }
 
-/** Serialise `timetable` as pretty-printed JSON or block-style YAML. */
 export function encodeTimetable(
 	timetable: Timetable,
 	format: TimetableFileFormat,
@@ -38,11 +35,8 @@ export function encodeTimetable(
 }
 
 /**
- * Parse `text` as `format` and check it really is a timetable.
- *
- * Throws {@link InvalidTimetableError} either way — a file that is not valid
- * YAML and a file that is valid YAML but not a timetable are the same kind of
- * problem to whoever picked it.
+ * why: bad YAML and a file that is not a timetable both throw
+ * {@link InvalidTimetableError}. To whoever picked it they are the same problem.
  */
 export function parseTimetableText(
 	text: string,
@@ -56,7 +50,6 @@ export function parseTimetableText(
 	return parseTimetable(parsed);
 }
 
-/** Trigger a browser download of `timetable` in `format` (JSON if omitted). */
 export function downloadTimetable(
 	timetable: Timetable,
 	options: { format?: TimetableFileFormat; filename?: string } = {},
@@ -69,11 +62,6 @@ export function downloadTimetable(
 	);
 }
 
-/**
- * Open a file picker and resolve with the parsed {@link Timetable} plus the
- * encoding it used. Rejects with an {@link InvalidTimetableError} if the chosen
- * file is malformed. Resolves `null` if the user cancels the picker.
- */
 export function pickAndReadTimetableFile(): Promise<LoadedTimetableFile | null> {
 	return pickAndReadDocument(parseTimetableText);
 }

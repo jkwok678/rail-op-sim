@@ -34,13 +34,7 @@ const FORMATS: { format: DocumentFileFormat; label: string }[] = [
 	{ format: "yaml", label: "YAML" },
 ];
 
-/**
- * Footer button that converts a legacy RailOS railway and/or timetable into
- * this app's documents. The result can be downloaded as JSON or YAML, opened
- * in the editor, or both. Nothing changes until one of those is chosen, so a
- * bad file or a cancelled pick leaves the session as it was. Hidden while
- * operating, like the other document controls.
- */
+/** why: nothing is written until the user opens or downloads the conversion, so a bad file or a cancelled pick leaves the session as it was. */
 export function RailosImportControl() {
 	const mode = useModeStore((s) => s.mode);
 	const [open, setOpen] = useState(false);
@@ -93,7 +87,7 @@ export function RailosImportControl() {
 			</Button>
 			<Dialog open={open} onOpenChange={onOpenChange}>
 				<DialogContent
-					// Keep Escape from also reaching the editor's Escape cascade.
+					// why: Escape must close this dialog and stop, not also run the editor's Escape cascade.
 					onEscapeKeyDown={(e) => e.stopPropagation()}
 				>
 					<DialogHeader>
@@ -142,7 +136,6 @@ export function RailosImportControl() {
 	);
 }
 
-/** What was converted, the format and files it will download as, and any warnings. */
 function ConvertedSummary({
 	result,
 	format,

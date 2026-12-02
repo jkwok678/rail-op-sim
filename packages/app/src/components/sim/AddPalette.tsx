@@ -11,6 +11,7 @@ import {
 	kindToShortLabel,
 	LinkedType,
 	ParapetType,
+	recordOf,
 	SignalAspect,
 	type SignalAspectValue,
 	SignalType,
@@ -26,11 +27,10 @@ import { type ElementKind, useEditorStore } from "#/store/editor-store";
 import { AspectPreview } from "./AspectPreview";
 import { TrackPreview } from "./TrackPreview";
 
-/**
- * Track categories in display order (most common first). The order is a
- * palette concern and lives here; the wording is shared with the hover tooltip
- * and the undo labels, so it comes from the track vocabulary in `shared`.
- */
+/** why: the palette is laid out this far right of the toolbar, and its crash card must use the same offset so the two never overlap. */
+export const PALETTE_OFFSET_FROM_TOOLBAR_PX = 56;
+
+/** why: display order is a palette concern, while the wording is shared with tooltips and undo labels. */
 const CATEGORY_KINDS: TrackKind[] = [
 	"straight",
 	"curved",
@@ -45,15 +45,15 @@ const CATEGORY_KINDS: TrackKind[] = [
 	"bridgeUnderpass",
 ];
 
-const CATEGORIES: { kind: TrackKind; label: string }[] = CATEGORY_KINDS.map(
-	(kind) => ({ kind, label: kindToShortLabel(kind) }),
+const CATEGORY_LABELS: Record<TrackKind, string> = recordOf(
+	CATEGORY_KINDS,
+	kindToShortLabel,
 );
 
-const CATEGORY_LABELS: Record<TrackKind, string> = Object.fromEntries(
-	CATEGORIES.map((c) => [c.kind, c.label]),
-) as Record<TrackKind, string>;
+const CATEGORIES: { kind: TrackKind; label: string }[] = CATEGORY_KINDS.map(
+	(kind) => ({ kind, label: CATEGORY_LABELS[kind] }),
+);
 
-/** Element types shown in the Elements section. */
 const ELEMENT_TYPES: {
 	kind: ElementKind;
 	label: string;
@@ -66,19 +66,23 @@ const ELEMENT_TYPES: {
 	{ kind: "levelCrossing", label: "Level Crossing", hasSubtypes: false },
 ];
 
-const ELEMENT_LABELS: Record<ElementKind, string> = Object.fromEntries(
-	ELEMENT_TYPES.map((e) => [e.kind, e.label]),
-) as Record<ElementKind, string>;
+const ELEMENT_LABELS: Record<ElementKind, string> = recordOf(
+	ELEMENT_TYPES.map((entry) => entry.kind),
+	(kind) => {
+		let label = "";
+		for (const entry of ELEMENT_TYPES) {
+			if (entry.kind === kind) label = entry.label;
+		}
+		return label;
+	},
+);
 
-/** Label lookup for all categories (tracks + elements). */
 const ALL_LABELS: Record<string, string> = {
 	...CATEGORY_LABELS,
 	...ELEMENT_LABELS,
 };
 
-/** Subtype enum values for each kind (both tracks and elements with subtypes). */
-const SUBTYPE_VALUES: Record<string, string[]> = {
-	// ── Tracks ──
+const TRACK_SUBTYPE_VALUES: Record<string, string[]> = {
 	straight: Object.values(StraightType),
 	directed: Object.values(DirectedType),
 	curved: Object.values(CurvedType),
@@ -90,7 +94,9 @@ const SUBTYPE_VALUES: Record<string, string[]> = {
 	switch: Object.values(SwitchType),
 	crossover: Object.values(CrossoverType),
 	flyover: Object.values(FlyoverType),
-	// ── Elements ──
+};
+
+const MULTI_VARIANT_ELEMENT_SUBTYPES: Record<string, string[]> = {
 	parapet: Object.values(ParapetType),
 	platform: [
 		"PLATFORM_LEFT_SET",
@@ -98,25 +104,34 @@ const SUBTYPE_VALUES: Record<string, string[]> = {
 		"PLATFORM_UP_SET",
 		"PLATFORM_DOWN_SET",
 	],
-	// Single-entry sentinel subtypes for elements without variants
+};
+
+const SINGLE_VARIANT_ELEMENT_SUBTYPES: Record<string, string[]> = {
 	namedLocation: ["NAMEDLOCATION_SET"],
 	concourse: ["CONCOURSE_SET"],
 	levelCrossing: ["LEVELCROSSING"],
 };
 
-/**
- * Sentinel subtype to auto-select when the user clicks a non-subtype element.
- * (Parapet and platform have real subtype grids — these are for one-click elements.)
- */
-const SENTINEL_SUBTYPE: Record<ElementKind, string> = {
-	namedLocation: "NAMEDLOCATION_SET",
-	concourse: "CONCOURSE_SET",
-	parapet: "", // not used — user picks from subtype grid
-	platform: "", // not used — user picks from subtype grid
-	levelCrossing: "LEVELCROSSING",
+const SUBTYPE_VALUES: Record<string, string[]> = {
+	...TRACK_SUBTYPE_VALUES,
+	...MULTI_VARIANT_ELEMENT_SUBTYPES,
+	...SINGLE_VARIANT_ELEMENT_SUBTYPES,
 };
 
-/** Aspect type options shown below the signal subtype grid. */
+const DIRECT_PLACEMENT_SUBTYPE = {
+	namedLocation: "NAMEDLOCATION_SET",
+	concourse: "CONCOURSE_SET",
+	levelCrossing: "LEVELCROSSING",
+} as const;
+
+type DirectPlacementKind = keyof typeof DIRECT_PLACEMENT_SUBTYPE;
+
+function isDirectPlacementKind(kind: ElementKind): kind is DirectPlacementKind {
+	return (
+		kind === "namedLocation" || kind === "concourse" || kind === "levelCrossing"
+	);
+}
+
 const ASPECT_OPTIONS: {
 	value: SignalAspectValue;
 	label: string;
@@ -144,12 +159,6 @@ const ASPECT_OPTIONS: {
 	},
 ];
 
-/**
- * Slides out beside the toolbar while the Add tool is active. Shows two sections
- * — Tracks and Elements — at the top level, with subtype grids for track kinds,
- * parapets, and platforms. Non-subtype elements auto-select a sentinel and show
- * a single-item grid so the ghost appears immediately.
- */
 export function AddPalette() {
 	const tool = useEditorStore((s) => s.tool);
 	const selectedKind = useEditorStore((s) => s.selectedKind);
@@ -163,29 +172,21 @@ export function AddPalette() {
 
 	if (tool !== "add") return null;
 
-	// Pass aspect to directional previews so shunt signals show shunt art.
+	// why: only a signal's art changes with aspect, and a shunt must show the shunt drawing.
 	const previewAspect = selectedKind === "signal" ? selectedAspect : undefined;
 
-	/** Handle clicking an element type button in the Elements section. */
 	const handleElementClick = (kind: ElementKind, hasSubtypes: boolean) => {
-		if (hasSubtypes) {
-			// parapet, platform — drill into subtype grid
-			selectKind(kind);
-		} else {
-			// namedLocation, concourse, levelCrossing — direct placement
-			selectKind(kind);
-			selectSubtype(SENTINEL_SUBTYPE[kind]);
-		}
+		selectKind(kind);
+		if (hasSubtypes || !isDirectPlacementKind(kind)) return;
+		selectSubtype(DIRECT_PLACEMENT_SUBTYPE[kind]);
 	};
 
 	const subtypeValues = selectedKind
 		? (SUBTYPE_VALUES[selectedKind] ?? [])
 		: [];
-	/** Whether the current selectedKind has a subtype grid to show. */
 	const hasSubtypeGrid = subtypeValues.length > 0;
 	const isSingleSubtype = subtypeValues.length === 1;
 
-	// Title for the header bar
 	const headerTitle = selectedKind
 		? (ALL_LABELS[selectedKind] ?? selectedKind)
 		: "Add";
@@ -193,7 +194,10 @@ export function AddPalette() {
 	return (
 		<div
 			className="absolute z-10 max-h-[75vh] min-w-[220px] overflow-y-auto rounded-xl border bg-background/95 p-3 shadow-sm backdrop-blur-sm"
-			style={{ left: toolbarPos.x + 56, top: toolbarPos.y }}
+			style={{
+				left: toolbarPos.x + PALETTE_OFFSET_FROM_TOOLBAR_PX,
+				top: toolbarPos.y,
+			}}
 		>
 			<div className="mb-2 flex items-center justify-between gap-2">
 				{selectedKind ? (
@@ -232,8 +236,7 @@ export function AddPalette() {
 									key={subtype}
 									variant={selectedSubtype === subtype ? "secondary" : "ghost"}
 									size="icon-lg"
-									// Same name the tile's hover title uses, so the two can't
-									// disagree about which aspect is selected.
+									// why: the accessible name matches the tile's hover title, so the two cannot disagree about the aspect.
 									aria-label={subtypeWithAspect(subtype, previewAspect)}
 									aria-pressed={selectedSubtype === subtype}
 									onClick={() => selectSubtype(subtype)}
@@ -269,7 +272,6 @@ export function AddPalette() {
 				</>
 			) : (
 				<>
-					{/* ── Tracks section ── */}
 					<div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
 						Tracks
 					</div>
@@ -289,7 +291,6 @@ export function AddPalette() {
 
 					<Separator className="my-2" />
 
-					{/* ── Elements section ── */}
 					<div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
 						Elements
 					</div>

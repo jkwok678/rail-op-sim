@@ -1,19 +1,13 @@
-/**
- * RailOS track pieces (TrackUnit.cpp `TFixedTrackArray`) and how each maps to
- * one of our track kinds and subtypes.
- *
- * Pieces are matched to our subtypes by their links, never by name, so the
- * mapping cannot drift from the art tables.
- */
+/** why: pieces are matched to subtypes by their links, never by name, so the mapping cannot drift from the RailOS art tables. */
 
 import type { TrackKind } from "../track/track-data";
 import { getLinksForSubtype, getRails } from "../track/track-data";
 import { SUBTYPE_SCHEMAS, type SubtypeOf } from "../track/track-schema";
 
-/** Four RailOS compass codes per SpeedTag (`-1` where unused). */
+/** why: four RailOS compass codes per SpeedTag; -1 marks an unused slot. */
 type LinkRow = readonly [number, number, number, number];
 
-/** Links per SpeedTag, as compass codes (1 NW … 9 SE, 5 unused). */
+/** why: compass codes from RailOS TFixedTrackArray, 1 NW through 9 SE, with 5 unused. */
 // biome-ignore format: rows follow RailOS's TFixedTrackArray groups
 const LINKS: readonly LinkRow[] = [
 	[-1, -1, -1, -1],
@@ -44,14 +38,14 @@ const LINKS: readonly LinkRow[] = [
 
 if (LINKS.length !== 147) throw new Error(`LINKS has ${LINKS.length} rows`);
 
-/** The {@link LINKS} row for `tag`; throws for a tag outside the table. */
+/** why: throws for a tag outside the table rather than returning an empty link set. */
 export function linksOfTag(tag: number): LinkRow {
 	const row = LINKS[tag];
 	if (!row) throw new RangeError(`unknown RailOS tag ${tag}`);
 	return row;
 }
 
-/** Which of a signal's two links carries the signal: the exit it protects. */
+/** why: which of a signal's two links is the exit it protects; the other is the approach. */
 export const SIGNAL_END: Readonly<Record<number, 0 | 1>> = {
 	68: 1,
 	69: 0,
@@ -125,7 +119,7 @@ const COMPASS_OFFSETS: readonly (readonly [number, number])[] = [
 	[1, 1],
 ];
 
-/** RailOS compass code (screen y down) → our link index (+Y up). */
+/** why: RailOS compass codes count screen y downward; our link index counts +Y up. */
 export function linkOf(compass: number): number {
 	const offset = COMPASS_OFFSETS[compass];
 	if (!offset) throw new RangeError(`unknown RailOS compass code ${compass}`);
@@ -134,7 +128,6 @@ export function linkOf(compass: number): number {
 	return (1 - dy) * 3 + (dx + 1);
 }
 
-/** The links a piece uses, as our link indices. */
 export const linksOf = (tag: number): number[] =>
 	linksOfTag(tag)
 		.filter((l) => l > 0)
@@ -172,7 +165,7 @@ export function subtypeByLinks(
 	);
 }
 
-/** A switch whose two rails are exactly the RailOS piece's two paths. */
+/** why: a switch matches only when both rails are the piece's two paths, not merely the same link set. */
 export function switchSubtype(tag: number): string | null {
 	const [a, b, cc, d] = linksOfTag(tag);
 	const want = [

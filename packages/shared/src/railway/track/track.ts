@@ -12,78 +12,50 @@ import {
 	hasSecondaryPath,
 	isTraversableLinkPair,
 	kindToLabel,
+	LINK_CENTRE,
+	oppositeLink,
 	subtypeToCode,
 	supportsLevelCrossing,
 	supportsPlatforms,
 } from "./track-data";
 
-// ============================================================================
-// Track — single class replacing 11 subclasses via discriminated union
-// ============================================================================
-
-/**
- * A preferred travel direction across a track, expressed as an entry→exit pair
- * of link indices (0–8). Mirrors railway-dot-exe's TPrefDirElement ELink/XLink
- * model: one pair = one travel direction; two mirrored pairs = bidirectional.
- * Distinct pairs keep switch routes unambiguous (e.g. 3→5 vs 3→8).
- */
+/** why: link indices 0–8, one entry→exit pair per travel direction, matching railway-dot-exe ELink/XLink so switch routes stay distinct. */
 export interface PreferredDirection {
-	/** Link index (0–8) the train enters from. */
 	entry: number;
-	/** Link index (0–8) the train exits toward. */
 	exit: number;
 }
 
-/**
- * Whether the routes recorded through one track cell run one way, both ways,
- * or — on multi-route cells such as switches and crossovers — a mix of the two.
- * See {@link Track.getDirectionality}.
- */
+/** why: "mixed" only happens on multi-route cells, where each route is mirrored or not on its own. */
 export type TrackDirectionality =
 	| "none"
 	| "one-way"
 	| "bidirectional"
 	| "mixed";
 
-/**
- * @brief Single Track class. Type-specific behaviour is driven by `data.kind`.
- *
- * Link grid layout (index 4 unused):
- * ```
- * 0 1 2     top-left,    top,      top-right
- * 3 4 5  =  left,        (unused), right
- * 6 7 8     bottom-left, bottom,   bottom-right
- * ```
- */
 export class Track extends NamedElement {
-	/** Type-specific data (reference is readonly; mutable fields via setters). */
 	readonly data: TrackData;
 
 	trackMainSpeed: number = DEFAULT_MAIN_SPEED;
 	trackMainLength: number = DEFAULT_MAIN_LENGTH;
 	trackSecondarySpeed: number;
 	trackSecondaryLength: number;
-	/** Bitmask of active link indices (bit i = 1 → link i is active). */
+	/** why: bit i set means link i is active. */
 	readonly linkMask: number;
 
-	/**
-	 * Preferred travel directions as entry→exit link pairs; empty = none set.
-	 * Mirrors ROS ELink/XLink. Placement-time identity (like {@link trackMainSpeed}),
-	 * so it lives as a top-level field and is not touched by {@link restoreDefaults}.
-	 */
+	/** why: placement-time identity, like speed, so restoreDefaults does not clear it. */
 	preferredDirections: PreferredDirection[] = [];
 
 	linkedNamedLocation: NamedLocation | null = null;
+	/** why: connectivity traversal marks cells it has already visited. */
 	found: boolean = false;
 
-	/** Only used when data.kind === "linked" */
+	/** why: only a linked track has a partner. */
 	otherLinkedTrack: Track | null = null;
 
 	constructor(data: TrackData, x: number, y: number) {
 		super(x, y);
 		this.data = data;
 
-		// Compute secondary path defaults
 		if (hasSecondaryPath(data.kind)) {
 			this.trackSecondarySpeed = DEFAULT_SECONDARY_SPEED;
 			this.trackSecondaryLength = DEFAULT_SECONDARY_LENGTH;
@@ -92,15 +64,12 @@ export class Track extends NamedElement {
 			this.trackSecondaryLength = -1;
 		}
 
-		// Build link bitmask (each active link sets its corresponding bit)
 		let mask = 0;
 		for (const idx of getLinksForSubtype(data.kind, data.subtype)) {
 			mask |= 1 << idx;
 		}
 		this.linkMask = mask;
 	}
-
-	// ── Speed / Length accessors ────────────────────────────────────────
 
 	getTrackMainSpeed(): number {
 		return this.trackMainSpeed;
@@ -150,7 +119,6 @@ export class Track extends NamedElement {
 		}
 	}
 
-	/** Reset speed/length to defaults (200/100). Secondary only reset when applicable. */
 	restoreDefaults(): void {
 		this.setTrackMainSpeed(DEFAULT_MAIN_SPEED);
 		this.setTrackMainLength(DEFAULT_MAIN_LENGTH);
@@ -168,46 +136,26 @@ export class Track extends NamedElement {
 		return `${this.trackSecondarySpeed},${this.trackSecondaryLength}`;
 	}
 
-	// ── Link accessors ──────────────────────────────────────────────────
-
 	getLinkAt(link: number): boolean {
 		return (this.linkMask & (1 << link)) !== 0;
 	}
-
-	// ── Preferred direction accessors ───────────────────────────────────
 
 	getPreferredDirections(): readonly PreferredDirection[] {
 		return this.preferredDirections;
 	}
 
-	/**
-	 * True when `link` is the dead-end edge of a single-connection terminus
-	 * (buffer/exit/portal): the edge geometrically opposite its one active link
-	 * (`8 - only`, the centre index 4 excluded). A preferred direction may point
-	 * into that edge even though no track connects there, so a route terminating
-	 * at a buffer still records a travel direction — matching railway-dot-exe,
-	 * which sends the PrefDir into the buffer stop. Linked tracks use the same
-	 * mouth as the portal hop; it is not a place a route may end.
-	 */
+	/** why: a preferred direction may point into the edge opposite a buffer or exit's only link, matching railway-dot-exe; a linked track's mouth is a hop, not a place a route may end. */
 	isTerminusDeadEnd(link: number): boolean {
-		if (link === 4) return false;
-		// Exactly one active link ⇔ linkMask is a non-zero power of two.
+		if (link === LINK_CENTRE) return false;
+		// why: exactly one active link means linkMask is a non-zero power of two.
 		if (this.linkMask === 0 || (this.linkMask & (this.linkMask - 1)) !== 0) {
 			return false;
 		}
 		const only = Math.log2(this.linkMask);
-		return link === 8 - only;
+		return link === oppositeLink(only);
 	}
 
-	/**
-	 * Add an entry→exit preferred-direction pair. No-op (returns false) unless
-	 * each of entry/exit is either an active link or the dead-end edge of a
-	 * terminus (see {@link isTerminusDeadEnd}), *and* the pair is a path a train
-	 * can actually run (see {@link isTraversableLinkPair}) — which rejects the
-	 * impossible turn between the two independent paths of a crossover/flyover
-	 * and a direction running against a one-way `directed` track. Identical
-	 * pairs are deduped.
-	 */
+	/** why: an impossible turn, a direction against a one-way track, or a repeat of the same pair is rejected so the recorded routes stay runnable. */
 	addPreferredDirection(entry: number, exit: number): boolean {
 		const usable = (link: number): boolean =>
 			this.getLinkAt(link) || this.isTerminusDeadEnd(link);
@@ -244,11 +192,7 @@ export class Track extends NamedElement {
 		return true;
 	}
 
-	/**
-	 * Remove one entry→exit preferred-direction pair. Returns false when that
-	 * exact pair was not set — the mirrored pair (exit→entry) is left alone, so
-	 * undoing one direction of a two-way route leaves the other running.
-	 */
+	/** why: only the exact pair is removed, so undoing one direction of a two-way route leaves the other running. */
 	removePreferredDirection(entry: number, exit: number): boolean {
 		const i = this.preferredDirections.findIndex(
 			(p) => p.entry === entry && p.exit === exit,
@@ -256,10 +200,7 @@ export class Track extends NamedElement {
 		if (i === -1) return false;
 		const [removed] = this.preferredDirections.splice(i, 1);
 		if (!removed) return false;
-		// Splice the pair back at the index it came from rather than going through
-		// addPreferredDirection: that re-validates against the current topology,
-		// and during an undo the neighbour this pair depends on may not have been
-		// restored yet. The state being restored was valid when it was recorded.
+		// why: splicing back skips addPreferredDirection, which would re-validate against a topology the undo has not restored yet.
 		record(
 			"removePreferredDirection",
 			() => {
@@ -275,13 +216,7 @@ export class Track extends NamedElement {
 		return true;
 	}
 
-	/**
-	 * Drop every preferred-direction pair on this track.
-	 *
-	 * Goes through removePreferredDirection one pair at a time rather than
-	 * replacing the array, so each removal is journalled and the whole clear can
-	 * be undone. Iterates a copy because the loop mutates the array it reads.
-	 */
+	/** why: each pair goes through removePreferredDirection so the clear is journalled and can be undone. */
 	clearPreferredDirections(): void {
 		for (const pair of [...this.preferredDirections]) {
 			this.removePreferredDirection(pair.entry, pair.exit);
@@ -292,28 +227,13 @@ export class Track extends NamedElement {
 		return this.preferredDirections.length > 0;
 	}
 
-	/**
-	 * True when the entry→exit pair `p` is also recorded in reverse, i.e. that
-	 * one route can be run both ways. On a switch, crossover or flyover each
-	 * route is judged independently — a cell can hold both mirrored and
-	 * one-way pairs.
-	 */
+	/** why: each route on a switch, crossover or flyover is judged on its own, so one cell can hold both mirrored and one-way pairs. */
 	isDirectionMirrored(p: PreferredDirection): boolean {
 		return this.preferredDirections.some(
 			(q) => q.entry === p.exit && q.exit === p.entry,
 		);
 	}
 
-	/**
-	 * How the recorded routes through this cell run, as a whole:
-	 * - `"none"` — no preferred directions set
-	 * - `"one-way"` — no route is mirrored
-	 * - `"bidirectional"` — every route is mirrored
-	 * - `"mixed"` — some routes are mirrored and some are not, which only
-	 *   multi-route cells (switches, crossovers, flyovers) can reach
-	 *
-	 * Use {@link isDirectionMirrored} for the per-route answer within a cell.
-	 */
 	getDirectionality(): TrackDirectionality {
 		if (this.preferredDirections.length === 0) return "none";
 		let mirrored = 0;
@@ -325,12 +245,9 @@ export class Track extends NamedElement {
 		return "mixed";
 	}
 
-	/** True when every route through this cell can be run both ways. */
 	isBidirectional(): boolean {
 		return this.getDirectionality() === "bidirectional";
 	}
-
-	// ── NamedLocation linkage ───────────────────────────────────────────
 
 	hasLinkedNamedLocation(): boolean {
 		return this.linkedNamedLocation !== null;
@@ -347,8 +264,6 @@ export class Track extends NamedElement {
 		this.linkedNamedLocation = nl;
 	}
 
-	// ── Found flag (for connectivity traversal) ─────────────────────────
-
 	getFound(): boolean {
 		return this.found;
 	}
@@ -357,9 +272,6 @@ export class Track extends NamedElement {
 		this.found = f;
 	}
 
-	// ── Platform accessors (conditional on kind) ────────────────────────
-
-	/** Helper narrows this.data to a platform-capable variant, or returns null. */
 	private platformData(): { platform1: boolean; platform2: boolean } | null {
 		const d = this.data;
 		switch (d.kind) {
@@ -410,8 +322,6 @@ export class Track extends NamedElement {
 		return `${Number(this.getPlatform1())},${Number(this.getPlatform2())}`;
 	}
 
-	// ── Level crossing (straight only) ──────────────────────────────────
-
 	hasLevelCrossing(): boolean {
 		if (this.data.kind === "straight") {
 			return this.data.levelCrossing;
@@ -440,8 +350,6 @@ export class Track extends NamedElement {
 		return `${Number(this.hasLevelCrossing())}`;
 	}
 
-	// ── Signal aspect (signal only) ─────────────────────────────────────
-
 	getAspect(): number {
 		return this.data.kind === "signal" ? this.data.aspect : -1;
 	}
@@ -449,8 +357,6 @@ export class Track extends NamedElement {
 	aspectToString(): string {
 		return this.data.kind === "signal" ? `${this.data.aspect}` : "";
 	}
-
-	// ── Linked track accessors ──────────────────────────────────────────
 
 	isLinked(): boolean {
 		return this.otherLinkedTrack !== null;
@@ -471,19 +377,13 @@ export class Track extends NamedElement {
 		this.setOtherLinkedTrack(null);
 	}
 
-	// ── Subtype code ────────────────────────────────────────────────────
-
-	/** Short code for serialization (e.g. "SH", "C1", "SWT3"). */
 	subtypeCode(): string {
 		return subtypeToCode(this.data.kind, this.data.subtype);
 	}
 
-	/** Human-readable kind label (e.g. "StraightTrack"). */
 	kindLabel(): string {
 		return kindToLabel(this.data.kind);
 	}
-
-	// ── Linked track helpers ────────────────────────────────────────────
 
 	private otherLinkedTrackToString(): string {
 		const other = this.otherLinkedTrack;
@@ -497,10 +397,7 @@ export class Track extends NamedElement {
 		return `${other.subtypeCode()},${other.locationToString()},${other.getTrackMainSpeed()},${other.getTrackMainLength()}`;
 	}
 
-	// ── CSV escaping ────────────────────────────────────────────────────
-
 	private escapeCSV(s: string): string {
-		// Escape backslashes, commas, newlines, and other control characters
 		if (/[,\\\n\r\t]/.test(s)) {
 			return s
 				.replace(/\\/g, "\\\\")
@@ -512,43 +409,32 @@ export class Track extends NamedElement {
 		return s;
 	}
 
-	// ── Serialization ───────────────────────────────────────────────────
-
-	/**
-	 * Build the shared field list used by both toString and toSaveString.
-	 * Each entry is a comma-joined string of fields for one logical group.
-	 */
 	private serializeFieldGroups(): string[] {
 		const groups: string[] = [];
 
-		// Signal aspect (before coordinates)
+		// why: the save format writes a signal's aspect before its coordinates.
 		if (this.data.kind === "signal") {
 			groups.push(`${this.data.aspect}`);
 		}
 
-		// Coordinates + main speed/length
 		groups.push(
 			`${this.locationToString()},${this.getTrackMainSpeed()},${this.getTrackMainLength()}`,
 		);
 
-		// Secondary speed/length
 		if (hasSecondaryPath(this.data.kind)) {
 			groups.push(
 				`${this.getTrackSecondarySpeed()},${this.getTrackSecondaryLength()}`,
 			);
 		}
 
-		// Platform flags
 		if (supportsPlatforms(this.data.kind)) {
 			groups.push(this.platformsToString());
 		}
 
-		// Level crossing
 		if (supportsLevelCrossing(this.data.kind)) {
 			groups.push(this.levelCrossingToString());
 		}
 
-		// Linked track info
 		if (this.data.kind === "linked") {
 			if (this.isLinked()) {
 				groups.push(`1,${this.otherLinkedTrackToSaveString()}`);
@@ -560,22 +446,18 @@ export class Track extends NamedElement {
 		return groups;
 	}
 
-	/** @returns human-readable string representation */
 	override toString(): string {
 		const parts = [
 			`${this.kindLabel()},${this.subtypeCode()}`,
 			...this.serializeFieldGroups(),
 		];
 
-		// Linked track (human-readable format)
-		// Override: linked uses different format in toString
+		// why: toString names the partner as LinkedTrack,… while the save string uses the partner's short code.
 		if (this.data.kind === "linked" && this.isLinked()) {
-			// replace last group with human-readable linked track format
 			const linkIdx = parts.length - 1;
 			parts[linkIdx] = `1,${this.otherLinkedTrackToString()}`;
 		}
 
-		// Text label
 		const txt = this.getText();
 		if (txt) {
 			parts.push(txt.toString());
@@ -584,11 +466,9 @@ export class Track extends NamedElement {
 		return parts.join(",");
 	}
 
-	/** @returns file-save format string */
 	toSaveString(): string {
 		const parts = [this.subtypeCode(), ...this.serializeFieldGroups()];
 
-		// Text label (escaped)
 		const txt = this.getText();
 		if (txt) {
 			parts.push(this.escapeCSV(txt.getReadableText()));

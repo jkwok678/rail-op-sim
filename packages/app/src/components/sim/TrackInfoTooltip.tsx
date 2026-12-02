@@ -1,15 +1,6 @@
 import { useEditorStore } from "#/store/editor-store";
 
-/**
- * Floating tooltip that follows the pointer while "Show track info" is enabled,
- * displaying data for the track under the cursor. Reads a plain-data snapshot
- * from the store (pushed by the placement controller) and renders nothing when
- * the pointer isn't over a track. Fixed-positioned, so it tracks the viewport.
- *
- * The extra rows are conditional rather than blank-filled: a straight track has
- * no second path and no aspect, and an empty "Secondary" row would imply it
- * does.
- */
+/** why: a blank secondary row or aspect would imply a second path a straight track does not have. */
 export function TrackInfoTooltip() {
 	const info = useEditorStore((s) => s.hoveredTrackInfo);
 	if (!info) return null;

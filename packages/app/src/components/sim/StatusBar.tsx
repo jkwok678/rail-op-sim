@@ -13,16 +13,11 @@ import { RailosImportControl } from "./RailosImportControl";
 import { SaveLoadControls } from "./SaveLoadControls";
 import { SettingsMenu } from "./SettingsMenu";
 
-/** What the theme button offers: the other theme, never the current one. */
 const THEME_SWITCH = {
 	light: { label: "Switch to dark mode", Icon: Moon },
 	dark: { label: "Switch to light mode", Icon: Sun },
 };
 
-/**
- * The footer: how complete the railway is, any hint from the direction tool,
- * the timetable clock while operating, and the document and display controls.
- */
 export function StatusBar() {
 	const { theme, toggle } = useTheme();
 	const trackStatus = useEditorStore((s) => s.trackStatus);
@@ -32,9 +27,7 @@ export function StatusBar() {
 	const autosave = useEditorStore((s) => s.autosave);
 	const operating = useModeStore((s) => s.mode === "operate");
 
-	// Derive connectivity status from the plain summary the placement controller
-	// publishes to the store. No pixi/controller access here, so this component
-	// stays safe to render on the server.
+	// why: the footer reads the store's plain summary, not Pixi, so it can render on the server.
 	const connectivity = useMemo(
 		() => describeConnectivity(trackStatus),
 		[trackStatus],
@@ -81,7 +74,6 @@ export function StatusBar() {
 	);
 }
 
-/** The timetable clock, its speed and whether it is running. */
 function OperateClock() {
 	const view = useOperateStore((s) => s.view);
 	if (!view) return null;
@@ -93,7 +85,6 @@ function OperateClock() {
 	);
 }
 
-/** A quiet note on whether the session is safely stored in the browser. */
 function AutosaveStatus({
 	autosave,
 }: {

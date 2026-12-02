@@ -1,5 +1,5 @@
-import type { FontInfo } from "@rail-op-sim/shared";
-import { useEffect, useRef, useState } from "react";
+import { applyPatch, type FontInfo } from "@rail-op-sim/shared";
+import { useRef, useState } from "react";
 import { TextPromptDialog } from "#/components/sim/TextPromptDialog";
 import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
@@ -11,6 +11,7 @@ import {
 	SelectValue,
 } from "#/components/ui/select";
 import { PlacementController } from "#/editor/PlacementController";
+import { useChanged } from "#/hooks/useChanged";
 import { normalizeCssColor } from "#/lib/svgColors";
 import { type PendingText, useEditorStore } from "#/store/editor-store";
 
@@ -19,7 +20,7 @@ interface TextInputDialogProps {
 	onOpenChange: (open: boolean) => void;
 }
 
-/** Font families offered in the picker, mapped to the CSS families in styles.css. */
+/** why: these values are the @font-face family names declared in styles.css. */
 const FONT_FAMILIES = [
 	{ label: "Sans (Manrope)", value: "Manrope" },
 	{ label: "Mono (JetBrains Mono)", value: "JetBrains Mono Variable" },
@@ -52,16 +53,6 @@ function defaultFontInfo(): Required<FontInfo> {
 	};
 }
 
-function mergeDefined<T extends object>(defaults: T, patch?: Partial<T>): T {
-	if (!patch) return defaults;
-	const result = { ...defaults };
-	for (const key of Object.keys(patch) as (keyof T)[]) {
-		const value = patch[key];
-		if (value !== undefined) result[key] = value;
-	}
-	return result;
-}
-
 function loadPendingTextDraft(pendingText: PendingText | null): {
 	content: string;
 	font: FontInfo;
@@ -76,7 +67,7 @@ function loadPendingTextDraft(pendingText: PendingText | null): {
 	);
 	return {
 		content: text?.getReadableText() ?? "",
-		font: mergeDefined(defaults, text?.getFont()),
+		font: applyPatch(defaults, text?.getFont() ?? {}),
 	};
 }
 
@@ -193,38 +184,32 @@ function commitPendingText(
 ): void {
 	const controller = PlacementController.instance;
 	if (pendingText.mode === "place") {
-		// Empty content in place mode → cancel (nothing to create).
 		if (trimmed) {
 			controller?.placeText(pendingText.x, pendingText.y, trimmed, font);
 		}
 		return;
 	}
-	// Edit mode → restyle/rename, or delete when cleared.
+	// why: a cleared edit deletes the text, which updateTextAt does when the string is empty.
 	controller?.updateTextAt(pendingText.tx, pendingText.ty, trimmed, font);
 }
 
-/**
- * Modal dialog shown after the user clicks the canvas with the Text tool active.
- * In `place` mode it collects content and styling for a new standalone text; in
- * `edit` mode it pre-fills the existing content/style and either restyles/renames
- * the text or (on empty confirm) deletes it and unlinks it everywhere.
- */
 export function TextInputDialog({ open, onOpenChange }: TextInputDialogProps) {
 	const pendingText = useEditorStore((s) => s.pendingText);
 	const setPendingText = useEditorStore((s) => s.setPendingText);
-	const [content, setContent] = useState("");
-	const [font, setFont] = useState<FontInfo>(defaultFontInfo);
-
-	// Prevent re-entrant execution when Radix Dialog re-dispatches the same
-	// confirmation event (Enter key or button click).
-	const confirmingRef = useRef(false);
-
-	// Pre-fill from the existing text when opening in edit mode, else reset.
-	useEffect(() => {
+	const [content, setContent] = useState(
+		() => loadPendingTextDraft(pendingText).content,
+	);
+	const [font, setFont] = useState<FontInfo>(
+		() => loadPendingTextDraft(pendingText).font,
+	);
+	if (useChanged(pendingText)) {
 		const draft = loadPendingTextDraft(pendingText);
 		setContent(draft.content);
 		setFont(draft.font);
-	}, [pendingText]);
+	}
+
+	// why: Radix re-dispatches the same confirm from Enter and the button, so this latch blocks the second run.
+	const confirmingRef = useRef(false);
 
 	const handleCancel = () => {
 		setContent("");

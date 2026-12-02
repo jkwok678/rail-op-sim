@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { SignalType, StraightType, SwitchType } from "../enums";
 import { getRails, signalFacingExit } from "../track/track-data";
 
 describe("getRails", () => {
@@ -29,8 +30,8 @@ describe("getRails", () => {
 	});
 
 	it("gives every switch exactly one main and one secondary rail", () => {
-		for (const subtype of Object.keys(SWITCH_SUBTYPES())) {
-			const rails = getRails("switch", subtype as never);
+		for (const subtype of Object.values(SwitchType)) {
+			const rails = getRails("switch", subtype);
 			expect(rails, subtype).toHaveLength(2);
 			expect(
 				rails.filter((r) => r.secondary),
@@ -49,30 +50,23 @@ describe("getRails", () => {
 });
 
 describe("signalFacingExit", () => {
-	it("protects travel toward the end the subtype is named for", () => {
-		expect(signalFacingExit("SIGNALLEFT" as never)).toBe(3);
-		expect(signalFacingExit("SIGNALRIGHT" as never)).toBe(5);
-		expect(signalFacingExit("SIGNALUP" as never)).toBe(1);
-		expect(signalFacingExit("SIGNALDOWN" as never)).toBe(7);
-		expect(signalFacingExit("SIGNALLEFTUP" as never)).toBe(0);
-		expect(signalFacingExit("SIGNALRIGHTDOWN" as never)).toBe(8);
-		expect(signalFacingExit("SIGNALRIGHTUP" as never)).toBe(2);
-		expect(signalFacingExit("SIGNALLEFTDOWN" as never)).toBe(6);
-	});
+	it.each([
+		[SignalType.SIGNALLEFT, 3],
+		[SignalType.SIGNALRIGHT, 5],
+		[SignalType.SIGNALUP, 1],
+		[SignalType.SIGNALDOWN, 7],
+		[SignalType.SIGNALLEFTUP, 0],
+		[SignalType.SIGNALRIGHTDOWN, 8],
+		[SignalType.SIGNALRIGHTUP, 2],
+		[SignalType.SIGNALLEFTDOWN, 6],
+	] satisfies [SignalType, number][])(
+		"protects travel for %s toward exit %s",
+		(subtype, exit) => {
+			expect(signalFacingExit(subtype)).toBe(exit);
+		},
+	);
 
 	it("returns null for a non-signal", () => {
-		expect(signalFacingExit("STRAIGHTH" as never)).toBeNull();
+		expect(signalFacingExit(StraightType.STRAIGHTH)).toBeNull();
 	});
 });
-
-function SWITCH_SUBTYPES(): Record<string, true> {
-	const out: Record<string, true> = {};
-	for (const k of [
-		..."12345678".split("").map((n) => `SWITCHTIGHT${n}`),
-		..."12345678".split("").map((n) => `SWITCHSPLIT${n}`),
-		...Array.from({ length: 16 }, (_, i) => `SWITCH${i + 1}`),
-	]) {
-		out[k] = true;
-	}
-	return out;
-}

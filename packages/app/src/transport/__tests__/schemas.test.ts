@@ -1,10 +1,11 @@
 import {
 	createEmptyTimetable,
+	createEngine,
 	Map as Map_,
 	serializeMap,
 } from "@rail-op-sim/shared";
 import { describe, expect, it } from "vitest";
-import { parseHostMessage } from "#/transport/schemas";
+import { engineToHostSchema, parseHostMessage } from "#/transport/schemas";
 
 describe("parseHostMessage", () => {
 	it("accepts each command the engine understands", () => {
@@ -102,5 +103,59 @@ describe("parseHostMessage", () => {
 			timetable: { version: 1 },
 		});
 		expect(noTimetable.ok).toBe(false);
+	});
+});
+
+describe("engineToHostSchema", () => {
+	it("accepts what an engine publishes and rejects a view that is not an object", () => {
+		const engine = createEngine({
+			map: new Map_(),
+			timetable: createEmptyTimetable(),
+		});
+		expect(
+			engineToHostSchema.safeParse({
+				type: "state_update",
+				view: engine.view(),
+			}).success,
+		).toBe(true);
+		expect(engineToHostSchema.safeParse({ type: "ready" }).success).toBe(true);
+		expect(
+			engineToHostSchema.safeParse({
+				type: "log",
+				lines: [{ time: 1, level: "info", text: "hello" }],
+			}).success,
+		).toBe(true);
+		expect(
+			engineToHostSchema.safeParse({
+				type: "timetables",
+				rows: { 3: [{ time: "06:00", label: "Ashfield" }] },
+			}).success,
+		).toBe(true);
+		expect(
+			engineToHostSchema.safeParse({ type: "timetables", rows: { "3a": [] } })
+				.success,
+		).toBe(false);
+		expect(
+			engineToHostSchema.safeParse({
+				type: "command_result",
+				id: 1,
+				result: { ok: true },
+			}).success,
+		).toBe(true);
+		expect(
+			engineToHostSchema.safeParse({
+				type: "command_result",
+				id: 1,
+				result: { ok: false },
+			}).success,
+		).toBe(false);
+		expect(
+			engineToHostSchema.safeParse({ type: "error", message: "stopped" })
+				.success,
+		).toBe(true);
+		expect(
+			engineToHostSchema.safeParse({ type: "state_update", view: null })
+				.success,
+		).toBe(false);
 	});
 });

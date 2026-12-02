@@ -1,4 +1,3 @@
-import type { SimView } from "@rail-op-sim/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	applyOperateIntent,
@@ -7,9 +6,10 @@ import {
 	toggleRouteCancel,
 } from "#/lib/operateActions";
 import { useOperateStore } from "#/store/operate-store";
+import { simView } from "./test-helpers";
 
-const sent = vi.hoisted(() => [] as unknown[]);
-const answer = vi.hoisted(() => ({ ok: true as boolean }));
+const sent = vi.hoisted((): unknown[] => []);
+const answer = vi.hoisted((): { ok: boolean } => ({ ok: true }));
 vi.mock("#/store/sim-bridge", () => ({
 	simCommand: async (cmd: unknown) => {
 		sent.push(cmd);
@@ -28,15 +28,15 @@ beforeEach(() => {
 
 describe("clock actions", () => {
 	it("runs a stopped clock and pauses a running one", () => {
-		useOperateStore.setState({ view: { run: "prestart" } as SimView });
+		useOperateStore.setState({ view: simView({ run: "prestart" }) });
 		runOrPause();
-		useOperateStore.setState({ view: { run: "running" } as SimView });
+		useOperateStore.setState({ view: simView({ run: "running" }) });
 		runOrPause();
 		expect(sent).toEqual([{ type: "run" }, { type: "pause" }]);
 	});
 
 	it("steps the speed from the one shown", () => {
-		useOperateStore.setState({ view: { speed: 4 } as SimView });
+		useOperateStore.setState({ view: simView({ speed: 4 }) });
 		changeSpeed(-1);
 		expect(sent).toEqual([{ type: "setSpeed", speed: 2 }]);
 	});

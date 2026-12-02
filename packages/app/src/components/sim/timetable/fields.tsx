@@ -1,6 +1,6 @@
 import { Crosshair } from "@phosphor-icons/react";
 import { formatSimTime, tryParseSimTime } from "@rail-op-sim/shared";
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
 import {
@@ -10,15 +10,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "#/components/ui/select";
-
-/**
- * The form controls the timetable editor builds every action row out of.
- *
- * They share one shape: a label, a control, and a commit that only fires on a
- * value the model can hold. Half-typed input never reaches the store, which is
- * what stops the validator reporting "06: is not a time" at every keystroke
- * while still re-running on every real change.
- */
+import { useChanged } from "#/hooks/useChanged";
 
 function Label({ htmlFor, children }: { htmlFor: string; children: string }) {
 	return (
@@ -31,15 +23,7 @@ function Label({ htmlFor, children }: { htmlFor: string; children: string }) {
 	);
 }
 
-/**
- * A clock-time field.
- *
- * Holds its own text while the user types and commits only when
- * `tryParseSimTime` accepts it, so "6" on the way to "06:30" is neither an
- * error nor a silent zero. Text the field rejects is left on screen and marked,
- * rather than snapped back — retyping a time you have half-entered is worse
- * than seeing it flagged.
- */
+/** why: a half-typed time is neither committed nor snapped back, so "6" on the way to "06:30" stays on screen and flagged. */
 export function TimeField({
 	label,
 	value,
@@ -54,10 +38,8 @@ export function TimeField({
 	const id = useId();
 	const asText = value === undefined ? "" : formatSimTime(value);
 	const [text, setText] = useState(asText);
-
-	// Follow the model when it changes underneath — a load, an undo, or the
-	// user selecting another action into the same field.
-	useEffect(() => setText(asText), [asText]);
+	// why: the text follows the model when a load, an undo, or another action reuses this field.
+	if (useChanged(asText)) setText(asText);
 
 	const parsed = tryParseSimTime(text);
 	const invalid = text.trim() !== "" && parsed === null;
@@ -82,7 +64,6 @@ export function TimeField({
 	);
 }
 
-/** A plain text field that commits every keystroke. */
 export function TextField({
 	label,
 	value,
@@ -111,10 +92,7 @@ export function TextField({
 	);
 }
 
-/**
- * A number field. Commits only a finite number, so a cleared box does not
- * become a zero the user did not type.
- */
+/** why: a cleared box is not committed, so it does not become a zero the user did not type. */
 export function NumberField({
 	label,
 	value,
@@ -130,7 +108,7 @@ export function NumberField({
 }) {
 	const id = useId();
 	const [text, setText] = useState(String(value));
-	useEffect(() => setText(String(value)), [value]);
+	if (useChanged(value)) setText(String(value));
 
 	return (
 		<div className="flex flex-col gap-0.5">
@@ -154,15 +132,7 @@ export function NumberField({
 	);
 }
 
-/**
- * A field that chooses from a fixed list — a location on the railway, or
- * another service in the timetable.
- *
- * A value the list no longer offers is kept as an extra option rather than
- * dropped, so renaming a platform on the map leaves the service showing the
- * name it is booked to (and the validator reporting it) instead of silently
- * jumping to another station.
- */
+/** why: a value the list no longer offers stays as an option, so renaming a platform does not silently retarget the service. */
 export function ChoiceField({
 	label,
 	value,
@@ -215,13 +185,7 @@ export function ChoiceField({
 	);
 }
 
-/**
- * A grid cell, with a button that arms the canvas for one click.
- *
- * The coordinates stay editable by hand as well — picking on the map is the
- * quick way, but a cell read off a saved file should not have to be clicked
- * for.
- */
+/** why: a cell read from a saved file stays editable by hand, so it does not have to be picked on the map. */
 export function CellField({
 	label,
 	value,

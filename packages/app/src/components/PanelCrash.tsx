@@ -4,14 +4,8 @@ import { Button } from "#/components/ui/button";
 import { cn } from "#/lib/utils";
 
 /**
- * The compact fallback for a panel that crashed: what stopped, why in small
- * muted text, and a way to try again.
- *
- * Takes `className` (and `style`) so the call site puts it where the panel
- * was — a docked panel fills its dock slot, a floating one keeps its anchor —
- * which keeps the fallbacks from overlapping each other or the canvas.
- * `compact` is for slots too narrow for text: an icon and a retry button, with
- * the sentence kept for screen readers and the tooltip.
+ * why: className and style put the fallback where the panel was, so crash
+ * cards do not overlap the canvas. compact is for slots too narrow for text.
  */
 export function PanelCrash({
 	name,

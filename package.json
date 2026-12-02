@@ -12,6 +12,7 @@
     "lint": "biome lint",
     "check": "biome check --error-on-warnings",
     "guardrails": "node scripts/guardrails/check-diff.ts --base origin/master",
+    "guardrails:list": "node scripts/guardrails/check-diff.ts --list",
     "typecheck": "pnpm exec tsc --noEmit -p packages/shared/tsconfig.json && pnpm exec tsc --noEmit -p packages/app/tsconfig.json && pnpm exec tsc --noEmit -p .railway/tsconfig.json && pnpm exec tsc --noEmit -p scripts/guardrails/tsconfig.json",
     "start": "pnpm --filter @rail-op-sim/app start"
   },

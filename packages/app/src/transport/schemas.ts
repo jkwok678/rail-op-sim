@@ -1,6 +1,13 @@
-import { parseSerializedMap, parseTimetable } from "@rail-op-sim/shared";
+import {
+	type CommandResult,
+	type LogLine,
+	parseSerializedMap,
+	parseTimetable,
+	type SimView,
+	type TrainTimetableRow,
+} from "@rail-op-sim/shared";
 import { z } from "zod";
-import type { HostToEngine } from "./types";
+import type { EngineToHost, HostToEngine } from "./types";
 
 /** why: the map and timetable already have parsers with readable errors; wrapping them keeps one door, not two. */
 function parsedBy<T>(parse: (input: unknown) => T) {
@@ -60,7 +67,7 @@ const simCommand = z.discriminatedUnion("type", [
 	}),
 ]);
 
-const hostToEngine = z.discriminatedUnion("type", [
+export const hostToEngineSchema = z.discriminatedUnion("type", [
 	z.object({
 		type: z.literal("load"),
 		map: parsedBy(parseSerializedMap),
@@ -68,13 +75,71 @@ const hostToEngine = z.discriminatedUnion("type", [
 	}),
 	z.object({ type: z.literal("command"), id: z.number(), cmd: simCommand }),
 	z.object({ type: z.literal("dispose") }),
-]);
+]) satisfies z.ZodType<HostToEngine>;
 
-/** `message` as a {@link HostToEngine}, or an error describing what is wrong. */
+/** why: the view streams from our own engine at frame rate; walking it every update would cost frames (PLAN.md §5), so only the envelope is checked. */
+const simView = z.custom<SimView>(
+	(value) => typeof value === "object" && value !== null,
+	"expected a simulation view",
+);
+
+const logLine = z.object({
+	time: z.number(),
+	level: z.enum(["info", "warning", "error"]),
+	text: z.string(),
+}) satisfies z.ZodType<LogLine>;
+
+const timetableRow = z.object({
+	time: z.string().nullable(),
+	label: z.string(),
+}) satisfies z.ZodType<TrainTimetableRow>;
+
+const commandResult = z.union([
+	z.object({
+		ok: z.literal(true),
+		message: z.exactOptional(z.string()),
+	}),
+	z.object({ ok: z.literal(false), message: z.string() }),
+]) satisfies z.ZodType<CommandResult>;
+
+/** why: postMessage object keys are strings, even when the protocol numbers them by train id. */
+function recordByTrainId<T>(row: z.ZodType<T>) {
+	return z.record(z.string(), row).transform((rows, ctx): Record<number, T> => {
+		const out: Record<number, T> = {};
+		for (const [key, value] of Object.entries(rows)) {
+			if (!/^\d+$/.test(key)) {
+				ctx.addIssue({
+					code: "custom",
+					message: `expected a train id, received ${key}`,
+				});
+				return z.NEVER;
+			}
+			out[Number(key)] = value;
+		}
+		return out;
+	});
+}
+
+export const engineToHostSchema = z.discriminatedUnion("type", [
+	z.object({ type: z.literal("ready") }),
+	z.object({ type: z.literal("state_update"), view: simView }),
+	z.object({ type: z.literal("log"), lines: z.array(logLine) }),
+	z.object({
+		type: z.literal("timetables"),
+		rows: recordByTrainId(z.array(timetableRow)),
+	}),
+	z.object({
+		type: z.literal("command_result"),
+		id: z.number(),
+		result: commandResult,
+	}),
+	z.object({ type: z.literal("error"), message: z.string() }),
+]) satisfies z.ZodType<EngineToHost>;
+
 export function parseHostMessage(
 	message: unknown,
 ): { ok: true; message: HostToEngine } | { ok: false; error: string } {
-	const result = hostToEngine.safeParse(message);
+	const result = hostToEngineSchema.safeParse(message);
 	if (result.success) {
 		return { ok: true, message: result.data };
 	}

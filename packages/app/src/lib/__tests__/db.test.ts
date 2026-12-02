@@ -13,27 +13,31 @@ import {
 	saveSession,
 } from "#/lib/db";
 
-const record = (id: string, updatedAt: number, createdAt = updatedAt) =>
-	({
-		id,
-		name: id,
-		description: "",
-		createdAt,
-		updatedAt,
-		state: {
-			version: 1,
-			map: {
-				version: SERIALIZED_MAP_VERSION,
-				tracks: [],
-				namedLocations: [],
-				concourses: [],
-				parapets: [],
-				texts: [],
-			},
-			timetable: createEmptyTimetable(),
-			saveFormat: "json",
+const record = (
+	id: string,
+	updatedAt: number,
+	createdAt = updatedAt,
+): SessionRecord => ({
+	id,
+	name: id,
+	description: "",
+	createdAt,
+	updatedAt,
+	state: {
+		version: 1,
+		map: {
+			version: SERIALIZED_MAP_VERSION,
+			imageSize: 1,
+			tracks: [],
+			namedLocations: [],
+			concourses: [],
+			parapets: [],
+			texts: [],
 		},
-	}) as unknown as SessionRecord;
+		timetable: createEmptyTimetable(),
+		saveFormat: "json",
+	},
+});
 
 describe("session store", () => {
 	beforeEach(async () => {

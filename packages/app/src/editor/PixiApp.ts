@@ -8,10 +8,6 @@ const DEFAULT_OPTIONS: Partial<ApplicationOptions> = {
 	autoDensity: true,
 };
 
-/**
- * Creates and initializes a PixiJS v8 Application.
- * Callers can override or extend the defaults by passing options.
- */
 export async function createPixiApp(
 	options?: Partial<ApplicationOptions>,
 ): Promise<Application> {

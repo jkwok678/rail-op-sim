@@ -13,11 +13,7 @@ interface PanControlsProps {
 	viewportRef: React.RefObject<ViewportController | null>;
 }
 
-/**
- * Floating D-pad for nudging the viewport left/right/up/down without a drag.
- * Mirrors the arrow-key sign convention in ViewportController: a direction
- * button reveals content in that direction (the world shifts the opposite way).
- */
+/** why: a direction button reveals content that way, so the world shifts the opposite way, matching the arrow keys. */
 export function PanControls({ viewportRef }: PanControlsProps) {
 	const pan = (dx: number, dy: number) => {
 		viewportRef.current?.panBy(dx, dy);

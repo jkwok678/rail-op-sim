@@ -1,10 +1,6 @@
 /**
- * The simulation engine: one railway, one timetable, and everything that
- * happens on them once the signaller starts the clock.
- *
- * It is pure TypeScript with no I/O. A host — a Web Worker today, a server
- * later — feeds it commands and time, and reads back a {@link SimView} and the
- * log lines it produced.
+ * why: no I/O. A host feeds commands and timetable seconds and reads a view
+ * back, so the same session does not depend on where it runs.
  */
 
 import type { Map_ } from "../railway/map/map";
@@ -73,24 +69,23 @@ export interface EngineOptions {
 export interface Engine {
 	readonly graph: RailGraph;
 	readonly timetable: Timetable;
-	/** The live state, for tests and the host's save; treat as read-only. */
+	/** why: the host and the tests read this to save. Writing it bypasses the commands. */
 	readonly state: SimState;
 	handle(cmd: SimCommand): CommandResult;
-	/** Run the clock on by `seconds` of timetable time, in fixed steps. */
+	/** why: `seconds` is timetable time, consumed in fixed `SIM_DT` steps. */
 	advance(seconds: number): void;
 	view(): SimView;
-	/** Log lines produced since the last call, oldest first. */
+	/** why: oldest first, and only the lines since the last drain, so the host does not replay them. */
 	drainLog(): LogLine[];
 	/**
-	 * Formatted timetable rows, keyed by train id, for every train whose working
-	 * is new or changed since the last call (everything on the first call).
+	 * why: only workings that changed since the last call, and every working on
+	 * the first call. The rows are static, so unchanged ones are not resent.
 	 */
 	drainTimetables(): Record<number, TrainTimetableRow[]>;
-	/** Bumped whenever the state may have changed; equal versions mean an equal view. */
+	/** why: equal versions mean an equal view, so the host can skip a redraw. */
 	readonly version: number;
 }
 
-/** Zeroed performance counters for a fresh session or test fixture. */
 export function emptyCounters(): Counters {
 	return {
 		onTimeArrivals: 0,
@@ -155,7 +150,6 @@ function locationOf(graph: RailGraph, seg: Seg): string | null {
 	return nodeOf(graph, seg.node).location;
 }
 
-/** A train that has stopped on the platforms it is due at has arrived. */
 function handleArrived(
 	ctx: RunnerContext,
 	train: Train,
@@ -326,8 +320,7 @@ function handleEngineCommand(
 			return ok;
 		default: {
 			const result = routeSimCommand(ctx, cmd);
-			// Before the clock starts barriers move at once, so a
-			// cancelled route's crossings go straight back up.
+			// why: before the clock starts, barriers move at once, so a cancelled route's crossings go straight back up.
 			if (state.run === "prestart") workCrossings(graph, state);
 			refreshEngineAspects(graph, state);
 			refreshCallingOnFlags(graph, state, timetable);
@@ -444,7 +437,7 @@ export function createEngine({ map, timetable }: EngineOptions): Engine {
 	let drained = 0;
 	let carry = 0;
 	let version = 0;
-	/** Per train id, the working whose rows were last sent. */
+	/** why: keyed by train id, so a working whose rows have not changed is not sent again. */
 	const sentWorking = new Map<number, string>();
 
 	return {

@@ -1,14 +1,8 @@
 import type { EditorTool, ToolContext, ToolPointer } from "#/editor/tools/Tool";
 import { debugLog } from "#/lib/debugLogger";
 
-/**
- * Pairs linked-track portals: the first click picks a portal, the second
- * pairs it with another. While the tool is active every portal is
- * highlighted, and once one is picked the hovered cell previews whether it can
- * pair (amber) or not (red).
- */
 export class LinkTool implements EditorTool {
-	/** Cell key of the last pairing preview (avoids redrawing per pointermove). */
+	/** why: skips redrawing the same pairing preview on every pointermove. */
 	private hoverKey: string | null = null;
 
 	constructor(private readonly ctx: ToolContext) {}
@@ -24,7 +18,6 @@ export class LinkTool implements EditorTool {
 		layers.linkHighlight.syncSelection(map);
 	}
 
-	/** Leaving the tool resets the pick, and hides the highlights unless pinned on. */
 	deactivate(): void {
 		const { map, layers, stores } = this.ctx;
 		map.setLinkedTrack1(null);
@@ -33,7 +26,6 @@ export class LinkTool implements EditorTool {
 		if (!stores.editor.getState().showLinkHighlights) {
 			layers.linkHighlight.container.visible = false;
 		} else {
-			// Keep highlights visible, but clear selection
 			layers.linkHighlight.sync(map);
 			layers.linkHighlight.syncSelection(map);
 		}
@@ -51,19 +43,14 @@ export class LinkTool implements EditorTool {
 		);
 		this.ctx.publishTrackStatus();
 		layers.track.sync(map);
-		// Always keep highlight data fresh; visibility controls display
+		// why: highlight data stays current even while the overlay is hidden; visibility is separate.
 		layers.linkHighlight.sync(map);
 		layers.linkHighlight.syncSelection(map);
-		// The click either took the first pick or completed the pairing, so
-		// whatever was being previewed no longer describes the next click.
+		// why: the click took the first pick or finished the pairing, so the preview no longer describes the next click.
 		this.clear();
 		debugLog("placement", `link click → grid(${gx},${gy})`);
 	}
 
-	/**
-	 * Preview the pairing a click would make: once a portal is picked, the
-	 * hovered cell is outlined and a dashed connector shows the link.
-	 */
 	preview(p: ToolPointer): void {
 		const { map, layers } = this.ctx;
 		if (!map.getLinkedTrack1()) {
@@ -76,7 +63,6 @@ export class LinkTool implements EditorTool {
 		layers.linkHighlight.setLinkPreview(map, p.cell);
 	}
 
-	/** Drop any pairing preview (hovered outline + dashed connector). */
 	clear(): void {
 		if (this.hoverKey === null) return;
 		this.hoverKey = null;
@@ -84,8 +70,8 @@ export class LinkTool implements EditorTool {
 	}
 
 	/**
-	 * A picked portal is held on the map by reference, and an undo can remove
-	 * the track it points at, so the pick is dropped along with the preview.
+	 * why: the picked portal is a reference on the map, and an undo can remove
+	 * that track, so the pick is dropped with the preview.
 	 */
 	reset(): void {
 		const { map, layers } = this.ctx;

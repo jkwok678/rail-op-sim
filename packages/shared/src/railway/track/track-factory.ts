@@ -1,45 +1,35 @@
 import type { z } from "zod";
 import { SignalAspect } from "./signal-aspects";
-import type { TrackData, TrackKind } from "./track-data";
+import { isTrackKind, type TrackData, type TrackKind } from "./track-data";
 import { SUBTYPE_SCHEMAS } from "./track-schema";
 
-/** Options for constructing a new track's data. */
 export interface CreateTrackDataOptions {
 	platform1?: boolean;
 	platform2?: boolean;
 	levelCrossing?: boolean;
-	/**
-	 * Signal capability type (how many aspects/lights the signal supports).
-	 * Only used by the `signal` kind. Defaults to {@link SignalAspect.FOUR_ASPECT}.
-	 */
+	/** why: only the signal kind reads this; other kinds ignore it. */
 	aspect?: number;
 }
 
-/**
- * Build a fully-typed {@link TrackData} for a given kind and subtype, filling
- * in sensible defaults for the kind's required fields.
- *
- * This is the single, type-safe construction point for placing a track — it
- * replaces ad-hoc object literals so the per-kind required fields can never
- * drift out of sync with the {@link TrackData} union.
- *
- * @throws If `subtype` is not a recognised value for `kind`.
- */
+/** why: throws when `subtype` is not a recognised value for `kind`. */
 export function createTrackData<K extends TrackKind>(
 	kind: K,
 	subtype: string,
 	options?: CreateTrackDataOptions,
 ): Extract<TrackData, { kind: K }>;
 export function createTrackData(
-	kind: TrackKind,
+	kind: string,
 	subtype: string,
 	options?: CreateTrackDataOptions,
 ): TrackData;
 export function createTrackData(
-	kind: TrackKind,
+	kind: string,
 	subtype: string,
 	options: CreateTrackDataOptions = {},
 ): TrackData {
+	if (!isTrackKind(kind)) {
+		throw new Error(`Unknown track kind: ${kind}`);
+	}
 	const {
 		platform1 = false,
 		platform2 = false,
@@ -118,7 +108,7 @@ export function createTrackData(
 				subtype: parseSubtype(SUBTYPE_SCHEMAS.flyover, kind, subtype),
 			};
 		default: {
-			// Exhaustiveness guard — a new kind must be handled above.
+			// why: a new kind has to be handled above or this assignment fails to compile.
 			const _never: never = kind;
 			throw new Error(`Unknown track kind: ${String(_never)}`);
 		}

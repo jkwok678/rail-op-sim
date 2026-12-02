@@ -256,7 +256,10 @@ describe("convertRailosTimetable", () => {
 			),
 		);
 		expect(timetable.services.map((s) => s.ref)).toEqual(["1A02"]);
-		expect(warnings).toHaveLength(2);
+		expect(warnings).toEqual([
+			'timetable entry "1A01;Bad,06:10;Snt;nonsense…": incomplete start cells "nonsense"; skipped.',
+			'timetable entry "1A03;Truncated,06:10;Snt;1-0 2-0,06:12;c…": missing field in "cms"; skipped.',
+		]);
 	});
 
 	it("refuses text with no start time", () => {

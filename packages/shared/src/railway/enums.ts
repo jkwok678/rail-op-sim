@@ -1,8 +1,5 @@
-// ============================================================================
-// Enums ported from RailwayBuilder element.h and track.h
-// ============================================================================
+// why: the string values are the RailwayBuilder element.h and track.h names, so either side names the same subtype.
 
-/** 28 different parapets (element.h) */
 export enum ParapetType {
 	PARAPET1 = "PARAPET1",
 	PARAPET2 = "PARAPET2",
@@ -34,7 +31,6 @@ export enum ParapetType {
 	PARAPET28 = "PARAPET28",
 }
 
-/** Platform side on a track (track.h) */
 export enum Platform {
 	LEFT = "LEFT",
 	RIGHT = "RIGHT",
@@ -42,7 +38,6 @@ export enum Platform {
 	DOWN = "DOWN",
 }
 
-/** 4 types of StraightTrack (track.h) */
 export enum StraightType {
 	STRAIGHTH = "STRAIGHTH",
 	STRAIGHTV = "STRAIGHTV",
@@ -50,7 +45,6 @@ export enum StraightType {
 	STRAIGHTRIGHTUP = "STRAIGHTRIGHTUP",
 }
 
-/** 8 different DirectedTrack types (track.h) */
 export enum DirectedType {
 	DIRECTEDLEFT = "DIRECTEDLEFT",
 	DIRECTEDRIGHT = "DIRECTEDRIGHT",
@@ -62,7 +56,7 @@ export enum DirectedType {
 	DIRECTEDRIGHTDOWN = "DIRECTEDRIGHTDOWN",
 }
 
-/** 12 Curves: four 90° and eight 135° turns (track.h) */
+/** why: the first four are 90° turns and the last eight are 135°, matching track.h's two curve families. */
 export enum CurvedType {
 	TIGHTCURVE1 = "TIGHTCURVE1",
 	TIGHTCURVE2 = "TIGHTCURVE2",
@@ -78,7 +72,6 @@ export enum CurvedType {
 	CURVE8 = "CURVE8",
 }
 
-/** 8 types of LinkedTrack (track.h) */
 export enum LinkedType {
 	LINKLEFT = "LINKLEFT",
 	LINKRIGHT = "LINKRIGHT",
@@ -90,7 +83,6 @@ export enum LinkedType {
 	LINKRIGHTDOWN = "LINKRIGHTDOWN",
 }
 
-/** 8 Exit tracks (track.h) */
 export enum ExitType {
 	EXITLEFT = "EXITLEFT",
 	EXITRIGHT = "EXITRIGHT",
@@ -102,7 +94,6 @@ export enum ExitType {
 	EXITRIGHTDOWN = "EXITRIGHTDOWN",
 }
 
-/** 8 different directions of the buffer (track.h) */
 export enum BufferType {
 	BUFFERLEFT = "BUFFERLEFT",
 	BUFFERRIGHT = "BUFFERRIGHT",
@@ -114,7 +105,6 @@ export enum BufferType {
 	BUFFERRIGHTDOWN = "BUFFERRIGHTDOWN",
 }
 
-/** 8 directions of signals (track.h) */
 export enum SignalType {
 	SIGNALLEFT = "SIGNALLEFT",
 	SIGNALRIGHT = "SIGNALRIGHT",
@@ -126,7 +116,6 @@ export enum SignalType {
 	SIGNALRIGHTDOWN = "SIGNALRIGHTDOWN",
 }
 
-/** 2 underpasses and 2 bridges (track.h) */
 export enum BridgeUnderpassType {
 	BRIDGE1 = "BRIDGE1",
 	BRIDGE2 = "BRIDGE2",
@@ -134,9 +123,7 @@ export enum BridgeUnderpassType {
 	UNDERPASS2 = "UNDERPASS2",
 }
 
-/**
- * 32 switch types: 8 tight 90°, 8 split, 16 normal 135° (track.h)
- */
+/** why: eight tight 90°, eight split, then sixteen 135° switches, in track.h's order. */
 export enum SwitchType {
 	SWITCHTIGHT1 = "SWITCHTIGHT1",
 	SWITCHTIGHT2 = "SWITCHTIGHT2",
@@ -172,7 +159,6 @@ export enum SwitchType {
 	SWITCH16 = "SWITCH16",
 }
 
-/** 6 crossover tracks (track.h) */
 export enum CrossoverType {
 	CROSSOVER1 = "CROSSOVER1",
 	CROSSOVER2 = "CROSSOVER2",
@@ -182,7 +168,6 @@ export enum CrossoverType {
 	CROSSOVER6 = "CROSSOVER6",
 }
 
-/** 12 flyover tracks (track.h) */
 export enum FlyoverType {
 	FLYOVER1 = "FLYOVER1",
 	FLYOVER2 = "FLYOVER2",

@@ -1,25 +1,16 @@
-/**
- * Automatic level crossings, after RailOS (OPERATE-MODE §5.12).
- *
- * A crossing's barriers stand up — road open, railway closed — until a route
- * is set over it. Then they lower, which takes 30 seconds, and the signals
- * protecting the crossing stay red until they are down. Once no route and no
- * train is left on the crossing they rise again, in 10 seconds.
- *
- * Both times are timetable time, shortened at clock speeds below ×1 so they
- * take the same real time there, and nothing at all before the clock starts.
- */
-
 import type { NodeId, RailGraph, Seg } from "./graph";
 import { nodeOf } from "./graph";
 import { routeKeys, trainKeys } from "./occupancy";
 import type { CrossingState, Route, SimState } from "./types";
 
-/** How long the barriers take to come down, and to go back up, in seconds. */
+/** why: RailOS takes 30 seconds of timetable time to lower the barriers. */
 const LOWER_S = 30;
+/** why: raising is quicker than lowering, so the road reopens in 10 seconds. */
 const RAISE_S = 10;
-/** Down time that counts as needed once a train has been over the crossing. */
+/** why: once a train has crossed, only down-time past three minutes counts as excess. */
 const ALLOWANCE_S = 180;
+/** why: slower than 1 km/h is not a strike on the road. */
+const STRIKE_SPEED_MS = 1 / 3.6;
 
 export function initialCrossings(graph: RailGraph): CrossingState[] {
 	return graph.crossings.map(() => ({
@@ -30,11 +21,14 @@ export function initialCrossings(graph: RailGraph): CrossingState[] {
 	}));
 }
 
+/**
+ * why: before the clock starts the barriers move at once. Below ×1 the same
+ * real time is kept by shortening the timetable seconds.
+ */
 function changeTime(state: SimState, seconds: number): number {
 	return state.run === "prestart" ? 0 : seconds * Math.min(1, state.speed);
 }
 
-/** The crossing at `node`, or null when there is none. */
 function crossingAt(
 	graph: RailGraph,
 	state: SimState,
@@ -44,7 +38,7 @@ function crossingAt(
 	return index === null ? null : (state.crossings[index] ?? null);
 }
 
-/** Whether a train may run over `node`: no crossing there, or one that is down. */
+/** why: the railway is closed until the barriers are down, including while they are moving. */
 export function crossingOpen(
 	graph: RailGraph,
 	state: SimState,
@@ -54,7 +48,6 @@ export function crossingOpen(
 	return crossing === null || crossing.barriers === "down";
 }
 
-/** Whether any crossing on `segs` has its barriers on the move. */
 export function crossingChanging(
 	graph: RailGraph,
 	state: SimState,
@@ -66,7 +59,6 @@ export function crossingChanging(
 	});
 }
 
-/** A route has been set: start lowering every crossing on it that is not down. */
 export function lowerCrossingsOn(
 	graph: RailGraph,
 	state: SimState,
@@ -82,7 +74,6 @@ export function lowerCrossingsOn(
 	finishChanges(state);
 }
 
-/** Barriers that have finished moving come to rest. */
 function finishChanges(state: SimState): void {
 	for (const crossing of state.crossings) {
 		if (state.time + 1e-9 < crossing.changeAt) continue;
@@ -96,11 +87,6 @@ function finishChanges(state: SimState): void {
 	}
 }
 
-/**
- * Bring moving barriers to rest, note trains over crossings that are down, and
- * start raising any crossing that no route or train needs any more — adding
- * how long it was down for nothing to the excess-down counter.
- */
 export function workCrossings(graph: RailGraph, state: SimState): void {
 	finishChanges(state);
 	const trains = trainKeys(graph, state.trains);
@@ -121,12 +107,11 @@ export function workCrossings(graph: RailGraph, state: SimState): void {
 	finishChanges(state);
 }
 
-/** Whether a train entering `seg` at `speed` (m/s) runs into road traffic. */
 export function hitsRoadTraffic(
 	graph: RailGraph,
 	state: SimState,
 	seg: Seg,
 	speed: number,
 ): boolean {
-	return speed > 1 / 3.6 && !crossingOpen(graph, state, seg.node);
+	return speed > STRIKE_SPEED_MS && !crossingOpen(graph, state, seg.node);
 }

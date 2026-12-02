@@ -1,10 +1,12 @@
 import { Plus, Trash } from "@phosphor-icons/react";
-import type {
-	Action,
-	ActionOf,
-	Cell,
-	ServiceRef,
-	SimTime,
+import {
+	type Action,
+	type ActionOf,
+	applyPatch,
+	type Cell,
+	type Patch,
+	type ServiceRef,
+	type SimTime,
 } from "@rail-op-sim/shared";
 import type { ReactNode } from "react";
 import { Button } from "#/components/ui/button";
@@ -16,37 +18,22 @@ import {
 	TextField,
 	TimeField,
 } from "./fields";
-
-/**
- * The fields for one action, chosen by its kind.
- *
- * One file with a table of renderers rather than a component per kind: the
- * kinds share almost everything (a time, sometimes a location, sometimes a
- * service reference), and fifteen near-identical files would hide that. What
- * differs between two kinds should be visible side by side.
- */
+import { useStableRowKeys } from "./rowKeys";
 
 export interface ActionFormProps {
 	action: Action;
-	/** Replace the action with an edited copy. */
 	onChange: (action: Action) => void;
-	/** Locations on the railway, for the location fields. */
 	locations: string[];
-	/** Other services in the timetable, for the reference fields. */
 	otherRefs: ServiceRef[];
-	/** Current service ref, selectable as a shuttle partner for self-alternating shuttles. */
+	/** why: a shuttle can alternate with itself, so the current service is a valid partner. */
 	selfRef?: ServiceRef | undefined;
-	/** Arm the canvas to fill one of this action's cell fields. */
 	onPick: (field: PendingCellPick["field"], exitIndex?: number) => void;
-	/** The pick currently armed, if it belongs to this action. */
 	pendingPick: PendingCellPick | null;
 }
 
-/** What each kind's renderer is handed: its own action, and the shared fields. */
 interface FieldKit<A extends Action> {
 	action: A;
-	/** Edit some fields of the action, keeping its kind. */
-	patch(changes: Partial<A>): void;
+	patch(changes: Patch<A>): void;
 	refField(
 		label: string,
 		value: string,
@@ -67,13 +54,15 @@ type Renderer<K extends Action["kind"]> = (
 	kit: FieldKit<ActionOf<K>>,
 ) => ReactNode;
 
-/** The time field nearly every kind leads with. */
-function timeField<A extends Action & { time: SimTime }>(kit: FieldKit<A>) {
+function timeField(kit: {
+	action: { time: SimTime };
+	patch(changes: { time: SimTime }): void;
+}) {
 	return (
 		<TimeField
 			label="Time"
 			value={kit.action.time}
-			onCommit={(time) => kit.patch({ time } as Partial<A>)}
+			onCommit={(time) => kit.patch({ time })}
 		/>
 	);
 }
@@ -81,8 +70,7 @@ function timeField<A extends Action & { time: SimTime }>(kit: FieldKit<A>) {
 const startNewFields: Renderer<"startNew" | "startNewShuttle"> = (kit) => (
 	<>
 		{timeField(kit)}
-		{/* Rear then front: the pair is what sets which way the train faces,
-		    and reading it in that order matches the map. */}
+		{/* why: rear then front is the pair that sets which way the train faces, matching the map. */}
 		{kit.cellField("Rear", "rear", kit.action.rear, (rear) =>
 			kit.patch({ rear }),
 		)}
@@ -193,9 +181,7 @@ const stopFields: Renderer<"stop"> = (kit) => (
 		{kit.locationField(kit.action.location, (location) =>
 			kit.patch({ location }),
 		)}
-		{/* Both times are optional: one alone is RailOS's single-time stop,
-		    which the validator reads as a departure at the first location and
-		    an arrival anywhere else. */}
+		{/* why: one time alone is RailOS's single-time stop, a departure at the first location and an arrival anywhere else. */}
 		<div className="grid grid-cols-2 gap-1.5">
 			<TimeField
 				label="Arrive"
@@ -217,45 +203,49 @@ const stopFields: Renderer<"stop"> = (kit) => (
 	</>
 );
 
-const exitFields: Renderer<"finishExit"> = (kit) => {
+const exitFields: Renderer<"finishExit"> = (kit) => (
+	<>
+		{timeField(kit)}
+		<ExitList kit={kit} />
+	</>
+);
+
+function ExitList({ kit }: { kit: FieldKit<ActionOf<"finishExit">> }) {
 	const { exits } = kit.action;
+	const keys = useStableRowKeys(exits, "exits");
 	const setExit = (index: number, cell: Cell): void => {
 		kit.patch({ exits: exits.map((c, i) => (i === index ? cell : c)) });
 	};
 	return (
 		<>
-			{timeField(kit)}
-			{/* Several exits are allowed, and any one of them finishes the
-			    service — so a diverted train still ends its day properly. */}
-			{exits.map((exit, index) => (
-				<div
-					// Exits are positional and may repeat while being edited, so the
-					// index is the only stable identity a row has.
-					// biome-ignore lint/suspicious/noArrayIndexKey: positional list
-					key={index}
-					className="flex items-end gap-1"
-				>
-					<div className="flex-1">
-						{kit.cellField(
-							`Exit ${index + 1}`,
-							"exit",
-							exit,
-							(cell) => setExit(index, cell),
-							index,
-						)}
+			{/* why: any one of several exits finishes the service, so a diverted train still ends its day. */}
+			{exits.map((exit, index) => {
+				const key = keys.at(index);
+				if (key === undefined) throw new Error("exit row key missing");
+				return (
+					<div key={key} className="flex items-end gap-1">
+						<div className="flex-1">
+							{kit.cellField(
+								`Exit ${index + 1}`,
+								"exit",
+								exit,
+								(cell) => setExit(index, cell),
+								index,
+							)}
+						</div>
+						<Button
+							variant="ghost"
+							size="icon-sm"
+							aria-label={`Remove exit ${index + 1}`}
+							onClick={() =>
+								kit.patch({ exits: exits.filter((_, i) => i !== index) })
+							}
+						>
+							<Trash />
+						</Button>
 					</div>
-					<Button
-						variant="ghost"
-						size="icon-sm"
-						aria-label={`Remove exit ${index + 1}`}
-						onClick={() =>
-							kit.patch({ exits: exits.filter((_, i) => i !== index) })
-						}
-					>
-						<Trash />
-					</Button>
-				</div>
-			))}
+				);
+			})}
 			<Button
 				variant="outline"
 				size="xs"
@@ -265,12 +255,9 @@ const exitFields: Renderer<"finishExit"> = (kit) => {
 			</Button>
 		</>
 	);
-};
+}
 
-/**
- * Every kind's fields. The mapped type makes a kind added to the union a
- * compile error here until it has a form.
- */
+/** why: the kinds share most fields, so they sit in one mapped table: a new kind is a compile error until it has a form. */
 const RENDERERS: { [K in Action["kind"]]: Renderer<K> } = {
 	startNew: startNewFields,
 	startNewShuttle: (kit) => (
@@ -328,8 +315,7 @@ const RENDERERS: { [K in Action["kind"]]: Renderer<K> } = {
 	finishShuttleRemainHere: shuttleRemainFields,
 	finishShuttleNewService: shuttleHandoverFields,
 	finishExit: exitFields,
-	// The one action with nothing to set: a train staying put has no time to
-	// be late for and nowhere else to be.
+	// why: a train staying put has no time to be late for and nowhere else to be, so there is nothing to set.
 	finishRemainHere: () => (
 		<p className="text-[10px] text-muted-foreground italic">
 			The train stays where the last action left it, under the signaller.
@@ -337,15 +323,21 @@ const RENDERERS: { [K in Action["kind"]]: Renderer<K> } = {
 	),
 };
 
-export function ActionForm({
-	action,
-	onChange,
-	locations,
-	otherRefs,
-	selfRef,
-	onPick,
-	pendingPick,
-}: ActionFormProps) {
+export function ActionForm(props: ActionFormProps) {
+	return renderActionForm(props.action, props);
+}
+
+function renderActionForm<K extends Action["kind"]>(
+	action: ActionOf<K>,
+	{
+		onChange,
+		locations,
+		otherRefs,
+		selfRef,
+		onPick,
+		pendingPick,
+	}: ActionFormProps,
+) {
 	const picking = (field: PendingCellPick["field"], exitIndex?: number) =>
 		pendingPick?.field === field &&
 		(field !== "exit" || pendingPick.exitIndex === exitIndex);
@@ -354,9 +346,9 @@ export function ActionForm({
 			? [selfRef, ...otherRefs]
 			: otherRefs;
 
-	const kit: FieldKit<Action> = {
+	const kit: FieldKit<ActionOf<K>> = {
 		action,
-		patch: (changes) => onChange({ ...action, ...changes } as Action),
+		patch: (changes) => onChange(applyPatch(action, changes)),
 		refField: (label, value, commit, allowSelf = false) => (
 			<ChoiceField
 				label={label}
@@ -386,6 +378,5 @@ export function ActionForm({
 		),
 	};
 
-	const render = RENDERERS[action.kind] as Renderer<Action["kind"]>;
-	return render(kit);
+	return RENDERERS[action.kind](kit);
 }

@@ -4,27 +4,15 @@ import { debugLog } from "#/lib/debugLogger";
 import { gridToWorld } from "#/lib/grid";
 import { normalizeCssColor } from "#/lib/svgColors";
 
-// ============================================================================
-// Layer interface
-// ============================================================================
+const POINT_TO_PIXEL = 2;
 
 export interface TextLayer {
 	container: Container;
-	/** Full reconcile against the map's text list. */
 	sync(map: Map_): void;
-	/**
-	 * Return the topmost {@link MapText} whose rendered box contains the given
-	 * world-space point, or null. Uses the actual PixiText bounds (not the
-	 * legacy `Map_.getTextAt` bounding box, which doesn't match rendered pixels).
-	 */
+	/** why: the hit uses the drawn Pixi bounds; Map_.getTextAt's box does not match the pixels. */
 	hitTest(worldX: number, worldY: number): MapText | null;
-	/**
-	 * Reposition an already-rendered text (and its decoration) without a full
-	 * rebuild. Used for live drag feedback, where the model is only written once
-	 * the drag is released — a {@link sync} puts everything back.
-	 */
+	/** why: a drag writes the model on release, so the sprite moves without a sync that would snap it back. */
 	moveTo(text: MapText, worldX: number, worldY: number): void;
-	/** Drop everything so the next sync rebuilds. */
 	clear(): void;
 	destroy(): void;
 }
@@ -32,29 +20,23 @@ export interface TextLayer {
 interface RenderedText {
 	model: MapText;
 	sprite: PixiText;
-	/** Underline/strikethrough lines, or null when the text has neither. */
 	decoration: Graphics | null;
 }
 
-/** Whether a drawn text's box covers the world-space point `(x, y)`. */
 function covers(p: PixiText, x: number, y: number): boolean {
-	// anchor (0, 0.5): x grows right from position, y centred on position.
+	// why: anchor (0, 0.5) grows right from x and is centred on y.
 	const { x: left, y: middle } = p.position;
 	return (
 		x >= left && x <= left + p.width && Math.abs(y - middle) <= p.height / 2
 	);
 }
 
-/**
- * Renders text labels on their own dedicated layer above elements and tracks.
- */
 export function createTextLayer(): TextLayer {
 	const container = new Container();
 	container.label = "text-layer";
 
 	const entries: RenderedText[] = [];
 
-	/** Remove and destroy every rendered text and its decoration. */
 	function removeAll() {
 		for (const { sprite, decoration } of entries) {
 			container.removeChild(sprite);
@@ -71,11 +53,9 @@ export function createTextLayer(): TextLayer {
 		container,
 
 		sync(map) {
-			// PixiJS v8 can't parse the `oklch(…)` values shadcn/ui ships, so
-			// normalise the design token to a concrete `#rrggbb` first.
+			// why: Pixi v8 cannot parse the oklch() values shadcn ships, so the token is normalised to #rrggbb first.
 			const textColor = normalizeCssColor("var(--foreground)");
 
-			// Remove old text objects and their decorations
 			removeAll();
 
 			const textList = map.getTextList();
@@ -84,7 +64,7 @@ export function createTextLayer(): TextLayer {
 				const fill = font.color ? normalizeCssColor(font.color) : textColor;
 				const style = new TextStyle({
 					fontFamily: font.family,
-					fontSize: font.pointSize * 2, // scale up from point size to pixel size
+					fontSize: font.pointSize * POINT_TO_PIXEL,
 					fontWeight: font.bold ? "bold" : "normal",
 					fontStyle: font.italic ? "italic" : "normal",
 					fill,
@@ -96,15 +76,12 @@ export function createTextLayer(): TextLayer {
 				pixiText.label = `text-${i}`;
 				container.addChild(pixiText);
 
-				// Underline / strikethrough: Pixi TextStyle has no native support,
-				// so draw manual lines across the rendered box. anchor (0, 0.5)
-				// centres the text vertically on position.y and grows right.
+				// why: TextStyle has no underline or strikethrough, so the lines are drawn on the box.
 				let decoration: Graphics | null = null;
 				if (font.underline || font.strikethrough) {
 					decoration = new Graphics();
 					const thickness = Math.max(1, font.pointSize / 8);
-					// Drawn in the text's own local space and then positioned on top of
-					// it, so moveTo() can shift text and decoration together.
+					// why: the lines are in the text's local space, so moveTo shifts the text and the decoration together.
 					if (font.strikethrough) {
 						decoration
 							.moveTo(0, 0)
@@ -132,7 +109,7 @@ export function createTextLayer(): TextLayer {
 		},
 
 		hitTest(worldX, worldY) {
-			// Topmost first — iterate in reverse draw order.
+			// why: later entries are drawn on top, so the search walks them first.
 			for (let i = entries.length - 1; i >= 0; i--) {
 				const entry = entries[i];
 				if (entry && covers(entry.sprite, worldX, worldY)) return entry.model;

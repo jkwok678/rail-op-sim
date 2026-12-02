@@ -1,8 +1,7 @@
-import type { Engine } from "@rail-op-sim/shared";
 import { describe, expect, it, vi } from "vitest";
 import { type HostClock, startEngineHost } from "#/host/engine-host";
 import { memoryTransports } from "#/transport/__tests__/memory";
-import type { EngineToHost, HostToEngine } from "#/transport/types";
+import type { EngineToHost } from "#/transport/types";
 import { emptyTimetable, lineMap } from "./fixture";
 
 /** What the next engine created should throw, if anything. */
@@ -24,13 +23,13 @@ vi.mock("@rail-op-sim/shared", async (importOriginal) => {
 				if (trip.handle) throw new Error("handle blew up");
 				return handle(cmd);
 			};
-			return engine as Engine;
+			return engine;
 		},
 	};
 });
 
 function setUp() {
-	const [host, engineEnd] = memoryTransports<HostToEngine, EngineToHost>();
+	const [host, engineEnd] = memoryTransports<unknown, EngineToHost>();
 	let now = 0;
 	const tasks: { at: number; fn: () => void; id: number }[] = [];
 	let nextId = 1;
@@ -120,7 +119,7 @@ describe("engine host crashes", () => {
 		trip.handle = false;
 		const { host, received, pending } = setUp();
 		host.send({ type: "load", map: lineMap(), timetable: emptyTimetable });
-		host.send({ type: "nonsense" } as unknown as HostToEngine);
+		host.send({ type: "nonsense" });
 		expect(received.some((m) => m.type === "error")).toBe(true);
 		expect(pending()).toBe(0);
 		host.send({ type: "command", id: 4, cmd: { type: "run" } });

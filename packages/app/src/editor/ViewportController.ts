@@ -1,4 +1,5 @@
 import type { Application, Container, Ticker } from "pixi.js";
+import type { PlacementViewport } from "./PlacementController";
 
 export interface ViewportState {
 	x: number;
@@ -21,12 +22,7 @@ export interface ViewportControllerOptions {
 	maxZoom?: number;
 }
 
-/**
- * Handles pan (middle-mouse drag or Space+LMB drag),
- * zoom (scroll wheel, centered on cursor), and fit-to-view
- * by directly manipulating a PixiJS Container's scale and position.
- */
-export class ViewportController {
+export class ViewportController implements PlacementViewport {
 	private world: Container;
 	private app: Application;
 	private canvas: HTMLCanvasElement;
@@ -39,7 +35,6 @@ export class ViewportController {
 	private lastX = 0;
 	private lastY = 0;
 
-	/** Arrow keys currently held down, for continuous keyboard panning. */
 	private heldKeys = new Set<string>();
 
 	private onPointerDown: (e: PointerEvent) => void;
@@ -71,8 +66,6 @@ export class ViewportController {
 		this.onTick = this.handleTick.bind(this);
 	}
 
-	// Dynamically imported by usePixiApp, so static class-member tracking misses these.
-	// fallow-ignore-next-line unused-class-member
 	get state(): ViewportState {
 		return {
 			x: this.world.position.x,
@@ -81,13 +74,10 @@ export class ViewportController {
 		};
 	}
 
-	/** Whether a pan drag is currently in progress. */
 	get isPanning(): boolean {
 		return this.panning;
 	}
 
-	/** Attach DOM event listeners. Call after the canvas is in the DOM. */
-	// fallow-ignore-next-line unused-class-member
 	attach(): void {
 		this.canvas.addEventListener("pointerdown", this.onPointerDown);
 		this.canvas.addEventListener("pointermove", this.onPointerMove);
@@ -100,8 +90,6 @@ export class ViewportController {
 		this.app.ticker.add(this.onTick);
 	}
 
-	/** Remove all DOM event listeners. Call before destroying the app. */
-	// fallow-ignore-next-line unused-class-member
 	detach(): void {
 		this.canvas.removeEventListener("pointerdown", this.onPointerDown);
 		this.canvas.removeEventListener("pointermove", this.onPointerMove);
@@ -115,8 +103,6 @@ export class ViewportController {
 		this.heldKeys.clear();
 	}
 
-	/** Reset transform so the grid extent fits the screen. */
-	// fallow-ignore-next-line unused-class-member
 	fitToView(extent = 5000, padding = 40): void {
 		const availableWidth = this.app.screen.width - padding * 2;
 		const availableHeight = this.app.screen.height - padding * 2;
@@ -130,7 +116,6 @@ export class ViewportController {
 		const clampedZoom = Math.max(this.minZoom, Math.min(this.maxZoom, zoom));
 
 		this.world.scale.set(clampedZoom);
-		// Center the world origin (0,0) on the screen.
 		this.world.position.set(
 			this.app.screen.width / 2,
 			this.app.screen.height / 2,
@@ -139,8 +124,6 @@ export class ViewportController {
 		this.notify();
 	}
 
-	/** Set zoom centered on a screen point (defaults to screen center). */
-	// fallow-ignore-next-line unused-class-member
 	zoomTo(zoom: number, screenX?: number, screenY?: number): void {
 		const sx = screenX !== undefined ? screenX : this.app.screen.width / 2;
 		const sy = screenY !== undefined ? screenY : this.app.screen.height / 2;
@@ -149,7 +132,6 @@ export class ViewportController {
 		this.notify();
 	}
 
-	/** Pan so the world point `(wx, wy)` sits in the middle of the screen. */
 	centreOn(wx: number, wy: number): void {
 		const scale = this.world.scale.x;
 		this.world.position.set(
@@ -159,7 +141,6 @@ export class ViewportController {
 		this.notify();
 	}
 
-	/** Nudge the view by a screen-pixel delta. */
 	panBy(dx: number, dy: number): void {
 		this.world.position.x += dx;
 		this.world.position.y += dy;
@@ -169,8 +150,6 @@ export class ViewportController {
 	private notify(): void {
 		this.onChange?.();
 	}
-
-	// --- Pointer events ---
 
 	private handlePointerDown(e: PointerEvent): void {
 		const shouldPan = e.button === 1 || (e.button === 0 && this.spaceHeld);
@@ -205,8 +184,6 @@ export class ViewportController {
 		this.updateCursor();
 	}
 
-	// --- Wheel / zoom ---
-
 	private handleWheel(e: WheelEvent): void {
 		e.preventDefault();
 
@@ -222,21 +199,18 @@ export class ViewportController {
 	private applyZoom(newZoom: number, screenX: number, screenY: number): void {
 		const oldZoom = this.world.scale.x;
 
-		// World position under the cursor before zoom
 		const worldX = (screenX - this.world.position.x) / oldZoom;
 		const worldY = (screenY - this.world.position.y) / oldZoom;
 
 		this.world.scale.set(newZoom);
 
-		// Adjust position so the same world point stays under the cursor
+		// why: the world point under the cursor must stay put when the scale changes.
 		this.world.position.x = screenX - worldX * newZoom;
 		this.world.position.y = screenY - worldY * newZoom;
 	}
 
-	// --- Keyboard ---
-
 	private handleKeyDown(e: KeyboardEvent): void {
-		// Ignore keyboard panning while the user is typing in a form field.
+		// why: space and the arrows are typing keys, so a focused field keeps them.
 		if (this.isTypingTarget(e.target)) return;
 
 		if (e.code === "Space" && !e.repeat) {
@@ -246,8 +220,7 @@ export class ViewportController {
 			return;
 		}
 
-		// Unmodified arrows pan. Alt, Ctrl, and Meta are editor chords — timetable
-		// action reorder among them — and must not also scroll the map.
+		// why: Alt, Ctrl and Meta arrows are editor chords, timetable reorder among them, and must not also scroll the map.
 		if (this.isArrowKey(e.code) && !e.altKey && !e.ctrlKey && !e.metaKey) {
 			e.preventDefault();
 			this.heldKeys.add(e.code);
@@ -273,13 +246,10 @@ export class ViewportController {
 	}
 
 	private isTypingTarget(target: EventTarget | null): boolean {
-		const el = target as HTMLElement | null;
-		if (!el) return false;
-		const tag = el.tagName;
-		return tag === "INPUT" || tag === "TEXTAREA" || el.isContentEditable;
+		if (!(target instanceof HTMLElement)) return false;
+		const tag = target.tagName;
+		return tag === "INPUT" || tag === "TEXTAREA" || target.isContentEditable;
 	}
-
-	// --- Ticker: continuous keyboard panning ---
 
 	private handleTick(ticker: Ticker): void {
 		if (this.heldKeys.size === 0) return;
@@ -288,7 +258,7 @@ export class ViewportController {
 		let dx = 0;
 		let dy = 0;
 
-		// An arrow reveals content in its direction, so the world shifts opposite.
+		// why: an arrow reveals content in its direction, so the world shifts the other way.
 		if (this.heldKeys.has("ArrowLeft")) dx += step;
 		if (this.heldKeys.has("ArrowRight")) dx -= step;
 		if (this.heldKeys.has("ArrowUp")) dy += step;
@@ -308,4 +278,14 @@ export class ViewportController {
 			this.canvas.style.cursor = "";
 		}
 	}
+}
+
+/** why: a ref's `.current` is invisible to fallow, so the slider zooms through a typed call. */
+export function zoomViewport(
+	viewport: ViewportController,
+	zoom: number,
+	screenX?: number,
+	screenY?: number,
+): void {
+	viewport.zoomTo(zoom, screenX, screenY);
 }

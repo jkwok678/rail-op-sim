@@ -1,15 +1,13 @@
 // @vitest-environment jsdom
 
 import { Platform, StraightType } from "@rail-op-sim/shared";
-import { type Application, Container, Texture } from "pixi.js";
+import { Container, Texture } from "pixi.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	PlacementController,
 	resolveClickTarget,
 } from "#/editor/PlacementController";
 import { resetStores, stubLayers } from "#/editor/tools/__tests__/toolHarness";
-import type { ViewportController } from "#/editor/ViewportController";
-import type { TextureCache } from "#/renderer/textureCache";
 import { useEditorStore } from "#/store/editor-store";
 import { useModeStore } from "#/store/mode-store";
 import { useTimetableStore } from "#/store/timetable-store";
@@ -44,7 +42,13 @@ const cy = (gy: number) => -gy * 32;
 describe("PlacementController dispatch", () => {
 	let canvas: HTMLCanvasElement;
 	let layers: ReturnType<typeof stubLayers>;
-	let viewport: { isPanning: boolean };
+	let viewport: {
+		isPanning: boolean;
+		state: { zoom: number };
+		zoomTo(): void;
+		fitToView(): void;
+		centreOn(): void;
+	};
 	let controller: PlacementController;
 
 	function press(
@@ -72,9 +76,15 @@ describe("PlacementController dispatch", () => {
 		resetStores();
 		canvas = document.createElement("canvas");
 		layers = stubLayers();
-		viewport = { isPanning: false };
+		viewport = {
+			isPanning: false,
+			state: { zoom: 1 },
+			zoomTo() {},
+			fitToView() {},
+			centreOn() {},
+		};
 		controller = new PlacementController({
-			app: { canvas } as unknown as Application,
+			app: { canvas },
 			world: new Container(),
 			trackLayer: layers.track,
 			elementLayer: layers.element,
@@ -82,8 +92,8 @@ describe("PlacementController dispatch", () => {
 			linkHighlightLayer: layers.linkHighlight,
 			trackColorLayer: layers.trackColor,
 			directionLayer: layers.direction,
-			textures: { get: vi.fn(() => Texture.WHITE) } as unknown as TextureCache,
-			viewport: viewport as unknown as ViewportController,
+			textures: { get: () => Texture.WHITE },
+			viewport,
 		});
 		controller.attach();
 	});

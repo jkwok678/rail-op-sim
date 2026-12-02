@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import { ErrorBoundary } from "#/components/ErrorBoundary";
 import { PanelCrash } from "#/components/PanelCrash";
 import { useEditorHotkeys } from "#/hooks/useEditorHotkeys";
@@ -103,8 +102,7 @@ function ModeSidePanel({ mode }: { mode: AppMode }) {
 				>
 					<OperatePanel />
 				</ErrorBoundary>
-				{/* Nothing visible to fall back to: the menu and dialogs only
-				    appear on demand, and leaving operate mode remounts them. */}
+				{/* why: the menu and dialogs only appear on demand, and leaving operate mode remounts them, so a crash has nothing to show. */}
 				<ErrorBoundary name="The train menu" fallback={() => null}>
 					<TrainContextMenu />
 					<TrainDialogs />
@@ -115,36 +113,16 @@ function ModeSidePanel({ mode }: { mode: AppMode }) {
 	return null;
 }
 
-/**
- * Full-screen simulation layout — the PixiJS canvas fills the viewport, less
- * the timetable editor or the operate panel docked beside it in those modes.
- *
- * The railway tools are mounted only in railway mode: in timetable mode the
- * map is a read-only backdrop, and a toolbar that can't be used shouldn't be
- * on screen pretending otherwise.
- */
+/** why: railway tools stay off screen outside railway mode, where the map is a read-only backdrop. */
 export function SimLayout() {
 	useEditorHotkeys();
 	useOperateSession();
 	const pendingNameTarget = useEditorStore((s) => s.pendingNameTarget);
+	const setPendingNameTarget = useEditorStore((s) => s.setPendingNameTarget);
 	const pendingText = useEditorStore((s) => s.pendingText);
+	const setPendingText = useEditorStore((s) => s.setPendingText);
 	const mode = useModeStore((s) => s.mode);
 	const loadError = useTimetableStore((s) => s.loadError);
-
-	const [nameDialogOpen, setNameDialogOpen] = useState(false);
-	const [textDialogOpen, setTextDialogOpen] = useState(false);
-
-	// Derive dialog visibility from the store so there is a single source of
-	// truth.  When `pendingNameTarget` is set the dialog opens; when it is
-	// cleared (by handleConfirm/handleCancel) the dialog closes.
-	useEffect(() => {
-		setNameDialogOpen(Boolean(pendingNameTarget));
-	}, [pendingNameTarget]);
-
-	// Same pattern for the Text tool's dialog.
-	useEffect(() => {
-		setTextDialogOpen(Boolean(pendingText));
-	}, [pendingText]);
 
 	return (
 		<div className="h-dvh w-full grid grid-rows-[1fr_auto]">
@@ -176,12 +154,16 @@ export function SimLayout() {
 					) : null}
 					<ErrorBoundary name="The dialogs" fallback={() => null}>
 						<NameElementDialog
-							open={nameDialogOpen}
-							onOpenChange={setNameDialogOpen}
+							open={pendingNameTarget !== null}
+							onOpenChange={(open) => {
+								if (!open) setPendingNameTarget(null);
+							}}
 						/>
 						<TextInputDialog
-							open={textDialogOpen}
-							onOpenChange={setTextDialogOpen}
+							open={pendingText !== null}
+							onOpenChange={(open) => {
+								if (!open) setPendingText(null);
+							}}
 						/>
 						<ShortcutsDialog />
 						<TrackInfoTooltip />

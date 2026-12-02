@@ -18,6 +18,9 @@ const HATCHES: Record<string, RegExp> = {
 	"istanbul ignore": /\bistanbul\s+ignore\b/gi,
 };
 
+/** why: these three are real casts. The same words inside a comment or string are not. */
+const TEXT_HATCHES = new Set(["as any", "as unknown as", "as never"]);
+
 const SOURCE_EXT = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
 const NEVER_SCANNED = [
 	/^packages\/app\/src\/components\/ui\//,
@@ -37,16 +40,40 @@ const APP_SOURCE = /^packages\/app\/src\//;
 const USE_EFFECT = /\buseEffect\(/g;
 const USE_LAYOUT_EFFECT = /\buseLayoutEffect\(/g;
 
+function inAppProduction(file: string): boolean {
+	return APP_SOURCE.test(file) && !isTestFile(file);
+}
+
+function matchLines(text: string, re: RegExp): number[] {
+	const lines: number[] = [];
+	const pattern = new RegExp(re.source, re.flags);
+	for (const match of text.matchAll(pattern)) {
+		const index = match.index ?? 0;
+		let line = 1;
+		for (let i = 0; i < index; i++) if (text.charCodeAt(i) === 10) line++;
+		lines.push(line);
+	}
+	return lines;
+}
+
 /** why: effects are being phased out of app code, so production app code may not gain any. */
 export function countUseEffects(file: string, text: string): number {
-	if (!APP_SOURCE.test(file) || isTestFile(file)) return 0;
-	return text.match(USE_EFFECT)?.length ?? 0;
+	return useEffectLines(file, text).length;
 }
 
 /** why: closes the loophole of dodging the useEffect ceiling by swapping to useLayoutEffect. */
 export function countUseLayoutEffects(file: string, text: string): number {
-	if (!APP_SOURCE.test(file) || isTestFile(file)) return 0;
-	return text.match(USE_LAYOUT_EFFECT)?.length ?? 0;
+	return useLayoutEffectLines(file, text).length;
+}
+
+function useEffectLines(file: string, text: string): number[] {
+	if (!inAppProduction(file)) return [];
+	return matchLines(text, USE_EFFECT);
+}
+
+function useLayoutEffectLines(file: string, text: string): number[] {
+	if (!inAppProduction(file)) return [];
+	return matchLines(text, USE_LAYOUT_EFFECT);
 }
 
 const TIMER = /\b(setTimeout|setInterval|requestAnimationFrame)\(/g;
@@ -54,9 +81,12 @@ const TIMER_HOME = "packages/app/src/lib/timers.ts";
 
 /** why: raw timers hand back ids every caller must clear by hand, so they are capped and steered to lib/timers.ts. */
 export function countTimers(file: string, text: string): number {
-	if (!APP_SOURCE.test(file) || isTestFile(file) || file === TIMER_HOME)
-		return 0;
-	return text.match(TIMER)?.length ?? 0;
+	return timerLines(file, text).length;
+}
+
+function timerLines(file: string, text: string): number[] {
+	if (!inAppProduction(file) || file === TIMER_HOME) return [];
+	return matchLines(text, TIMER);
 }
 
 const CEILING_HINTS: Record<string, string> = {
@@ -90,13 +120,17 @@ export function scopeOf(file: string): Scope {
 	return isTestFile(file) ? "test" : "prod";
 }
 
-export function countHatches(text: string): Counts {
+function countIn(raw: string, code: string): Counts {
 	return Object.fromEntries(
 		Object.entries(HATCHES).map(([name, re]) => [
 			name,
-			text.match(re)?.length ?? 0,
+			matchLines(TEXT_HATCHES.has(name) ? code : raw, re).length,
 		]),
 	);
+}
+
+export function countHatches(text: string, file = "snippet.ts"): Counts {
+	return countIn(text, codeForTextHatches(file, text));
 }
 
 export function sumCounts(totals: Counts, add: Counts): Counts {
@@ -233,15 +267,13 @@ function hatchLineKey(line: string): string {
 	return line.replace(/\s+/g, " ").trim();
 }
 
-function hatchLineKeys(text: string): Set<string> {
+function hatchLineKeys(rawLines: string[], codeLines: string[]): Set<string> {
 	return new Set(
-		text
-			.split("\n")
-			.flatMap((line) =>
-				Object.values(countHatches(line)).some((n) => n > 0)
-					? [hatchLineKey(line)]
-					: [],
-			),
+		rawLines.flatMap((line, i) =>
+			Object.values(countIn(line, codeLines[i] ?? "")).some((n) => n > 0)
+				? [hatchLineKey(line)]
+				: [],
+		),
 	);
 }
 
@@ -251,14 +283,17 @@ export function newHatches(
 	lines: Set<number>,
 	priorText = "",
 ): string[] {
-	const priorLines = hatchLineKeys(priorText);
-	const priorCounts = countHatches(priorText);
-	const nextCounts = countHatches(text);
-	const source = text.split("\n");
+	const priorRaw = priorText.split("\n");
+	const nextRaw = text.split("\n");
+	const priorCode = codeForTextHatches(file, priorText).split("\n");
+	const nextCode = codeForTextHatches(file, text).split("\n");
+	const priorCounts = countIn(priorText, priorCode.join("\n"));
+	const nextCounts = countIn(text, nextCode.join("\n"));
+	const priorLines = hatchLineKeys(priorRaw, priorCode);
 	return [...lines].flatMap((n) => {
-		const line = source[n - 1] ?? "";
+		const line = nextRaw[n - 1] ?? "";
 		if (priorLines.has(hatchLineKey(line))) return [];
-		return Object.entries(countHatches(line))
+		return Object.entries(countIn(line, nextCode[n - 1] ?? ""))
 			.filter(
 				([name, hits]) =>
 					hits > 0 && (nextCounts[name] ?? 0) > (priorCounts[name] ?? 0),
@@ -292,6 +327,60 @@ function parseSource(file: string, source: string) {
 		errorRecovery: true,
 		plugins: parserPlugins(file),
 	});
+}
+
+const STRING_NODES = new Set([
+	"StringLiteral",
+	"TemplateElement",
+	"DirectiveLiteral",
+]);
+
+function textSpan(node: object): [number, number] | undefined {
+	if (!("start" in node) || !("end" in node)) return undefined;
+	const { start, end } = node;
+	if (typeof start !== "number" || typeof end !== "number") return undefined;
+	return [start, end];
+}
+
+/**
+ * why: `as any` in prose ("the same path as any other") is not a cast, and the
+ * same words inside a string are not either. Directive hatches stay on the raw
+ * text, because those markers only exist inside comments.
+ */
+function codeForTextHatches(file: string, source: string): string {
+	const spans = textHatchSpans(file, source);
+	if (!spans || spans.length === 0) return source;
+	const chars = source.split("");
+	for (const [start, end] of spans) {
+		const to = Math.min(end, chars.length);
+		for (let i = Math.max(0, start); i < to; i++) {
+			if (chars[i] !== "\n") chars[i] = " ";
+		}
+	}
+	return chars.join("");
+}
+
+function textHatchSpans(
+	file: string,
+	source: string,
+): Array<[number, number]> | undefined {
+	let parsed: ReturnType<typeof parseSource>;
+	try {
+		parsed = parseSource(file, source);
+	} catch {
+		return undefined;
+	}
+	const spans: Array<[number, number]> = [];
+	for (const comment of parsed.comments ?? []) {
+		const span = textSpan(comment);
+		if (span) spans.push(span);
+	}
+	visit(parsed.program, (node) => {
+		if (!STRING_NODES.has(node.type)) return;
+		const span = textSpan(node);
+		if (span) spans.push(span);
+	});
+	return spans;
 }
 
 function parsedComments(file: string, source: string) {
@@ -384,7 +473,7 @@ export function castLines(file: string, source: string): number[] {
 /** why: `x as SomeType` is what an agent reaches for once `as any` is blocked, so plain casts share the escape-hatch budget. */
 export function countEscapeHatches(file: string, text: string): Counts {
 	return {
-		...countHatches(text),
+		...countHatches(text, file),
 		"type assertion": castLines(file, text).length,
 	};
 }
@@ -444,4 +533,78 @@ export function unmarkedComments(
 		const firstLine = body.split("\n")[0] ?? "";
 		return [`${file}:${c.loc.start.line}  ${firstLine.trim().slice(0, 70)}`];
 	});
+}
+
+function hatchLines(file: string, text: string): Record<string, number[]> {
+	const code = codeForTextHatches(file, text);
+	return Object.fromEntries(
+		Object.entries(HATCHES).map(([name, re]) => [
+			name,
+			matchLines(TEXT_HATCHES.has(name) ? code : text, re),
+		]),
+	);
+}
+
+export type CountedItem = {
+	file: string;
+	line: number;
+	bucket: string;
+	source: string;
+};
+
+function countedItem(
+	file: string,
+	line: number,
+	bucket: string,
+	lines: string[],
+): CountedItem {
+	return { file, line, bucket, source: (lines[line - 1] ?? "").trim() };
+}
+
+function commentItems(
+	file: string,
+	text: string,
+	lines: string[],
+): CountedItem[] {
+	if (!isCommentChecked(file)) return [];
+	return unmarkedComments(file, text, allLines(text)).flatMap((entry) => {
+		const line = Number(/:(\d+)\s/.exec(entry)?.[1]);
+		return line ? [countedItem(file, line, "unmarked comments", lines)] : [];
+	});
+}
+
+/** why: later budget PRs need every site, not another trip through grep. */
+export function countedItems(file: string, text: string): CountedItem[] {
+	const lines = text.split("\n");
+	const at = (found: number[], bucket: string) =>
+		found.map((line) => countedItem(file, line, bucket, lines));
+	return [
+		...Object.entries(hatchLines(file, text)).flatMap(([bucket, found]) =>
+			at(found, bucket),
+		),
+		...at(castLines(file, text), "type assertion"),
+		...commentItems(file, text, lines),
+		...at(useEffectLines(file, text), "useEffect"),
+		...at(useLayoutEffectLines(file, text), "useLayoutEffect"),
+		...at(timerLines(file, text), "timers"),
+	];
+}
+
+function compareCounted(a: CountedItem, b: CountedItem): number {
+	if (a.bucket !== b.bucket) return a.bucket < b.bucket ? -1 : 1;
+	if (a.file !== b.file) return a.file < b.file ? -1 : 1;
+	return a.line - b.line;
+}
+
+export function formatCountedItems(
+	items: CountedItem[],
+	bucket?: string,
+): string[] {
+	const selected =
+		bucket === undefined
+			? items
+			: items.filter((item) => item.bucket === bucket);
+	return [...selected]
+		.sort(compareCounted)
+		.map((item) => `${item.file}:${item.line}  ${item.bucket}  ${item.source}`);
 }

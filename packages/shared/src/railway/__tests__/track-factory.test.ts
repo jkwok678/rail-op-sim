@@ -14,7 +14,7 @@ import {
 } from "../enums";
 import { SignalAspect } from "../track/signal-aspects";
 import { Track } from "../track/track";
-import { KIND_META, type TrackKind } from "../track/track-data";
+import { KIND_META, TRACK_KINDS, type TrackKind } from "../track/track-data";
 import { createTrackData } from "../track/track-factory";
 
 /** One representative subtype per kind, used to exercise every branch. */
@@ -32,15 +32,13 @@ const SAMPLE_SUBTYPE: Record<TrackKind, string> = {
 	flyover: FlyoverType.FLYOVER1,
 };
 
-const ALL_KINDS = Object.keys(KIND_META) as TrackKind[];
-
 describe("createTrackData", () => {
 	it("covers every TrackKind in KIND_META", () => {
 		// Guards against a kind being added to the model but not the factory.
-		expect(ALL_KINDS.length).toBe(11);
+		expect(TRACK_KINDS.length).toBe(11);
 	});
 
-	for (const kind of ALL_KINDS) {
+	for (const kind of TRACK_KINDS) {
 		const subtype = SAMPLE_SUBTYPE[kind];
 
 		it(`builds valid ${kind} data that a Track accepts`, () => {
@@ -56,15 +54,19 @@ describe("createTrackData", () => {
 
 		it(`applies platform/level-crossing defaults for ${kind}`, () => {
 			const meta = KIND_META[kind];
-			const data = createTrackData(kind, subtype) as Record<string, unknown>;
-			if (meta.supportsPlatforms) {
+			const data = createTrackData(kind, subtype);
+			if (
+				meta.supportsPlatforms &&
+				"platform1" in data &&
+				"platform2" in data
+			) {
 				expect(data.platform1).toBe(false);
 				expect(data.platform2).toBe(false);
 			}
-			if (kind === "straight") {
+			if (data.kind === "straight") {
 				expect(data.levelCrossing).toBe(false);
 			}
-			if (kind === "signal") {
+			if (data.kind === "signal") {
 				expect(data.aspect).toBe(SignalAspect.FOUR_ASPECT);
 			}
 		});
@@ -93,8 +95,7 @@ describe("createTrackData", () => {
 	});
 
 	it("throws on an unknown kind", () => {
-		expect(() => createTrackData("nope" as TrackKind, "X")).toThrow(
-			/Unknown track kind/,
-		);
+		const kind = "nope";
+		expect(() => createTrackData(kind, "X")).toThrow(/Unknown track kind/);
 	});
 });

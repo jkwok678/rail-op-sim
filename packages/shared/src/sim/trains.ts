@@ -1,12 +1,7 @@
 /**
- * Trains: where they are, how they move, and what they run into.
- *
- * A train is a fixed length of metres laid back from its front along the
- * segments it occupies. Every step it looks ahead for its *movement
- * authority* — the nearest thing it must stop for — and the speed limits on
- * the way there, then accelerates or brakes along a braking curve towards
- * them. It never reads the timetable: the runner tells it where it is due to
- * stop and reacts to the events it reports.
+ * why: a train is a fixed length laid back from its front. Each step it brakes
+ * toward the nearest thing it must stop for. It never reads the timetable; the
+ * runner tells it where it is due to stop.
  */
 
 import { linkIndexForOffset } from "../railway/map/map-connectivity";
@@ -28,16 +23,16 @@ import {
 import { followSeg, liesAgainst, nextSeg, trainKeys } from "./occupancy";
 import type { Route, SimState, Train, TrainWorking, WaitReason } from "./types";
 
-/** Every train is RailOS's two default elements long. */
+/** why: RailOS's two default elements, so a train with no spec still occupies two cells. */
 const DEFAULT_TRAIN_LENGTH_M = 200;
-/** Acceleration is power-limited, but never more than adhesion allows. */
+/** why: power can ask for more, but adhesion will not give it. */
 const MAX_ACCEL = 1.0;
 const G = 9.81;
-/** Closer than this to its authority, a train has arrived. */
+/** why: closer than this counts as arrived, so the train does not creep up to the stop forever. */
 const SNAP_M = 0.05;
-/** The slowest a train approaches its authority at; it can always stop from here. */
+/** why: the approach speed the brakes can always stop from, inside one step. */
 const CREEP_SPEED = 1;
-/** Maximum speed (m/s) when stepping forward one element under signaller control. */
+/** why: a signaller step of one element is limited to 15 km/h. */
 const STEP_SPEED_MS = 15 / 3.6;
 
 export type MoveEvent =
@@ -49,19 +44,19 @@ export type MoveEvent =
 	| { type: "crash"; train: Train; other: Train }
 	| { type: "crossingCrash"; train: Train; seg: Seg };
 
-/** What a train can see ahead of it. */
 interface Ahead {
-	/** Metres to the nearest place it must stop, or Infinity. */
+	/** why: metres to the nearest stop, or infinity when nothing ahead requires one. */
 	authority: number;
 	reason: WaitReason;
-	/** Highest speed (m/s) the limits ahead allow it to be doing now. */
+	/** why: metres per second the limits ahead allow right now, after braking for each one. */
 	limit: number;
 }
 
-/** The deceleration a train plans its stops around: half its full brake. */
-const planningBrake = (train: Train): number => train.brakeRate / 2;
+/** why: stops are planned on half the full brake, so a late application still stops short. */
+const PLANNING_BRAKE_FRACTION = 0.5;
+const planningBrake = (train: Train): number =>
+	train.brakeRate * PLANNING_BRAKE_FRACTION;
 
-/** Maximum speed (m/s) the train may run at under its current control mode. */
 function effectiveMaxSpeed(train: Train): number {
 	const base =
 		train.control.mode === "signaller" && train.signallerMaxSpeed !== null
@@ -106,9 +101,8 @@ export function trainFromSpec(
 }
 
 /**
- * Where a train starting on `rear` → `front` stands: on both cells with its
- * front at the far edge of `front`, or — rear on an exit — just outside the
- * railway with its front at the exit's outer edge, about to enter.
+ * why: a rear cell that is an exit places the train just outside, front at the
+ * exit's outer edge, so it enters rather than starting already on the map.
  */
 export function startPosition(
 	graph: RailGraph,
@@ -135,7 +129,6 @@ export function startPosition(
 	return { segs: [rearSeg, frontSeg], frontM: segLength(graph, frontSeg) };
 }
 
-/** Whether any of `segs` is occupied by a train other than `except`. */
 export function segsOccupied(
 	graph: RailGraph,
 	trains: readonly Train[],
@@ -149,7 +142,6 @@ export function segsOccupied(
 	return segs.some((seg) => keys.has(occKeyOf(graph, seg)));
 }
 
-/** The segment a moving train's front is in. Every train on the map has one. */
 function front(train: Train): Seg {
 	const seg = train.segs.at(-1);
 	if (!seg) throw new Error(`${train.headcode} is not on the railway`);
@@ -160,17 +152,15 @@ function speedLimit(graph: RailGraph, seg: Seg): number {
 	return (pathOf(graph, seg)?.speedKmh ?? 0) / 3.6;
 }
 
-/** How far ahead a train must look to be sure it can stop in time. */
+/** why: the look-ahead has to cover the braking distance from the train's current speed. */
 function horizon(train: Train): number {
 	const v = Math.max(train.speed, effectiveMaxSpeed(train));
 	return (v * v) / (2 * planningBrake(train)) + train.lengthM;
 }
 
-/** The location of `seg`'s cell, or null. */
 const locationOf = (graph: RailGraph, seg: Seg | null): string | null =>
 	seg ? nodeOf(graph, seg.node).location : null;
 
-/** The first thing ahead of `train` it must stop for, and the limits on the way. */
 function lookAhead(
 	graph: RailGraph,
 	state: SimState,
@@ -211,10 +201,7 @@ function lookAhead(
 	return { authority: Number.POSITIVE_INFINITY, reason: null, limit };
 }
 
-/**
- * Why a train must stop at the boundary between `seg` and `next`, or null
- * when it may run on (`next` null then means it is leaving the railway).
- */
+/** why: `next` null means the train is leaving the railway, which is not itself a reason to stop. */
 function stopReason(
 	graph: RailGraph,
 	state: SimState,
@@ -241,7 +228,6 @@ function stopReason(
 	return null;
 }
 
-/** Speed after one step of `dt` towards what lies ahead. */
 function nextSpeed(train: Train, ahead: Ahead, dt: number): number {
 	const bp = planningBrake(train);
 	const room = ahead.authority - SNAP_M;
@@ -353,10 +339,7 @@ function advanceStepOrder(train: Train, move: number): void {
 	}
 }
 
-/**
- * Move one train one step. Trains not running (dwelling, crashed, finished)
- * stand still. `stopAt` is the location the train is next due to stop at.
- */
+/** why: a dwelling, crashed, or finished train stands still. `stopAt` is the next place the runner says it is due. */
 export function moveTrain(
 	graph: RailGraph,
 	state: SimState,
@@ -427,8 +410,7 @@ function recordEntryHazards(
 	) {
 		events.push({ type: "spad", train, seg: next });
 	}
-	// RailOS (TrainUnit.cpp:903): faster than a crawl onto a crossing
-	// whose barriers are not down, and the train hits road traffic.
+	// why: faster than a crawl onto a crossing whose barriers are not down is a strike, as RailOS treats it.
 	if (hitsRoadTraffic(graph, state, next, train.speed)) {
 		events.push({ type: "crossingCrash", train, seg: next });
 	}
@@ -464,7 +446,6 @@ function advanceFront(
 	}
 }
 
-/** Let go of segments the rear has cleared, and notice a train that has left. */
 function dropRear(graph: RailGraph, train: Train, events: MoveEvent[]): void {
 	let behindFront = train.frontM;
 	for (const seg of train.segs.slice(0, -1)) {
@@ -484,7 +465,6 @@ function dropRear(graph: RailGraph, train: Train, events: MoveEvent[]): void {
 	}
 }
 
-/** Whether `train` could not stop before reaching the start of `route`. */
 export function approaching(
 	graph: RailGraph,
 	state: SimState,
@@ -506,7 +486,6 @@ export function approaching(
 	return false;
 }
 
-/** Highest entry speed from which a train could stop for what lies ahead. */
 export function safeEntrySpeed(
 	graph: RailGraph,
 	state: SimState,
@@ -522,8 +501,8 @@ export function safeEntrySpeed(
 }
 
 /**
- * Each segment of a train as a span of its cell, rear first: the rear may
- * stand part way into the first, the front part way into the last.
+ * why: rear first. The rear may stand part way into the first cell and the
+ * front part way into the last, which is what the renderer clips to.
  */
 export function trainSpans(
 	graph: RailGraph,
@@ -534,7 +513,7 @@ export function trainSpans(
 	const lead = train.segs[last];
 	if (!lead) return spans;
 	const frontLen = segLength(graph, lead);
-	// Whatever has run on past an exit's outer edge is off the map.
+	// why: length past an exit's outer edge is already off the map, so it must not be drawn.
 	let remaining = train.lengthM - Math.max(0, train.frontM - frontLen);
 	for (let i = last; i >= 0 && remaining > 0; i--) {
 		const seg = train.segs[i];
