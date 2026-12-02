@@ -3,10 +3,6 @@ import { buildDomColorMap, recolorSvg } from "#/lib/svgColors";
 
 const DOM_COLOR_MAP = buildDomColorMap();
 
-/**
- * Load an SVG markup string asynchronously and recolour it for DOM previews.
- * Cancels stale updates if the key changes or the component unmounts.
- */
 export function useRecoloredSvg(
 	key: string,
 	load: (key: string) => Promise<string>,
@@ -30,13 +26,7 @@ export function useRecoloredSvg(
 	return markup;
 }
 
-/**
- * Mount bundled SVG markup as real DOM nodes.
- *
- * Railway preview art is static files we recolour, not user HTML. Scripts are
- * stripped and the SVG is imported into the document so we never assign
- * `innerHTML`.
- */
+/** why: preview art is a static file, so scripts are stripped and the SVG is imported instead of assigned as innerHTML. */
 export function InlineSvg({
 	markup,
 	className,

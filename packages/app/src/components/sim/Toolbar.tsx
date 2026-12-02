@@ -27,7 +27,8 @@ import { useShortcutKeys } from "#/hooks/useShortcutDisplay";
 import type { ShortcutId } from "#/lib/shortcuts";
 import { type Tool, useEditorStore } from "#/store/editor-store";
 
-/** Undo/redo buttons, rendered as a pair between the tools and the toggles. */
+const TOOLBAR_DRAG_VISIBLE_MARGIN_PX = 40;
+
 const HISTORY_ACTIONS: {
 	key: "undo" | "redo";
 	label: string;
@@ -47,7 +48,6 @@ const TOOLS: {
 	{ tool: "select", label: "Select", Icon: Cursor, shortcut: "toolSelect" },
 	{
 		tool: "add",
-		// Also places elements, not only track — see the shortcut registry.
 		label: "Add track or element",
 		Icon: Plus,
 		shortcut: "toolAdd",
@@ -68,11 +68,7 @@ const TOOLS: {
 	},
 ];
 
-/**
- * Tooltip body with the shortcut badge alongside it. Reads the key from the
- * registry, so a rebind moves the badge with it. Pass no `shortcut` (or one the
- * button can't currently use) to render prose only.
- */
+/** why: the badge reads the shortcut registry, so a rebind moves it with the binding. */
 function Tip({
 	children,
 	shortcut,
@@ -80,7 +76,7 @@ function Tip({
 	children: React.ReactNode;
 	shortcut?: ShortcutId | undefined;
 }) {
-	// Hooks can't be conditional, so always resolve and decide at render.
+	// why: hooks cannot be conditional, so the keys are resolved even when no badge is shown.
 	const keys = useShortcutKeys(shortcut ?? "toolSelect");
 	return (
 		<TooltipContent side="right">
@@ -90,7 +86,6 @@ function Tip({
 	);
 }
 
-/** Floating left toolbar for choosing the active editing tool. */
 export function Toolbar() {
 	const tool = useEditorStore((s) => s.tool);
 	const setTool = useEditorStore((s) => s.setTool);
@@ -110,7 +105,7 @@ export function Toolbar() {
 
 	const railwayConnected = trackStatus?.connected ?? false;
 
-	// Say which fault is blocking the direction tool, not just that one exists.
+	// why: the tooltip names the fault blocking the direction tool, not merely that one exists.
 	const incompleteReason = useMemo(() => {
 		if (!trackStatus || trackStatus.total === 0) {
 			return "Set direction — place some track first";
@@ -128,8 +123,7 @@ export function Toolbar() {
 		return "Set direction — join the tracks first";
 	}, [trackStatus]);
 
-	// Offset between the pointer and the toolbar's top-left at drag start, so the
-	// toolbar doesn't jump under the cursor when a drag begins. Null when idle.
+	// why: the pointer-to-corner offset is captured at drag start so the toolbar does not jump under the cursor.
 	const dragOffset = useRef<{ dx: number; dy: number } | null>(null);
 
 	const handlePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
@@ -141,15 +135,20 @@ export function Toolbar() {
 	const handlePointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
 		const offset = dragOffset.current;
 		if (!offset) return;
-		// Keep the toolbar within the viewport (leave a small margin visible).
-		const margin = 40;
+		// why: a margin of the toolbar stays on screen so a drag cannot lose it off the viewport.
 		const x = Math.max(
 			0,
-			Math.min(e.clientX - offset.dx, window.innerWidth - margin),
+			Math.min(
+				e.clientX - offset.dx,
+				window.innerWidth - TOOLBAR_DRAG_VISIBLE_MARGIN_PX,
+			),
 		);
 		const y = Math.max(
 			0,
-			Math.min(e.clientY - offset.dy, window.innerHeight - margin),
+			Math.min(
+				e.clientY - offset.dy,
+				window.innerHeight - TOOLBAR_DRAG_VISIBLE_MARGIN_PX,
+			),
 		);
 		setPos({ x, y });
 	};
@@ -175,9 +174,7 @@ export function Toolbar() {
 				<DotsSixVertical size={16} weight="bold" />
 			</button>
 			{TOOLS.map(({ tool: t, label, Icon, shortcut }) => {
-				// The direction tool needs joined track. A disabled <button>
-				// swallows pointer events, so wrap it in a focusable <span> to keep
-				// the explanatory tooltip firing.
+				// why: a disabled button swallows pointer events, so a focusable span keeps the tooltip that explains the fault.
 				const disabled = t === "direction" && !railwayConnected;
 				const tooltip = disabled ? incompleteReason : label;
 				const button = (
@@ -197,16 +194,12 @@ export function Toolbar() {
 						<TooltipTrigger asChild>
 							{disabled ? <span tabIndex={-1}>{button}</span> : button}
 						</TooltipTrigger>
-						{/* No badge while disabled — the tooltip is explaining the
-						    fault that blocks the tool, and the key is blocked too. */}
+						{/* why: while the tool is blocked the tooltip explains the fault, and the shortcut is blocked too. */}
 						<Tip shortcut={disabled ? undefined : shortcut}>{tooltip}</Tip>
 					</Tooltip>
 				);
 			})}
-			{/* Erase mode belongs to the direction tool, so it only shows while that
-			    tool is active — the same two clicks then clear the route they would
-			    have set, either way round, which is the way back from a mis-drawn
-			    route. */}
+			{/* why: erase belongs to the direction tool, so the same two clicks can clear the route they would have set. */}
 			{tool === "direction" && (
 				<Tooltip>
 					<TooltipTrigger asChild>
@@ -233,8 +226,7 @@ export function Toolbar() {
 			{HISTORY_ACTIONS.map(({ key, label, Icon, shortcut }) => {
 				const disabled = key === "undo" ? !canUndo : !canRedo;
 				const action = key === "undo" ? undoLabel : redoLabel;
-				// Name the step, so the button says what it will reverse rather than
-				// only that it can.
+				// why: the tip names the step being reversed, not only that undo or redo is available.
 				const tip = disabled
 					? `Nothing to ${label.toLowerCase()}`
 					: action
@@ -257,8 +249,7 @@ export function Toolbar() {
 				);
 				return (
 					<Tooltip key={key}>
-						{/* A disabled button swallows pointer events, so the tooltip
-						    needs a wrapper to fire from — same as the tool buttons. */}
+						{/* why: a disabled button swallows pointer events, so the tooltip needs a wrapper to fire. */}
 						<TooltipTrigger asChild>
 							{disabled ? <span tabIndex={-1}>{button}</span> : button}
 						</TooltipTrigger>
@@ -298,9 +289,7 @@ export function Toolbar() {
 						aria-pressed={showDirections}
 						onClick={toggleShowDirections}
 					>
-						{/* A distinct glyph from the link-highlight eye above, so the two
-						    toggles are told apart without reading the tooltip; the button
-						    variant carries the on/off state. */}
+						{/* why: a different glyph from the link-highlight eye, so the two toggles are distinct without the tooltip. */}
 						<FlowArrow size={18} />
 					</Button>
 				</TooltipTrigger>

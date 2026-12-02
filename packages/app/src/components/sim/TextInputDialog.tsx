@@ -20,7 +20,7 @@ interface TextInputDialogProps {
 	onOpenChange: (open: boolean) => void;
 }
 
-/** Font families offered in the picker, mapped to the CSS families in styles.css. */
+/** why: these values are the @font-face family names declared in styles.css. */
 const FONT_FAMILIES = [
 	{ label: "Sans (Manrope)", value: "Manrope" },
 	{ label: "Mono (JetBrains Mono)", value: "JetBrains Mono Variable" },
@@ -184,22 +184,15 @@ function commitPendingText(
 ): void {
 	const controller = PlacementController.instance;
 	if (pendingText.mode === "place") {
-		// Empty content in place mode → cancel (nothing to create).
 		if (trimmed) {
 			controller?.placeText(pendingText.x, pendingText.y, trimmed, font);
 		}
 		return;
 	}
-	// Edit mode → restyle/rename, or delete when cleared.
+	// why: a cleared edit deletes the text, which updateTextAt does when the string is empty.
 	controller?.updateTextAt(pendingText.tx, pendingText.ty, trimmed, font);
 }
 
-/**
- * Modal dialog shown after the user clicks the canvas with the Text tool active.
- * In `place` mode it collects content and styling for a new standalone text; in
- * `edit` mode it pre-fills the existing content/style and either restyles/renames
- * the text or (on empty confirm) deletes it and unlinks it everywhere.
- */
 export function TextInputDialog({ open, onOpenChange }: TextInputDialogProps) {
 	const pendingText = useEditorStore((s) => s.pendingText);
 	const setPendingText = useEditorStore((s) => s.setPendingText);
@@ -215,8 +208,7 @@ export function TextInputDialog({ open, onOpenChange }: TextInputDialogProps) {
 		setFont(draft.font);
 	}
 
-	// Prevent re-entrant execution when Radix Dialog re-dispatches the same
-	// confirmation event (Enter key or button click).
+	// why: Radix re-dispatches the same confirm from Enter and the button, so this latch blocks the second run.
 	const confirmingRef = useRef(false);
 
 	const handleCancel = () => {

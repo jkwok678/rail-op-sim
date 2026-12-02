@@ -1,9 +1,6 @@
 import { Button } from "#/components/ui/button";
 
-/**
- * The canvas's own crash fallback. Says plainly that retrying starts over: the
- * railway lives in the canvas's controller, and that is what just went down.
- */
+/** why: the railway lives in the canvas controller, so retrying starts from an empty canvas. */
 export function CanvasCrash({
 	error,
 	reset,

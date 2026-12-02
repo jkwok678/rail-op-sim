@@ -15,27 +15,19 @@ import {
 } from "#/lib/shortcuts";
 import { useEditorStore } from "#/store/editor-store";
 
-/**
- * The `?` reference overlay. Rendered straight from the `SHORTCUTS` registry, so
- * it lists exactly what is bound — there is no second list to keep in step.
- */
+/** why: the list is the shortcut registry itself, so there is no second list to keep in step. */
 export function ShortcutsDialog() {
 	const showShortcuts = useEditorStore((s) => s.showShortcuts);
 	const setShortcuts = useEditorStore((s) => s.setShortcuts);
 
-	// Mod renders as ⌘ or Ctrl depending on the platform, which the server can't
-	// know; hold those badges back until mounted rather than mismatch on hydration.
-	// The dialog only ever renders after an interaction anyway — this is belt and
-	// braces, and costs nothing.
+	// why: Mod is ⌘ or Ctrl by platform, which the server cannot know, so the badge waits until mount to avoid a hydration mismatch.
 	const mounted = useHydrated();
 
 	return (
 		<Dialog open={showShortcuts} onOpenChange={setShortcuts}>
 			<DialogContent
 				className="sm:max-w-lg"
-				// Radix dismisses on Escape from a capture-phase listener; without
-				// this the global Escape would also run and cancel whatever tool
-				// gesture is sitting underneath the overlay.
+				// why: Radix dismisses on Escape from a capture listener, and without a stop the global Escape would also cancel the tool gesture underneath.
 				onEscapeKeyDown={(e) => e.stopPropagation()}
 			>
 				<DialogHeader>
@@ -57,9 +49,7 @@ export function ShortcutsDialog() {
 										key={shortcut.id}
 										className="flex items-baseline justify-between gap-3"
 									>
-										{/* A dotted leader ties each label to its keys, so the
-										    eye doesn't have to cross a gap of empty space in a
-										    two-column list. */}
+										{/* why: a dotted leader ties each label to its keys across the two-column gap. */}
 										<dt className="shrink text-muted-foreground">
 											{shortcut.label}
 										</dt>

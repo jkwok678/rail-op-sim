@@ -11,16 +11,7 @@ const MODE_LABEL: Record<AppMode, string> = {
 	operate: "Operate",
 };
 
-/**
- * Says why a mode the user just tried to enter is locked.
- *
- * The switcher's tooltip needs a hover and the mode hotkeys have no surface at
- * all, so a refused switch would otherwise look like nothing happened. The
- * reason is read live, not copied when the switch was refused: when the user
- * fixes the cause the notice clears itself instead of lingering as a stale
- * complaint. When the blocker is only the timetable and the timetable editor
- * is itself reachable, it offers to open it.
- */
+/** why: a refused mode switch has no other surface, and reading the reason live clears the notice once the cause is fixed. */
 export function ModeGateNotice() {
 	const notice = useModeStore((s) => s.blockedNotice);
 	const dismiss = useModeStore((s) => s.dismissBlockedNotice);

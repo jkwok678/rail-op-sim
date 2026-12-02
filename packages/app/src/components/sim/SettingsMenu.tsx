@@ -12,11 +12,6 @@ const SAVE_FORMATS: { format: MapFileFormat; label: string }[] = [
 	{ format: "yaml", label: "YAML" },
 ];
 
-/**
- * Small settings popover anchored to a gear button in the footer. Holds
- * toggles ("Show track info", "Show train info", "Show train timetable",
- * "Show grid") and the save encoding; more settings can be added as rows.
- */
 export function SettingsMenu() {
 	const showTrackInfo = useEditorStore((s) => s.showTrackInfo);
 	const toggleShowTrackInfo = useEditorStore((s) => s.toggleShowTrackInfo);
@@ -40,8 +35,7 @@ export function SettingsMenu() {
 			</PopoverPrimitive.Trigger>
 			<PopoverPrimitive.Portal>
 				<PopoverPrimitive.Content
-					// Same reason as the dialogs: Escape should close the popover and
-					// stop there, not fall through to the editor's Escape cascade.
+					// why: Escape must close this popover and stop, not also run the editor's Escape cascade.
 					onEscapeKeyDown={(e) => e.stopPropagation()}
 					side="top"
 					align="end"

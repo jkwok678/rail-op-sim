@@ -102,8 +102,7 @@ function ModeSidePanel({ mode }: { mode: AppMode }) {
 				>
 					<OperatePanel />
 				</ErrorBoundary>
-				{/* Nothing visible to fall back to: the menu and dialogs only
-				    appear on demand, and leaving operate mode remounts them. */}
+				{/* why: the menu and dialogs only appear on demand, and leaving operate mode remounts them, so a crash has nothing to show. */}
 				<ErrorBoundary name="The train menu" fallback={() => null}>
 					<TrainContextMenu />
 					<TrainDialogs />
@@ -114,14 +113,7 @@ function ModeSidePanel({ mode }: { mode: AppMode }) {
 	return null;
 }
 
-/**
- * Full-screen simulation layout — the PixiJS canvas fills the viewport, less
- * the timetable editor or the operate panel docked beside it in those modes.
- *
- * The railway tools are mounted only in railway mode: in timetable mode the
- * map is a read-only backdrop, and a toolbar that can't be used shouldn't be
- * on screen pretending otherwise.
- */
+/** why: railway tools stay off screen outside railway mode, where the map is a read-only backdrop. */
 export function SimLayout() {
 	useEditorHotkeys();
 	useOperateSession();

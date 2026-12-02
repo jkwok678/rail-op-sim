@@ -204,7 +204,6 @@ function timetableMenuItems({
 	];
 }
 
-/** Compute every action for the right-click train popup menu and whether it is available. */
 export function trainMenuItems(
 	train: TrainView,
 	timetableRowCount: number,

@@ -20,35 +20,19 @@ import {
 } from "./fields";
 import { useStableRowKeys } from "./rowKeys";
 
-/**
- * The fields for one action, chosen by its kind.
- *
- * One file with a table of renderers rather than a component per kind: the
- * kinds share almost everything (a time, sometimes a location, sometimes a
- * service reference), and fifteen near-identical files would hide that. What
- * differs between two kinds should be visible side by side.
- */
-
 export interface ActionFormProps {
 	action: Action;
-	/** Replace the action with an edited copy. */
 	onChange: (action: Action) => void;
-	/** Locations on the railway, for the location fields. */
 	locations: string[];
-	/** Other services in the timetable, for the reference fields. */
 	otherRefs: ServiceRef[];
-	/** Current service ref, selectable as a shuttle partner for self-alternating shuttles. */
+	/** why: a shuttle can alternate with itself, so the current service is a valid partner. */
 	selfRef?: ServiceRef | undefined;
-	/** Arm the canvas to fill one of this action's cell fields. */
 	onPick: (field: PendingCellPick["field"], exitIndex?: number) => void;
-	/** The pick currently armed, if it belongs to this action. */
 	pendingPick: PendingCellPick | null;
 }
 
-/** What each kind's renderer is handed: its own action, and the shared fields. */
 interface FieldKit<A extends Action> {
 	action: A;
-	/** Edit some fields of the action, keeping its kind. */
 	patch(changes: Patch<A>): void;
 	refField(
 		label: string,
@@ -70,7 +54,6 @@ type Renderer<K extends Action["kind"]> = (
 	kit: FieldKit<ActionOf<K>>,
 ) => ReactNode;
 
-/** The time field nearly every kind leads with. */
 function timeField(kit: {
 	action: { time: SimTime };
 	patch(changes: { time: SimTime }): void;
@@ -87,8 +70,7 @@ function timeField(kit: {
 const startNewFields: Renderer<"startNew" | "startNewShuttle"> = (kit) => (
 	<>
 		{timeField(kit)}
-		{/* Rear then front: the pair is what sets which way the train faces,
-		    and reading it in that order matches the map. */}
+		{/* why: rear then front is the pair that sets which way the train faces, matching the map. */}
 		{kit.cellField("Rear", "rear", kit.action.rear, (rear) =>
 			kit.patch({ rear }),
 		)}
@@ -199,9 +181,7 @@ const stopFields: Renderer<"stop"> = (kit) => (
 		{kit.locationField(kit.action.location, (location) =>
 			kit.patch({ location }),
 		)}
-		{/* Both times are optional: one alone is RailOS's single-time stop,
-		    which the validator reads as a departure at the first location and
-		    an arrival anywhere else. */}
+		{/* why: one time alone is RailOS's single-time stop, a departure at the first location and an arrival anywhere else. */}
 		<div className="grid grid-cols-2 gap-1.5">
 			<TimeField
 				label="Arrive"
@@ -238,8 +218,7 @@ function ExitList({ kit }: { kit: FieldKit<ActionOf<"finishExit">> }) {
 	};
 	return (
 		<>
-			{/* Several exits are allowed, and any one of them finishes the
-			    service — so a diverted train still ends its day properly. */}
+			{/* why: any one of several exits finishes the service, so a diverted train still ends its day. */}
 			{exits.map((exit, index) => {
 				const key = keys.at(index);
 				if (key === undefined) throw new Error("exit row key missing");
@@ -278,10 +257,7 @@ function ExitList({ kit }: { kit: FieldKit<ActionOf<"finishExit">> }) {
 	);
 }
 
-/**
- * Every kind's fields. The mapped type makes a kind added to the union a
- * compile error here until it has a form.
- */
+/** why: the kinds share most fields, so they sit in one mapped table: a new kind is a compile error until it has a form. */
 const RENDERERS: { [K in Action["kind"]]: Renderer<K> } = {
 	startNew: startNewFields,
 	startNewShuttle: (kit) => (
@@ -339,8 +315,7 @@ const RENDERERS: { [K in Action["kind"]]: Renderer<K> } = {
 	finishShuttleRemainHere: shuttleRemainFields,
 	finishShuttleNewService: shuttleHandoverFields,
 	finishExit: exitFields,
-	// The one action with nothing to set: a train staying put has no time to
-	// be late for and nowhere else to be.
+	// why: a train staying put has no time to be late for and nowhere else to be, so there is nothing to set.
 	finishRemainHere: () => (
 		<p className="text-[10px] text-muted-foreground italic">
 			The train stays where the last action left it, under the signaller.

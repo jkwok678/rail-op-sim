@@ -47,20 +47,7 @@ import {
 import { NumberField, TextField, TimeField } from "./fields";
 import { contentRowKeys, useStableRowKeys } from "./rowKeys";
 
-/**
- * The timetable editor: services on the left, the selected one on the right,
- * its issues underneath.
- *
- * The whole of timetable mode's UI, docked beside the canvas rather than over
- * it — "pick on map" needs the canvas clickable while the editor is open, and
- * a docked panel can never cover the cell being picked. The layout mounts it
- * only in timetable mode; saving and loading go through the footer, which acts
- * on the current mode's document.
- *
- * The map is reached through the singleton placement controller, the way the
- * other panels do, and passed into every mutator so the store can re-validate
- * against it without importing pixi itself.
- */
+/** why: the editor is docked beside the canvas so a map pick stays clickable and the panel cannot cover the cell, and the map is read from the placement controller so the store can re-validate without importing Pixi. */
 export function TimetableEditor() {
 	const timetable = useTimetableStore((s) => s.timetable);
 	const issues = useTimetableStore((s) => s.issues);
@@ -70,16 +57,10 @@ export function TimetableEditor() {
 	const loadError = useTimetableStore((s) => s.loadError);
 	const store = useTimetableStore.getState;
 
-	// Recomputed when the map's completeness summary changes, which the
-	// controller republishes after every map edit — including a rename, which is
-	// exactly what can invalidate a location.
 	const trackStatus = useEditorStore((s) => s.trackStatus);
 	const locations = useMemo(() => {
 		const map = PlacementController.instance?.map;
-		// `trackStatus` is the controller's own change signal: it republishes the
-		// summary after every map edit, a rename included, so depending on it is
-		// what makes this list follow a platform that was renamed underneath a
-		// service booked to it.
+		// why: trackStatus is republished after every map edit, including a rename, so this list follows a platform renamed under a booked service.
 		if (!map || !trackStatus) return [];
 		return getLocationNames(map);
 	}, [trackStatus]);
@@ -149,7 +130,6 @@ export function TimetableEditor() {
 	);
 }
 
-/** Title and start time. */
 function Header() {
 	const timetable = useTimetableStore((s) => s.timetable);
 	const setTitle = useTimetableStore((s) => s.setTitle);
@@ -181,7 +161,6 @@ function scrollNearest(node: HTMLElement | null): void {
 	node?.scrollIntoView?.({ block: "nearest" });
 }
 
-/** The left column: every service, with what is wrong with it. */
 function ServiceList({
 	services,
 	issues,
@@ -197,7 +176,7 @@ function ServiceList({
 	onAdd: () => void;
 	onRemove: (ref: ServiceRef) => void;
 }) {
-	// Keep the service `[` / `]` landed on inside the column.
+	// why: the service `[` / `]` lands on must stay inside the column.
 
 	return (
 		<div className="flex w-48 shrink-0 flex-col border-r border-border">
@@ -256,7 +235,6 @@ function ServiceList({
 	);
 }
 
-/** Where a service runs from and to, and when it starts. */
 function summariseService(service: Service): string {
 	const locations = service.actions
 		.map((a) => (a.kind === "stop" || a.kind === "pass" ? a.location : null))
@@ -270,7 +248,6 @@ function summariseService(service: Service): string {
 	return `${when}${locations[0]} → ${locations[locations.length - 1]}`;
 }
 
-/** The right column: one service's identity, train, and actions. */
 function ServiceDetail({
 	service,
 	locations,
@@ -295,9 +272,7 @@ function ServiceDetail({
 		[selectedActionIndex],
 	);
 	const first = service.actions[0];
-	// A train spec belongs to the service that *creates* a train; a follow-on
-	// inherits one, so showing the fields would invite filling in something the
-	// engine will ignore.
+	// why: a follow-on service inherits its train, so showing a spec would invite values the engine ignores.
 	const needsTrain = Boolean(
 		first && isStartAction(first) && createsTrain(first),
 	);
@@ -382,7 +357,6 @@ function ServiceDetail({
 	);
 }
 
-/** The physical train, shown only for a service that puts one on the map. */
 function TrainSpecFields({
 	spec,
 	onCommit,
@@ -440,7 +414,6 @@ function TrainSpecFields({
 	);
 }
 
-/** Optional repeat rule: interval, headcode increment, and further run count. */
 function RepeatFields({
 	repeat,
 	onCommit,
@@ -500,14 +473,12 @@ function RepeatFields({
 	);
 }
 
-/** The kind picker, which adds a seeded action of whatever is chosen. */
 function AddActionButton({ service }: { service: Service }) {
 	const store = useTimetableStore.getState;
 	const map = PlacementController.instance?.map ?? null;
 
 	const add = (kind: Action["kind"]): void => {
-		// Seed the new action from the one before it, so a stopping pattern is
-		// built by changing a time rather than typing every field again.
+		// why: the new action is seeded from the one before it, so a stopping pattern is a time change rather than retyping every field.
 		const previous = service.actions[service.actions.length - 1];
 		const previousTime = previous ? actionTime(previous) : null;
 		const action = createAction(kind, {
@@ -550,7 +521,6 @@ function AddActionButton({ service }: { service: Service }) {
 	);
 }
 
-/** One action: a summary line that expands into its fields. */
 function ActionRow({
 	service,
 	action,
@@ -565,7 +535,7 @@ function ActionRow({
 	action: Action;
 	index: number;
 	expanded: boolean;
-	/** Set on the selected row so a key that moves the selection can scroll to it. */
+	/** why: set on the selected row so a key that moves the selection can scroll to it. */
 	scrollRef?: Ref<HTMLLIElement> | undefined;
 	locations: string[];
 	otherRefs: ServiceRef[];
@@ -647,7 +617,6 @@ function ActionRow({
 	);
 }
 
-/** Everything wrong with the selected service, clickable through to the row. */
 function IssuePanel({
 	issues,
 	onSelect,

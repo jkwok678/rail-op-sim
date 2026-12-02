@@ -8,13 +8,6 @@ const TIMETABLE_ROW_CLASS: Record<TrainTimetableEntry["state"], string> = {
 	upcoming: "opacity-80",
 };
 
-/**
- * Floating tooltip that follows the pointer while "Show train info" or
- * "Show train timetable" is enabled, displaying data for the train under the
- * cursor. Reads a plain-data snapshot from the store (pushed by the placement
- * controller) and renders nothing when the pointer isn't over a train.
- * Fixed-positioned, so it tracks the viewport.
- */
 export function TrainInfoTooltip() {
 	const info = useEditorStore((s) => s.hoveredTrainInfo);
 	if (!info) return null;

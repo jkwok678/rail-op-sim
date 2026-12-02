@@ -7,7 +7,6 @@ import type { MapFileFormat } from "#/lib/mapFile";
 import { useEditorStore } from "#/store/editor-store";
 import { type AppMode, useModeStore } from "#/store/mode-store";
 
-/** Accessible labels for Save and Load in each mode. */
 function actionLabels(mode: AppMode, saveFormat: MapFileFormat) {
 	if (mode === "operate") {
 		return {
@@ -36,11 +35,7 @@ interface ActionButtonProps {
 	children: ReactNode;
 }
 
-/**
- * Footer icon button for Save or Load. Disabled `<Button>` sets
- * `pointer-events: none`, which suppresses native title tooltips, so when
- * disabled we move the title onto a wrapping `<span>` and omit the shortcut.
- */
+/** why: a disabled button sets pointer-events none, which swallows the title tooltip, so the title moves onto a wrapping span. */
 function ActionButton({
 	label,
 	shortcut,
@@ -70,12 +65,7 @@ function ActionButton({
 	);
 }
 
-/**
- * Footer Save/Load buttons, acting on the current mode's document. The work
- * itself lives in `lib/documentActions` so these buttons and their hotkeys run
- * the same code. Both are disabled in operate mode, where neither document is
- * being edited and loading would swap the map underneath the running session.
- */
+/** why: save and load share documentActions with their hotkeys, and both stay disabled in operate mode so a load cannot swap the map under the running session. */
 export function SaveLoadControls() {
 	const saveKey = useShortcutDisplay("save");
 	const loadKey = useShortcutDisplay("load");
