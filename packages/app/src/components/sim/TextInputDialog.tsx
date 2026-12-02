@@ -203,9 +203,12 @@ function commitPendingText(
 export function TextInputDialog({ open, onOpenChange }: TextInputDialogProps) {
 	const pendingText = useEditorStore((s) => s.pendingText);
 	const setPendingText = useEditorStore((s) => s.setPendingText);
-	const opened = loadPendingTextDraft(pendingText);
-	const [content, setContent] = useState(opened.content);
-	const [font, setFont] = useState<FontInfo>(opened.font);
+	const [content, setContent] = useState(
+		() => loadPendingTextDraft(pendingText).content,
+	);
+	const [font, setFont] = useState<FontInfo>(
+		() => loadPendingTextDraft(pendingText).font,
+	);
 	if (useChanged(pendingText)) {
 		const draft = loadPendingTextDraft(pendingText);
 		setContent(draft.content);

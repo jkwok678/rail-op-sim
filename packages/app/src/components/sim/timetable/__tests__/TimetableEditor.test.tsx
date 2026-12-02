@@ -133,6 +133,11 @@ describe("TimetableEditor service list", () => {
 		scroll.mockClear();
 		act(() => store().selectAction(1));
 		expect(scroll).toHaveBeenCalledWith({ block: "nearest" });
+
+		scroll.mockClear();
+		act(() => store().moveAction("1A01", 1, 0, null));
+		expect(store().selectedActionIndex).toBe(0);
+		expect(scroll).toHaveBeenCalledWith({ block: "nearest" });
 	});
 
 	it("prompts for a first service on an empty timetable", () => {

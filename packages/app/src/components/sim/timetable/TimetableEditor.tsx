@@ -18,7 +18,7 @@ import {
 	type TimetableIssue,
 	type TrainSpec,
 } from "@rail-op-sim/shared";
-import { type Ref, useMemo } from "react";
+import { type Ref, useCallback, useMemo } from "react";
 import { Button } from "#/components/ui/button";
 import {
 	Select,
@@ -287,8 +287,14 @@ function ServiceDetail({
 	const store = useTimetableStore.getState;
 	const map = PlacementController.instance?.map ?? null;
 	const actionKeys = useStableRowKeys(service.actions, service.ref);
+	// why: a moved action keeps its row key, so the ref must capture the index; a capture-free callback keeps one identity and React never calls it again.
+	const scrollSelectedAction = useCallback(
+		(node: HTMLElement | null) => {
+			if (selectedActionIndex !== null) scrollNearest(node);
+		},
+		[selectedActionIndex],
+	);
 	const first = service.actions[0];
-	// Keep the action Alt+arrows landed on inside the column.
 	// A train spec belongs to the service that *creates* a train; a follow-on
 	// inherits one, so showing the fields would invite filling in something the
 	// engine will ignore.
@@ -358,7 +364,7 @@ function ServiceDetail({
 							index={index}
 							expanded={selectedActionIndex === index}
 							scrollRef={
-								selectedActionIndex === index ? scrollNearest : undefined
+								selectedActionIndex === index ? scrollSelectedAction : undefined
 							}
 							locations={locations}
 							otherRefs={otherRefs}
