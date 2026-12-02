@@ -7,11 +7,13 @@ import {
 	compareBudget,
 	compareCeilings,
 	countEscapeHatches,
+	countedItems,
 	countHatches,
 	countTimers,
 	countUseEffects,
 	countUseLayoutEffects,
 	effectiveCeilings,
+	formatCountedItems,
 	isCommentChecked,
 	isScanned,
 	newCasts,
@@ -155,6 +157,41 @@ describe("escape-hatch budget", () => {
 		assert.equal(counts["as any"], 0);
 		assert.equal(counts["as unknown as"], 0);
 		assert.equal(counts["as never"], 0);
+	});
+
+	it("does not count as-hatches inside comments or strings", () => {
+		const counts = countHatches(
+			[
+				'"as any";',
+				"// same path as any other dead connection",
+				"/* as never */",
+				"/* as unknown as Player */",
+				'const s = "as any";',
+				["const t = `as never ", "$", "{u as any}`;"].join(""),
+				'const v = "as unknown as";',
+				"const w = x as unknown as T;",
+				"const y = z as never;",
+				"// biome-ignore lint: as any",
+				'const emoji = "😀";',
+				"// as any",
+			].join("\n"),
+			"a.ts",
+		);
+		assert.equal(counts["as any"], 1);
+		assert.equal(counts["as never"], 1);
+		assert.equal(counts["as unknown as"], 1);
+		assert.equal(counts["biome-ignore"], 1);
+	});
+
+	it("parses JavaScript when skipping as-hatches in strings and comments", () => {
+		const source =
+			'export const s = "as any";\n// as never\nconst t = `as unknown as`;\n';
+		for (const file of ["mod.js", "mod.mjs"]) {
+			const counts = countHatches(source, file);
+			assert.equal(counts["as any"], 0, file);
+			assert.equal(counts["as never"], 0, file);
+			assert.equal(counts["as unknown as"], 0, file);
+		}
 	});
 
 	it("sums counts across files", () => {
@@ -354,6 +391,23 @@ describe("newHatches", () => {
 		]);
 	});
 
+	it("does not flag as-hatches that sit in comments or strings", () => {
+		const text = [
+			"const a = b as any;",
+			"/*",
+			" * same path as any other",
+			" */",
+			'const s = "as never";',
+			"const c = d as unknown as T;",
+			"// biome-ignore lint: as any",
+		].join("\n");
+		assert.deepEqual(newHatches("x.ts", text, allLines(text)), [
+			"x.ts:1  new `as any`: const a = b as any;",
+			"x.ts:6  new `as unknown as`: const c = d as unknown as T;",
+			"x.ts:7  new `biome-ignore`: // biome-ignore lint: as any",
+		]);
+	});
+
 	it("ignores a hatch that only joined a line the formatter unwrapped", () => {
 		const prior =
 			"const Profile = (ProfileRoute as unknown as { component: T })\n  .component;";
@@ -422,5 +476,91 @@ describe("unmarkedComments", () => {
 		assert.deepEqual(unmarkedComments("a.tsx", next, new Set([2]), prior), [
 			"a.tsx:2  fresh note",
 		]);
+	});
+});
+
+describe("counted items", () => {
+	const file = "packages/app/src/widget.ts";
+	const text = [
+		"const a = b as any as any;",
+		"const c = d as Player;",
+		"// plain comment",
+		"useEffect(() => {});",
+		"useLayoutEffect(() => {});",
+		"setTimeout(f, 1);",
+		"// biome-ignore lint: x",
+		"// same path as any other",
+	].join("\n");
+
+	it("lists each counted item on its source line", () => {
+		assert.deepEqual(formatCountedItems(countedItems(file, text)), [
+			`${file}:1  as any  const a = b as any as any;`,
+			`${file}:1  as any  const a = b as any as any;`,
+			`${file}:7  biome-ignore  // biome-ignore lint: x`,
+			`${file}:6  timers  setTimeout(f, 1);`,
+			`${file}:2  type assertion  const c = d as Player;`,
+			`${file}:3  unmarked comments  // plain comment`,
+			`${file}:8  unmarked comments  // same path as any other`,
+			`${file}:4  useEffect  useEffect(() => {});`,
+			`${file}:5  useLayoutEffect  useLayoutEffect(() => {});`,
+		]);
+	});
+
+	it("filters to one bucket", () => {
+		assert.deepEqual(
+			formatCountedItems(countedItems(file, text), "type assertion"),
+			[`${file}:2  type assertion  const c = d as Player;`],
+		);
+		assert.deepEqual(
+			formatCountedItems(countedItems(file, text), "as never"),
+			[],
+		);
+	});
+
+	it("sorts by bucket, then file, then line", () => {
+		assert.deepEqual(
+			formatCountedItems([
+				{ file: "b.ts", line: 1, bucket: "as any", source: "b" },
+				{ file: "a.ts", line: 3, bucket: "as any", source: "a3" },
+				{ file: "a.ts", line: 2, bucket: "timers", source: "t" },
+				{ file: "a.ts", line: 1, bucket: "as any", source: "a1" },
+			]),
+			[
+				"a.ts:1  as any  a1",
+				"a.ts:3  as any  a3",
+				"b.ts:1  as any  b",
+				"a.ts:2  timers  t",
+			],
+		);
+	});
+
+	it("keeps one list row per counted hatch, effect, comment and timer", () => {
+		const items = countedItems(file, text);
+		const rows = (bucket: string) =>
+			items.filter((item) => item.bucket === bucket).length;
+		assert.equal(rows("as any"), countHatches(text, file)["as any"]);
+		assert.equal(rows("useEffect"), countUseEffects(file, text));
+		assert.equal(rows("useLayoutEffect"), countUseLayoutEffects(file, text));
+		assert.equal(rows("timers"), countTimers(file, text));
+		assert.equal(
+			rows("unmarked comments"),
+			unmarkedComments(file, text, allLines(text)).length,
+		);
+		assert.equal(rows("type assertion"), castLines(file, text).length);
+	});
+
+	it("skips effects, timers and comments outside their scope", () => {
+		const source = "// plain\nuseEffect(() => {});\nsetTimeout(f, 1);\n";
+		assert.deepEqual(
+			countedItems("packages/shared/src/a.ts", source).map(
+				(item) => item.bucket,
+			),
+			["unmarked comments"],
+		);
+		assert.deepEqual(countedItems("scripts/a.ts", source), []);
+		assert.deepEqual(
+			countedItems("packages/app/src/lib/timers.ts", "setTimeout(f, 1);\n"),
+			[],
+		);
 	});
 });

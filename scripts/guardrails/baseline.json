@@ -1,6 +1,6 @@
 {
 	"prod": {
-		"as any": 1,
+		"as any": 0,
 		"as unknown as": 1,
 		"as never": 0,
 		"@ts-ignore": 0,

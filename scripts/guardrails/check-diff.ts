@@ -21,8 +21,10 @@
  * 3. Comment near-ban: an added comment in packages/{app,shared}/src must start
  *    with `why:` or be a tool directive.
  *
- * Usage: node scripts/guardrails/check-diff.ts [--base <ref>] [--allow-escape-hatches] [--update-baseline]
+ * Usage: node scripts/guardrails/check-diff.ts [--base <ref>] [--allow-escape-hatches] [--update-baseline] [--list [bucket]]
  * Without --base only the repo-wide checks (1, 1b) run (pushes to master).
+ * `--list [bucket]` prints every counted item in the working tree as
+ * `file:line  bucket  source` and exits 0. A bucket name filters the list.
  */
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -49,10 +51,12 @@ import {
 	compareBudget,
 	compareCeilings,
 	countEscapeHatches,
+	countedItems,
 	countTimers,
 	countUseEffects,
 	countUseLayoutEffects,
 	effectiveCeilings,
+	formatCountedItems,
 	isCommentChecked,
 	isScanned,
 	newCasts,
@@ -307,7 +311,27 @@ function report({ title, errors, notes = [], fix }: Section): boolean {
 	return false;
 }
 
+function printList(bucket: string | undefined) {
+	const files = scannedFiles(
+		HERE,
+		"--cached",
+		"--others",
+		"--exclude-standard",
+	);
+	const lines = formatCountedItems(
+		files.flatMap((file) => countedItems(file, read(file))),
+		bucket,
+	);
+	if (lines.length > 0) console.log(lines.join("\n"));
+}
+
 const argv = process.argv.slice(2);
+const listAt = argv.indexOf("--list");
+if (listAt !== -1) {
+	const next = argv[listAt + 1];
+	printList(next && !next.startsWith("-") ? next : undefined);
+	process.exit(0);
+}
 const baseAt = argv.indexOf("--base");
 const base = baseAt === -1 ? undefined : argv[baseAt + 1];
 const results = [
