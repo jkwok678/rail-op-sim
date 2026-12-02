@@ -1,16 +1,16 @@
-# Graph Report - t3-ee52542b-6d0c2db3036d17b6  (2026-12-02)
+# Graph Report - t3-a9ad3e3e-2a6080146216c0e2  (2026-12-02)
 
 ## Corpus Check
-- 331 files · ~385,707 words
+- 341 files · ~387,397 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 3425 nodes · 8877 edges · 297 communities (170 shown, 127 thin omitted)
-- Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 463 edges (avg confidence: 0.9)
+- 3457 nodes · 8998 edges · 300 communities (174 shown, 126 thin omitted)
+- Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 467 edges (avg confidence: 0.9)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `655fbd18`
+- Built from commit: `dca146e9`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -24,18 +24,18 @@
 - Implementation Milestones
 - Rail Ops Sim — Architecture & Implementation Plan
 - graphics
-- ZoomSlider.tsx
+- ViewportController
 - includes
 - routeTree.gen.ts
 - Map_
 - validate.ts
 - AddPalette.tsx
 - ActionForm.tsx
-- graph.ts
+- occupancy.ts
 - SimCanvas.tsx
 - dir:/Users/jonathankwok/projects/rail-op-sim/packages/app/public/graphics
-- ViewportController
-- ToolPointer
+- cn
+- TextTool
 - Technology Evaluation
 - components.json
 - scripts
@@ -48,11 +48,11 @@
 - timetable-schema.ts
 - Rail Ops Sim — Updated Plan (Railway Builder Focus)
 - compilerOptions
-- svgMap.ts
-- ModeSwitcher.test.tsx
+- callingOn.ts
+- useTheme.ts
 - documentActions.ts
 - actionKinds.ts
-- map-connectivity.ts
+- railway/index.ts
 - shared/package.json
 - Knowledge Graph Project Rules
 - Multiplayer Readiness (Built In From Day 1)
@@ -73,7 +73,7 @@
 - ui/input.tsx
 - manifest.json
 - shortcuts.ts
-- map.ts
+- timetable/types.ts
 - RailwayBuilder
 - engine.ts
 - root tsconfig.json
@@ -186,18 +186,18 @@
 - vite.config.ts
 - button.tsx
 - 34 Milestone Implementation Plan
-- DirectionTool
-- SimCanvas.tsx
+- ToolPointer
+- SimLayout.tsx
 - usePixiApp.ts
 - trains.ts
 - NamedLocation in rail-op-sim — Implementation Plan (v2)
 - railos.test.ts
 - EditorTool
-- TrainDialogs.tsx
-- Cell
+- operateActions.ts
+- operateInput.ts
 - scripts
 - @tailwindcss/vite
-- timetable.test.ts
+- map.ts
 - railosImport.ts
 - authoring.ts
 - railos/timetable.ts
@@ -221,62 +221,65 @@
 - sim/types.ts
 - OperatePanel.tsx
 - railos/railway.ts
-- validate.test.ts
-- editor-store.ts
+- parseSimTime
+- escape.ts
 - Track Speed & Length Editing — Requirements
 - Guardrail Budget Reduction Plan
-- toolHarness.ts
+- src/index.ts
 - Console
 - radix-ui
-- parseSimTime
+- time.ts
 - react
 - SectionTool
 - zod
-- railway/index.ts
+- track-data.ts
 - textureCache.ts
 - schemas.ts
-- formatSimTime
+- operateArt.ts
 - useEditorHotkeys.ts
 - guardrails/tsconfig.json
 - yaml
 - sessionActions.test.ts
-- useEditorStore
+- editor-store.ts
 - import-railos.ts
 - convert-railos.sh
-- src/index.ts
+- timetable-store.ts
 - Text
 - TrainContextMenu.tsx
 - operate-store.ts
-- MessagePort
+- operateLayers.ts
 - GroundLayer.ts
 - performanceSummary.ts
-- SimLayout.tsx
+- shortcutGates.ts
 - @tanstack/router-plugin
 - Lines
 - timetable-store-map.test.ts
-- createTrackColorLayer
+- TrackColorLayer.ts
 - guardTicker
 - mode-store.ts
 - check-diff.test.ts
 - SectionEditPanel.tsx
 - PlacementController.ts
 - .fallowrc.json
-- check-documents.ts
+- effect-journal.test.ts
 - @tanstack/react-router-devtools
-- signalling.ts
+- operateLayers.test.ts
+- rowKeys.ts
+- LinkTool
 - @rail-op-sim/shared
 - @tanstack/devtools-vite
 - zustand
+- StubMediaQueryList
 
 ## God Nodes (most connected - your core abstractions)
 1. `Map_` - 146 edges
 2. `Track` - 102 edges
 3. `debugLog()` - 77 edges
-4. `useEditorStore` - 71 edges
-5. `PlacementController` - 65 edges
-6. `Text` - 57 edges
+4. `useEditorStore` - 75 edges
+5. `PlacementController` - 68 edges
+6. `Text` - 58 edges
 7. `nodeOf()` - 51 edges
-8. `parseSimTime()` - 43 edges
+8. `parseSimTime()` - 44 edges
 9. `useModeStore` - 40 edges
 10. `useTimetableStore` - 40 edges
 
@@ -295,7 +298,7 @@
 ## Import Cycles
 - None detected.
 
-## Communities (297 total, 127 thin omitted)
+## Communities (300 total, 126 thin omitted)
 
 ### Community 0 - "rules.ts"
 Cohesion: 0.05
@@ -306,8 +309,8 @@ Cohesion: 0.16
 Nodes (24): Track (unified track class), Link grid layout (0-8 indices), KIND_META, track.test.ts, track-data.ts, track.ts, track/track-data.ts, KIND_META (per-kind flags) (+16 more)
 
 ### Community 2 - "Track"
-Cohesion: 0.07
-Nodes (5): buildHoveredTrackInfo(), applyFigures(), getTrackColorState(), Track, pathsOf()
+Cohesion: 0.06
+Nodes (12): buildHoveredTrackInfo(), createTrackLayer(), entryKey(), recordField(), PathNode, applyFigures(), getTrackColorState(), hasSecondaryPath() (+4 more)
 
 ### Community 3 - "devDependencies"
 Cohesion: 0.06
@@ -329,49 +332,49 @@ Nodes (11): Architecture Overview, Context, Data Model (Core Types), Key Depende
 Cohesion: 0.13
 Nodes (28): graphics, switch1.svg, switch10.svg, switch11.svg, switch12.svg, switch13.svg, switch14.svg, switch15.svg (+20 more)
 
-### Community 9 - "ZoomSlider.tsx"
-Cohesion: 0.16
-Nodes (18): ZoomSlider(), ZoomSliderProps, PlacementViewport, ViewportControllerOptions, ViewportState, zoomViewport(), FIT_EXTENT, FIT_PADDING (+10 more)
+### Community 9 - "ViewportController"
+Cohesion: 0.07
+Nodes (22): ZoomSlider(), ZoomSliderProps, PAN_KEY_SPEED, PlacementViewport, ViewportController, ViewportControllerOptions, ViewportState, zoomViewport() (+14 more)
 
 ### Community 10 - "includes"
 Cohesion: 0.06
 Nodes (33): source, assist, actions, files, ignoreUnknown, includes, formatter, enabled (+25 more)
 
 ### Community 11 - "routeTree.gen.ts"
-Cohesion: 0.12
+Cohesion: 0.11
 Nodes (20): RouteError(), RouteNotFound(), RoutePending(), TooltipProvider(), getRouter(), Register, @tanstack/react-router, Route (+12 more)
 
 ### Community 12 - "Map_"
 Cohesion: 0.06
-Nodes (7): record(), NamedLocation, coordKey(), Map_, MessageCallback, TextSelectionPrompt, EngineOptions
+Nodes (6): record(), NamedLocation, coordKey(), Map_, MessageCallback, TextSelectionPrompt
 
 ### Community 13 - "validate.ts"
-Cohesion: 0.15
-Nodes (30): SimTime, isFinishAction(), checkStartPosition(), checkStartTracksConnected(), indexServicesByRef(), IssueList, lookupShuttleRef(), pairUp() (+22 more)
+Cohesion: 0.12
+Nodes (44): AddActionButton(), ServiceDetail(), summariseService(), createDefaultTrainSpec(), formatSimTime(), actionTime(), createsTrain(), isFinishAction() (+36 more)
 
 ### Community 14 - "AddPalette.tsx"
-Cohesion: 0.10
-Nodes (45): ALL_LABELS, ASPECT_OPTIONS, CATEGORIES, CATEGORY_KINDS, CATEGORY_LABELS, ELEMENT_LABELS, ELEMENT_TYPES, SENTINEL_SUBTYPE (+37 more)
+Cohesion: 0.11
+Nodes (38): ALL_LABELS, ASPECT_OPTIONS, CATEGORIES, CATEGORY_KINDS, CATEGORY_LABELS, ELEMENT_LABELS, ELEMENT_TYPES, SENTINEL_SUBTYPE (+30 more)
 
 ### Community 15 - "ActionForm.tsx"
-Cohesion: 0.17
-Nodes (24): ActionForm(), ActionFormProps, exitFields(), ExitList(), FieldKit, fromRefFields(), joinFields(), nextRefFields() (+16 more)
+Cohesion: 0.20
+Nodes (20): ActionForm(), exitFields(), ExitList(), FieldKit, fromRefFields(), joinFields(), nextRefFields(), otherRefField() (+12 more)
 
-### Community 16 - "graph.ts"
-Cohesion: 0.24
-Nodes (12): signalFacingExit(), buildGraph(), buildNode(), cellKey(), deadEndOf(), GraphPath, groupCrossings(), LevelCrossing (+4 more)
+### Community 16 - "occupancy.ts"
+Cohesion: 0.19
+Nodes (19): CallingOnMatch, changeTime(), crossingAt(), crossingChanging(), crossingOpen(), finishChanges(), hitsRoadTraffic(), lowerCrossingsOn() (+11 more)
 
 ### Community 18 - "dir:/Users/jonathankwok/projects/rail-op-sim/packages/app/public/graphics"
 Cohesion: 0.10
 Nodes (20): dir:/Users/jonathankwok/projects/rail-op-sim/packages/app/public/graphics, file:/Users/jonathankwok/projects/rail-op-sim/packages/app/public/graphics/platformDownSet.svg, file:/Users/jonathankwok/projects/rail-op-sim/packages/app/public/graphics/platformDownUnset.svg, file:/Users/jonathankwok/projects/rail-op-sim/packages/app/public/graphics/platformLeftSet.svg, file:/Users/jonathankwok/projects/rail-op-sim/packages/app/public/graphics/platformLeftUnset.svg, file:/Users/jonathankwok/projects/rail-op-sim/packages/app/public/graphics/platformRightSet.svg, file:/Users/jonathankwok/projects/rail-op-sim/packages/app/public/graphics/platformRightUnset.svg, file:/Users/jonathankwok/projects/rail-op-sim/packages/app/public/graphics/platformUpSet.svg (+12 more)
 
-### Community 19 - "ViewportController"
-Cohesion: 0.13
-Nodes (3): ViewportController, CanvasSession, UsePixiAppReturn
+### Community 19 - "cn"
+Cohesion: 0.12
+Nodes (24): CanvasCrash(), ACTIONS, BecomeNewServiceDialog(), RemoveTrainDialog(), SetReminderDialog(), SkipActionsDialog(), TextPromptDialogProps, Button() (+16 more)
 
-### Community 20 - "ToolPointer"
-Cohesion: 0.09
-Nodes (7): OperateTool, TextTool, ReleaseKind, ToolContext, ToolPointer, applyOperateIntent(), NameableKind
+### Community 20 - "TextTool"
+Cohesion: 0.18
+Nodes (3): TextTool, ReleaseKind, NameableKind
 
 ### Community 21 - "Technology Evaluation"
 Cohesion: 0.20
@@ -394,8 +397,8 @@ Cohesion: 0.13
 Nodes (15): concept:railway-graphics, concept:signal-graphics, concept:track-graphics, file:packages/app/public/graphics/signalDown.svg, file:packages/app/public/graphics/signalLeft.svg, file:packages/app/public/graphics/signalLeftDown.svg, file:packages/app/public/graphics/signalLeftUp.svg, file:packages/app/public/graphics/signalRight.svg (+7 more)
 
 ### Community 26 - "routes.ts"
-Cohesion: 0.12
-Nodes (50): callOn(), changeTime(), crossingAt(), crossingChanging(), finishChanges(), lowerCrossingsOn(), workCrossings(), routeSimCommand() (+42 more)
+Cohesion: 0.10
+Nodes (43): Cell, isStepBlocked(), buildGraph(), cellKey(), endsAtBuffers(), GraphNode, GraphPath, groupCrossings() (+35 more)
 
 ### Community 27 - "compilerOptions"
 Cohesion: 0.09
@@ -421,25 +424,25 @@ Nodes (21): 1.1 What Exists, 1.2 Data Model: Grid-Based, Not Graph-Based, 1. Cur
 Cohesion: 0.14
 Nodes (13): compilerOptions, module, moduleResolution, noEmit, noUncheckedIndexedAccess, noUnusedLocals, noUnusedParameters, skipLibCheck (+5 more)
 
-### Community 33 - "svgMap.ts"
-Cohesion: 0.17
-Nodes (13): AspectPreview(), DOM_COLOR_MAP, InlineSvg(), useRecoloredSvg(), shuntMap, TrackPreview(), ASPECT_SVG_MAP, fetchRawSvg() (+5 more)
+### Community 33 - "callingOn.ts"
+Cohesion: 0.14
+Nodes (38): ALLOWED_FACING_ACTIONS, callingOnCheck(), callOn(), canAcceptBlockingTrain(), isEligibleForCallingOn(), isFacingOtherTrain(), isTargetPlatformCell(), matchBlockingPlatform() (+30 more)
 
-### Community 34 - "ModeSwitcher.test.tsx"
-Cohesion: 0.13
-Nodes (5): complete, installBrowserStubs(), matchMedia(), StubMediaQueryList, StubResizeObserver
+### Community 34 - "useTheme.ts"
+Cohesion: 0.16
+Nodes (12): applyTheme(), getServerTheme(), getTheme(), listeners, readTheme(), setTheme(), subscribe(), Theme (+4 more)
 
 ### Community 35 - "documentActions.ts"
-Cohesion: 0.07
-Nodes (55): ActionButtonProps, actionLabels(), SaveLoadControls(), applyRailwayPick(), isTimetableText(), loadDocument(), loadRailwayOrTimetable(), loadTimetableDocument() (+47 more)
+Cohesion: 0.09
+Nodes (42): applyRailwayPick(), isTimetableText(), loadRailwayOrTimetable(), RailwayOrTimetable, saveDocument(), decodeDocument(), downloadDocument(), encodeDocument() (+34 more)
 
 ### Community 36 - "actionKinds.ts"
-Cohesion: 0.12
-Nodes (20): ACTION_KIND_GROUPS, ACTION_KIND_OPTIONS, ACTION_KINDS, actionKindLabel(), ActionKindOption, createAction(), describeAction(), DESCRIBERS (+12 more)
+Cohesion: 0.13
+Nodes (17): ACTION_KIND_GROUPS, ACTION_KIND_OPTIONS, ACTION_KINDS, ActionKindOption, createAction(), DESCRIBERS, SEEDS, timed() (+9 more)
 
-### Community 37 - "map-connectivity.ts"
-Cohesion: 0.07
-Nodes (38): canEnterTrack(), canLeaveNode(), checkAllTracksConnected(), collectPreferredDirectionIssues(), collectUndirectedTracks(), collectUnnamedElements(), DanglingLink, elementNeedsName() (+30 more)
+### Community 37 - "railway/index.ts"
+Cohesion: 0.08
+Nodes (52): canEnterTrack(), canLeaveNode(), checkAllTracksConnected(), clearPreferredDirectionsAlongPath(), collectPreferredDirectionIssues(), collectUndirectedTracks(), collectUnnamedElements(), ConnectivityReport (+44 more)
 
 ### Community 38 - "shared/package.json"
 Cohesion: 0.10
@@ -462,16 +465,16 @@ Cohesion: 0.67
 Nodes (3): Adapter Implementations, How the engine boots (host-agnostic), Transport Protocol (Engine ↔ Host)
 
 ### Community 44 - "control.ts"
-Cohesion: 0.19
-Nodes (34): clearCallingOnSignal(), availableFollowOnService(), becomeNewService(), canRestoreTimetable(), changeDirection(), checkBecomeNewServicePreconditions(), fail(), findTrain() (+26 more)
+Cohesion: 0.20
+Nodes (32): clearCallingOnSignal(), becomeNewService(), canRestoreTimetable(), changeDirection(), checkBecomeNewServicePreconditions(), fail(), findTrain(), FollowOnCandidate (+24 more)
 
 ### Community 45 - "app/tsconfig.json"
 Cohesion: 0.15
 Nodes (12): compilerOptions, jsx, paths, types, extends, include, **/*.ts, ../../tsconfig.json (+4 more)
 
 ### Community 46 - "gridToWorld"
-Cohesion: 0.08
-Nodes (34): loadPixiModules(), CELL_SIZE, gridToWorld(), CellOutlineOptions, createEndpointOutlines(), redraw(), dashedLine(), EndpointOutlines (+26 more)
+Cohesion: 0.09
+Nodes (31): gridToWorld(), CellOutlineOptions, createEndpointOutlines(), redraw(), dashedLine(), EndpointOutlines, GESTURE_PREVIEW_COLOR, GESTURE_PREVIEW_ERASE_COLOR (+23 more)
 
 ### Community 47 - "railway/errors.ts"
 Cohesion: 0.52
@@ -499,7 +502,7 @@ Nodes (5): encodeRow(), mergeRuns(), pngFiles, pngToSvg(), rgbToHex()
 
 ### Community 53 - "sim/timetable.ts"
 Cohesion: 0.09
-Nodes (59): actionLocation(), ACTION_WORDS, actionDue(), actionsOf(), awaitJoin(), becomeService(), Command, countWalkReach() (+51 more)
+Nodes (61): actionLocation(), availableFollowOnService(), ACTION_WORDS, actionDue(), actionsOf(), awaitJoin(), becomeService(), Command (+53 more)
 
 ### Community 54 - "tooltip.tsx"
 Cohesion: 0.40
@@ -514,20 +517,20 @@ Cohesion: 0.25
 Nodes (7): background_color, display, icons, name, short_name, start_url, theme_color
 
 ### Community 57 - "shortcuts.ts"
-Cohesion: 0.12
-Nodes (27): MODES, ModeTip(), ShortcutsDialog(), HISTORY_ACTIONS, Tip(), Toolbar(), TOOLS, Kbd() (+19 more)
+Cohesion: 0.11
+Nodes (32): MODES, ModeTip(), ShortcutsDialog(), HISTORY_ACTIONS, Tip(), Toolbar(), TOOLS, Kbd() (+24 more)
 
-### Community 58 - "map.ts"
-Cohesion: 0.08
-Nodes (34): LinkedTrackReport, changeDeleteText(), chooseText(), collectNeighbourTexts(), deleteTextFromAllElements(), linkLocalText(), linkNewElementToText(), NEIGHBOR_OFFSETS (+26 more)
+### Community 58 - "timetable/types.ts"
+Cohesion: 0.17
+Nodes (12): ActionBase, FinishAction, IntermediateAction, isIntermediateAction(), isShuttleAction(), SHUTTLE_KINDS, StartAction, TRAIN_CREATING_KINDS (+4 more)
 
 ### Community 59 - "RailwayBuilder"
-Cohesion: 0.27
-Nodes (4): freeText(), railosCell(), RailwayBuilder, where()
+Cohesion: 0.31
+Nodes (4): pieceOf(), railosCell(), RailwayBuilder, where()
 
 ### Community 60 - "engine.ts"
 Cohesion: 0.13
-Nodes (27): afterPause(), afterRun(), initialCrossings(), buildSimView(), buildTrainView(), createEngine(), drainEngineTimetables(), fail() (+19 more)
+Nodes (28): afterPause(), afterRun(), isSpeed(), initialCrossings(), buildSimView(), buildTrainView(), createEngine(), drainEngineTimetables() (+20 more)
 
 ### Community 61 - "root tsconfig.json"
 Cohesion: 0.67
@@ -561,49 +564,57 @@ Nodes (8): compilerOptions, lib, types, extends, include, ES2022, src/**/*, ../.
 Cohesion: 0.18
 Nodes (15): appendRun(), collectRowRuns(), encode(), LEVEL_CROSSINGS, mapping, mergeColourRuns(), mergeGroupRuns(), missing (+7 more)
 
-### Community 215 - "SimCanvas.tsx"
-Cohesion: 0.13
-Nodes (10): ErrorBoundary, ErrorBoundaryProps, ErrorBoundaryState, CanvasState(), PanControls(), PanControlsProps, SimCanvas(), PAN_BUTTON_STEP (+2 more)
+### Community 214 - "ToolPointer"
+Cohesion: 0.10
+Nodes (7): OperateTool, SectionEdit, ToolContext, ToolPointer, allEnabled, enabled, Subsystem
+
+### Community 215 - "SimLayout.tsx"
+Cohesion: 0.10
+Nodes (13): ErrorBoundary, ErrorBoundaryProps, ErrorBoundaryState, PanelCrash(), CanvasState(), CanvasStateProps, PanControls(), PanControlsProps (+5 more)
 
 ### Community 216 - "usePixiApp.ts"
-Cohesion: 0.23
-Nodes (11): DEFAULT_OPTIONS, assembleScene(), attachCanvasObservers(), CanvasStatus, createSceneLayers(), cssVar(), PixiModules, preloadArtAndSync() (+3 more)
+Cohesion: 0.09
+Nodes (21): DEFAULT_OPTIONS, assembleScene(), attachCanvasObservers(), CanvasStatus, createSceneLayers(), cssVar(), loadPixiModules(), PixiModules (+13 more)
 
 ### Community 217 - "trains.ts"
-Cohesion: 0.10
-Nodes (52): linkIndexForOffset(), ALLOWED_FACING_ACTIONS, CALL_ON_MAX_SPEED_MS, callingOnCheck(), canAcceptBlockingTrain(), isEligibleForCallingOn(), isFacingOtherTrain(), isStepBlocked() (+44 more)
+Cohesion: 0.19
+Nodes (24): CALL_ON_MAX_SPEED_MS, segLength(), followSeg(), nextSeg(), advanceFront(), advanceStepOrder(), applySignallerOrder(), approaching() (+16 more)
 
 ### Community 218 - "NamedLocation in rail-op-sim — Implementation Plan (v2)"
 Cohesion: 0.11
 Nodes (17): 0. Phasing (per your framing), 1. Key finding: the adjacency spread is already implemented, 2. Phase 0 (prerequisite): coordinate-unit mismatch — MUST FIX, 3. Phase 2: the "Name" tool, 3a. Store — new tool + pending target, 3b. Click dispatch, 3c. Dialog — set / change / delete, 3d. Toolbar button (+9 more)
 
 ### Community 219 - "railos.test.ts"
-Cohesion: 0.19
-Nodes (13): pieceOf(), readActive(), readRly(), ActiveInput, activeLines(), buildRly(), extraActiveFields(), InactiveInput (+5 more)
+Cohesion: 0.24
+Nodes (10): ActiveInput, activeLines(), buildRly(), extraActiveFields(), InactiveInput, inactiveLines(), PrefDirInput, prefDirLines() (+2 more)
 
-### Community 221 - "TrainDialogs.tsx"
-Cohesion: 0.15
-Nodes (16): RouteControls(), BecomeNewServiceDialog(), RemoveTrainDialog(), SetReminderDialog(), SkipActionsDialog(), changeSpeed(), chooseRouteKind(), runOrPause() (+8 more)
+### Community 220 - "EditorTool"
+Cohesion: 0.10
+Nodes (3): CellPickTool, SelectTool, EditorTool
 
-### Community 222 - "Cell"
-Cohesion: 0.23
-Nodes (11): ActionSeed, OperateClick, OperateInputState, OperateIntent, resolveOperateClick(), sameCell(), at, idle (+3 more)
+### Community 221 - "operateActions.ts"
+Cohesion: 0.22
+Nodes (11): applyOperateIntent(), changeSpeed(), runOrPause(), toggleLog(), toggleRouteCancel(), toggleSummary(), answer, at (+3 more)
+
+### Community 222 - "operateInput.ts"
+Cohesion: 0.25
+Nodes (9): OperateClick, OperateInputState, OperateIntent, resolveOperateClick(), sameCell(), at, idle, start (+1 more)
 
 ### Community 223 - "scripts"
 Cohesion: 0.18
 Nodes (11): scripts, build, check, coverage, dev, format, generate-routes, lint (+3 more)
 
-### Community 225 - "timetable.test.ts"
-Cohesion: 0.28
-Nodes (13): approachMap(), line(), lineToken(), nameCells(), service(), t, fourSignals(), twoSignals() (+5 more)
+### Community 225 - "map.ts"
+Cohesion: 0.13
+Nodes (24): addLevelCrossing(), addPlatform(), DOWN_ONLY, HORIZONTAL_SLOTS, LEFT_ONLY, NAMED_LOCATION_BLOCKED_KINDS, PLATFORM_SLOTS_BY_SUBTYPE, PlatformSlots (+16 more)
 
 ### Community 226 - "railosImport.ts"
-Cohesion: 0.16
-Nodes (20): ConvertedSummary(), FORMATS, RailosImportControl(), State, converted, railwayData, baseName(), convertRailosFiles() (+12 more)
+Cohesion: 0.14
+Nodes (22): ConvertedSummary(), FORMATS, RailosImportControl(), State, converted, railwayData, applyLoadedMap(), baseName() (+14 more)
 
 ### Community 227 - "authoring.ts"
-Cohesion: 0.13
-Nodes (33): map, services, train, APP_IMAGE_SIZE, at(), bridgeUnderpass(), buffer(), c() (+25 more)
+Cohesion: 0.09
+Nodes (49): map, services, train, APP_IMAGE_SIZE, at(), bridgeUnderpass(), buffer(), c() (+41 more)
 
 ### Community 228 - "railos/timetable.ts"
 Cohesion: 0.16
@@ -614,8 +625,8 @@ Cohesion: 0.12
 Nodes (15): compilerOptions, forceConsistentCasingInFileNames, lib, module, moduleResolution, noEmit, skipLibCheck, strict (+7 more)
 
 ### Community 230 - "debugLog"
-Cohesion: 0.07
-Nodes (20): AddTool, ELEMENT_LABELS, PARAPET_TYPES, PLATFORM_SIDES, platformSubtypeToSide(), CellPickTool, allEnabled, debugLog() (+12 more)
+Cohesion: 0.10
+Nodes (9): AddTool, ELEMENT_LABELS, PARAPET_TYPES, PLATFORM_SIDES, platformSubtypeToSide(), DirectionTool, debugLog(), ElementKind (+1 more)
 
 ### Community 231 - "The railway document"
 Cohesion: 0.18
@@ -638,12 +649,12 @@ Cohesion: 0.33
 Nodes (5): Authoring railways and timetables, Notes, Reference, The rules that break documents, Workflow
 
 ### Community 237 - "PlacementController"
-Cohesion: 0.08
-Nodes (16): PlacementController, SubscribableStore, worldToGrid(), findTrainAt(), beginRecording(), EffectEntry, endRecording(), isRecording() (+8 more)
+Cohesion: 0.12
+Nodes (5): RefreshFlags, PlacementController, SubscribableStore, worldToGrid(), findTrainAt()
 
 ### Community 238 - "operateGeometry.ts"
-Cohesion: 0.05
-Nodes (68): addSignalVariants(), cellKey(), collectCrossingArtFiles(), collectPointArtFiles(), collectSignalArtFiles(), crossingArt(), crossingsChanging(), FILLET_BY_RAIL (+60 more)
+Cohesion: 0.17
+Nodes (25): createTrainLayer(), drawHeadcodePlate(), strokePolyline(), atDistance(), dist(), edgePoint(), innerPoints(), isOrthogonal() (+17 more)
 
 ### Community 240 - "app/package.json"
 Cohesion: 0.40
@@ -654,36 +665,36 @@ Cohesion: 0.20
 Nodes (3): EditCommand, EditHistory, HistoryState
 
 ### Community 243 - "TimetableEditor.tsx"
-Cohesion: 0.07
-Nodes (46): CanvasCrash(), CanvasStateProps, commitPendingText(), defaultFontInfo(), FONT_FAMILIES, loadPendingTextDraft(), STYLE_TOGGLES, TextInputDialog() (+38 more)
+Cohesion: 0.08
+Nodes (38): getElementAt(), KIND_TITLES, labelFor(), NameElementDialog(), NameElementDialogProps, commitPendingText(), defaultFontInfo(), FONT_FAMILIES (+30 more)
 
 ### Community 244 - "sim/__tests__/fixtures.ts"
-Cohesion: 0.13
-Nodes (23): setPreferredDirectionsAlongPath(), buildSampleMap(), defined(), Engine, guarded(), addTrain(), CELL, engineFor() (+15 more)
+Cohesion: 0.12
+Nodes (34): buildSampleMap(), defined(), approachMap(), Engine, guarded(), addTrain(), CELL, engineFor() (+26 more)
 
 ### Community 245 - "errors.ts"
 Cohesion: 0.26
 Nodes (6): ElementAlreadyExistsError, ElementNotFoundError, LinkedTrackError, RailwayError, TrackNotConnectedError, ZeroTrackError
 
 ### Community 246 - "sim/types.ts"
-Cohesion: 0.07
-Nodes (36): CallingOnMatch, isSpeed(), SIM_DT, SPEEDS, stepSpeed(), Engine, NodeId, Seg (+28 more)
+Cohesion: 0.08
+Nodes (32): SIM_DT, SPEEDS, Engine, EngineOptions, clockText(), COUNTED, latenessText(), minutesLate() (+24 more)
 
 ### Community 247 - "OperatePanel.tsx"
-Cohesion: 0.14
-Nodes (21): ClockControls(), LEVEL_CLASS, NO_TRAINS, ROUTE_KINDS, routeControlsHint(), SEVERITY_CLASS, showTrain(), TrainList() (+13 more)
+Cohesion: 0.13
+Nodes (23): ClockControls(), LEVEL_CLASS, NO_TRAINS, ROUTE_KINDS, RouteControls(), routeControlsHint(), SEVERITY_CLASS, showTrain() (+15 more)
 
 ### Community 249 - "railos/railway.ts"
-Cohesion: 0.12
-Nodes (26): COMPASS_OFFSETS, linkOf(), LinkRow, LINKS, linksOf(), linksOfTag(), pairKey(), Piece (+18 more)
+Cohesion: 0.10
+Nodes (29): COMPASS_OFFSETS, linkOf(), LinkRow, LINKS, linksOf(), linksOfTag(), pairKey(), Piece (+21 more)
 
-### Community 250 - "validate.test.ts"
-Cohesion: 0.25
-Nodes (10): timetable(), twoServiceTimetable(), oneService(), codes(), finishRemainHere, linkedShuttle(), oneService(), startNew (+2 more)
+### Community 250 - "parseSimTime"
+Cohesion: 0.13
+Nodes (22): twoServices(), busyTimetable(), CELL, completeRailwayFixture(), FONT, nameTrack(), nameTracks(), railwayFixture() (+14 more)
 
-### Community 251 - "editor-store.ts"
+### Community 251 - "escape.ts"
 Cohesion: 0.27
-Nodes (8): EscapeAction, EscapeContext, MapFileFormat, base, AddKind, DirectionMode, PendingText, Tool
+Nodes (8): runEscape(), EscapeAction, EscapeContext, resolveEscape(), base, AddKind, PendingText, Tool
 
 ### Community 252 - "Track Speed & Length Editing — Requirements"
 Cohesion: 0.20
@@ -693,65 +704,69 @@ Nodes (9): Context (grounded in current code), F1.1 Length → metres (combined 
 Cohesion: 0.15
 Nodes (12): Guardrail Budget Reduction Plan, Order and parallelism, PR 0: Tooling (do first), PR 1: Production quick wins (~22 casts, 1 `as unknown as`), PR 2: Parse at the boundaries (~10 casts), PR 3: Correlated unions and keyed records (~9 casts → 2), PR 4: Lint and fallow suppressions (7 fallow, 4 biome), PR 5: Test fixtures (~21 `as never`, ~35 casts) (+4 more)
 
-### Community 254 - "toolHarness.ts"
-Cohesion: 0.16
-Nodes (17): RefreshFlags, mountPlacementController(), FONT, addLine(), at(), atCell(), atWorld(), Harness (+9 more)
+### Community 254 - "src/index.ts"
+Cohesion: 0.09
+Nodes (30): SectionEditPanel(), labelInput(), speedInput(), rowFor(), contentInput(), input(), mountPlacementController(), cx() (+22 more)
 
-### Community 258 - "parseSimTime"
-Cohesion: 0.33
-Nodes (8): startAt(), dayOffset(), formatDuration(), formatWallClock(), InvalidTimeError, parseSimTime(), SECONDS_PER_DAY, tryParseSimTime()
+### Community 258 - "time.ts"
+Cohesion: 0.43
+Nodes (5): dayOffset(), formatDuration(), formatWallClock(), InvalidTimeError, SECONDS_PER_DAY
 
-### Community 262 - "railway/index.ts"
-Cohesion: 0.06
-Nodes (73): SerializedTrack, SignalAspect, SignalAspectValue, DEFAULT_MAIN_LENGTH, DEFAULT_MAIN_SPEED, DEFAULT_SECONDARY_LENGTH, DEFAULT_SECONDARY_SPEED, TRACK_COLOR_ALPHA (+65 more)
+### Community 262 - "track-data.ts"
+Cohesion: 0.05
+Nodes (63): Entry, SignalAspect, SignalAspectValue, DEFAULT_MAIN_LENGTH, DEFAULT_MAIN_SPEED, DEFAULT_SECONDARY_LENGTH, DEFAULT_SECONDARY_SPEED, TRACK_COLOR_ALPHA (+55 more)
 
 ### Community 263 - "textureCache.ts"
-Cohesion: 0.12
-Nodes (13): buildDomColorMap(), ColorMap, escapeRegExp(), normalizeCssColor(), normalizedCache, recolorSvg(), rgbToHex(), SOURCE_FILLS (+5 more)
+Cohesion: 0.08
+Nodes (25): AspectPreview(), DOM_COLOR_MAP, InlineSvg(), useRecoloredSvg(), Loaded(), shuntMap, TrackPreview(), buildDomColorMap() (+17 more)
 
 ### Community 264 - "schemas.ts"
-Cohesion: 0.06
-Nodes (44): useOperateSession(), HostClock, startEngineHost(), setUp(), trip, fakeClock(), setUp(), emptyTimetable (+36 more)
+Cohesion: 0.05
+Nodes (43): useOperateSession(), HostClock, startEngineHost(), setUp(), trip, fakeClock(), setUp(), emptyTimetable (+35 more)
 
-### Community 265 - "formatSimTime"
-Cohesion: 0.23
-Nodes (14): AddActionButton(), ServiceDetail(), summariseService(), formatSimTime(), actionTime(), createsTrain(), isStartAction(), checkOrder() (+6 more)
+### Community 265 - "operateArt.ts"
+Cohesion: 0.19
+Nodes (20): addSignalVariants(), cellKey(), collectCrossingArtFiles(), collectPointArtFiles(), collectSignalArtFiles(), crossingArt(), FILLET_BY_RAIL, FILLET_LINKS (+12 more)
 
 ### Community 266 - "useEditorHotkeys.ts"
-Cohesion: 0.18
-Nodes (16): applyEscape, jumpToNextIssue(), moveSelectedAction(), run, runEscape(), stepSelectedService(), useTimetableGateState(), resolveEscape() (+8 more)
+Cohesion: 0.20
+Nodes (15): Harness(), applyEscape, jumpToNextIssue(), moveSelectedAction(), run, stepSelectedService(), useEditorHotkeys(), useShortcutGateState() (+7 more)
 
 ### Community 267 - "guardrails/tsconfig.json"
 Cohesion: 0.17
 Nodes (11): node, __tests__/*.ts, compilerOptions, erasableSyntaxOnly, lib, types, extends, include (+3 more)
 
 ### Community 269 - "sessionActions.test.ts"
-Cohesion: 0.13
-Nodes (29): editTimetable(), Harness(), restore, save, AUTOSAVE_DEBOUNCE_MS, sameSnapshot(), snapshot(), useAutoSave() (+21 more)
+Cohesion: 0.10
+Nodes (36): editTimetable(), Harness(), restore, save, completeRailway, problems, reset(), AUTOSAVE_DEBOUNCE_MS (+28 more)
 
-### Community 270 - "useEditorStore"
+### Community 270 - "editor-store.ts"
 Cohesion: 0.09
-Nodes (18): AddPalette(), SAVE_FORMATS, SettingsMenu(), BASE, BASE, alignRowKeys(), contentRowKeys(), keysByRow() (+10 more)
+Nodes (23): AddPalette(), ActionButtonProps, actionLabels(), SaveLoadControls(), SAVE_FORMATS, SettingsMenu(), StatusBar(), THEME_SWITCH (+15 more)
 
 ### Community 271 - "import-railos.ts"
 Cohesion: 0.22
 Nodes (8): errors, issues, problems, railway, [rlyPath, ttbPath, railwayOut, timetableOut], { timetable, warnings: timetableWarnings }, title, yamlOptions
 
-### Community 273 - "src/index.ts"
-Cohesion: 0.08
-Nodes (34): rowFor(), seed(), timetable(), Header(), resolveClickTarget(), cx(), cy(), placeHitText() (+26 more)
+### Community 273 - "timetable-store.ts"
+Cohesion: 0.14
+Nodes (17): ActionFormProps, ActionSeed, seed(), timetable(), fillCell(), nextServiceRef(), PendingCellPick, TimetableState (+9 more)
 
 ### Community 274 - "Text"
 Cohesion: 0.05
-Nodes (22): RenderedText, recordField(), Concourse, Element, NamedElement, Parapet, Text, ParapetType (+14 more)
+Nodes (17): RenderedText, Concourse, Element, NamedElement, Parapet, Text, ParapetType, SerializedNamedElement (+9 more)
 
 ### Community 275 - "TrainContextMenu.tsx"
-Cohesion: 0.13
+Cohesion: 0.12
 Nodes (20): byId(), isEnabled(), sent, BLOCKED_WAITS, clampMenuPosition(), controlMenuItems(), DIALOG_IDS, DIRECT_COMMAND_IDS (+12 more)
 
 ### Community 276 - "operate-store.ts"
 Cohesion: 0.13
-Nodes (16): OperatePanel(), PerformanceLog(), SessionError(), sent, view(), sent, TrainDialogs(), initial (+8 more)
+Nodes (15): OperatePanel(), PerformanceLog(), SessionError(), sent, view(), sent, TrainDialogs(), initial (+7 more)
+
+### Community 277 - "operateLayers.ts"
+Cohesion: 0.16
+Nodes (10): crossingsChanging(), every(), createRouteLayer(), ROUTE_COLORS, RouteLayer, TrainLayer, Point, attachOperateLayers() (+2 more)
 
 ### Community 278 - "GroundLayer.ts"
 Cohesion: 0.32
@@ -761,61 +776,65 @@ Nodes (7): createGroundLayer(), redraw(), DEFAULTS, GroundLayer, GroundLayerOpti
 Cohesion: 0.29
 Nodes (9): PerformanceSummary(), EventSummaryRow, formatMinutes(), formatPunctuality(), HeadlinePart, IncidentRow, IncidentSeverity, PerformanceSummary (+1 more)
 
-### Community 280 - "SimLayout.tsx"
-Cohesion: 0.11
-Nodes (17): PanelCrash(), getElementAt(), KIND_TITLES, NameElementDialog(), NameElementDialogProps, PaletteCrash(), ToolbarCrash(), SimLayout() (+9 more)
+### Community 280 - "shortcutGates.ts"
+Cohesion: 0.27
+Nodes (8): liveShortcuts(), operateExceptions(), railwayExceptions(), ShortcutGateState, timetableExceptions(), AppMode, hasEveryKey(), recordOf()
 
 ### Community 283 - "timetable-store-map.test.ts"
-Cohesion: 0.48
-Nodes (6): buildRailway(), buildTwoServices(), codes(), name(), store(), createDefaultTrainSpec()
+Cohesion: 0.53
+Nodes (5): buildRailway(), buildTwoServices(), codes(), name(), store()
 
-### Community 284 - "createTrackColorLayer"
-Cohesion: 0.38
+### Community 284 - "TrackColorLayer.ts"
+Cohesion: 0.36
 Nodes (5): createTrackColorLayer(), hide(), show(), sync(), TrackColorSource
 
 ### Community 286 - "mode-store.ts"
 Cohesion: 0.11
-Nodes (26): MODE_LABEL, ModeGateNotice(), ModeSwitcher(), ACTIONS, NewDocumentControl(), StatusBar(), THEME_SWITCH, complete (+18 more)
+Nodes (26): MODE_LABEL, ModeGateNotice(), ModeSwitcher(), NewDocumentControl(), SimLayout(), complete, complete, clearTimetable() (+18 more)
 
 ### Community 288 - "SectionEditPanel.tsx"
 Cohesion: 0.12
-Nodes (20): COLOR_LEGEND, computeSectionMetrics(), ConverterInputSpec, DEFAULT_SECTION_VALUES, lengthFieldsFromMetres(), parseNonNegativeNumber(), parsePositiveNumber(), parsePositivePair() (+12 more)
+Nodes (20): COLOR_LEGEND, computeSectionMetrics(), ConverterInputSpec, DEFAULT_SECTION_VALUES, draftFromTrack(), lengthFieldsFromMetres(), parseNonNegativeNumber(), parsePositiveNumber() (+12 more)
 
 ### Community 289 - "PlacementController.ts"
-Cohesion: 0.05
-Nodes (21): ClickTarget, DEFAULT_STORES, PlacementControllerOptions, PlacementStores, PlacementSurface, SectionEdit, SelectTool, StoreReader (+13 more)
+Cohesion: 0.06
+Nodes (21): ClickTarget, DEFAULT_STORES, PlacementControllerOptions, PlacementStores, PlacementSurface, resolveClickTarget(), GridCell, StoreReader (+13 more)
 
 ### Community 290 - ".fallowrc.json"
 Cohesion: 0.15
 Nodes (12): health, ignore, ignoreExports, ignorePatterns, $schema, supportEntry, **/graphify-out/**, scripts/import-railos-graphics.mjs (+4 more)
 
-### Community 291 - "check-documents.ts"
-Cohesion: 0.17
-Nodes (15): issueText(), loadRailway(), loadTimetable(), readDocument(), reportRailway(), reportTimetable(), timetableSpan(), writeDocuments() (+7 more)
+### Community 291 - "effect-journal.test.ts"
+Cohesion: 0.22
+Nodes (12): beginRecording(), EffectEntry, endRecording(), isRecording(), redoEntries(), ReplayTarget, undoEntries(), withoutRecording() (+4 more)
 
-### Community 293 - "signalling.ts"
-Cohesion: 0.60
-Nodes (5): crossingOpen(), behind(), computeAspects(), endValue(), setRouteAspects()
+### Community 293 - "operateLayers.test.ts"
+Cohesion: 0.18
+Nodes (12): simView(), childOf(), drawn(), headcodes(), layer(), lowered, seg(), setLevelCrossingArt (+4 more)
+
+### Community 294 - "rowKeys.ts"
+Cohesion: 0.23
+Nodes (9): alignRowKeys(), contentRowKeys(), keysByRow(), sameIndexes(), unmatchedSlots(), useStableRowKeys(), IssuePanel(), TIMETABLE_ROW_CLASS (+1 more)
 
 ## Knowledge Gaps
-- **711 isolated node(s):** `map`, `train`, `services`, `APP_IMAGE_SIZE`, `DEFAULT_FONT` (+706 more)
+- **713 isolated node(s):** `map`, `train`, `services`, `APP_IMAGE_SIZE`, `DEFAULT_FONT` (+708 more)
   These have ≤1 connection - possible missing edges or undocumented components.
-- **127 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **126 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Map_` connect `Map_` to `Track`, `railway/index.ts`, `schemas.ts`, `validate.ts`, `AddPalette.tsx`, `graph.ts`, `src/index.ts`, `Text`, `ToolPointer`, `timetable-store-map.test.ts`, `createTrackColorLayer`, `PlacementController.ts`, `check-documents.ts`, `documentActions.ts`, `map-connectivity.ts`, `gridToWorld`, `map.ts`, `RailwayBuilder`, `engine.ts`, `authoring.ts`, `railos/timetable.ts`, `debugLog`, `PlacementController`, `sim/__tests__/fixtures.ts`, `railos/railway.ts`, `toolHarness.ts`?**
-  _High betweenness centrality (0.060) - this node is a cross-community bridge._
-- **Why does `Track` connect `Track` to `PlacementController.ts`, `authoring.ts`, `SectionTool`, `map-connectivity.ts`, `railway/index.ts`, `debugLog`, `Map_`, `AddPalette.tsx`, `gridToWorld`, `graph.ts`, `Text`, `sim/__tests__/fixtures.ts`, `DirectionTool`, `railos/railway.ts`, `map.ts`, `RailwayBuilder`?**
-  _High betweenness centrality (0.025) - this node is a cross-community bridge._
-- **Why does `Text` connect `Text` to `PlacementController.ts`, `authoring.ts`, `railway/index.ts`, `RailwayBuilder`, `Map_`, `gridToWorld`, `AddPalette.tsx`, `ToolPointer`, `sim/__tests__/fixtures.ts`, `railos/railway.ts`, `map.ts`, `timetable-store-map.test.ts`, `toolHarness.ts`?**
-  _High betweenness centrality (0.023) - this node is a cross-community bridge._
+- **Why does `Map_` connect `Map_` to `Track`, `track-data.ts`, `schemas.ts`, `validate.ts`, `AddPalette.tsx`, `timetable-store.ts`, `Text`, `routes.ts`, `timetable-store-map.test.ts`, `TrackColorLayer.ts`, `PlacementController.ts`, `documentActions.ts`, `effect-journal.test.ts`, `railway/index.ts`, `gridToWorld`, `RailwayBuilder`, `engine.ts`, `ToolPointer`, `usePixiApp.ts`, `map.ts`, `railosImport.ts`, `authoring.ts`, `railos/timetable.ts`, `sim/__tests__/fixtures.ts`, `sim/types.ts`, `railos/railway.ts`, `parseSimTime`, `src/index.ts`?**
+  _High betweenness centrality (0.061) - this node is a cross-community bridge._
+- **Why does `Track` connect `Track` to `PlacementController.ts`, `map.ts`, `authoring.ts`, `railway/index.ts`, `debugLog`, `track-data.ts`, `Map_`, `AddPalette.tsx`, `gridToWorld`, `Text`, `ToolPointer`, `usePixiApp.ts`, `railos/railway.ts`, `routes.ts`?**
+  _High betweenness centrality (0.022) - this node is a cross-community bridge._
+- **Why does `Timetable` connect `timetable-store.ts` to `schemas.ts`, `sessionActions.test.ts`, `validate.ts`, `occupancy.ts`, `timetable-schema.ts`, `mode-store.ts`, `callingOn.ts`, `documentActions.ts`, `railway/index.ts`, `sim/timetable.ts`, `timetable/types.ts`, `engine.ts`, `railosImport.ts`, `authoring.ts`, `railos/timetable.ts`, `sim/__tests__/fixtures.ts`, `sim/types.ts`, `parseSimTime`, `src/index.ts`?**
+  _High betweenness centrality (0.021) - this node is a cross-community bridge._
 - **What connects `map`, `train`, `services` to the rest of the system?**
-  _711 weakly-connected nodes found - possible documentation gaps or missing edges._
+  _713 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `rules.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.053975363941769314 - nodes in this community are weakly interconnected._
 - **Should `Track` be split into smaller, more focused modules?**
-  _Cohesion score 0.07477288609364081 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.05839727195225917 - nodes in this community are weakly interconnected._
 - **Should `devDependencies` be split into smaller, more focused modules?**
   _Cohesion score 0.05714285714285714 - nodes in this community are weakly interconnected._
