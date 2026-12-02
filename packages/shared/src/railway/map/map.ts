@@ -501,22 +501,17 @@ export class Map_ {
 		return this.textToMove;
 	}
 
-	setTextToMove(exactX: number, exactY: number): boolean;
-	setTextToMove(t: Text | null): void;
-	setTextToMove(
-		arg1: number | Text | null,
-		arg2?: number,
-	): boolean | undefined {
-		if (typeof arg1 === "number" && typeof arg2 === "number") {
-			if (this.checkTextExists(arg1, arg2)) {
-				this.textToMove = this.getTextAt(arg1, arg2);
-				return true;
-			}
-			this.textToMove = null;
-			return false;
+	setTextToMoveAt(exactX: number, exactY: number): boolean {
+		if (this.checkTextExists(exactX, exactY)) {
+			this.textToMove = this.getTextAt(exactX, exactY);
+			return true;
 		}
-		this.textToMove = arg1 as Text | null;
-		return undefined;
+		this.textToMove = null;
+		return false;
+	}
+
+	setTextToMove(text: Text | null): void {
+		this.textToMove = text;
 	}
 
 	moveText(x: number, y: number): void {

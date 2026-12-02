@@ -131,6 +131,9 @@ export function startEngineHost(
 		}
 	};
 
+	transport.onError((message) => {
+		fail(message);
+	});
 	transport.onMessage((raw) => {
 		const parsed = parseHostMessage(raw);
 		// Fatal like any other error: the host and engine no longer agree on

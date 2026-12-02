@@ -8,8 +8,8 @@
  * directions come out the way the editor would make them.
  */
 
-import { Text } from "../element";
-import { type ParapetType, Platform } from "../enums";
+import { NamedElement, Text } from "../element";
+import { ParapetType, Platform } from "../enums";
 import { Map_ } from "../map/map";
 import { cellToLocation } from "../timetable/locations";
 import type { Cell } from "../timetable/types";
@@ -222,13 +222,35 @@ const PLATFORM_SIDE: Readonly<Record<number, Platform>> = {
  * not tag − 96: the two sets order their blocks of five differently.
  */
 // biome-ignore format: one row per RailOS block of tags
-const PARAPET_NUMBER: readonly number[] = [
-	1, 2, 3, 4, 5, // 97–101
-	11, 12, 13, 14, 15, // 102–106
-	21, 22, 23, 24, // 107–110
-	6, 7, 8, 9, 10, // 111–115
-	16, 17, 18, 19, 20, // 116–120
-	25, 26, 27, 28, // 121–124
+const PARAPET_TYPE: readonly ParapetType[] = [
+	ParapetType.PARAPET1,
+	ParapetType.PARAPET2,
+	ParapetType.PARAPET3,
+	ParapetType.PARAPET4,
+	ParapetType.PARAPET5,
+	ParapetType.PARAPET11,
+	ParapetType.PARAPET12,
+	ParapetType.PARAPET13,
+	ParapetType.PARAPET14,
+	ParapetType.PARAPET15,
+	ParapetType.PARAPET21,
+	ParapetType.PARAPET22,
+	ParapetType.PARAPET23,
+	ParapetType.PARAPET24,
+	ParapetType.PARAPET6,
+	ParapetType.PARAPET7,
+	ParapetType.PARAPET8,
+	ParapetType.PARAPET9,
+	ParapetType.PARAPET10,
+	ParapetType.PARAPET16,
+	ParapetType.PARAPET17,
+	ParapetType.PARAPET18,
+	ParapetType.PARAPET19,
+	ParapetType.PARAPET20,
+	ParapetType.PARAPET25,
+	ParapetType.PARAPET26,
+	ParapetType.PARAPET27,
+	ParapetType.PARAPET28,
 ];
 
 /** One conversion run, so warnings never leak from one file into the next. */
@@ -262,7 +284,12 @@ class RailwayBuilder {
 			for (const p of this.rly.prefDirs) {
 				const track = byTv.get(p.tv);
 				if (track && !track.addPreferredDirection(p.entry, p.exit)) {
-					const el = elementByTv.get(p.tv) as ActiveElement;
+					const el = elementByTv.get(p.tv);
+					if (el === undefined) {
+						throw new Error(
+							`preferred direction names track ${p.tv}, which was not imported`,
+						);
+					}
 					this.warnings.push(
 						`${where(el.h, el.v)}: preferred direction ${p.entry}→${p.exit} not valid here; dropped.`,
 					);
@@ -328,6 +355,18 @@ class RailwayBuilder {
 		}
 	}
 
+	private placeParapet(el: InactiveElement, x: number, y: number): void {
+		const index = el.tag - 97;
+		const parapet = index < 0 ? undefined : PARAPET_TYPE.at(index);
+		if (parapet === undefined) {
+			this.warnings.push(
+				`${where(el.h, el.v)}: no equivalent for RailOS parapet ${el.tag}; skipped.`,
+			);
+			return;
+		}
+		this.map.createAddParapet(parapet, x, y);
+	}
+
 	private placeInactive(): void {
 		for (const el of this.rly.inactive) {
 			const { x, y } = cellToLocation(this.map, railosCell(el.h, el.v));
@@ -337,11 +376,7 @@ class RailwayBuilder {
 			} else if (piece === "concourse") {
 				this.map.createAddConcourse(x, y);
 			} else if (piece === "parapet") {
-				this.map.createAddParapet(
-					`PARAPET${PARAPET_NUMBER[el.tag - 97]}` as ParapetType,
-					x,
-					y,
-				);
+				this.placeParapet(el, x, y);
 			} else if (piece === "named") {
 				this.map.createAddNamedLocation(x, y);
 				if (!this.map.getNamedLocationAt(x, y)) {
@@ -400,9 +435,9 @@ class RailwayBuilder {
 				piece === "named"
 					? this.map.getNamedLocationAt(cell.gx, cell.gy)
 					: this.map.getElementAt(cell.gx, cell.gy);
-			(target as { setText?: (t: Text) => void } | null)?.setText?.(
-				textFor(el.name, cell),
-			);
+			if (target instanceof NamedElement) {
+				target.setText(textFor(el.name, cell));
+			}
 		}
 	}
 

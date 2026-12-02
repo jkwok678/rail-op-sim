@@ -290,6 +290,17 @@ function parseService(entry: string): Service {
 	};
 }
 
+function openingTime(
+	entries: string[],
+): { startTime: SimTime; rest: string[] } | null {
+	for (const [index, entry] of entries.entries()) {
+		const startTime = timeOf(stripSpaces(entry));
+		if (startTime === null) continue;
+		return { startTime, rest: entries.slice(index + 1) };
+	}
+	return null;
+}
+
 function uniqueRef(ref: string, seen: Set<string>): string {
 	if (!seen.has(ref)) return ref;
 	for (let n = 2; ; n++) {
@@ -312,18 +323,16 @@ export function convertRailosTimetable(
 	options: { title?: string } = {},
 ): RailosTimetableResult {
 	const warnings: string[] = [];
-	const entries = text.split("\0");
-	const i = entries.findIndex((e) => timeOf(stripSpaces(e)) !== null);
-	const first = entries[i];
-	if (first === undefined) {
+	const opened = openingTime(text.split("\0"));
+	if (opened === null) {
 		throw new InvalidRailosFileError(
 			"Not a RailOS timetable: no start time found.",
 		);
 	}
-	const startTime = timeOf(stripSpaces(first)) as SimTime;
+	const { startTime, rest } = opened;
 	const services: Service[] = [];
 	const seenRefs = new Set<string>();
-	for (const raw of entries.slice(i + 1)) {
+	for (const raw of rest) {
 		const entry = stripSpaces(raw);
 		if (entry === "" || /^,*$/.test(entry)) break;
 		if (entry.startsWith("*")) continue;

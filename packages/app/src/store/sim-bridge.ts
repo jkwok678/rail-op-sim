@@ -7,6 +7,7 @@ import type {
 import { debugLog } from "#/lib/debugLogger";
 import { useOperateStore } from "#/store/operate-store";
 import { postMessageTransport } from "#/transport/postmessage-transport";
+import { engineToHostSchema } from "#/transport/schemas";
 import type {
 	EngineToHost,
 	HostToEngine,
@@ -114,8 +115,10 @@ function workerTransport(): HostTransport {
 			type: "module",
 		},
 	);
-	return postMessageTransport<EngineToHost, HostToEngine>(worker, () =>
-		worker.terminate(),
+	return postMessageTransport<EngineToHost, HostToEngine>(
+		worker,
+		() => worker.terminate(),
+		engineToHostSchema,
 	);
 }
 

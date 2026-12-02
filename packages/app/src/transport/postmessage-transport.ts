@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { SimTransport } from "./types";
 
 /**
@@ -37,17 +38,30 @@ function describeFailure(type: "error" | "messageerror", e: Event): string {
 export function postMessageTransport<In, Out>(
 	port: MessagePort,
 	close: () => void,
+	incoming: z.ZodType<In>,
 ): SimTransport<In, Out> {
+	const errorHandlers = new Set<(message: string) => void>();
+	const report = (message: string): void => {
+		for (const handler of [...errorHandlers]) handler(message);
+	};
 	return {
 		send(message) {
 			port.postMessage(message);
 		},
 		onMessage(handler) {
-			const listener = (e: MessageEvent) => handler(e.data as In);
+			const listener = (e: MessageEvent) => {
+				const parsed = incoming.safeParse(e.data);
+				if (!parsed.success) {
+					report(z.prettifyError(parsed.error));
+					return;
+				}
+				handler(parsed.data);
+			};
 			port.addEventListener("message", listener);
 			return () => port.removeEventListener("message", listener);
 		},
 		onError(handler) {
+			errorHandlers.add(handler);
 			const types = ["error", "messageerror"] as const;
 			const listeners = types.map((type) => {
 				const listener = (e: Event) => handler(describeFailure(type, e));
@@ -55,6 +69,7 @@ export function postMessageTransport<In, Out>(
 				return { type, listener };
 			});
 			return () => {
+				errorHandlers.delete(handler);
 				for (const { type, listener } of listeners) {
 					port.removeEventListener(type, listener);
 				}

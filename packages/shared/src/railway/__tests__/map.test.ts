@@ -817,14 +817,14 @@ describe("Text CRUD", () => {
 	it("setTextToMove finds text and sets textToMove", () => {
 		const map = new Map_();
 		map.createAddText(0, 0, "Station", testFont);
-		const result = map.setTextToMove(0, 0);
+		const result = map.setTextToMoveAt(0, 0);
 		expect(result).toBe(true);
 		expect(map.getTextToMove()).not.toBeNull();
 	});
 
 	it("setTextToMove returns false when no text at coordinate", () => {
 		const map = new Map_();
-		const result = map.setTextToMove(100, 100);
+		const result = map.setTextToMoveAt(100, 100);
 		expect(result).toBe(false);
 		expect(map.getTextToMove()).toBeNull();
 	});
@@ -832,7 +832,7 @@ describe("Text CRUD", () => {
 	it("moveText updates location and editable offsets", () => {
 		const map = new Map_();
 		const text = map.createAddText(0, 0, "Station", testFont);
-		map.setTextToMove(0, 0);
+		map.setTextToMoveAt(0, 0);
 		map.moveText(50, 50);
 		expect(text.getLocationX()).toBe(50);
 		expect(text.getLocationY()).toBe(50);

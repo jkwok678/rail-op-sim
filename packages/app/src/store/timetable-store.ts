@@ -196,10 +196,11 @@ export const useTimetableStore = create<TimetableState>((set, get) => {
 				mapService(timetable, ref, (service) => applyPatch(service, patch)),
 			);
 			// A rename moves the selection with the service the user is editing.
-			if (patch.ref !== undefined && patch.ref !== ref) {
+			const renamed = patch.ref;
+			if (renamed !== undefined && renamed !== ref) {
 				set((state) =>
 					state.selectedServiceRef === ref
-						? { selectedServiceRef: patch.ref as ServiceRef }
+						? { selectedServiceRef: renamed }
 						: {},
 				);
 			}

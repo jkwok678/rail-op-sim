@@ -162,6 +162,13 @@ const timetableSchema = z.object({
 /** why: a broken file can have hundreds of bad actions; the first few say enough. */
 const MAX_LISTED_ISSUES = 3;
 
+/** why: a services list is routed to the timetable parser even when the file is not yet valid, so the error names the timetable rather than the railway. */
+export function isTimetableDocument(input: unknown): boolean {
+	if (!isRecord(input) || "tracks" in input) return false;
+	if (timetableSchema.safeParse(input).success) return true;
+	return Array.isArray(input.services);
+}
+
 /**
  * why: everything the editor and engine read is checked here, so a missing
  * field is refused at the door instead of surfacing later as an `undefined`.

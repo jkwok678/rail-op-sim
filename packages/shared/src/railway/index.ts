@@ -126,6 +126,7 @@ export {
 } from "./timetable/time";
 export {
 	InvalidTimetableError,
+	isTimetableDocument,
 	parseTimetable,
 } from "./timetable/timetable-schema";
 // Timetable — the data model

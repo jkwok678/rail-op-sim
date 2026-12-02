@@ -1,5 +1,6 @@
 import {
 	createEmptyTimetable,
+	isTimetableDocument,
 	Map as Map_,
 	serializeMap,
 } from "@rail-op-sim/shared";
@@ -55,12 +56,8 @@ async function loadTimetableDocument(): Promise<void> {
 /** A file with a `services` list is a timetable; anything else is tried as a map. */
 function isTimetableText(text: string, format: "json" | "yaml"): boolean {
 	try {
-		const parsed = decodeDocument(text, format, (m) => new Error(m));
-		return (
-			typeof parsed === "object" &&
-			parsed !== null &&
-			Array.isArray((parsed as { services?: unknown }).services) &&
-			!("tracks" in parsed)
+		return isTimetableDocument(
+			decodeDocument(text, format, (m) => new Error(m)),
 		);
 	} catch {
 		return false;

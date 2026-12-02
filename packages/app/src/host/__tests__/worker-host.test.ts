@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
+import { hostToEngineSchema } from "#/transport/schemas";
 
 const startEngineHost = vi.hoisted(() =>
 	vi.fn(
@@ -32,6 +33,7 @@ describe("worker-host", () => {
 		expect(postMessageTransport).toHaveBeenCalledWith(
 			self,
 			expect.any(Function),
+			hostToEngineSchema,
 		);
 		const opened = postMessageTransport.mock.calls.at(0);
 		if (!opened) throw new Error("missing port");

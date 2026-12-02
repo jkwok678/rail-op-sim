@@ -338,12 +338,9 @@ function validateTimes(tt: Timetable, service: Service, out: IssueList): void {
 		const where = { serviceRef: ref, actionIndex: i };
 
 		if (action.kind === "stop") {
-			if (action.arrive === undefined && action.depart === undefined) {
-				out.error("stop-without-time", "A stop needs a time.", where);
-				return;
-			}
+			const timed = action.arrive !== undefined || action.depart !== undefined;
 			previous = checkStop(out, ref, i, action, previous, seenLocation);
-			seenLocation = true;
+			if (timed) seenLocation = true;
 			return;
 		}
 
@@ -380,19 +377,35 @@ function checkStop(
 			where,
 		);
 	}
+	const span = stopSpan(arrive, depart, seenLocation);
+	if (span === null) {
+		out.error("stop-without-time", "A stop needs a time.", where);
+		return previous;
+	}
 	if (stop.minDwellSeconds !== undefined && !(stop.minDwellSeconds >= 0)) {
 		out.error("invalid-dwell", "A minimum dwell cannot be negative.", where);
 	}
-	// A lone time at the first location is a departure; elsewhere it is an
-	// arrival, and the stop's own span runs from there to `depart`.
-	const effectiveArrive =
-		arrive ?? (seenLocation ? (depart as SimTime) : undefined);
-	const effectiveDepart = depart ?? (arrive as SimTime);
 	let carried = previous;
-	if (effectiveArrive !== undefined) {
-		carried = checkOrder(out, ref, actionIndex, carried, effectiveArrive);
+	if (span.arrive !== undefined) {
+		carried = checkOrder(out, ref, actionIndex, carried, span.arrive);
 	}
-	return checkOrder(out, ref, actionIndex, carried, effectiveDepart);
+	return checkOrder(out, ref, actionIndex, carried, span.depart);
+}
+
+/** why: a lone time at the first location is a departure; anywhere later it is an arrival. */
+function stopSpan(
+	arrive: SimTime | undefined,
+	depart: SimTime | undefined,
+	seenLocation: boolean,
+): { arrive: SimTime | undefined; depart: SimTime } | null {
+	if (arrive !== undefined && depart !== undefined) {
+		return { arrive, depart };
+	}
+	if (arrive !== undefined) return { arrive, depart: arrive };
+	if (depart !== undefined) {
+		return { arrive: seenLocation ? depart : undefined, depart };
+	}
+	return null;
 }
 
 /** Report a time that goes backwards, and carry the later of the two forward. */

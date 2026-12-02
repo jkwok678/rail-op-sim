@@ -33,19 +33,20 @@ export interface SessionRecord {
 	state: SessionState;
 }
 
-type SessionDatabase = Dexie & {
-	sessions: EntityTable<SessionRecord, "id">;
-};
+class SessionDatabase extends Dexie {
+	sessions!: EntityTable<SessionRecord, "id">;
+
+	constructor() {
+		super("rail-op-sim");
+		this.version(1).stores({ sessions: "id, updatedAt" });
+	}
+}
 
 let database: SessionDatabase | null = null;
 
 function getDatabase(): SessionDatabase | null {
 	if (typeof indexedDB === "undefined") return null;
-	if (!database) {
-		const db = new Dexie("rail-op-sim") as SessionDatabase;
-		db.version(1).stores({ sessions: "id, updatedAt" });
-		database = db;
-	}
+	if (!database) database = new SessionDatabase();
 	return database;
 }
 
