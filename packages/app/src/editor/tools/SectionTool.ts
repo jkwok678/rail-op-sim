@@ -2,7 +2,6 @@ import { findPathBetween, type Track } from "@rail-op-sim/shared";
 import type { EditorTool, ToolContext, ToolPointer } from "#/editor/tools/Tool";
 import { debugLog } from "#/lib/debugLogger";
 
-/** A section edit the speed/length panel applies to every selected track. */
 export interface SectionEdit {
 	mainSpeed: number;
 	mainLength: number;
@@ -10,14 +9,8 @@ export interface SectionEdit {
 	secondaryLength?: number;
 }
 
-/**
- * Selects a run of track for the speed/length panel: the first click picks a
- * start, the second the end, and the route between them becomes the section.
- * Before the second click the hovered cell previews the route it would pick.
- * While the tool is active every track is tinted by its speed and length.
- */
 export class SectionTool implements EditorTool {
-	/** Cell key of the last route preview (avoids re-running BFS per pointermove). */
+	/** why: skips re-running the route search on every pointermove. */
 	private hoverKey: string | null = null;
 
 	constructor(private readonly ctx: ToolContext) {}
@@ -26,12 +19,10 @@ export class SectionTool implements EditorTool {
 		return "pointer";
 	}
 
-	/** Show the speed/length colour overlay for all tracks at once. */
 	activate(): void {
 		this.ctx.layers.trackColor.show(this.ctx.map);
 	}
 
-	/** Clear the section highlight and hide the colour overlay. */
 	deactivate(): void {
 		const { layers, stores } = this.ctx;
 		this.hoverKey = null;
@@ -56,7 +47,7 @@ export class SectionTool implements EditorTool {
 		if (!sectionStart) {
 			editor.setSectionStart({ gx: cell.gx, gy: cell.gy });
 			this.hoverKey = null;
-			// Outline the pending start so the first click has feedback too.
+			// why: the first click has no route yet, and the start still needs an outline.
 			layers.linkHighlight.highlightSection(map, [], cell, null);
 			layers.linkHighlight.container.visible = true;
 			debugLog("placement", `section click → start at (${cell.gx},${cell.gy})`);
@@ -71,7 +62,6 @@ export class SectionTool implements EditorTool {
 
 		const path = findPathBetween(map, startTrack, track);
 		if (!path) {
-			// No path — clear and let the user retry.
 			this.cancelSelection("no path found");
 			return;
 		}
@@ -93,16 +83,15 @@ export class SectionTool implements EditorTool {
 	}
 
 	/**
-	 * Preview the run a second click would select: the hovered cell is
-	 * outlined and, when a path exists, the route to it is stroked. Mirrors the
-	 * direction tool's preview so both two-click gestures read the same way.
+	 * why: matches the direction tool's preview so both two-click gestures read
+	 * the same way.
 	 */
 	preview(p: ToolPointer): void {
 		const { map, layers, stores } = this.ctx;
 		const { sectionStart } = stores.editor.getState();
 		const { cell } = p;
 		const end = sectionStart ? map.getTrackAt(cell.gx, cell.gy) : null;
-		// Hovering the start itself would re-pick the same cell, so show no route.
+		// why: a click on the start re-picks the same cell, so that hover shows no route.
 		if (
 			!sectionStart ||
 			!end ||
@@ -126,7 +115,6 @@ export class SectionTool implements EditorTool {
 		);
 	}
 
-	/** Drop any route preview (hovered outline + stroked route). */
 	clear(): void {
 		if (this.hoverKey === null) return;
 		this.hoverKey = null;
@@ -137,9 +125,6 @@ export class SectionTool implements EditorTool {
 		this.clear();
 	}
 
-	// ── Section edits (called by the section panel) ──
-
-	/** Apply speed/length edits to every track in the selected section. */
 	applySectionEdit(values: SectionEdit): void {
 		const count = this.mutateSelectedSection(
 			"Change speed & length",
@@ -157,7 +142,6 @@ export class SectionTool implements EditorTool {
 		debugLog("placement", `applySectionEdit — ${count} tracks updated`);
 	}
 
-	/** Restore defaults for all tracks in the selected section. */
 	restoreSection(): void {
 		const count = this.mutateSelectedSection(
 			"Restore section defaults",
@@ -168,12 +152,10 @@ export class SectionTool implements EditorTool {
 		debugLog("placement", `restoreSection — ${count} tracks reset to defaults`);
 	}
 
-	/** Clear the section highlight overlay. */
 	clearSectionHighlight(): void {
 		this.ctx.layers.linkHighlight.clearSectionHighlight();
 	}
 
-	/** Apply a mutation to every track in the selected section and refresh layers. */
 	private mutateSelectedSection(
 		label: string,
 		mutate: (track: Track) => void,
@@ -192,14 +174,12 @@ export class SectionTool implements EditorTool {
 		);
 		layers.track.sync(map);
 		layers.trackColor.show(map);
-		// Drop the purple route tint (keeping the endpoint outlines) so the
-		// speed/length colours just applied are visible rather than covered.
+		// why: the purple route tint would cover the speed and length colours just applied.
 		layers.linkHighlight.setSectionRouteVisible(false);
 		this.ctx.publishTrackStatus();
 		return sectionTracks.length;
 	}
 
-	/** Abandon the selection — start, end, route and colour overlay. */
 	private cancelSelection(reason: string): void {
 		const { layers, stores } = this.ctx;
 		stores.editor.getState().clearSectionSelection();

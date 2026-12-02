@@ -1,13 +1,17 @@
-import type { EditorTool, ToolContext, ToolPointer } from "#/editor/tools/Tool";
+import {
+	type EditorTool,
+	SECONDARY_BUTTON,
+	type ToolContext,
+	type ToolPointer,
+} from "#/editor/tools/Tool";
 import { debugLog } from "#/lib/debugLogger";
 import { applyOperateIntent } from "#/lib/operateActions";
 import { resolveOperateClick } from "#/lib/operateInput";
 import { findTrainAt } from "#/lib/trainInfo";
 
 /**
- * Works the signalling in operate mode: a click sets or cancels a route,
- * throws points, or opens a train's menu. The controller hands it every click
- * in operate mode, left or right, since nothing there edits the map.
+ * why: the controller hands this every click in operate mode, left or right,
+ * because nothing there edits the map.
  */
 export class OperateTool implements EditorTool {
 	constructor(private readonly ctx: ToolContext) {}
@@ -34,7 +38,7 @@ export class OperateTool implements EditorTool {
 		const operate = stores.operate.getState();
 		const train = findTrainAt(operate.view?.trains ?? [], cell.gx, cell.gy);
 		const intent = resolveOperateClick(operate, {
-			button: p.button === 2 ? "right" : "left",
+			button: p.button === SECONDARY_BUTTON ? "right" : "left",
 			cell,
 			onPoints: track?.data.kind === "switch",
 			trainId: train?.id ?? null,
