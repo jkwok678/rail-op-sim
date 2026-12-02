@@ -4,24 +4,12 @@ import { after, type Cancel } from "#/lib/timers";
 import { useEditorStore } from "#/store/editor-store";
 import { useTimetableStore } from "#/store/timetable-store";
 
-/**
- * How long the session has to sit unchanged before it is written. Short, so a
- * refresh seconds after an edit still keeps it.
- */
+/** why: short, so a refresh seconds after an edit still keeps the session. */
 export const AUTOSAVE_DEBOUNCE_MS = 1000;
 
 /**
- * Keep the railway and timetable in the browser's session store.
- *
- * Once `ready` (the placement controller exists) the previous session is
- * restored, and only then are changes watched: subscribing first would let the
- * empty boot state overwrite the work being restored. If the session changes
- * while the restore is still reading (a fast edit or file load), that newer
- * work wins: the autosave is not applied and the change is saved instead.
- *
- * The map signals a change by bumping `historyRevision`, the timetable by
- * replacing `timetable`, the file encoding by changing `saveFormat`. A pending
- * or failed write is flushed when the page is hidden or closed.
+ * why: subscribe only after restore, or the empty boot state overwrites the
+ * session being read. A change during that read wins and is saved instead.
  */
 export function useAutoSave(ready: boolean): void {
 	useEffect(() => {
@@ -50,7 +38,7 @@ export function useAutoSave(ready: boolean): void {
 			if (written) {
 				setAutosave({ lastSavedAt: Date.now(), error: false });
 			} else {
-				// Still unsaved, so the next hide or close tries again.
+				// why: still unsaved, so the next hide or close tries again.
 				dirty = true;
 				setAutosave({ lastSavedAt: autosave.lastSavedAt, error: true });
 			}
@@ -72,8 +60,7 @@ export function useAutoSave(ready: boolean): void {
 
 		void restoreAutosave(pristine).then((restored) => {
 			if (cancelled) return;
-			// Changed while the restore was reading: that work is not saved yet.
-			// (A restore changes the session too, so only ask when none applied.)
+			// why: a change during the read is not saved yet, and a restore that did not apply must not count as one.
 			if (!restored && !pristine()) schedule();
 			cleanups.push(
 				useEditorStore.subscribe((state, prev) => {
@@ -104,7 +91,6 @@ export function useAutoSave(ready: boolean): void {
 	}, [ready]);
 }
 
-/** The parts of the session whose change means there is something to save. */
 function snapshot() {
 	const { historyRevision, saveFormat } = useEditorStore.getState();
 	const { timetable } = useTimetableStore.getState();
