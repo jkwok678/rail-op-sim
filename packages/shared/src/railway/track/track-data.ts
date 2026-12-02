@@ -13,10 +13,6 @@ import type {
 	SwitchType,
 } from "../enums";
 
-// ============================================================================
-// TrackData — discriminated union of all track-type-specific data
-// ============================================================================
-
 export type TrackData =
 	| {
 			kind: "straight";
@@ -95,15 +91,10 @@ export function isTrackKind(kind: string): kind is TrackKind {
 /** why: a template type so both enum members and their string literals are accepted, while any other string is not. */
 export type TrackSubtypeName = `${TrackData["subtype"]}`;
 
-// ============================================================================
-// TrackKindMeta — single source of truth for per-kind behavioral flags
-// ============================================================================
-
 export interface TrackKindMeta {
 	hasSecondaryPath: boolean;
 	supportsPlatforms: boolean;
 	supportsLevelCrossing: boolean;
-	/** Subtypes that can accept a NamedLocation (empty = none). */
 	canAddNamedLocationSubtypes: readonly string[];
 }
 
@@ -172,7 +163,7 @@ export const KIND_META: Record<TrackKind, TrackKindMeta> = {
 		hasSecondaryPath: false,
 		supportsPlatforms: true,
 		supportsLevelCrossing: false,
-		// RailOS names timing points at signals, so straight signals take them.
+		// why: RailOS names timing points at signals, so the straight ones take a location.
 		canAddNamedLocationSubtypes: [
 			"SIGNALLEFT",
 			"SIGNALRIGHT",
@@ -206,14 +197,7 @@ export const KIND_META: Record<TrackKind, TrackKindMeta> = {
 	},
 };
 
-// ============================================================================
-// Link configuration tables
-// ============================================================================
-// Each entry maps a subtype enum string value to the list of link indices (0-8)
-// that are active for that track subtype. Indices follow the grid layout:
-//   0 1 2     top-left,    top,      top-right
-//   3 4 5  =  left,        (unused), right
-//   6 7 8     bottom-left, bottom,   bottom-right
+// why: link indices are the 3×3 neighbourhood, row-major from the top-left, and the centre is never a link.
 
 type SubtypeKey = string;
 
@@ -235,13 +219,14 @@ const DIRECTED_LINKS: Record<SubtypeKey, number[]> = {
 	DIRECTEDLEFTDOWN: [2, 6],
 };
 
-const CURVED_LINKS: Record<SubtypeKey, [number, number]> = {
-	// Tight (90°) curves
+const CURVES_90_DEG: Record<SubtypeKey, [number, number]> = {
 	TIGHTCURVE1: [5, 7],
 	TIGHTCURVE2: [3, 7],
 	TIGHTCURVE3: [1, 5],
 	TIGHTCURVE4: [1, 3],
-	// Wide (135°) curves
+};
+
+const CURVES_135_DEG: Record<SubtypeKey, [number, number]> = {
 	CURVE1: [5, 6],
 	CURVE2: [3, 8],
 	CURVE3: [0, 5],
@@ -250,6 +235,11 @@ const CURVED_LINKS: Record<SubtypeKey, [number, number]> = {
 	CURVE6: [1, 6],
 	CURVE7: [2, 7],
 	CURVE8: [0, 7],
+};
+
+const CURVED_LINKS: Record<SubtypeKey, [number, number]> = {
+	...CURVES_90_DEG,
+	...CURVES_135_DEG,
 };
 
 const LINKED_LINKS: Record<SubtypeKey, number[]> = {
@@ -362,7 +352,6 @@ const FLYOVER_LINKS: Record<SubtypeKey, number[]> = {
 	FLYOVER12: [2, 3, 5, 6],
 };
 
-// Unified link table (mirrors CODE_TABLES pattern below)
 const LINK_TABLES: Record<TrackKind, Record<SubtypeKey, number[]>> = {
 	straight: STRAIGHT_LINKS,
 	directed: DIRECTED_LINKS,
@@ -377,7 +366,6 @@ const LINK_TABLES: Record<TrackKind, Record<SubtypeKey, number[]>> = {
 	flyover: FLYOVER_LINKS,
 };
 
-/** Map from subtype enum value → active link indices for every track kind. */
 export function getLinksForSubtype(
 	kind: TrackKind,
 	subtype: TrackSubtypeName,
@@ -385,35 +373,23 @@ export function getLinksForSubtype(
 	return LINK_TABLES[kind]?.[subtype] ?? [];
 }
 
-/** Whether a subtype string is a recognised value for the given track kind. */
 export function isValidSubtype(kind: TrackKind, subtype: SubtypeKey): boolean {
 	return Object.hasOwn(LINK_TABLES[kind] ?? {}, subtype);
 }
 
-/** Whether a track kind has a secondary path (separate speed/length). */
 export function hasSecondaryPath(kind: TrackKind): boolean {
 	return KIND_META[kind].hasSecondaryPath;
 }
 
-/** Whether a track kind supports platforms. */
 export function supportsPlatforms(kind: TrackKind): boolean {
 	return KIND_META[kind].supportsPlatforms;
 }
 
-/** Whether a track kind supports level crossings. */
 export function supportsLevelCrossing(kind: TrackKind): boolean {
 	return KIND_META[kind].supportsLevelCrossing;
 }
 
-// ============================================================================
-// Path traversability (which link pairs a train can actually run between)
-// ============================================================================
-
-/**
- * One-way sense of each `directed` subtype as an entry→exit link pair. The
- * arrow direction is not expressible in the link mask (DIRECTEDLEFT and
- * DIRECTEDRIGHT both occupy links [3, 5]), so it lives here.
- */
+/** why: the arrow direction is not in the link mask — DIRECTEDLEFT and DIRECTEDRIGHT both occupy links [3, 5]. */
 const DIRECTED_FLOW: Record<SubtypeKey, { entry: number; exit: number }> = {
 	DIRECTEDLEFT: { entry: 5, exit: 3 },
 	DIRECTEDRIGHT: { entry: 3, exit: 5 },
@@ -425,63 +401,34 @@ const DIRECTED_FLOW: Record<SubtypeKey, { entry: number; exit: number }> = {
 	DIRECTEDLEFTDOWN: { entry: 2, exit: 6 },
 };
 
-/** The permitted entry→exit pair of a one-way `directed` subtype, if known. */
 export function getDirectedFlow(
 	subtype: TrackSubtypeName,
 ): { entry: number; exit: number } | null {
 	return DIRECTED_FLOW[subtype] ?? null;
 }
 
-/**
- * Pack an unordered link pair as both directed keys (`a→b` and `b→a`).
- * The 9-wide encoding matches {@link GEOMETRIC_PAIRS}.
- */
-const bothWays = (pairs: readonly (readonly [number, number])[]): number[] =>
-	pairs.flatMap(([a, b]) => [a * 9 + b, b * 9 + a]);
+/** why: nine slots, links 0–8, so a→b and b→a never share a key. */
+const LINK_GRID_SPAN = 9;
 
-/**
- * Every unordered link pair that forms a single continuous piece of track —
- * i.e. the link sets of all straight and curved subtypes. A multi-link track
- * (switch) can only route between links that some two-link geometry connects,
- * which rejects e.g. 2↔5 on SWITCH1 ([2, 3, 5]).
- *
- * Tight-radius and split switches share a link set between variants (the
- * art diverges on opposite sides of the through / stem), so they are *not*
- * looked up here — see {@link SWITCH_PAIRS}.
- */
+/** why: index 4 is the cell itself in the 3×3 neighbourhood, so it is never a connection. */
+export const LINK_CENTRE = (LINK_GRID_SPAN - 1) / 2;
+
+export const oppositeLink = (link: number): number => LINK_GRID_SPAN - 1 - link;
+
+const directedPair = (entry: number, exit: number): number =>
+	entry * LINK_GRID_SPAN + exit;
+
+const bothWays = (pairs: readonly (readonly [number, number])[]): number[] =>
+	pairs.flatMap(([a, b]) => [directedPair(a, b), directedPair(b, a)]);
+
+/** why: a switch may only route along a straight or curve; tight and split switches share a mask, so they are not looked up here. */
 const GEOMETRIC_PAIRS: ReadonlySet<number> = new Set(
 	[...Object.values(STRAIGHT_LINKS), ...Object.values(CURVED_LINKS)].flatMap(
-		([a, b]) => [a * 9 + b, b * 9 + a],
+		(pair) => bothWays([pair]),
 	),
 );
 
-/**
- * The two real rails of each tight-radius and split switch, read off the art:
- * a through/stem plus one diverging curve. Variants that share a link mask
- * differ only in which way the curve goes.
- *
- * Tight (1/2, 3/4, 5/7, 6/8 share masks):
- *   1: through 3↔5, diverge left→up   1↔3
- *   2: through 3↔5, diverge right→up  1↔5
- *   3: through 3↔5, diverge left→down 3↔7
- *   4: through 3↔5, diverge right→down 5↔7
- *   5: through 1↔7, diverge left→down 3↔7
- *   6: through 1↔7, diverge right→down 5↔7
- *   7: through 1↔7, diverge left→up   1↔3
- *   8: through 1↔7, diverge right→up  1↔5
- *
- * Split — a stem plus two branches. The branch-to-branch pair is not a rail.
- * GEOMETRIC_PAIRS accidentally admits that third pairing on variants 3–6,
- * where every combination of the three links is some straight or curve.
- *   1: stem 3, branches 2 and 8
- *   2: stem 5, branches 0 and 6
- *   3: stem 3, branches 2 and 7
- *   4: stem 5, branches 1 and 6
- *   5: stem 3, branches 1 and 8
- *   6: stem 5, branches 0 and 7
- *   7: stem 7, branches 0 and 2
- *   8: stem 1, branches 6 and 8
- */
+/** why: tight and split switches that share a link mask differ in which way the curve goes, and the branch-to-branch pairing is not a rail. */
 const SWITCH_PAIRS: Readonly<Partial<Record<SubtypeKey, ReadonlySet<number>>>> =
 	{
 		SWITCHTIGHT1: new Set(
@@ -582,20 +529,7 @@ const SWITCH_PAIRS: Readonly<Partial<Record<SubtypeKey, ReadonlySet<number>>>> =
 		),
 	};
 
-/**
- * Whether a train can physically run from link `entry` to link `exit` within a
- * single cell of this subtype. Both links are assumed to be active
- * ({@link getLinksForSubtype}); this is the extra constraint the link mask
- * cannot express:
- *  - no U-turns (`entry === exit`);
- *  - crossovers/flyovers carry two independent paths that cross without
- *    connecting, so only the opposite link (`8 - entry`) is reachable;
- *  - switches route only along a real two-link geometry: tight-radius
- *    and split subtypes use {@link SWITCH_PAIRS} (the art of each variant),
- *    every other switch uses {@link GEOMETRIC_PAIRS};
- *  - `directed` track is one-way, enforced only when `respectOneWay` is set
- *    (path-finding for section selection ignores it, preferred directions do not).
- */
+/** why: section selection ignores one-way arrows, and preferred directions do not, because a one-way arrow still occupies both links. */
 export function isTraversableLinkPair(
 	kind: TrackKind,
 	subtype: TrackSubtypeName,
@@ -604,11 +538,12 @@ export function isTraversableLinkPair(
 	respectOneWay = false,
 ): boolean {
 	if (entry === exit) return false;
-	if (kind === "crossover" || kind === "flyover") return exit === 8 - entry;
+	if (kind === "crossover" || kind === "flyover")
+		return exit === oppositeLink(entry);
 	if (kind === "switch") {
 		const explicit = SWITCH_PAIRS[subtype];
-		if (explicit) return explicit.has(entry * 9 + exit);
-		return GEOMETRIC_PAIRS.has(entry * 9 + exit);
+		if (explicit) return explicit.has(directedPair(entry, exit));
+		return GEOMETRIC_PAIRS.has(directedPair(entry, exit));
 	}
 	if (kind === "directed" && respectOneWay) {
 		const flow = DIRECTED_FLOW[subtype];
@@ -617,28 +552,13 @@ export function isTraversableLinkPair(
 	return true;
 }
 
-/** One continuous rail through a cell, between two of its links. */
 export interface Rail {
 	a: number;
 	b: number;
-	/** The diverging leg of a switch, or the second path of a crossover. */
+	/** why: the diverging leg of a switch, or the second path of a crossover — the one secondary speed and length describe. */
 	secondary: boolean;
 }
 
-/**
- * The rails a train can run along inside one cell of this subtype.
- *
- * A switch has two, sharing a stem; a crossover or flyover has two independent
- * ones; everything else has one. `secondary` marks the rail that
- * `trackSecondarySpeed`/`trackSecondaryLength` describe, so a simulator can
- * pick the right figures:
- *  - switch: the main rail is the straight-through one (its links sum to 8),
- *    otherwise the one whose far link is lowest; the other is secondary;
- *  - crossover/flyover: the rail holding the lowest link is main.
- *
- * Tracks without a secondary path return a single main rail, or none when the
- * cell is a dead end (buffer, exit, portal mouth) with a single link.
- */
 export function getRails(kind: TrackKind, subtype: TrackSubtypeName): Rail[] {
 	const links = getLinksForSubtype(kind, subtype);
 	const rails: { a: number; b: number }[] = [];
@@ -664,7 +584,7 @@ export function getRails(kind: TrackKind, subtype: TrackSubtypeName): Rail[] {
 function switchMainRailIndex(
 	rails: readonly { a: number; b: number }[],
 ): number {
-	const straight = rails.findIndex((r) => r.a + r.b === 8);
+	const straight = rails.findIndex((r) => r.b === oppositeLink(r.a));
 	if (straight !== -1) return straight;
 	const [first, second] = rails;
 	if (!first || !second) return 0;
@@ -673,12 +593,7 @@ function switchMainRailIndex(
 	return far(first) <= far(second) ? 0 : 1;
 }
 
-/**
- * Signal subtypes are named for the direction of travel they govern, as in
- * RailOS: the art stands on the driver's left (UK practice) with its arm
- * pointing the way the train runs. SIGNALLEFT, drawn below a horizontal track
- * with its head to the left, is for trains running left, out through link 3.
- */
+/** why: RailOS draws the signal on the driver's left, so SIGNALLEFT faces trains leaving through link 3. */
 const SIGNAL_EXIT_LINK: Record<SubtypeKey, number> = {
 	SIGNALLEFT: 3,
 	SIGNALRIGHT: 5,
@@ -690,17 +605,9 @@ const SIGNAL_EXIT_LINK: Record<SubtypeKey, number> = {
 	SIGNALLEFTDOWN: 6,
 };
 
-/**
- * The exit link of a signal subtype: a train leaving the cell through this
- * link has passed the signal facing it. Null for a non-signal subtype.
- */
 export function signalFacingExit(subtype: TrackSubtypeName): number | null {
 	return SIGNAL_EXIT_LINK[subtype] ?? null;
 }
-
-// ============================================================================
-// Subtype → short code mappings (for toString / toSaveString)
-// ============================================================================
 
 const STRAIGHT_CODES: Record<SubtypeKey, string> = {
 	STRAIGHTH: "SH",
@@ -859,17 +766,12 @@ const CODE_TABLES: Record<TrackKind, Record<SubtypeKey, string>> = {
 	flyover: FLYOVER_CODES,
 };
 
-/** Convert a subtype enum value to its short string code for serialization. */
 export function subtypeToCode(
 	kind: TrackKind,
 	subtype: TrackSubtypeName,
 ): string {
 	return CODE_TABLES[kind][subtype] ?? subtype;
 }
-
-// ============================================================================
-// Kind name constants (for toString headers)
-// ============================================================================
 
 const KIND_LABELS: Record<TrackKind, string> = {
 	straight: "StraightTrack",

@@ -1,7 +1,4 @@
-/**
- * @brief Replaces QFont -- no Qt dependency.
- * Serialized as "family,pointSize" (same format as QFont.toString()).
- */
+/** why: serialized as "family,pointSize", the string QFont.toString() wrote, so an old save still loads. */
 export interface FontInfo {
 	family: string;
 	pointSize: number;
@@ -9,26 +6,17 @@ export interface FontInfo {
 	italic?: boolean;
 	underline?: boolean;
 	strikethrough?: boolean;
-	/** CSS hex color for the text fill; falls back to --foreground when absent. */
+	/** why: a CSS hex fill; the renderer uses --foreground when this is absent. */
 	color?: string;
 }
 
-/** 2D coordinate. */
 export interface Point {
 	x: number;
 	y: number;
 }
 
-/**
- * Callback for when the Map needs user input (replaces QInputDialog::getItem).
- * Returns the chosen string or null if cancelled / no choice.
- */
 export type TextSelectionPrompt = (options: string[]) => string | null;
 
-/**
- * Callback for informational messages (replaces QMessageBox).
- * The app layer connects this to a toast / notification.
- */
 export type MessageCallback = (
 	type: "success" | "error" | "info",
 	message: string,

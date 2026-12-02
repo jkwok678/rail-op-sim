@@ -1,5 +1,3 @@
-// Barrel exports for the unified Track class
-
 export type { SignalAspectValue } from "./signal-aspects";
 export { SignalAspect } from "./signal-aspects";
 export type { PreferredDirection, TrackDirectionality } from "./track";

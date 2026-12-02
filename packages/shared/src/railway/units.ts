@@ -1,18 +1,11 @@
-// ============================================================================
-// Unit conversion utilities
-// ============================================================================
-
-/** Round a number to 1 decimal place. */
 export function round1(n: number): number {
 	return Math.round(n * 10) / 10;
 }
 
-/** Convert km/h to mph. */
 export function kmhToMph(kmh: number): number {
 	return round1(kmh / 1.609344);
 }
 
-/** Convert metres to miles, chains, and yards (railway imperial units). */
 export function metresToImperial(m: number): {
 	miles: number;
 	chains: number;
@@ -33,7 +26,6 @@ export function metresToImperial(m: number): {
 	return { miles, chains, yards };
 }
 
-/** Format imperial length as a human-readable string. */
 export function formatImperialLength(m: number): string {
 	const { miles, chains, yards } = metresToImperial(m);
 	const parts: string[] = [];

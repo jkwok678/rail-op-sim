@@ -1,4 +1,3 @@
-// Import from RailOS (.rly railways and .ttb timetables)
 export {
 	convertRailosRailway,
 	InvalidRailosFileError,
