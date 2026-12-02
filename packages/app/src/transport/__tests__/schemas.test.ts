@@ -107,7 +107,7 @@ describe("parseHostMessage", () => {
 });
 
 describe("engineToHostSchema", () => {
-	it("accepts what an engine publishes and rejects a broken view", () => {
+	it("accepts what an engine publishes and rejects a view that is not an object", () => {
 		const engine = createEngine({
 			map: new Map_(),
 			timetable: createEmptyTimetable(),
@@ -154,7 +154,8 @@ describe("engineToHostSchema", () => {
 				.success,
 		).toBe(true);
 		expect(
-			engineToHostSchema.safeParse({ type: "state_update", view: {} }).success,
+			engineToHostSchema.safeParse({ type: "state_update", view: null })
+				.success,
 		).toBe(false);
 	});
 });

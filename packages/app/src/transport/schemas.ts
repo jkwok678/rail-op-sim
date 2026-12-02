@@ -1,12 +1,10 @@
 import {
 	type CommandResult,
-	type Counters,
 	type LogLine,
 	parseSerializedMap,
 	parseTimetable,
 	type SimView,
 	type TrainTimetableRow,
-	type TrainView,
 } from "@rail-op-sim/shared";
 import { z } from "zod";
 import type { EngineToHost, HostToEngine } from "./types";
@@ -79,117 +77,11 @@ export const hostToEngineSchema = z.discriminatedUnion("type", [
 	z.object({ type: z.literal("dispose") }),
 ]) satisfies z.ZodType<HostToEngine>;
 
-const viewSeg = z.object({
-	gx: z.number(),
-	gy: z.number(),
-	entry: z.number(),
-	exit: z.number(),
-	from: z.number(),
-	to: z.number(),
-});
-
-const counters = z.object({
-	onTimeArrivals: z.number(),
-	lateArrivals: z.number(),
-	earlyArrivals: z.number(),
-	totLateArrMins: z.number(),
-	totEarlyArrMins: z.number(),
-	onTimePasses: z.number(),
-	latePasses: z.number(),
-	earlyPasses: z.number(),
-	totLatePassMins: z.number(),
-	totEarlyPassMins: z.number(),
-	onTimeDeps: z.number(),
-	lateDeps: z.number(),
-	totLateDepMins: z.number(),
-	onTimeExits: z.number(),
-	lateExits: z.number(),
-	earlyExits: z.number(),
-	totLateExitMins: z.number(),
-	totEarlyExitMins: z.number(),
-	missedStops: z.number(),
-	otherMissedEvents: z.number(),
-	unexpectedExits: z.number(),
-	incorrectExits: z.number(),
-	spads: z.number(),
-	crashedTrains: z.number(),
-	excessLcDownMins: z.number(),
-}) satisfies z.ZodType<Counters>;
-
-const trainView = z.object({
-	id: z.number(),
-	headcode: z.string(),
-	description: z.string(),
-	status: z.enum([
-		"running",
-		"dwelling",
-		"waiting",
-		"spad",
-		"crashed",
-		"finished",
-	]),
-	wait: z
-		.enum(["signal", "train", "buffers", "points", "station", "signaller"])
-		.nullable(),
-	speedKmh: z.number(),
-	segs: z.array(viewSeg),
-	next: z.string(),
-	timetableIndex: z.number(),
-	workingDone: z.boolean(),
-	signallerControl: z.boolean(),
-	signallerMode: z.enum(["stop", "move", "step"]),
-	canRestoreTimetable: z.boolean(),
-	followOnServiceRef: z.string().nullable(),
-	reminder: z.string().nullable(),
-	callingOnAllowed: z.boolean(),
-}) satisfies z.ZodType<TrainView>;
-
-const simView = z.object({
-	time: z.number(),
-	run: z.enum(["prestart", "running", "paused"]),
-	speed: z.number(),
-	signals: z.array(
-		z.object({
-			gx: z.number(),
-			gy: z.number(),
-			subtype: z.string(),
-			aspect: z.number(),
-			aspects: z.number(),
-			callingOn: z.boolean(),
-		}),
-	),
-	points: z.array(
-		z.object({
-			gx: z.number(),
-			gy: z.number(),
-			subtype: z.string(),
-			a: z.number(),
-			b: z.number(),
-		}),
-	),
-	levelCrossings: z.array(
-		z.object({
-			subtype: z.string(),
-			cells: z.array(cell),
-			barriers: z.enum(["up", "lowering", "down", "raising"]),
-		}),
-	),
-	routes: z.array(
-		z.object({
-			id: z.string(),
-			kind: routeKind,
-			segs: z.array(viewSeg),
-		}),
-	),
-	pendingRoute: z
-		.object({
-			kind: routeKind,
-			segs: z.array(viewSeg),
-		})
-		.nullable(),
-	trains: z.array(trainView),
-	counters,
-}) satisfies z.ZodType<SimView>;
+/** why: the view streams from our own engine at frame rate; walking it every update would cost frames (PLAN.md §5), so only the envelope is checked. */
+const simView = z.custom<SimView>(
+	(value) => typeof value === "object" && value !== null,
+	"expected a simulation view",
+);
 
 const logLine = z.object({
 	time: z.number(),
