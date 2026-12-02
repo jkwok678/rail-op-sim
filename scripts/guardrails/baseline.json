@@ -28,7 +28,7 @@
 		"type assertion": 0
 	},
 	"ceilings": {
-		"unmarked comments": 534,
+		"unmarked comments": 0,
 		"useEffect": 5,
 		"useLayoutEffect": 0,
 		"timers": 0
