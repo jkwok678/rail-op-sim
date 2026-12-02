@@ -65,7 +65,12 @@ export function alignRowKeys<T extends object>(
 	}
 
 	const keyByRow = keysByRow(prevRows, prevKeys);
-	const draft = nextRows.map((row) => keyByRow.get(row));
+	const seen = new Set<T>();
+	const draft = nextRows.map((row) => {
+		if (seen.has(row)) return undefined;
+		seen.add(row);
+		return keyByRow.get(row);
+	});
 	const matched = new Set(nextRows.filter((row) => keyByRow.has(row)));
 	const removed = unmatchedSlots(prevRows, prevKeys, matched);
 	const added = draft.flatMap((key, index) =>
@@ -107,14 +112,13 @@ export function useStableRowKeys<T extends object>(
 		scope: string;
 		rows: readonly T[];
 		keys: string[];
-	} | null>(null);
+	}>(() => ({ scope, rows, keys: alignRowKeys([], [], rows) }));
 
-	if (stored !== null && stored.scope === scope && stored.rows === rows) {
+	if (stored.scope === scope && stored.rows === rows) {
 		return stored.keys;
 	}
 
 	if (
-		stored !== null &&
 		stored.rows.length === rows.length &&
 		rows.every((row, index) => stored.rows.at(index) === row)
 	) {
@@ -122,7 +126,7 @@ export function useStableRowKeys<T extends object>(
 		return stored.keys;
 	}
 
-	const sameScope = stored !== null && stored.scope === scope;
+	const sameScope = stored.scope === scope;
 	const keys = alignRowKeys(
 		sameScope ? stored.rows : [],
 		sameScope ? stored.keys : [],

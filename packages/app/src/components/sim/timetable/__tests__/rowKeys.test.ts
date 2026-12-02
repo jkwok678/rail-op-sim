@@ -81,6 +81,23 @@ describe("alignRowKeys", () => {
 	});
 });
 
+describe("alignRowKeys with a repeated row object", () => {
+	it("gives each occurrence its own key", () => {
+		const a = { id: "a" };
+		const b = { id: "b" };
+		const mint = counter();
+		const [first, second] = alignRowKeys([], [], [a, b], mint);
+		const keys = alignRowKeys(
+			[a, b],
+			[first ?? "", second ?? ""],
+			[a, b, a],
+			mint,
+		);
+		expect(new Set(keys).size).toBe(3);
+		expect(keys.slice(0, 2)).toEqual([first, second]);
+	});
+});
+
 describe("contentRowKeys", () => {
 	it("gives repeated content its own key", () => {
 		const keys = contentRowKeys(["stop", "pass", "stop"]);
