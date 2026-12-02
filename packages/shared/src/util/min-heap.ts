@@ -4,10 +4,6 @@ export class MinHeap<T> {
 
 	constructor(private readonly before: (a: T, b: T) => boolean) {}
 
-	get size(): number {
-		return this.items.length;
-	}
-
 	push(item: T): void {
 		const items = this.items;
 		let i = items.push(item) - 1;

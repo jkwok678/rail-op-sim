@@ -1,4 +1,5 @@
 import type { Application, Container, Ticker } from "pixi.js";
+import type { PlacementViewport } from "./PlacementController";
 
 export interface ViewportState {
 	x: number;
@@ -21,7 +22,7 @@ export interface ViewportControllerOptions {
 	maxZoom?: number;
 }
 
-export class ViewportController {
+export class ViewportController implements PlacementViewport {
 	private world: Container;
 	private app: Application;
 	private canvas: HTMLCanvasElement;

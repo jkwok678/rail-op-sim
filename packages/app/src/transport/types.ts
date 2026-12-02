@@ -42,6 +42,4 @@ export interface SimTransport<In, Out> {
 	close(): void;
 }
 
-/** why: the engine end parses what arrives, so it accepts messages before they are known to be `HostToEngine`. */
-export type EngineTransport = SimTransport<unknown, EngineToHost>;
 export type HostTransport = SimTransport<EngineToHost, HostToEngine>;
