@@ -1,31 +1,19 @@
-/**
- * Where the timetable list keys land, decided from the document alone.
- *
- * The hotkey hook applies the result; keeping the choice here — pure, no store
- * — means the wrap-around and "skip the row you are already on" rules can be
- * tested without a keyboard.
- */
+/** why: pure, so wrap-around and "skip the current row" test without a keyboard. */
 
-/** A problem, addressed the way {@link TimetableIssue} addresses one. */
 export interface IssuePlace {
 	serviceRef?: string;
-	/** Absent when the problem is the service itself, not one of its actions. */
+	/** why: absent when the problem is the service itself, not one of its actions. */
 	actionIndex?: number;
 }
 
-/** The service and action a list key should select. */
 export interface NavTarget {
 	serviceRef: string | null;
 	actionIndex: number | null;
 }
 
 /**
- * The service `[` or `]` should select.
- *
- * Wraps, so a timetable is a loop rather than a dead end. One service that is
- * already selected has nowhere to go; one that is not selected is where either
- * key lands. A selection that names a service no longer in the list is treated
- * as no selection.
+ * why: wraps, so the list is a loop. One service already selected has nowhere
+ * to go; a selection that names a service no longer in the list counts as none.
  */
 export function stepService(
 	refs: readonly string[],
@@ -40,12 +28,9 @@ export function stepService(
 }
 
 /**
- * The next problem `N` should open.
- *
- * Scoped to the selected service, because that is the list the issue panel is
- * showing. With nothing selected, the whole timetable is in play and the key
- * may change service. Problems that share the current row are skipped, and the
- * search continues past the end back to the top.
+ * why: scoped to the selected service, because that is the list on screen.
+ * With nothing selected the key may change service. The current row is skipped
+ * and the search wraps.
  */
 export function nextIssueTarget(
 	issues: readonly IssuePlace[],
@@ -62,7 +47,7 @@ export function nextIssueTarget(
 		(issue.serviceRef ?? null) === selectedService &&
 		(issue.actionIndex ?? null) === selectedAction;
 
-	// Prefer a problem further down the service. Falling off the end wraps.
+	// why: prefer a problem further down. Falling off the end wraps.
 	const later = scoped.find((issue) => {
 		if (here(issue)) return false;
 		if (selectedService !== null && issue.serviceRef === selectedService) {
@@ -79,12 +64,7 @@ export function nextIssueTarget(
 	};
 }
 
-/**
- * The index Alt+Up / Alt+Down should move the selected action to.
- *
- * Null at either end, and when no action is selected: the buttons are disabled
- * there, and the key must refuse the same move.
- */
+/** why: null at either end and when nothing is selected, matching the disabled buttons. */
 export function moveActionTo(
 	count: number,
 	index: number | null,

@@ -1,14 +1,6 @@
 import type { Cell, RouteKind } from "@rail-op-sim/shared";
 
-/**
- * What a click on the canvas means in operate mode, decided from the panel's
- * state alone — pure, so the rules read and test as a table.
- *
- * - Left-click starts a route, then a second left-click finishes it.
- * - Left-click on points that are not part of a route being built throws them.
- * - Right-click abandons a half-made route, or — with cancel armed — cancels
- *   the route under the cursor.
- */
+/** why: pure, so the click rules test as a table without the panel or pixi. */
 
 export interface OperateInputState {
 	routeKind: RouteKind;
@@ -20,9 +12,7 @@ export interface OperateInputState {
 export interface OperateClick {
 	button: "left" | "right";
 	cell: Cell;
-	/** The cell holds points. */
 	onPoints: boolean;
-	/** Train occupying the clicked cell, if any. */
 	trainId?: number | null;
 	screenX?: number;
 	screenY?: number;

@@ -7,17 +7,12 @@ import { trainStatusLabel } from "#/lib/operateText";
 import type { HoveredTrainInfo } from "#/store/editor-store";
 
 export interface BuildHoveredTrainInfoOptions {
-	/** The train's formatted timetable rows, from the operate store. */
 	timetableRows?: readonly TrainTimetableRow[] | undefined;
 	showBasic?: boolean;
 	showTimetable?: boolean;
 }
 
-/**
- * Find the train occupying cell `(gx, gy)`, or null when none does. A segment
- * whose `from` and `to` coincide has no span on the railway yet (a train
- * waiting outside an exit to enter) and is skipped, matching `TrainLayer`.
- */
+/** why: a segment with `from === to` has no span yet (waiting outside an exit) and is skipped, matching `TrainLayer`. */
 export function findTrainAt(
 	trains: readonly TrainView[],
 	gx: number,
@@ -32,11 +27,7 @@ export function findTrainAt(
 	);
 }
 
-/**
- * Build the plain-data tooltip snapshot for `train`. Kept out of
- * PlacementController so what the tooltip says about a train is testable
- * without a pixi application; the controller only decides *when* to call this.
- */
+/** why: kept out of PlacementController so the tooltip text is testable without pixi. */
 export function buildHoveredTrainInfo(
 	train: TrainView,
 	screenX: number,
@@ -45,8 +36,7 @@ export function buildHoveredTrainInfo(
 ): HoveredTrainInfo {
 	const showBasic = options.showBasic ?? true;
 	const showTimetable = options.showTimetable ?? false;
-	// When a train has finished or crashed, `train.next` repeats that state in
-	// lowercase ("finished", "crashed"), which `statusLabel` already states.
+	// why: once finished or crashed, `train.next` repeats that status, which `statusLabel` already states.
 	const redundantNext =
 		train.status === "crashed" || train.status === "finished";
 	return {

@@ -4,15 +4,10 @@ import {
 } from "@tanstack/react-hotkeys";
 
 /**
- * The single source of truth for every keyboard shortcut in the editor.
- *
- * Nothing outside this file contains a literal key string. The hotkey hook binds
- * from it, the toolbar renders its badges from it, and the `?` overlay lists it —
- * so a key can never drift from what the UI says the key is. Adding a shortcut is
- * an entry here plus a case in the hook's dispatch.
+ * why: nothing outside this file contains a key string. The hook, the badges
+ * and the `?` overlay all read it, so a key cannot drift from what the UI says.
  */
 
-/** Stable identifier for a shortcut, used to look one up from a binding site. */
 export const SHORTCUT_IDS = [
 	"toolSelect",
 	"toolAdd",
@@ -59,7 +54,6 @@ export const SHORTCUT_IDS = [
 
 export type ShortcutId = (typeof SHORTCUT_IDS)[number];
 
-/** Heading a shortcut is listed under in the reference overlay. */
 export type ShortcutGroup =
 	| "Mode"
 	| "Operate"
@@ -73,35 +67,31 @@ export type ShortcutGroup =
 
 export interface Shortcut {
 	id: ShortcutId;
-	/** What gets registered. A string, or the object form for keys the string union rejects. */
+	/** why: the object form is for keys the string union rejects, such as `?`. */
 	hotkey: RegisterableHotkey;
 	/**
-	 * Badge text, when `formatForDisplay` reads badly for this key. Set for the
-	 * object-form hotkeys, whose formatting would show the modifier separately.
+	 * why: `formatForDisplay` on an object-form hotkey shows the modifier
+	 * separately, which is the wrong badge.
 	 */
 	display?: string;
-	/** What the overlay row and the tooltip say the key does. */
 	label: string;
 	group: ShortcutGroup;
 	/**
-	 * Bound somewhere other than the global hook (currently only the section
-	 * panel, which scopes its Enter to itself). Excluded from the global
-	 * uniqueness check, since a scoped key may reuse a global one.
+	 * why: excluded from the global uniqueness check. A scoped key (the section
+	 * panel's Enter) may reuse a global one.
 	 */
 	scoped?: boolean;
 }
 
 export const SHORTCUTS: Record<ShortcutId, Shortcut> = {
-	// Tools — digits in the order the toolbar lists them, so it reads 1-6 top to
-	// bottom.
+	// why: digits follow the toolbar top to bottom, so 1-6 reads in the same order.
 	toolSelect: {
 		id: "toolSelect",
 		hotkey: "1",
 		label: "Select",
 		group: "Tools",
 	},
-	// "Add", not "Add track": the same palette also places the non-track
-	// elements (platform, concourse, parapet, named location, level crossing).
+	// why: the same palette also places platforms, concourses, parapets, names and crossings.
 	toolAdd: {
 		id: "toolAdd",
 		hotkey: "2",
@@ -129,8 +119,7 @@ export const SHORTCUTS: Record<ShortcutId, Shortcut> = {
 		group: "Tools",
 	},
 
-	// Display toggles — plain mnemonic letters, free because the tools took the
-	// digits.
+	// why: mnemonic letters, because the tools already took the digits.
 	toggleGrid: {
 		id: "toggleGrid",
 		hotkey: "G",
@@ -168,10 +157,7 @@ export const SHORTCUTS: Record<ShortcutId, Shortcut> = {
 		group: "Display",
 	},
 
-	// Modes — one key per mode rather than a toggle, so a key always lands in
-	// the same place and an "operate" mode can take a letter of its own later.
-	// Mnemonic letters rather than digits: the tools own those, and a mode is
-	// not a tool.
+	// why: one key per mode, so a key always lands in the same place. Letters, because the tools own the digits.
 	modeRailway: {
 		id: "modeRailway",
 		hotkey: "R",
@@ -191,8 +177,7 @@ export const SHORTCUTS: Record<ShortcutId, Shortcut> = {
 		group: "Mode",
 	},
 
-	// Operate. Route kinds by initial — Automatic, Signal-to-signal (preferred)
-	// and Unrestricted — since the tools own the digits RailOS used for them.
+	// why: route kinds use their initials. The tools own the digits RailOS used for them.
 	operateRunPause: {
 		id: "operateRunPause",
 		hotkey: "P",
@@ -254,10 +239,7 @@ export const SHORTCUTS: Record<ShortcutId, Shortcut> = {
 		group: "Operate",
 	},
 
-	// Timetable lists. Brackets step through services the way the left column
-	// does. N jumps to the next problem in the issue list under the service on
-	// screen. Alt+arrows reorder the selected action and leave the plain arrows
-	// for panning the map.
+	// why: Alt+arrows reorder, leaving the plain arrows for panning the map.
 	prevService: {
 		id: "prevService",
 		hotkey: "[",
@@ -289,9 +271,7 @@ export const SHORTCUTS: Record<ShortcutId, Shortcut> = {
 		group: "Timetable",
 	},
 
-	// View. Deliberately unmodified: Ctrl/Cmd +/-/0 are UA-level browser zoom and
-	// preventDefault does not reliably cancel them, so a modified binding would
-	// zoom the page *and* the canvas.
+	// why: unmodified. Ctrl/Cmd +/-/0 are browser zoom, and preventDefault does not reliably cancel them.
 	zoomIn: { id: "zoomIn", hotkey: "=", label: "Zoom in", group: "View" },
 	zoomOut: { id: "zoomOut", hotkey: "-", label: "Zoom out", group: "View" },
 	fitToView: {
@@ -301,13 +281,10 @@ export const SHORTCUTS: Record<ShortcutId, Shortcut> = {
 		group: "View",
 	},
 
-	// File.
-	// The current mode's document: the map in railway mode, the timetable in
-	// timetable mode.
+	// why: the current mode's document — the map in railway mode, the timetable in timetable mode.
 	save: { id: "save", hotkey: "Mod+S", label: "Save", group: "File" },
 	load: { id: "load", hotkey: "Mod+O", label: "Load", group: "File" },
 
-	// Edit.
 	undo: { id: "undo", hotkey: "Mod+Z", label: "Undo", group: "Edit" },
 	redo: { id: "redo", hotkey: "Mod+Shift+Z", label: "Redo", group: "Edit" },
 	escape: {
@@ -324,9 +301,7 @@ export const SHORTCUTS: Record<ShortcutId, Shortcut> = {
 		scoped: true,
 	},
 
-	// Help. The string union types Shift combos as `Shift+${NonPunctuationKey}`,
-	// so "Shift+/" will not compile; the object form is the library's sanctioned
-	// way out, and matches event.key === "?" directly.
+	// why: the string union types Shift combos as `Shift+${NonPunctuationKey}`, so "Shift+/" will not compile. The object form matches event.key === "?".
 	help: {
 		id: "help",
 		hotkey: { key: "?", shift: true },
@@ -337,12 +312,9 @@ export const SHORTCUTS: Record<ShortcutId, Shortcut> = {
 };
 
 /**
- * Registration order for the global `useHotkeys` array.
- *
- * `useHotkeys` keys each registration by its array index, so a row that
- * disappears re-registers every row after it. Always emit one row per entry here,
- * in this order, and express conditionality through `enabled` instead of
- * filtering. `applySection` is absent because the section panel binds it.
+ * why: `useHotkeys` keys registrations by array index, so a missing row
+ * re-registers every row after it. `applySection` is absent because the
+ * section panel binds it.
  */
 export const SHORTCUT_ORDER: ShortcutId[] = [
 	"toolSelect",
@@ -387,7 +359,7 @@ export const SHORTCUT_ORDER: ShortcutId[] = [
 	"escape",
 ];
 
-/** Headings for the reference overlay, in the order it shows them. */
+/** why: the order the reference overlay shows its headings. */
 export const SHORTCUT_GROUPS: ShortcutGroup[] = [
 	"Mode",
 	"Operate",
@@ -400,7 +372,6 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
 	"Help",
 ];
 
-/** The shortcuts in a group, in registry order. */
 export function shortcutsInGroup(group: ShortcutGroup): Shortcut[] {
 	return SHORTCUT_IDS.map((id) => SHORTCUTS[id]).filter(
 		(s) => s.group === group,
@@ -408,10 +379,8 @@ export function shortcutsInGroup(group: ShortcutGroup): Shortcut[] {
 }
 
 /**
- * Badge text for a shortcut — "⌘ S" on mac, "Ctrl+S" elsewhere.
- *
- * Pass `platform` to keep the result deterministic; left out, the library sniffs
- * `navigator`, which returns "linux" during SSR and mismatches on hydration.
+ * why: pass `platform` to stay deterministic. Left out, the library sniffs
+ * `navigator`, which is "linux" during SSR and mismatches on hydration.
  */
 export function shortcutDisplay(
 	id: ShortcutId,
@@ -422,17 +391,10 @@ export function shortcutDisplay(
 	return formatForDisplay(shortcut.hotkey, platform ? { platform } : {});
 }
 
-/**
- * Separator handed to the formatter purely so the result can be split back
- * apart. A real one ("+" or " ") is ambiguous, because a key can *be* "-" or a
- * space; this can't collide with any key name.
- */
+/** why: a real separator ("+" or " ") is ambiguous, because a key can be "-" or a space. */
 const SEGMENT_SEPARATOR = "\u0000";
 
-/**
- * A shortcut's keys as separate caps — ["⌘", "S"] rather than "⌘ S" — so a combo
- * renders as one badge per key instead of a single wide one.
- */
+/** why: one badge per key. A single string would render a combo as one wide badge. */
 export function shortcutKeys(
 	id: ShortcutId,
 	platform?: "mac" | "windows" | "linux",
@@ -445,12 +407,7 @@ export function shortcutKeys(
 	}).split(SEGMENT_SEPARATOR);
 }
 
-/**
- * Whether a shortcut's badge text depends on the platform.
- *
- * Any modifier does: Mod is ⌘ or Ctrl, Alt is ⌥ or Alt, and the same split
- * applies to Shift, Control, and Meta. A plain key reads the same everywhere.
- */
+/** why: any modifier reads differently per OS. A plain key reads the same everywhere. */
 const PLATFORM_MODIFIERS: readonly string[] = [
 	"Mod",
 	"Alt",

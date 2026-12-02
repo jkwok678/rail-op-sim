@@ -1,10 +1,6 @@
 /**
- * Debug logger for the rail-op-sim placement pipeline.
- *
- * Silent unless asked for: start the app with VITE_DEBUG_LOG set to a
- * comma-separated list of subsystems (VITE_DEBUG_LOG=placement,store) or to
- * `*` for all of them. Output uses `console.debug` so it's filterable in
- * DevTools.
+ * why: silent unless VITE_DEBUG_LOG names a subsystem or `*`. `console.debug`
+ * so DevTools can filter it.
  */
 
 type Subsystem =

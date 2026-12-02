@@ -9,26 +9,17 @@ import { SHUNT_SVG_MAP, SVG_MAP } from "#/lib/svgMap";
 import { signalLamp } from "#/renderer/operateGeometry";
 
 /**
- * Which graphics a signal or a set of points shows while the railway is
- * operating, after RailOS (TrackUnit.cpp `SigTable…` and `PlotPoints`).
- *
- * - A main signal swaps its art for one lit red, yellow, double yellow or
- *   green; a shunt signal for two reds or two whites.
- * - Points are drawn as RailOS draws them in operation: the points with a gap
- *   where the moving rail goes ("Gapped"), plus that rail for the way they
- *   lie (straight or diverging; left or right fork for split points).
- *
- * Every result is a list of files in `public/graphics/`, drawn bottom to top
- * in place of the cell's usual art. Pure — no pixi — so it can be tested.
+ * why: matches RailOS (`SigTable` and `PlotPoints`): a lit aspect, or gapped
+ * points plus the rail they lie for. Pure, so it tests without pixi. Files
+ * are drawn bottom to top in place of the cell's usual art.
  */
 
 const pairKey = (a: number, b: number): string =>
 	a < b ? `${a}-${b}` : `${b}-${a}`;
 
 /**
- * The two links of each RailOS fillet, per switch subtype: first the straight
- * (or left-fork) rail, then the diverging (or right-fork) one. From the
- * points' link table in railway-dot-exe's TrackUnit.cpp.
+ * why: RailOS's fillet table (TrackUnit.cpp). First the straight or left-fork
+ * rail, then the diverging or right-fork one. Our link numbers are not that order.
  */
 const FILLET_LINKS: Partial<
 	Record<SwitchType, [[number, number], [number, number]]>
@@ -164,11 +155,8 @@ const FILLET_LINKS: Partial<
 };
 
 /**
- * For each switch subtype, which fillet (0 or 1) each of our rails shows.
- *
- * A rail is matched to the fillet that joins the same two links. A rail that
- * matches neither takes the fillet the other rail left over: our SWITCHSPLIT3–6
- * pair their links differently from RailOS for the same art.
+ * why: a rail takes the fillet that joins the same two links. SWITCHSPLIT3–6
+ * pair their links differently from RailOS, so an unmatched rail takes the one left over.
  */
 const FILLETED_SWITCHES = Object.values(SwitchType).flatMap((subtype) => {
 	const fillets = FILLET_LINKS[subtype];
@@ -195,7 +183,6 @@ const FILLET_BY_RAIL: Record<string, Map<string, 0 | 1>> = Object.fromEntries(
 
 const stem = (file: string): string => file.replace(/\.svg$/, "");
 
-/** The files a signal shows for an aspect, or null for an unknown subtype. */
 export function signalArt(
 	subtype: string,
 	aspect: number,
@@ -231,10 +218,7 @@ export function signalArt(
 
 const SWITCH_FILE = /^(switchTight|switchSplit|switch)(\d+)\.svg$/;
 
-/**
- * The files a set of points shows lying on rail `a`–`b`: the gapped points,
- * then the rail they lie for. Null for an unknown subtype or rail.
- */
+/** why: gapped points first, then the rail they lie for. Null when the subtype or rail is unknown. */
 export function pointsArt(
 	subtype: string,
 	a: number,
@@ -256,13 +240,10 @@ export function pointsArt(
 	return [`${family}Gapped${n}.svg`, `${family}${leg}${n}.svg`];
 }
 
-/** Grid cell key, as the track layer keys its sprites. */
+/** why: the same key the track layer uses for its sprites, so the two maps line up. */
 const cellKey = (gx: number, gy: number): string => `${gx},${gy}`;
 
-/**
- * The art every signal and set of points shows in `view`, keyed by cell.
- * Cells left out keep their usual art.
- */
+/** why: cells left out keep their usual art, so a steady signal is not redrawn. */
 export function operateArt(view: SimView | null): Map<string, string[]> {
 	const art = new Map<string, string[]>();
 	if (!view) return art;
@@ -278,19 +259,15 @@ export function operateArt(view: SimView | null): Map<string, string[]> {
 }
 
 /**
- * The tile a level-crossing cell shows with its barriers down, open to trains
- * (RailOS's `PlotLoweredLinkedLevelCrossingBarriers`): the barriers turn to
- * lie along the track. A crossing over several tracks side by side has its
- * barriers on the outer tracks' outer sides only, with plain road between.
- * Null for a diagonal crossing, which RailOS has no art for.
+ * why: RailOS turns lowered barriers to lie along the track, and only on the
+ * outer sides of a multi-track crossing. Null for a diagonal, which has no art.
  */
 export function openCrossingTile(
 	subtype: string,
 	index: number,
 	count: number,
 ): string | null {
-	// Our H/V name the track, so a horizontal track's lowered barriers are
-	// the vertical crossing's art, and stack top to bottom.
+	// why: H/V name the track, so a horizontal track's lowered barriers are the vertical crossing's art.
 	const family =
 		subtype === "STRAIGHTH"
 			? { only: "V", first: "VTop", last: "VBottom" }
@@ -309,16 +286,12 @@ export function openCrossingTile(
 	return `levelCrossing${part}.svg`;
 }
 
-/** Whether a crossing shows its open-to-trains art, given the flash phase. */
+/** why: down stays open to trains; while moving, RailOS flashes that art with the phase. */
 const showsOpen = (barriers: BarrierState, flashOn: boolean): boolean =>
 	barriers === "down" ||
 	((barriers === "lowering" || barriers === "raising") && flashOn);
 
-/**
- * The art each level-crossing cell shows in `view`, keyed by cell. Barriers
- * up keep the usual crossing art; down shows {@link openCrossingTile}; on the
- * move the two alternate with `flashOn`, as RailOS flashes them.
- */
+/** why: barriers up keep the usual art. Down, or mid-move on the flash phase, shows the open-to-trains tile. */
 export function crossingArt(
 	view: SimView | null,
 	flashOn: boolean,
@@ -335,7 +308,6 @@ export function crossingArt(
 	return art;
 }
 
-/** Whether any level crossing in `view` has its barriers on the move. */
 export const crossingsChanging = (view: SimView | null): boolean =>
 	view?.levelCrossings.some(
 		(lc) => lc.barriers === "lowering" || lc.barriers === "raising",
@@ -385,7 +357,7 @@ function collectCrossingArtFiles(files: Set<string>): void {
 	}
 }
 
-/** Every file {@link operateArt} can ask for, to preload before operating. */
+/** why: preloaded before operating, so the first aspect change does not wait on a fetch. */
 export const OPERATE_ART_FILES: readonly string[] = (() => {
 	const files = new Set<string>();
 	collectSignalArtFiles(files);
