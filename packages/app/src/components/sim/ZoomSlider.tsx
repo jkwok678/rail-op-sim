@@ -1,6 +1,9 @@
 import { Minus, Plus } from "@phosphor-icons/react";
 import type React from "react";
-import type { ViewportController } from "#/editor/ViewportController";
+import {
+	type ViewportController,
+	zoomViewport,
+} from "#/editor/ViewportController";
 import { shortcutDisplay } from "#/lib/shortcuts";
 import { zoomIn, zoomOut } from "#/lib/viewportActions";
 import {
@@ -24,9 +27,8 @@ export function ZoomSlider({ viewportRef }: ZoomSliderProps) {
 	const handleZoomOut = () => zoomOut(viewportRef.current);
 
 	const handleSliderChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-		if (viewportRef.current) {
-			viewportRef.current.zoomTo(Number(e.target.value));
-		}
+		const viewport = viewportRef.current;
+		if (viewport) zoomViewport(viewport, Number(e.target.value));
 	};
 
 	return (

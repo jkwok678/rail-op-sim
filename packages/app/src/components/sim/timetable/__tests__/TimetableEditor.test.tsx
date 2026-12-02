@@ -176,6 +176,61 @@ describe("TimetableEditor service detail", () => {
 		).toBeDefined();
 	});
 
+	it("keeps a half-typed time on its action after a reorder and a delete", () => {
+		const tt = timetable();
+		const service = defined(tt.services[0], "services[0]");
+		service.actions = [
+			{
+				kind: "stop",
+				location: "Ashfield",
+				depart: parseSimTime("06:01"),
+			},
+			{
+				kind: "stop",
+				location: "Barton",
+				depart: parseSimTime("06:01"),
+			},
+			{ kind: "finishRemainHere" },
+		];
+		seed(tt, "1A01");
+		render(<TimetableEditor />);
+
+		const actionList = screen
+			.getAllByRole("list")
+			.find((list) => list instanceof HTMLOListElement);
+		if (!actionList) throw new Error("no action list");
+		const rows = within(actionList).getAllByRole("listitem");
+		const first = defined(rows[0], "rows[0]");
+		fireEvent.click(defined(within(first).getAllByRole("button")[0], "expand"));
+		const depart = screen.getByLabelText("Depart");
+		if (!(depart instanceof HTMLInputElement)) {
+			throw new Error("expected Depart to be an input");
+		}
+		fireEvent.change(depart, { target: { value: "9" } });
+		expect(depart.value).toBe("9");
+
+		fireEvent.click(
+			within(first).getByRole("button", {
+				name: "Move Stop at a location down",
+			}),
+		);
+		expect(screen.getByLabelText("Depart")).toBe(depart);
+		expect(depart.value).toBe("9");
+		expect(store().timetable.services[0]?.actions[1]).toMatchObject({
+			kind: "stop",
+			location: "Ashfield",
+			depart: parseSimTime("06:01"),
+		});
+
+		fireEvent.click(screen.getByRole("button", { name: "Remove Remain here" }));
+		expect(screen.getByLabelText("Depart")).toBe(depart);
+		expect(depart.value).toBe("9");
+		expect(store().timetable.services[0]?.actions[1]).toMatchObject({
+			kind: "stop",
+			location: "Ashfield",
+		});
+	});
+
 	it("expands, reorders and removes action rows", () => {
 		seed(timetable(), "1A01");
 		render(<TimetableEditor />);

@@ -7,6 +7,7 @@ import {
 	START_KINDS,
 } from "@rail-op-sim/shared";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ActionForm } from "#/components/sim/timetable/ActionForm";
 import { createAction } from "#/components/sim/timetable/actionKinds";
@@ -18,6 +19,27 @@ const ALL_KINDS: Action["kind"][] = [
 	...FINISH_KINDS,
 ];
 const t = parseSimTime("07:15");
+
+function ExitEditor() {
+	const [action, setAction] = useState<Action>({
+		kind: "finishExit",
+		time: t,
+		exits: [
+			{ gx: 1, gy: 1 },
+			{ gx: 2, gy: 2 },
+		],
+	});
+	return (
+		<ActionForm
+			action={action}
+			onChange={setAction}
+			onPick={() => {}}
+			locations={[]}
+			otherRefs={[]}
+			pendingPick={null}
+		/>
+	);
+}
 
 function renderForm(
 	action: Action,
@@ -97,6 +119,32 @@ describe("ActionForm", () => {
 		expect(
 			screen.getByRole("button", { name: "Click the map to set Front" }),
 		).toBeDefined();
+	});
+
+	it("keeps an edited exit on its row after an insert and a delete", () => {
+		render(<ExitEditor />);
+		fireEvent.change(screen.getByLabelText("Exit 2 x"), {
+			target: { value: "7" },
+		});
+		const edited = screen.getByLabelText("Exit 2 x");
+		if (!(edited instanceof HTMLInputElement)) {
+			throw new Error("expected Exit 2 x to be an input");
+		}
+		expect(edited.value).toBe("7");
+
+		fireEvent.click(screen.getByRole("button", { name: "Add an exit" }));
+		expect(screen.getByLabelText("Exit 2 x")).toBe(edited);
+		expect(edited.value).toBe("7");
+
+		fireEvent.click(screen.getByRole("button", { name: "Remove exit 1" }));
+		const remaining = screen.getByLabelText("Exit 1 x");
+		expect(remaining).toBe(edited);
+		expect(edited.value).toBe("7");
+		const added = screen.getByLabelText("Exit 2 x");
+		if (!(added instanceof HTMLInputElement)) {
+			throw new Error("expected Exit 2 x to be an input");
+		}
+		expect(added.value).toBe("0");
 	});
 
 	it("adds, picks and removes exits by position", () => {

@@ -2,7 +2,7 @@ import type { Application } from "pixi.js";
 import { useEffect, useRef, useState } from "react";
 import { guardTicker } from "#/editor/guardTicker";
 import type { PlacementController } from "#/editor/PlacementController";
-import type { ViewportController } from "#/editor/ViewportController";
+import { ViewportController } from "#/editor/ViewportController";
 import { debugLog } from "#/lib/debugLogger";
 import { CELL_SIZE } from "#/lib/grid";
 import { OPERATE_ART_FILES } from "#/lib/operateArt";
@@ -40,7 +40,6 @@ async function loadPixiModules() {
 	const [
 		{ createPixiApp },
 		{ createGroundLayer },
-		{ ViewportController: VC },
 		{ Container },
 		{ createTrackLayer },
 		{ createElementLayer },
@@ -54,7 +53,6 @@ async function loadPixiModules() {
 	] = await Promise.all([
 		import("#/editor/PixiApp"),
 		import("#/editor/GroundLayer"),
-		import("#/editor/ViewportController"),
 		import("pixi.js"),
 		import("#/renderer/layers/TrackLayer"),
 		import("#/renderer/layers/ElementLayer"),
@@ -69,7 +67,6 @@ async function loadPixiModules() {
 	return {
 		createPixiApp,
 		createGroundLayer,
-		VC,
 		Container,
 		createTrackLayer,
 		createElementLayer,
@@ -234,14 +231,19 @@ function assembleScene(
 		});
 		container.appendChild(app.canvas);
 
-		const viewport = new mods.VC({ world, app, onChange: redrawGrid });
+		const viewport = new ViewportController({
+			world,
+			app,
+			onChange: redrawGrid,
+		});
 		viewport.attach();
 		cleanups.push(() => viewport.detach());
 		// A tile-scale starting view (≈ origin centred, cells ~cell-size on screen).
 		viewport.fitToView(FIT_EXTENT, FIT_PADDING);
+		const { x, y, zoom } = viewport.state;
 		debugLog(
 			"pixi",
-			`viewport attached — fitToView(${FIT_EXTENT},${FIT_PADDING}), worldPos=(${world.position.x.toFixed(1)},${world.position.y.toFixed(1)}) worldScale=(${world.scale.x.toFixed(3)},${world.scale.y.toFixed(3)})`,
+			`viewport attached — fitToView(${FIT_EXTENT},${FIT_PADDING}), worldPos=(${x.toFixed(1)},${y.toFixed(1)}) worldScale=(${zoom.toFixed(3)},${zoom.toFixed(3)})`,
 		);
 		redrawGrid();
 

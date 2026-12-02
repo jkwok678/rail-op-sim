@@ -45,6 +45,7 @@ import {
 	describeAction,
 } from "./actionKinds";
 import { NumberField, TextField, TimeField } from "./fields";
+import { contentRowKeys, useStableRowKeys } from "./rowKeys";
 
 /**
  * The timetable editor: services on the left, the selected one on the right,
@@ -286,6 +287,7 @@ function ServiceDetail({
 }) {
 	const store = useTimetableStore.getState;
 	const map = PlacementController.instance?.map ?? null;
+	const actionKeys = useStableRowKeys(service.actions, service.ref);
 	const first = service.actions[0];
 	// Keep the action Alt+arrows landed on inside the column.
 	const selectedActionRow = useRef<HTMLLIElement>(null);
@@ -352,29 +354,30 @@ function ServiceDetail({
 			) : null}
 
 			<ol className="space-y-1">
-				{service.actions.map((action, index) => (
-					<ActionRow
-						// Actions are positional and two rows can be identical while
-						// being edited, so the index is their only stable identity.
-						// biome-ignore lint/suspicious/noArrayIndexKey: positional list
-						key={index}
-						service={service}
-						action={action}
-						index={index}
-						expanded={selectedActionIndex === index}
-						scrollRef={
-							selectedActionIndex === index ? selectedActionRow : undefined
-						}
-						locations={locations}
-						otherRefs={otherRefs}
-						pendingCellPick={
-							pendingCellPick?.serviceRef === service.ref &&
-							pendingCellPick.actionIndex === index
-								? pendingCellPick
-								: null
-						}
-					/>
-				))}
+				{service.actions.map((action, index) => {
+					const key = actionKeys.at(index);
+					if (key === undefined) throw new Error("action row key missing");
+					return (
+						<ActionRow
+							key={key}
+							service={service}
+							action={action}
+							index={index}
+							expanded={selectedActionIndex === index}
+							scrollRef={
+								selectedActionIndex === index ? selectedActionRow : undefined
+							}
+							locations={locations}
+							otherRefs={otherRefs}
+							pendingCellPick={
+								pendingCellPick?.serviceRef === service.ref &&
+								pendingCellPick.actionIndex === index
+									? pendingCellPick
+									: null
+							}
+						/>
+					);
+				})}
 			</ol>
 		</div>
 	);
@@ -661,26 +664,33 @@ function IssuePanel({
 		);
 	}
 
+	const issueKeys = contentRowKeys(
+		issues.map(
+			(issue) =>
+				`${issue.severity}\0${issue.code}\0${issue.serviceRef ?? ""}\0${issue.actionIndex ?? ""}\0${issue.message}`,
+		),
+	);
 	return (
 		<ul className="max-h-28 shrink-0 overflow-y-auto border-t border-border">
-			{issues.map((issue, i) => (
-				// Issues are derived, positional and can repeat (one service can
-				// break the same rule twice), so the index is their only identity.
-				// biome-ignore lint/suspicious/noArrayIndexKey: derived positional list
-				<li key={i}>
-					<button
-						type="button"
-						className={`block w-full px-2 py-0.5 text-left text-[10px] ${
-							issue.severity === "error"
-								? "text-destructive"
-								: "text-amber-600 dark:text-amber-400"
-						}`}
-						onClick={() => onSelect(issue.actionIndex ?? null)}
-					>
-						{issue.message}
-					</button>
-				</li>
-			))}
+			{issues.map((issue, i) => {
+				const key = issueKeys.at(i);
+				if (key === undefined) throw new Error("issue row key missing");
+				return (
+					<li key={key}>
+						<button
+							type="button"
+							className={`block w-full px-2 py-0.5 text-left text-[10px] ${
+								issue.severity === "error"
+									? "text-destructive"
+									: "text-amber-600 dark:text-amber-400"
+							}`}
+							onClick={() => onSelect(issue.actionIndex ?? null)}
+						>
+							{issue.message}
+						</button>
+					</li>
+				);
+			})}
 		</ul>
 	);
 }

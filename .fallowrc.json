@@ -1,6 +1,10 @@
 {
 	"$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/main/schema.json",
 	"ignorePatterns": ["**/graphify-out/**"],
+	"supportEntry": [
+		"scripts/import-railos-graphics.mjs",
+		"scripts/png-to-svg.mjs"
+	],
 	"ignoreExports": [
 		{
 			"file": "packages/app/src/components/ui/**",

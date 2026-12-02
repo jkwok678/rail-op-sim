@@ -18,6 +18,7 @@ import {
 	TextField,
 	TimeField,
 } from "./fields";
+import { useStableRowKeys } from "./rowKeys";
 
 /**
  * The fields for one action, chosen by its kind.
@@ -222,45 +223,50 @@ const stopFields: Renderer<"stop"> = (kit) => (
 	</>
 );
 
-const exitFields: Renderer<"finishExit"> = (kit) => {
+const exitFields: Renderer<"finishExit"> = (kit) => (
+	<>
+		{timeField(kit)}
+		<ExitList kit={kit} />
+	</>
+);
+
+function ExitList({ kit }: { kit: FieldKit<ActionOf<"finishExit">> }) {
 	const { exits } = kit.action;
+	const keys = useStableRowKeys(exits, "exits");
 	const setExit = (index: number, cell: Cell): void => {
 		kit.patch({ exits: exits.map((c, i) => (i === index ? cell : c)) });
 	};
 	return (
 		<>
-			{timeField(kit)}
 			{/* Several exits are allowed, and any one of them finishes the
 			    service — so a diverted train still ends its day properly. */}
-			{exits.map((exit, index) => (
-				<div
-					// Exits are positional and may repeat while being edited, so the
-					// index is the only stable identity a row has.
-					// biome-ignore lint/suspicious/noArrayIndexKey: positional list
-					key={index}
-					className="flex items-end gap-1"
-				>
-					<div className="flex-1">
-						{kit.cellField(
-							`Exit ${index + 1}`,
-							"exit",
-							exit,
-							(cell) => setExit(index, cell),
-							index,
-						)}
+			{exits.map((exit, index) => {
+				const key = keys.at(index);
+				if (key === undefined) throw new Error("exit row key missing");
+				return (
+					<div key={key} className="flex items-end gap-1">
+						<div className="flex-1">
+							{kit.cellField(
+								`Exit ${index + 1}`,
+								"exit",
+								exit,
+								(cell) => setExit(index, cell),
+								index,
+							)}
+						</div>
+						<Button
+							variant="ghost"
+							size="icon-sm"
+							aria-label={`Remove exit ${index + 1}`}
+							onClick={() =>
+								kit.patch({ exits: exits.filter((_, i) => i !== index) })
+							}
+						>
+							<Trash />
+						</Button>
 					</div>
-					<Button
-						variant="ghost"
-						size="icon-sm"
-						aria-label={`Remove exit ${index + 1}`}
-						onClick={() =>
-							kit.patch({ exits: exits.filter((_, i) => i !== index) })
-						}
-					>
-						<Trash />
-					</Button>
-				</div>
-			))}
+				);
+			})}
 			<Button
 				variant="outline"
 				size="xs"
@@ -270,7 +276,7 @@ const exitFields: Renderer<"finishExit"> = (kit) => {
 			</Button>
 		</>
 	);
-};
+}
 
 /**
  * Every kind's fields. The mapped type makes a kind added to the union a

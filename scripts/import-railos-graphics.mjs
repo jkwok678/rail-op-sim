@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// fallow-ignore-file unused-file
 
 /**
  * Imports railway-dot-exe (RailOS) graphics into public/graphics under our
