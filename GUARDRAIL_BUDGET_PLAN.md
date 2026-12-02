@@ -5,6 +5,28 @@ named floor, one reviewable PR at a time. Every PR ends with
 `pnpm guardrails --update-baseline` and commits the lower counts so the ratchet
 holds.
 
+## Status
+
+Original counts were measured on `d58a62e`. Now is `scripts/guardrails/baseline.json` after the comment sweep.
+
+| Bucket | Original | Now |
+|---|---:|---:|
+| prod type assertion | 43 | 1 |
+| prod `fallow-ignore` | 7 | 0 |
+| prod `biome-ignore` | 6 | 2 |
+| prod `as any` | 1 | 0 |
+| prod `as unknown as` | 1 | 0 |
+| test type assertion | 65 | 0 |
+| test `as never` | 21 | 0 |
+| test `as unknown as` | 16 | 0 |
+| `useEffect` | 20 | 5 |
+| `useLayoutEffect` | 2 | 0 |
+| unmarked comments | 2,211 | 0 |
+
+The other named hatches in the baseline (`as never` in prod, `@ts-*`, coverage ignores, test `fallow-ignore` and `biome-ignore`, timers) are 0.
+
+What remains is the accepted floor: the cast in `patch.ts` (a fresh object cannot be typed as `T` without it), the two `biome-ignore format` comments on the RailOS tables in `pieces.ts` and `railway.ts`, and the five external-system `useEffect`s (`usePixiApp` mounts the canvas, `useAutoSave` flushes on hide, `useOperateSession` opens the worker, `TrainContextMenu` listens on the document, `useRecoloredSvg` loads art).
+
 ## Where we start (measured on `d58a62e`)
 
 | Bucket | Now | Target | Accepted floor |
