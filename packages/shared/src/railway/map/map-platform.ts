@@ -2,19 +2,26 @@ import { Platform } from "../enums";
 import type { Map_ } from "./map";
 import { linkNewElementToText } from "./map-text-linking";
 
-// ============================================================================
-// Platform & level-crossing helpers for Map_
-// ============================================================================
+type PlatformSlots = {
+	readonly platform1: Platform | null;
+	readonly platform2: Platform | null;
+};
 
-/** Platform slots allowed on a track subtype: [platform1Side, platform2Side]. */
-type PlatformSlots = readonly [Platform | null, Platform | null];
-
-const HORIZONTAL_SLOTS: PlatformSlots = [Platform.UP, Platform.DOWN];
-const VERTICAL_SLOTS: PlatformSlots = [Platform.LEFT, Platform.RIGHT];
-const UP_ONLY: PlatformSlots = [Platform.UP, null];
-const DOWN_ONLY: PlatformSlots = [null, Platform.DOWN];
-const LEFT_ONLY: PlatformSlots = [Platform.LEFT, null];
-const RIGHT_ONLY: PlatformSlots = [null, Platform.RIGHT];
+const HORIZONTAL_SLOTS: PlatformSlots = {
+	platform1: Platform.UP,
+	platform2: Platform.DOWN,
+};
+const VERTICAL_SLOTS: PlatformSlots = {
+	platform1: Platform.LEFT,
+	platform2: Platform.RIGHT,
+};
+const UP_ONLY: PlatformSlots = { platform1: Platform.UP, platform2: null };
+const DOWN_ONLY: PlatformSlots = { platform1: null, platform2: Platform.DOWN };
+const LEFT_ONLY: PlatformSlots = { platform1: Platform.LEFT, platform2: null };
+const RIGHT_ONLY: PlatformSlots = {
+	platform1: null,
+	platform2: Platform.RIGHT,
+};
 
 const PLATFORM_SLOTS_BY_SUBTYPE: Record<string, PlatformSlots> = {
 	STRAIGHTH: HORIZONTAL_SLOTS,
@@ -60,9 +67,6 @@ const NAMED_LOCATION_BLOCKED_KINDS = new Set([
 	"signal",
 ]);
 
-/**
- * Add a platform to a track at the given coordinates.
- */
 export function addPlatform(
 	map: Map_,
 	side: Platform,
@@ -81,9 +85,9 @@ export function addPlatform(
 	const slots = PLATFORM_SLOTS_BY_SUBTYPE[subtype];
 	if (!slots) return;
 
-	if (slots[0] === side) {
+	if (slots.platform1 === side) {
 		t.setPlatform1(true);
-	} else if (slots[1] === side) {
+	} else if (slots.platform2 === side) {
 		t.setPlatform2(true);
 	} else {
 		return;
@@ -92,9 +96,6 @@ export function addPlatform(
 	linkNewElementToText(map, locationX, locationY);
 }
 
-/**
- * Add a level crossing at the given coordinates.
- */
 export function addLevelCrossing(
 	map: Map_,
 	locationX: number,
@@ -110,25 +111,16 @@ export function addLevelCrossing(
 	}
 }
 
-/**
- * Remove both platforms from a track at the given coordinates. Returns true if a
- * platform was present and cleared. Also unlinks any shared text (except on
- * bridge/underpass tracks, whose naming isn't platform-gated).
- */
 export function removePlatform(map: Map_, x: number, y: number): boolean {
 	const t = map.getTrackAt(x, y);
 	if (!t?.hasPlatform()) return false;
 	t.setPlatform1(false);
 	t.setPlatform2(false);
-	// Track text-linking is platform-gated, except bridge/underpass naming.
+	// why: bridge and underpass names are not platform-gated, so clearing platforms leaves their label.
 	if (t.getNamed() && t.data.kind !== "bridgeUnderpass") t.setText(null);
 	return true;
 }
 
-/**
- * Remove a level crossing from a track at the given coordinates. Returns true if
- * a level crossing was present and removed.
- */
 export function removeLevelCrossing(map: Map_, x: number, y: number): boolean {
 	const t = map.getTrackAt(x, y);
 	if (!t?.hasLevelCrossing()) return false;
