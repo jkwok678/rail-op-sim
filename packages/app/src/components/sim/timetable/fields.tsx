@@ -1,6 +1,6 @@
 import { Crosshair } from "@phosphor-icons/react";
 import { formatSimTime, tryParseSimTime } from "@rail-op-sim/shared";
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
 import {
@@ -10,6 +10,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "#/components/ui/select";
+import { useChanged } from "#/hooks/useChanged";
 
 /**
  * The form controls the timetable editor builds every action row out of.
@@ -54,10 +55,9 @@ export function TimeField({
 	const id = useId();
 	const asText = value === undefined ? "" : formatSimTime(value);
 	const [text, setText] = useState(asText);
-
 	// Follow the model when it changes underneath — a load, an undo, or the
 	// user selecting another action into the same field.
-	useEffect(() => setText(asText), [asText]);
+	if (useChanged(asText)) setText(asText);
 
 	const parsed = tryParseSimTime(text);
 	const invalid = text.trim() !== "" && parsed === null;
@@ -130,7 +130,7 @@ export function NumberField({
 }) {
 	const id = useId();
 	const [text, setText] = useState(String(value));
-	useEffect(() => setText(String(value)), [value]);
+	if (useChanged(value)) setText(String(value));
 
 	return (
 		<div className="flex flex-col gap-0.5">

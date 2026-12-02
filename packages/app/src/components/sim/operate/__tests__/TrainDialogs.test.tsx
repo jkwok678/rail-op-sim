@@ -105,4 +105,30 @@ describe("TrainDialogs", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Clear" }));
 		expect(sent).toEqual([{ type: "setReminder", trainId: 1, reminder: null }]);
 	});
+
+	it("shows a reminder that arrives while the dialog is open", () => {
+		useOperateStore.setState({
+			view: simView({ trains: [train({ reminder: "Old note" })] }),
+			trainDialog: { kind: "setReminder", trainId: 1 },
+		});
+		render(<TrainDialogs />);
+		expect(screen.getByDisplayValue("Old note")).toBeTruthy();
+
+		fireEvent.change(screen.getByDisplayValue("Old note"), {
+			target: { value: "typing" },
+		});
+		act(() => {
+			useOperateStore.setState({
+				view: simView({ trains: [train({ reminder: "Old note" })] }),
+			});
+		});
+		expect(screen.getByDisplayValue("typing")).toBeTruthy();
+
+		act(() => {
+			useOperateStore.setState({
+				view: simView({ trains: [train({ reminder: "From the train" })] }),
+			});
+		});
+		expect(screen.getByDisplayValue("From the train")).toBeTruthy();
+	});
 });

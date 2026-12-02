@@ -1,4 +1,3 @@
-import { useEffect } from "react";
 import { Button } from "#/components/ui/button";
 import {
 	type AppMode,
@@ -28,10 +27,6 @@ export function ModeGateNotice() {
 	const setMode = useModeStore((s) => s.setMode);
 	const blocked = useBlockedReasons();
 	const reason = notice ? blocked[notice] : null;
-
-	useEffect(() => {
-		if (notice && !reason) dismiss();
-	}, [notice, reason, dismiss]);
 
 	if (!notice || !reason) return null;
 

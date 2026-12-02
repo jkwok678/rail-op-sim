@@ -7,13 +7,14 @@ import {
 	validateTimetable,
 } from "@rail-op-sim/shared";
 import {
+	act,
 	cleanup,
 	fireEvent,
 	render,
 	screen,
 	within,
 } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TimetableEditor } from "#/components/sim/timetable/TimetableEditor";
 import { useTimetableStore } from "#/store/timetable-store";
 import { defined } from "../../../../lib/__tests__/test-helpers";
@@ -116,6 +117,22 @@ describe("TimetableEditor service list", () => {
 
 		fireEvent.click(screen.getByRole("button", { name: "Delete 3C01" }));
 		expect(store().timetable.services.map((s) => s.ref)).not.toContain("3C01");
+	});
+
+	it("scrolls the selected service and action into view", () => {
+		const scroll = vi.fn();
+		Element.prototype.scrollIntoView = scroll;
+		seed(timetable(), "2B01");
+		render(<TimetableEditor />);
+		expect(scroll).toHaveBeenCalledWith({ block: "nearest" });
+
+		scroll.mockClear();
+		act(() => store().selectService("1A01"));
+		expect(scroll).toHaveBeenCalledWith({ block: "nearest" });
+
+		scroll.mockClear();
+		act(() => store().selectAction(1));
+		expect(scroll).toHaveBeenCalledWith({ block: "nearest" });
 	});
 
 	it("prompts for a first service on an empty timetable", () => {

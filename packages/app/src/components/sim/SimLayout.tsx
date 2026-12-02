@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import { ErrorBoundary } from "#/components/ErrorBoundary";
 import { PanelCrash } from "#/components/PanelCrash";
 import { useEditorHotkeys } from "#/hooks/useEditorHotkeys";
@@ -127,24 +126,11 @@ export function SimLayout() {
 	useEditorHotkeys();
 	useOperateSession();
 	const pendingNameTarget = useEditorStore((s) => s.pendingNameTarget);
+	const setPendingNameTarget = useEditorStore((s) => s.setPendingNameTarget);
 	const pendingText = useEditorStore((s) => s.pendingText);
+	const setPendingText = useEditorStore((s) => s.setPendingText);
 	const mode = useModeStore((s) => s.mode);
 	const loadError = useTimetableStore((s) => s.loadError);
-
-	const [nameDialogOpen, setNameDialogOpen] = useState(false);
-	const [textDialogOpen, setTextDialogOpen] = useState(false);
-
-	// Derive dialog visibility from the store so there is a single source of
-	// truth.  When `pendingNameTarget` is set the dialog opens; when it is
-	// cleared (by handleConfirm/handleCancel) the dialog closes.
-	useEffect(() => {
-		setNameDialogOpen(Boolean(pendingNameTarget));
-	}, [pendingNameTarget]);
-
-	// Same pattern for the Text tool's dialog.
-	useEffect(() => {
-		setTextDialogOpen(Boolean(pendingText));
-	}, [pendingText]);
 
 	return (
 		<div className="h-dvh w-full grid grid-rows-[1fr_auto]">
@@ -176,12 +162,16 @@ export function SimLayout() {
 					) : null}
 					<ErrorBoundary name="The dialogs" fallback={() => null}>
 						<NameElementDialog
-							open={nameDialogOpen}
-							onOpenChange={setNameDialogOpen}
+							open={pendingNameTarget !== null}
+							onOpenChange={(open) => {
+								if (!open) setPendingNameTarget(null);
+							}}
 						/>
 						<TextInputDialog
-							open={textDialogOpen}
-							onOpenChange={setTextDialogOpen}
+							open={pendingText !== null}
+							onOpenChange={(open) => {
+								if (!open) setPendingText(null);
+							}}
 						/>
 						<ShortcutsDialog />
 						<TrackInfoTooltip />

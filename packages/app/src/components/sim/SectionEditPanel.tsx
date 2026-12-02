@@ -9,7 +9,7 @@ import {
 	TRACK_COLOR_SPEED,
 } from "@rail-op-sim/shared";
 import { useHotkey } from "@tanstack/react-hotkeys";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
 import { KbdGroup } from "#/components/ui/kbd";
@@ -410,6 +410,31 @@ function SectionEditFormFields({
 	);
 }
 
+function draftFromTrack(
+	visible: boolean,
+	sectionTracks: { gx: number; gy: number }[],
+	totalLength: number,
+	previous: SectionValues,
+): SectionValues {
+	if (!visible) return previous;
+	const first = sectionTracks.at(0);
+	const track = first
+		? PlacementController.instance?.map.getTrackAt(first.gx, first.gy)
+		: null;
+	if (!track) return previous;
+	const secondary = hasSecondaryPath(track.data.kind);
+	return {
+		mainSpeed: String(track.getTrackMainSpeed()),
+		mainLength: String(totalLength),
+		secondarySpeed: secondary
+			? String(track.getTrackSecondarySpeed())
+			: previous.secondarySpeed,
+		secondaryLength: secondary
+			? String(track.getTrackSecondaryLength())
+			: previous.secondaryLength,
+	};
+}
+
 function useSectionForm(
 	visible: boolean,
 	sectionTracks: { gx: number; gy: number }[],
@@ -418,28 +443,23 @@ function useSectionForm(
 	clearSectionSelection: () => void,
 ) {
 	const [values, setValues] = useState<SectionValues>(DEFAULT_SECTION_VALUES);
+	const [source, setSource] = useState<{
+		visible: boolean;
+		sectionTracks: { gx: number; gy: number }[];
+		totalLength: number;
+	} | null>(null);
 	const confirmingRef = useRef(false);
 
 	// Pre-fill from the first track in the section when the panel becomes visible.
-	useEffect(() => {
-		if (!visible) return;
-		const first = sectionTracks[0];
-		const track = first
-			? PlacementController.instance?.map.getTrackAt(first.gx, first.gy)
-			: null;
-		if (!track) return;
-		setValues((prev) => ({
-			mainSpeed: String(track.getTrackMainSpeed()),
-			// Main length shows total section length, not per-track.
-			mainLength: String(totalLength),
-			secondarySpeed: hasSecondaryPath(track.data.kind)
-				? String(track.getTrackSecondarySpeed())
-				: prev.secondarySpeed,
-			secondaryLength: hasSecondaryPath(track.data.kind)
-				? String(track.getTrackSecondaryLength())
-				: prev.secondaryLength,
-		}));
-	}, [visible, sectionTracks, totalLength]);
+	if (
+		source === null ||
+		source.visible !== visible ||
+		source.sectionTracks !== sectionTracks ||
+		source.totalLength !== totalLength
+	) {
+		setSource({ visible, sectionTracks, totalLength });
+		setValues(draftFromTrack(visible, sectionTracks, totalLength, values));
+	}
 
 	const handleApply = useCallback(() => {
 		if (confirmingRef.current) return;

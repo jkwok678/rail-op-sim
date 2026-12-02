@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
+
 import { cleanup, render, screen, within } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ShortcutsDialog } from "#/components/sim/ShortcutsDialog";
 import { expectInstance } from "#/lib/__tests__/test-helpers";
@@ -53,6 +55,12 @@ describe("ShortcutsDialog", () => {
 		render(<ShortcutsDialog />);
 		expect(capsIn(rowFor("toolAdd"))).toEqual(["2"]);
 		expect(capsIn(rowFor("help"))).toEqual(["?"]);
+	});
+
+	it("holds platform-dependent keys back on the server", () => {
+		const html = renderToString(<ShortcutsDialog />);
+		expect(html).not.toContain("Ctrl");
+		expect(html).not.toContain("⌘");
 	});
 
 	it("stays closed when the store says so", () => {

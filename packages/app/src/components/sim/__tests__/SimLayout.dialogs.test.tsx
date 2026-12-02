@@ -1,0 +1,64 @@
+// @vitest-environment jsdom
+import {
+	act,
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+} from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { SimLayout } from "#/components/sim/SimLayout";
+import { TooltipProvider } from "#/components/ui/tooltip";
+import { useEditorStore } from "#/store/editor-store";
+import { installBrowserStubs } from "#/test/browser-stubs";
+
+vi.mock("#/components/sim/SimCanvas", () => ({
+	SimCanvas: () => <div data-testid="canvas" />,
+}));
+
+installBrowserStubs();
+
+function renderLayout() {
+	render(
+		<TooltipProvider>
+			<SimLayout />
+		</TooltipProvider>,
+	);
+}
+
+afterEach(() => {
+	cleanup();
+	useEditorStore.setState(useEditorStore.getInitialState(), true);
+});
+
+describe("SimLayout dialogs", () => {
+	it("opens the text dialog from the store and closes it when cancelled", () => {
+		renderLayout();
+		expect(screen.queryByRole("dialog")).toBeNull();
+
+		act(() => {
+			useEditorStore.getState().setPendingText({ mode: "place", x: 1, y: 2 });
+		});
+		expect(screen.getByRole("heading", { name: "Add Text" })).toBeTruthy();
+
+		fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(useEditorStore.getState().pendingText).toBeNull();
+	});
+
+	it("opens the name dialog from the store and closes it when cancelled", () => {
+		renderLayout();
+		act(() => {
+			useEditorStore.getState().setPendingNameTarget({
+				gx: 1,
+				gy: 2,
+				kind: "namedLocation",
+			});
+		});
+		expect(screen.getByRole("heading", { name: "Name Location" })).toBeTruthy();
+
+		fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(useEditorStore.getState().pendingNameTarget).toBeNull();
+	});
+});

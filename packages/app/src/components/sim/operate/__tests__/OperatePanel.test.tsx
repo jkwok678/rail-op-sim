@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { emptyCounters, type SimView } from "@rail-op-sim/shared";
 import {
+	act,
 	cleanup,
 	fireEvent,
 	render,
@@ -314,6 +315,26 @@ describe("OperatePanel", () => {
 		const lcValue = lcLabel.nextElementSibling;
 		expect(lcValue?.textContent).toBe("2.5 min");
 		expect(lcValue?.className).toContain("text-amber-700");
+	});
+
+	it("scrolls the performance log when a line is added", () => {
+		const scroll = vi.fn();
+		Element.prototype.scrollIntoView = scroll;
+		useOperateStore.setState({
+			status: "ready",
+			view: view(),
+			log: [{ seq: 1, time: 0, level: "info", text: "06:00 started" }],
+		});
+		render(<OperatePanel />);
+		expect(scroll).toHaveBeenCalledWith({ block: "end" });
+
+		scroll.mockClear();
+		act(() => {
+			useOperateStore
+				.getState()
+				.appendLog([{ time: 1, level: "info", text: "06:00 next" }]);
+		});
+		expect(scroll).toHaveBeenCalledWith({ block: "end" });
 	});
 
 	it("renders nothing for the performance summary while loading with no view", () => {

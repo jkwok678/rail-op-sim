@@ -4,7 +4,7 @@ import {
 	type RouteKind,
 	type TrainView,
 } from "@rail-op-sim/shared";
-import { Fragment, useEffect, useMemo, useRef } from "react";
+import { Fragment, useCallback, useMemo } from "react";
 import { Button } from "#/components/ui/button";
 import { Spinner } from "#/components/ui/spinner";
 import { PlacementController } from "#/editor/PlacementController";
@@ -507,12 +507,14 @@ const LEVEL_CLASS = {
 
 function PerformanceLog() {
 	const log = useOperateStore((s) => s.log);
-	const end = useRef<HTMLDivElement>(null);
 	// Keep the newest line in view as the log grows.
 	const lines = log.length;
-	useEffect(() => {
-		if (lines > 0) end.current?.scrollIntoView?.({ block: "end" });
-	}, [lines]);
+	const scrollEnd = useCallback(
+		(node: HTMLDivElement | null) => {
+			if (lines > 0) node?.scrollIntoView?.({ block: "end" });
+		},
+		[lines],
+	);
 	return (
 		<div
 			role="log"
@@ -524,7 +526,7 @@ function PerformanceLog() {
 					{line.text}
 				</div>
 			))}
-			<div ref={end} />
+			<div ref={scrollEnd} />
 		</div>
 	);
 }

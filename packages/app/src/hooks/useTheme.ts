@@ -1,45 +1,68 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 
 const STORAGE_KEY = "theme";
 
-function getInitial(): "light" | "dark" {
+type Theme = "light" | "dark";
+
+function readTheme(): Theme {
 	if (typeof window === "undefined") return "light";
-	// Match the inline script in __root.tsx: localStorage first, then system preference
+	let stored: string | null = null;
 	try {
-		const stored = localStorage.getItem(STORAGE_KEY);
-		if (stored === "dark" || stored === "light") return stored;
+		stored = localStorage.getItem(STORAGE_KEY);
 	} catch {
-		// localStorage unavailable (private browsing, iframe)
+		stored = null;
 	}
+	if (stored === "dark" || stored === "light") return stored;
+	if (typeof window.matchMedia !== "function") return "light";
 	return window.matchMedia("(prefers-color-scheme: dark)").matches
 		? "dark"
 		: "light";
 }
 
-function applyTheme(theme: "light" | "dark"): void {
-	const root = document.documentElement;
-	if (theme === "dark") {
-		root.classList.add("dark");
-	} else {
-		root.classList.remove("dark");
-	}
+function applyTheme(theme: Theme): void {
+	if (typeof document === "undefined") return;
+	document.documentElement.classList.toggle("dark", theme === "dark");
 	try {
 		localStorage.setItem(STORAGE_KEY, theme);
 	} catch {
-		// localStorage unavailable (e.g. private browsing, storage full, sandboxed iframe)
+		return;
 	}
 }
 
-export function useTheme() {
-	const [theme, setTheme] = useState<"light" | "dark">(getInitial);
+let theme: Theme | undefined;
+const listeners = new Set<() => void>();
 
-	useEffect(() => {
+function getTheme(): Theme {
+	if (listeners.size === 0 || theme === undefined) theme = readTheme();
+	return theme ?? "light";
+}
+
+function getServerTheme(): Theme {
+	return "light";
+}
+
+function subscribe(listener: () => void): () => void {
+	const first = listeners.size === 0;
+	listeners.add(listener);
+	if (first) {
+		theme = readTheme();
 		applyTheme(theme);
-	}, [theme]);
+	}
+	return () => {
+		listeners.delete(listener);
+	};
+}
 
+function setTheme(next: Theme): void {
+	theme = next;
+	applyTheme(next);
+	for (const listener of listeners) listener();
+}
+
+export function useTheme() {
+	const current = useSyncExternalStore(subscribe, getTheme, getServerTheme);
 	const toggle = useCallback(() => {
-		setTheme((prev) => (prev === "light" ? "dark" : "light"));
-	}, []);
-
-	return { theme, toggle } as const;
+		setTheme(current === "light" ? "dark" : "light");
+	}, [current]);
+	return { theme: current, toggle } as const;
 }

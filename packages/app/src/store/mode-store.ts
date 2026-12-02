@@ -138,6 +138,23 @@ export const useModeStore = create<ModeState>((set, get) => ({
 		window.confirm("Leave operate mode? The session will be lost."),
 }));
 
+function dismissBlockedNoticeIfClear(): void {
+	const notice = useModeStore.getState().blockedNotice;
+	if (notice !== null && blockedReason(notice) === null) {
+		useModeStore.setState({ blockedNotice: null });
+	}
+}
+
+useEditorStore.subscribe((state, prev) => {
+	if (state.trackStatus !== prev.trackStatus) dismissBlockedNoticeIfClear();
+});
+
+useTimetableStore.subscribe((state, prev) => {
+	if (state.timetable !== prev.timetable || state.issues !== prev.issues) {
+		dismissBlockedNoticeIfClear();
+	}
+});
+
 /** Why `mode` cannot be entered now, from the live stores. */
 export function blockedReason(mode: AppMode): string | null {
 	const { trackStatus } = useEditorStore.getState();

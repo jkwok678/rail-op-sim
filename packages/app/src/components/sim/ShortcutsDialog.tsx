@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import {
 	Dialog,
 	DialogContent,
@@ -7,6 +6,7 @@ import {
 	DialogTitle,
 } from "#/components/ui/dialog";
 import { KbdGroup } from "#/components/ui/kbd";
+import { useHydrated } from "#/hooks/useHydrated";
 import {
 	isPlatformDependent,
 	SHORTCUT_GROUPS,
@@ -27,8 +27,7 @@ export function ShortcutsDialog() {
 	// know; hold those badges back until mounted rather than mismatch on hydration.
 	// The dialog only ever renders after an interaction anyway — this is belt and
 	// braces, and costs nothing.
-	const [mounted, setMounted] = useState(false);
-	useEffect(() => setMounted(true), []);
+	const mounted = useHydrated();
 
 	return (
 		<Dialog open={showShortcuts} onOpenChange={setShortcuts}>

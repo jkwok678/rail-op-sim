@@ -1,5 +1,5 @@
 import { applyPatch, type FontInfo } from "@rail-op-sim/shared";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { TextPromptDialog } from "#/components/sim/TextPromptDialog";
 import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
@@ -11,6 +11,7 @@ import {
 	SelectValue,
 } from "#/components/ui/select";
 import { PlacementController } from "#/editor/PlacementController";
+import { useChanged } from "#/hooks/useChanged";
 import { normalizeCssColor } from "#/lib/svgColors";
 import { type PendingText, useEditorStore } from "#/store/editor-store";
 
@@ -202,19 +203,18 @@ function commitPendingText(
 export function TextInputDialog({ open, onOpenChange }: TextInputDialogProps) {
 	const pendingText = useEditorStore((s) => s.pendingText);
 	const setPendingText = useEditorStore((s) => s.setPendingText);
-	const [content, setContent] = useState("");
-	const [font, setFont] = useState<FontInfo>(defaultFontInfo);
+	const opened = loadPendingTextDraft(pendingText);
+	const [content, setContent] = useState(opened.content);
+	const [font, setFont] = useState<FontInfo>(opened.font);
+	if (useChanged(pendingText)) {
+		const draft = loadPendingTextDraft(pendingText);
+		setContent(draft.content);
+		setFont(draft.font);
+	}
 
 	// Prevent re-entrant execution when Radix Dialog re-dispatches the same
 	// confirmation event (Enter key or button click).
 	const confirmingRef = useRef(false);
-
-	// Pre-fill from the existing text when opening in edit mode, else reset.
-	useEffect(() => {
-		const draft = loadPendingTextDraft(pendingText);
-		setContent(draft.content);
-		setFont(draft.font);
-	}, [pendingText]);
 
 	const handleCancel = () => {
 		setContent("");

@@ -126,6 +126,31 @@ describe("trainMenuItems", () => {
 });
 
 describe("TrainContextMenu", () => {
+	it("focuses the menu and clamps it using the measured height", () => {
+		const previous = Object.getOwnPropertyDescriptor(
+			HTMLElement.prototype,
+			"offsetHeight",
+		);
+		Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
+			configurable: true,
+			get() {
+				return 100;
+			},
+		});
+		useOperateStore.setState({
+			view: simView({ trains: [train()] }),
+			trainMenu: { trainId: 1, screenX: 100, screenY: 700 },
+		});
+		render(<TrainContextMenu />);
+		const menu = screen.getByRole("menu");
+		expect(document.activeElement).toBe(menu);
+		const top = Math.max(8, Math.min(700, window.innerHeight - 100 - 8));
+		expect(menu.style.top).toBe(`${top}px`);
+		if (previous)
+			Object.defineProperty(HTMLElement.prototype, "offsetHeight", previous);
+		else Reflect.deleteProperty(HTMLElement.prototype, "offsetHeight");
+	});
+
 	it("renders all 12 items, dispatches commands/dialogs, and supports arrow-key navigation", () => {
 		const t = train({
 			signallerControl: true,

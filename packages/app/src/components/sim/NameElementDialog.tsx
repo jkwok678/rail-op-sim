@@ -1,7 +1,8 @@
 import type { NamedElement } from "@rail-op-sim/shared";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { TextPromptDialog } from "#/components/sim/TextPromptDialog";
 import { PlacementController } from "#/editor/PlacementController";
+import { useChanged } from "#/hooks/useChanged";
 import type { NameableKind } from "#/store/editor-store";
 import { useEditorStore } from "#/store/editor-store";
 
@@ -17,6 +18,17 @@ const KIND_TITLES: Record<NameableKind, string> = {
 	platform: "Name Platform",
 	bridgeUnderpass: "Name Bridge / Underpass",
 };
+
+function labelFor(
+	pending: { gx: number; gy: number; kind: NameableKind } | null,
+	map: NonNullable<PlacementController["map"]> | null,
+): string {
+	const element =
+		pending && map
+			? getElementAt(map, pending.gx, pending.gy, pending.kind)
+			: null;
+	return element?.getText()?.getReadableText() ?? "";
+}
 
 /**
  * Look up the NamedElement at (gx, gy) for the given kind.
@@ -52,26 +64,19 @@ export function NameElementDialog({
 	const pendingNameTarget = useEditorStore((s) => s.pendingNameTarget);
 	const setPendingNameTarget = useEditorStore((s) => s.setPendingNameTarget);
 	const controller = PlacementController.instance;
-	const map = controller?.map;
-	const [content, setContent] = useState("");
+	const map = controller?.map ?? null;
+	const [content, setContent] = useState(() =>
+		labelFor(pendingNameTarget, map),
+	);
+	const targetChanged = useChanged(pendingNameTarget);
+	const mapChanged = useChanged(map);
+	if (targetChanged || mapChanged) {
+		setContent(labelFor(pendingNameTarget, map));
+	}
 
 	// Prevent re-entrant execution when Radix Dialog re-dispatches the same
 	// confirmation event (Enter key or button click).
 	const confirmingRef = useRef(false);
-
-	// Pre-fill the input from the current label when the dialog opens for a new target.
-	useEffect(() => {
-		const element =
-			pendingNameTarget && map
-				? getElementAt(
-						map,
-						pendingNameTarget.gx,
-						pendingNameTarget.gy,
-						pendingNameTarget.kind,
-					)
-				: null;
-		setContent(element?.getText()?.getReadableText() ?? "");
-	}, [pendingNameTarget, map]);
 
 	const handleCancel = () => {
 		setContent("");
