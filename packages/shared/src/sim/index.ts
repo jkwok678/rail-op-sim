@@ -1,5 +1,3 @@
-// Barrel exports for the simulation engine
-
 export { SIM_DT, SPEEDS, stepSpeed } from "./clock";
 export {
 	createEngine,

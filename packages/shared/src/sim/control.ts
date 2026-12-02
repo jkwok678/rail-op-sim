@@ -1,8 +1,3 @@
-/**
- * Signaller control commands for individual trains: manual override, movement
- * orders, passing signals at danger, coupling, and timetable adjustments.
- */
-
 import type { Action } from "../railway/timetable/types";
 import { clearCallingOnSignal } from "./callingOn";
 import {
@@ -34,7 +29,7 @@ const ok = (message?: string): CommandResult =>
 	message ? { ok: true, message } : { ok: true };
 const fail = (message: string): CommandResult => ({ ok: false, message });
 
-/** Obstruction wait reasons that remain meaningful when taking manual control. */
+/** why: a signal, train, points, or buffers still blocks a train the signaller is driving. A station wait does not. */
 const OBSTRUCTION_WAIT = new Set<WaitReason>([
 	"signal",
 	"train",
@@ -68,7 +63,6 @@ function markRunDone(ctx: RunnerContext, trainId: number): void {
 	if (run) run.status = "done";
 }
 
-/** Whether `train` may currently return to timetable control (and why not). */
 export function canRestoreTimetable(
 	graph: RailGraph,
 	train: Train,
@@ -101,21 +95,20 @@ export function canRestoreTimetable(
 }
 
 export interface FollowOnCandidate {
-	/** Formatted follow-on headcode (with repeat increment applied). */
+	/** why: the headcode the repeat will actually carry, after the increment. */
 	nextRef: string;
-	/** Service ref in the loaded timetable. */
+	/** why: the ref in the timetable, before the repeat increment is applied. */
 	rawRef: string;
-	/** Which repeat of the follow-on the train becomes. */
 	repeat: number;
-	/** Index of the follow-on finish action in the current service. */
+	/** why: where in the current service the hand-over is booked. */
 	finishIndex: number;
-	/** Index in the follow-on service's actions where the train resumes. */
+	/** why: the action in the follow-on the train resumes at, skipping the start it is already past. */
 	resumeIndex: number;
 }
 
 /**
- * The train's booked follow-on service if it can currently transition to it
- * early at its current stop location, or `null`.
+ * why: null unless the train is standing at the stop where the follow-on is
+ * booked, so it can become that service early.
  */
 export function availableFollowOnService(
 	ctx: RunnerContext,
@@ -157,10 +150,7 @@ export function availableFollowOnService(
 	};
 }
 
-/**
- * Handle a train-targeted `SimCommand`, or return `null` if `cmd` is not a
- * train command.
- */
+/** why: null when `cmd` is not a train command, so the engine can try the route commands. */
 export function handleTrainCommand(
 	ctx: RunnerContext,
 	cmd: SimCommand,
@@ -465,22 +455,21 @@ function removeTrain(ctx: RunnerContext, trainId: number): CommandResult {
 	return ok();
 }
 
-/**
- * The segment just past a train whose front has stopped at the end of `front`,
- * or null when it is short of the end or nothing lies beyond.
- */
+/** why: a front more than a metre short of the cell end has not reached the joint yet. */
+const AT_JOINT_M = 1;
+
 function segJustAhead(
 	ctx: RunnerContext,
 	train: Train,
 	front: Seg,
 ): Seg | null {
 	const rem = Math.max(0, segLength(ctx.graph, front) - train.frontM);
-	return rem > 1.0 ? null : nextSeg(ctx.graph, ctx.state.lies, front);
+	return rem > AT_JOINT_M ? null : nextSeg(ctx.graph, ctx.state.lies, front);
 }
 
 /**
- * How `other` meets a train about to enter `next`: its front facing back
- * along it (it must turn round to join), its rear on it, or neither.
+ * why: a front facing back along `next` has to turn round before it can join.
+ * A rear already on `next` can be coupled to directly.
  */
 function joinOrientation(other: Train, next: Seg): "front" | "rear" | null {
 	const front = other.segs.at(-1);

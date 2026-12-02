@@ -1,16 +1,9 @@
 import type { Action, ActionOf, Cell, ServiceRef } from "@rail-op-sim/shared";
 import { formatSimTime, parseSimTime } from "@rail-op-sim/shared";
 
-/**
- * What the editor can add to a service, and what a fresh one of each looks
- * like.
- */
-
-/** An action kind the editor offers, with the label the picker shows. */
 export interface ActionKindOption {
 	kind: Action["kind"];
 	label: string;
-	/** How the picker groups it — the three parts of a service. */
 	group: "Start" | "Along the way" | "Finish";
 }
 
@@ -84,19 +77,16 @@ export const ACTION_KINDS: readonly Action["kind"][] = ACTION_KIND_OPTIONS.map(
 	(option) => option.kind,
 );
 
-/** The groups in the order the picker shows them. */
 export const ACTION_KIND_GROUPS: ActionKindOption["group"][] = [
 	"Start",
 	"Along the way",
 	"Finish",
 ];
 
-/** The picker's label for a kind, falling back to the raw kind. */
 export function actionKindLabel(kind: Action["kind"]): string {
 	return ACTION_KIND_OPTIONS.find((o) => o.kind === kind)?.label ?? kind;
 }
 
-/** What a fresh action is seeded from; {@link createAction} fills the gaps. */
 interface ActionSeed {
 	time: number;
 	location: string;
@@ -105,11 +95,7 @@ interface ActionSeed {
 	next: Cell;
 }
 
-/**
- * How to build a fresh action of each kind. A table rather than a switch so
- * every kind is one short line, and the mapped type makes a kind added to the
- * union a compile error here until it is given a seed.
- */
+/** why: a mapped type makes a kind added to the union a compile error here until it is given a seed. */
 const SEEDS: { [K in Action["kind"]]: (s: ActionSeed) => ActionOf<K> } = {
 	startNew: ({ time, cell, next }) => ({
 		kind: "startNew",
@@ -192,13 +178,7 @@ const SEEDS: { [K in Action["kind"]]: (s: ActionSeed) => ActionOf<K> } = {
 	}),
 };
 
-/**
- * A blank action of `kind`, timed at `time` and placed at `cell`.
- *
- * Seeded rather than left empty so a newly added row is a *valid* action of
- * its kind wherever that is possible — the issue list should fill up as the
- * user makes mistakes, not the moment they add a row.
- */
+/** why: a fresh row is a valid action wherever that is possible, so the issue list fills as the user makes mistakes, not the moment they add a row. */
 export function createAction(
 	kind: Action["kind"],
 	options: {
@@ -218,13 +198,9 @@ export function createAction(
 	});
 }
 
-/** A time and a service reference, the shape most row summaries take. */
 const timed = (time: number, text: string): string =>
 	`${formatSimTime(time)} ${text}`;
 
-/**
- * Each kind's list-row summary.
- */
 const DESCRIBERS: {
 	[K in Action["kind"]]: ((a: ActionOf<K>) => string) | undefined;
 } = {
@@ -264,10 +240,6 @@ const DESCRIBERS: {
 	changeMaxSpeed: (a) => timed(a.time, `max ${a.maxSpeedKmh} km/h`),
 };
 
-/**
- * A one-line summary of an action, for the list row: what it does, where, and
- * when. Keeps the list readable without opening each row's form.
- */
 export function describeAction<K extends Action["kind"]>(
 	action: ActionOf<K>,
 ): string {

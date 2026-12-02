@@ -1,10 +1,3 @@
-/**
- * Who is where: which rails trains stand on and which rails routes hold.
- *
- * Both are keyed by {@link GraphNode.occKeys}, so a flyover's two rails are
- * separate and every other cell is one key however many rails it has.
- */
-
 import {
 	type GraphPath,
 	type NodeId,
@@ -17,7 +10,10 @@ import {
 } from "./graph";
 import type { Route, SimState, Train } from "./types";
 
-/** Rails occupied by trains: occupancy key → train id. */
+/**
+ * why: keyed by `occKeys`, so a flyover's two rails are separate and every
+ * other cell is one key however many rails it has.
+ */
 export function trainKeys(
 	graph: RailGraph,
 	trains: readonly Train[],
@@ -29,7 +25,7 @@ export function trainKeys(
 	return keys;
 }
 
-/** Rails held by routes, set or still being set: occupancy key → route. */
+/** why: a route that is still being set already holds its rails, so another route cannot take them. */
 export function routeKeys(
 	graph: RailGraph,
 	state: SimState,
@@ -47,7 +43,7 @@ export function routeKeys(
 export const sameSeg = (a: Seg, b: Seg): boolean =>
 	a.node === b.node && a.entry === b.entry && a.exit === b.exit;
 
-/** The paths a train entering `node` at `entry` could take, ignoring the lie. */
+/** why: the lie is ignored here. The caller picks a path once it knows which way the points are thrown. */
 export function pathsFrom(
 	graph: RailGraph,
 	node: NodeId,
@@ -57,9 +53,8 @@ export function pathsFrom(
 }
 
 /**
- * The segment a train takes entering at `step`, given how the points lie.
- * Facing a switch it follows the lie; trailing one, the only way out — even if
- * the switch lies the other way (see {@link liesAgainst}).
+ * why: facing a switch follows the lie. Trailing one takes the only way out,
+ * even when the switch lies the other way.
  */
 export function followSeg(
 	graph: RailGraph,
@@ -76,7 +71,6 @@ export function followSeg(
 	return { node: step.node, entry: chosen.entry, exit: chosen.exit };
 }
 
-/** Whether running along `seg` means trailing through points set the other way. */
 export function liesAgainst(
 	graph: RailGraph,
 	lies: readonly number[],
@@ -90,7 +84,6 @@ export function liesAgainst(
 	return path !== undefined && path.rail !== lies[seg.node];
 }
 
-/** The segment after `seg`, following the lie, or null off the end of the line. */
 export function nextSeg(
 	graph: RailGraph,
 	lies: readonly number[],

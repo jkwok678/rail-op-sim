@@ -1,5 +1,5 @@
 import type { TrainTimetableRow, TrainView } from "@rail-op-sim/shared";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Button } from "#/components/ui/button";
 import {
 	Dialog,
@@ -10,6 +10,7 @@ import {
 	DialogTitle,
 } from "#/components/ui/dialog";
 import { Input } from "#/components/ui/input";
+import { useChanged } from "#/hooks/useChanged";
 import { useOperateStore } from "#/store/operate-store";
 import { simCommand } from "#/store/sim-bridge";
 
@@ -266,10 +267,7 @@ function SetReminderDialog({
 	onClose: () => void;
 }) {
 	const [text, setText] = useState(train.reminder ?? "");
-
-	useEffect(() => {
-		setText(train.reminder ?? "");
-	}, [train.reminder]);
+	if (useChanged(train.reminder)) setText(train.reminder ?? "");
 
 	const sendReminder = (reminder: string | null) => {
 		void simCommand({ type: "setReminder", trainId: train.id, reminder });

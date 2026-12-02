@@ -6,10 +6,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 // The art itself is fetched at runtime and never resolves under jsdom, which
 // would leave the placeholder (and no title) on screen. Stub the loaders so
 // the real preview — the thing carrying the hover title — renders.
+const shuntMap = vi.hoisted(
+	(): Record<string, string> => ({ SIGNALLEFT: "shuntLeftRed.svg" }),
+);
 vi.mock("#/lib/svgMap", () => ({
 	loadRawSvg: () => Promise.resolve("<svg></svg>"),
 	loadRawSvgByFilename: () => Promise.resolve("<svg></svg>"),
-	SHUNT_SVG_MAP: { SIGNALLEFT: "shuntLeftRed.svg" } as Record<string, string>,
+	SHUNT_SVG_MAP: shuntMap,
 }));
 
 const { TrackPreview } = await import("#/components/sim/TrackPreview");

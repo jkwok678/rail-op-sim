@@ -12,7 +12,6 @@ import {
 import { clearTimetable, newRailway } from "#/lib/documentActions";
 import { useModeStore } from "#/store/mode-store";
 
-/** What the button does in each editing mode. Operate edits nothing. */
 const ACTIONS = {
 	railway: {
 		label: "New railway",
@@ -32,11 +31,7 @@ const ACTIONS = {
 	},
 } as const;
 
-/**
- * Footer button to start over. The session is autosaved and restored on
- * refresh, so without this there is no way back to an empty canvas short of
- * clearing site data. Asks first, since nothing it throws away can be undone.
- */
+/** why: autosave restores the session on refresh, so this is the only way back to an empty canvas, and it asks first because the clear cannot be undone. */
 export function NewDocumentControl() {
 	const mode = useModeStore((s) => s.mode);
 	const [open, setOpen] = useState(false);
@@ -62,7 +57,7 @@ export function NewDocumentControl() {
 			<Dialog open={open} onOpenChange={setOpen}>
 				<DialogContent
 					showCloseButton={false}
-					// Keep Escape from also reaching the editor's Escape cascade.
+					// why: Escape must close this dialog and stop, not also run the editor's Escape cascade.
 					onEscapeKeyDown={(e) => e.stopPropagation()}
 				>
 					<DialogHeader>

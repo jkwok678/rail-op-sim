@@ -14,13 +14,7 @@ import type {
 	HostTransport,
 } from "#/transport/types";
 
-/**
- * The page's side of the simulation: starts an engine behind a transport,
- * forwards commands to it, and lands what it publishes in the operate store.
- *
- * One session at a time — operate mode opens it on entry and closes it on
- * exit.
- */
+/** why: one session at a time. Operate mode opens it on entry and closes it on exit. */
 
 export interface SimBridge {
 	command(cmd: SimCommand): Promise<CommandResult>;
@@ -35,13 +29,10 @@ export function startSimBridge(
 	const store = useOperateStore.getState;
 	const waiting = new Map<number, (result: CommandResult) => void>();
 	let nextId = 1;
-	/** Set once the connection has died: nothing more will be answered. */
+	/** why: once set, nothing more will be answered, so later commands are refused outright. */
 	let failure: string | null = null;
 
-	/**
-	 * Show why the session is in trouble, and settle every command still
-	 * waiting so no caller hangs on an answer that cannot come.
-	 */
+	/** why: settle every waiting command, so no caller hangs on an answer that cannot come. */
 	const fail = (message: string): void => {
 		store().setStatus("error", message);
 		for (const resolve of waiting.values()) resolve({ ok: false, message });
@@ -107,7 +98,6 @@ export function startSimBridge(
 	};
 }
 
-/** A transport to a fresh engine worker. */
 function workerTransport(): HostTransport {
 	const worker = new Worker(
 		new URL("../host/worker-host.ts", import.meta.url),
@@ -123,10 +113,9 @@ function workerTransport(): HostTransport {
 }
 
 /**
- * Stands in for a worker that could not be created (no Worker support, a
- * blocked script): it fails as soon as the bridge sends it anything, so the
- * session lands in the error state through the same path as any other dead
- * connection, rather than throwing out of the effect that opens it.
+ * why: no Worker support or a blocked script. Failing on the first send puts
+ * the session in the error state through the same path as any other dead
+ * connection, instead of throwing out of the effect that opens it.
  */
 function unavailableTransport(message: string): HostTransport {
 	const failed = new Set<(message: string) => void>();
@@ -155,10 +144,9 @@ function connect(): HostTransport {
 }
 
 let active: SimBridge | null = null;
-/** What the open session was started with, so it can be started again. */
+/** why: kept so restart can open the same railway and timetable on a fresh worker. */
 let last: { map: SerializedMap; timetable: Timetable } | null = null;
 
-/** Open the operate session, closing any previous one. */
 export function openSimSession(
 	map: SerializedMap,
 	timetable: Timetable,
@@ -170,7 +158,6 @@ export function openSimSession(
 	return active;
 }
 
-/** Start the session again from the same railway and timetable, on a fresh worker. */
 export function restartSimSession(): void {
 	if (last) openSimSession(last.map, last.timetable);
 }
@@ -181,10 +168,7 @@ export function closeSimSession(): void {
 	last = null;
 }
 
-/**
- * Send a command to the open session. What it says — why it was refused, or
- * what it did — is put up as the panel's notice; a silent success clears it.
- */
+/** why: the reply becomes the panel's notice. A silent success clears the previous one. */
 export async function simCommand(cmd: SimCommand): Promise<CommandResult> {
 	if (!active) return { ok: false, message: "No session is open." };
 	const result = await active.command(cmd);

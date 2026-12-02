@@ -1,6 +1,3 @@
-// Barrel exports for the railway module
-
-// Undo/redo effect journal
 export {
 	beginRecording,
 	type EffectEntry,
@@ -9,7 +6,6 @@ export {
 	redoEntries,
 	undoEntries,
 } from "./effect-journal";
-// Element classes
 export {
 	Concourse,
 	Element,
@@ -18,7 +14,6 @@ export {
 	Parapet,
 	Text,
 } from "./element";
-// Enums
 export {
 	BridgeUnderpassType,
 	BufferType,
@@ -34,7 +29,6 @@ export {
 	StraightType,
 	SwitchType,
 } from "./enums";
-// Errors
 export {
 	ElementAlreadyExistsError,
 	ElementNotFoundError,
@@ -43,7 +37,6 @@ export {
 	TrackNotConnectedError,
 	ZeroTrackError,
 } from "./errors";
-// Map class
 export { Map_ as Map } from "./map";
 export type {
 	ConnectivityReport,
@@ -88,7 +81,6 @@ export {
 	SERIALIZED_MAP_VERSION,
 	serializeMap,
 } from "./map/map-serialization";
-// Import from RailOS (.rly / .ttb)
 export {
 	convertRailosRailway,
 	convertRailosTimetable,
@@ -96,7 +88,6 @@ export {
 	type RailosRailwayResult,
 	type RailosTimetableResult,
 } from "./railos";
-// Timetable — locations a service can be booked to
 export {
 	cellToLocation,
 	getExitCells,
@@ -105,14 +96,12 @@ export {
 	locationToCell,
 	trackAtCell,
 } from "./timetable/locations";
-// Timetable — save / load
 export {
 	createDefaultTrainSpec,
 	createEmptyTimetable,
 	SERIALIZED_TIMETABLE_VERSION,
 	type SerializedTimetable,
 } from "./timetable/serialization";
-// Timetable — clock arithmetic
 export {
 	dayOffset,
 	formatDuration,
@@ -129,7 +118,6 @@ export {
 	isTimetableDocument,
 	parseTimetable,
 } from "./timetable/timetable-schema";
-// Timetable — the data model
 export type {
 	Action,
 	ActionOf,
@@ -158,7 +146,6 @@ export {
 	START_KINDS,
 	TRAIN_CREATING_KINDS,
 } from "./timetable/types";
-// Timetable — validation
 export type { TimetableIssue } from "./timetable/validate";
 export {
 	hasErrors,
@@ -179,7 +166,6 @@ export type {
 	TrackKindLabels,
 	TrackKindMeta,
 } from "./track";
-// Track class
 export {
 	aspectToLabel,
 	createTrackData,
@@ -192,6 +178,7 @@ export {
 	getRails,
 	getTrackColorState,
 	hasSecondaryPath,
+	isTrackKind,
 	isTraversableLinkPair,
 	isValidSubtype,
 	KIND_META,
@@ -208,16 +195,15 @@ export {
 	TRACK_COLOR_BOTH,
 	TRACK_COLOR_LENGTH,
 	TRACK_COLOR_SPEED,
+	TRACK_KINDS,
 	Track,
 } from "./track";
-// Types
 export type {
 	FontInfo,
 	MessageCallback,
 	Point,
 	TextSelectionPrompt,
 } from "./types";
-// Units
 export {
 	formatImperialLength,
 	kmhToMph,

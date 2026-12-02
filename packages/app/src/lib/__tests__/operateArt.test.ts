@@ -1,6 +1,11 @@
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
-import { getRails, SignalAspect, SwitchType } from "@rail-op-sim/shared";
+import {
+	type BarrierState,
+	getRails,
+	SignalAspect,
+	SwitchType,
+} from "@rail-op-sim/shared";
 import { describe, expect, it } from "vitest";
 import {
 	crossingArt,
@@ -10,6 +15,7 @@ import {
 	pointsArt,
 	signalArt,
 } from "../operateArt";
+import { simView } from "./test-helpers";
 
 const GRAPHICS = resolve(__dirname, "../../../public/graphics");
 
@@ -72,8 +78,8 @@ describe("pointsArt", () => {
 	});
 
 	it("gives a switch's two rails different legs", () => {
-		for (const subtype of Object.values(SwitchType) as string[]) {
-			const legs = getRails("switch", subtype as never).map(
+		for (const subtype of Object.values(SwitchType)) {
+			const legs = getRails("switch", subtype).map(
 				(r) => pointsArt(subtype, r.a, r.b)?.[1],
 			);
 			expect(legs, subtype).toHaveLength(2);
@@ -89,19 +95,21 @@ describe("pointsArt", () => {
 
 describe("operateArt", () => {
 	it("keys each signal and set of points by cell", () => {
-		const art = operateArt({
-			signals: [
-				{
-					gx: 1,
-					gy: 2,
-					subtype: "SIGNALLEFT",
-					aspect: 3,
-					aspects: 4,
-					callingOn: false,
-				},
-			],
-			points: [{ gx: -1, gy: 0, subtype: "SWITCH3", a: 3, b: 5 }],
-		} as never);
+		const art = operateArt(
+			simView({
+				signals: [
+					{
+						gx: 1,
+						gy: 2,
+						subtype: "SIGNALLEFT",
+						aspect: 3,
+						aspects: 4,
+						callingOn: false,
+					},
+				],
+				points: [{ gx: -1, gy: 0, subtype: "SWITCH3", a: 3, b: 5 }],
+			}),
+		);
 		expect(art).toEqual(
 			new Map([
 				["1,2", ["signalLeftGreen.svg"]],
@@ -142,12 +150,12 @@ describe("openCrossingTile", () => {
 });
 
 describe("crossingArt", () => {
-	const view = (barriers: string) =>
-		({
+	const view = (barriers: BarrierState) =>
+		simView({
 			levelCrossings: [
 				{ subtype: "STRAIGHTV", cells: [{ gx: 4, gy: 5 }], barriers },
 			],
-		}) as never;
+		});
 
 	it("shows lowered barriers, and keeps the usual art while they are up", () => {
 		expect(crossingArt(view("down"), false)).toEqual(
@@ -157,7 +165,8 @@ describe("crossingArt", () => {
 	});
 
 	it("alternates while the barriers move", () => {
-		for (const moving of ["lowering", "raising"]) {
+		const movingStates: readonly BarrierState[] = ["lowering", "raising"];
+		for (const moving of movingStates) {
 			expect(crossingArt(view(moving), true).size).toBe(1);
 			expect(crossingArt(view(moving), false).size).toBe(0);
 		}

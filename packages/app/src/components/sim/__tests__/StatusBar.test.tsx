@@ -3,14 +3,9 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { StatusBar } from "#/components/sim/StatusBar";
 import { useEditorStore } from "#/store/editor-store";
+import { installBrowserStubs } from "#/test/browser-stubs";
 
-// jsdom has no matchMedia; the theme hook asks it for the system preference.
-window.matchMedia ??= ((query: string) => ({
-	matches: false,
-	media: query,
-	addEventListener() {},
-	removeEventListener() {},
-})) as unknown as typeof window.matchMedia;
+installBrowserStubs();
 
 describe("StatusBar", () => {
 	afterEach(() => {

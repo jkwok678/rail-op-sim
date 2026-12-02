@@ -1,32 +1,20 @@
 import type { FontInfo, NamedElement, Text } from "@rail-op-sim/shared";
-import type {
-	EditorTool,
-	ReleaseKind,
-	ToolContext,
-	ToolPointer,
+import {
+	type EditorTool,
+	PRIMARY_BUTTON,
+	type ReleaseKind,
+	type ToolContext,
+	type ToolPointer,
 } from "#/editor/tools/Tool";
 import { debugLog } from "#/lib/debugLogger";
 import { CELL_SIZE, gridToWorld } from "#/lib/grid";
 import type { NameableKind } from "#/store/editor-store";
 
-/**
- * Places, edits, names, moves and deletes text.
- *
- * - A click on a text opens it for editing; on a nameable element (named
- *   location, concourse, bridge/underpass, platform track) it opens the naming
- *   dialog; anywhere else it places new text.
- * - Pressing on a text and dragging past the threshold moves it.
- * - A right-click deletes the text under the pointer.
- *
- * The dialogs the clicks open call back into the document operations below
- * (through the controller), so the text model is changed in one place.
- */
+/** why: the dialogs call back into these methods, so the text model changes in one place. */
 export class TextTool implements EditorTool {
 	/**
-	 * In-progress drag: the grabbed Text plus the world-space offset from its
-	 * anchor to the pointer, so the text keeps its grab point under the cursor.
-	 * Only the rendered sprite follows the pointer — the model is written once
-	 * on release, so every cancel path is just a re-sync.
+	 * why: the offset keeps the grab point under the cursor. Only the sprite
+	 * follows the pointer; the model is written on release, so a cancel is a re-sync.
 	 */
 	private drag: { text: Text; offsetX: number; offsetY: number } | null = null;
 
@@ -36,16 +24,14 @@ export class TextTool implements EditorTool {
 		return "text";
 	}
 
-	/** Hovering a placed text advertises the drag-to-move gesture. */
 	preview(p: ToolPointer): void {
 		const hit = this.ctx.layers.text.hitTest(p.world.x, p.world.y);
 		this.ctx.setCursor(hit ? "move" : "text");
 	}
 
-	/** Pressing on an existing text arms a drag-to-move. */
 	pointerDown(p: ToolPointer): void {
 		this.drag = null;
-		if (p.button !== 0 || this.ctx.isPanning()) return;
+		if (p.button !== PRIMARY_BUTTON || this.ctx.isPanning()) return;
 		const hit = this.ctx.layers.text.hitTest(p.world.x, p.world.y);
 		if (!hit) return;
 		const anchor = gridToWorld(hit.getLocationX(), hit.getLocationY());
@@ -60,7 +46,6 @@ export class TextTool implements EditorTool {
 		);
 	}
 
-	/** Drive the rendered text while dragging; the model is untouched until release. */
 	pointerMove(p: ToolPointer): boolean {
 		if (!this.drag) return false;
 		this.ctx.layers.text.moveTo(
@@ -72,9 +57,9 @@ export class TextTool implements EditorTool {
 	}
 
 	/**
-	 * A drag past the threshold commits the move and swallows the click. Below
-	 * it the text never really moved, so the release falls through to the
-	 * click, which opens the edit dialog.
+	 * why: a drag past the threshold commits the move and swallows the click.
+	 * Below it the text never moved, so the release falls through to the click
+	 * and opens the edit dialog.
 	 */
 	release(p: ToolPointer, kind: ReleaseKind): boolean {
 		const drag = this.drag;
@@ -88,7 +73,7 @@ export class TextTool implements EditorTool {
 			);
 			return true;
 		}
-		// Cancelled, or a sub-threshold wobble: drop any preview drift.
+		// why: a cancel or a sub-threshold wobble must drop the preview drift.
 		this.ctx.layers.text.sync(this.ctx.map);
 		return kind === "cancelled";
 	}
@@ -97,7 +82,6 @@ export class TextTool implements EditorTool {
 		const { layers, stores } = this.ctx;
 		const editor = stores.editor.getState();
 
-		// 1) Clicked an existing text → edit it.
 		const hit = layers.text.hitTest(p.world.x, p.world.y);
 		if (hit) {
 			editor.setPendingText({
@@ -112,7 +96,6 @@ export class TextTool implements EditorTool {
 			return;
 		}
 
-		// 2) Clicked a nameable element → open the naming dialog.
 		const { gx, gy } = p.cell;
 		const kind = this.nameableKindAt(gx, gy);
 		if (kind) {
@@ -120,7 +103,6 @@ export class TextTool implements EditorTool {
 			return;
 		}
 
-		// 3) Empty / non-nameable cell → place a new standalone text.
 		editor.setPendingText({ mode: "place", x: p.world.x, y: p.world.y });
 		debugLog(
 			"placement",
@@ -144,11 +126,9 @@ export class TextTool implements EditorTool {
 		this.clear();
 	}
 
-	// ── Document operations (called by the text and naming dialogs) ──
-
 	/**
-	 * Place a text element at the given world coordinates.
-	 * Converts to fractional grid coords so gridToWorld() round-trips correctly.
+	 * why: fractional grid coordinates, with y flipped, so gridToWorld round-trips
+	 * to the same pixel.
 	 */
 	placeText(wx: number, wy: number, content: string, font: FontInfo): void {
 		const gx = wx / CELL_SIZE;
@@ -164,16 +144,14 @@ export class TextTool implements EditorTool {
 	}
 
 	/**
-	 * Move a Text to the given world position — the left edge and vertical
-	 * centre of its rendered box, matching how the text layer anchors it.
-	 * Fractional grid coords keep gridToWorld() round-tripping to the same pixel.
+	 * why: `wx`/`wy` are the left edge and vertical centre, matching the text
+	 * layer's anchor, and fractional grid coordinates round-trip through gridToWorld.
 	 */
 	moveTextTo(text: Text, wx: number, wy: number): void {
 		const { map } = this.ctx;
 		const gx = wx / CELL_SIZE;
 		const gy = -wy / CELL_SIZE;
-		// moveText() also refreshes the editable bounds the model keeps alongside
-		// the location, so go through the map rather than setLocationX/Y.
+		// why: moveText also refreshes the editable bounds stored with the location; setLocationX/Y would leave them stale.
 		this.ctx.commit("Move text", { text: true }, () => {
 			map.setTextToMove(text);
 			map.moveText(gx, gy);
@@ -186,7 +164,6 @@ export class TextTool implements EditorTool {
 		);
 	}
 
-	/** Find the Text at exact grid coordinates (used to prefill/apply text edits). */
 	getTextByLocation(tx: number, ty: number): Text | null {
 		for (const t of this.ctx.map.getTextList()) {
 			if (t.getLocationX() === tx && t.getLocationY() === ty) return t;
@@ -194,10 +171,6 @@ export class TextTool implements EditorTool {
 		return null;
 	}
 
-	/**
-	 * Rename (or delete, when content is empty) the Text at the given grid
-	 * coordinates, then re-sync the affected layers.
-	 */
 	updateTextAt(tx: number, ty: number, content: string, font?: FontInfo): void {
 		const text = this.getTextByLocation(tx, ty);
 		if (!text) return;
@@ -207,8 +180,7 @@ export class TextTool implements EditorTool {
 			{ text: true, element: true, track: true },
 			() => {
 				this.ctx.map.changeDeleteText(trimmed, trimmed !== "", text);
-				// changeDeleteText deletes the text when trimmed is empty; only
-				// restyle when it survived (non-empty content) and a font was given.
+				// why: changeDeleteText removes the text when trimmed is empty, so a restyle only applies to one that survived.
 				if (trimmed !== "" && font) text.setFont(font);
 			},
 		);
@@ -216,7 +188,6 @@ export class TextTool implements EditorTool {
 		debugLog("placement", `updateTextAt (${tx},${ty}) → "${trimmed}"`);
 	}
 
-	/** Delete a Text and unlink it from every element that shared it. */
 	deleteTextObject(text: Text): void {
 		this.ctx.commit(
 			"Delete text",
@@ -230,13 +201,9 @@ export class TextTool implements EditorTool {
 	}
 
 	/**
-	 * Name (or rename/delete) any nameable element at the given grid
-	 * coordinates.
-	 *
-	 * For unnamed elements with non-empty content this calls
-	 * `Map.createAddLinkText`, which flood-fills the text to adjacent elements
-	 * of the same domain (NamedLocations stay in the NamedLocation domain;
-	 * tracks/concourses/bridges share the other domain).
+	 * why: an unnamed element with text goes through createAddLinkText, which
+	 * flood-fills adjacent elements of the same domain. Named locations stay in
+	 * their own domain; tracks, concourses and bridges share the other.
 	 */
 	nameElementAt(
 		gx: number,
@@ -268,8 +235,7 @@ export class TextTool implements EditorTool {
 
 		layers.text.sync(map);
 		layers.element.sync(map);
-		// Bridge / Underpass base sprites live in the track layer and swap
-		// between Set/Unset based on named state — re-sync when naming.
+		// why: a bridge or underpass base sprite lives in the track layer and swaps Set/Unset with its name.
 		if (kind === "bridgeUnderpass") layers.track.sync(map);
 		debugLog(
 			"placement",
@@ -278,9 +244,8 @@ export class TextTool implements EditorTool {
 	}
 
 	/**
-	 * What a click at this cell would name, by priority: NamedLocation >
-	 * Concourse > bridgeUnderpass > platform track. Null when nothing is
-	 * nameable there.
+	 * why: a cell can hold more than one nameable thing, and the click names
+	 * the first of named location, concourse, bridge or underpass, then platform.
 	 */
 	private nameableKindAt(gx: number, gy: number): NameableKind | null {
 		const { map } = this.ctx;
@@ -310,9 +275,8 @@ export class TextTool implements EditorTool {
 	}
 
 	/**
-	 * Re-sync layers touched by a text rename/delete. The track layer is
-	 * included because bridge/underpass base sprites swap between Set/Unset on
-	 * name change.
+	 * why: a bridge or underpass base sprite swaps Set/Unset when its name
+	 * changes, and that sprite lives in the track layer.
 	 */
 	private syncAfterTextChange(): void {
 		const { map, layers } = this.ctx;

@@ -22,15 +22,7 @@ function CanvasOverlayState({
 	return showEmpty ? <CanvasState variant="empty" /> : null;
 }
 
-/**
- * Thin wrapper that owns the PixiJS canvas lifecycle via usePixiApp.
- * Renders a full-size div that the hook fills with the canvas element, and
- * the loading, failed and empty-railway states over it.
- *
- * The overlay controls sit in boundaries of their own: this component's
- * unmount destroys the placement controller, which owns the railway, so a bug
- * in a control must never be able to unmount it.
- */
+/** why: unmounting this destroys the placement controller and the railway with it, so a control crash must not take it down. */
 export function SimCanvas() {
 	const { containerRef, viewportRef, status, error } = usePixiApp();
 	useAutoSave(status === "ready");

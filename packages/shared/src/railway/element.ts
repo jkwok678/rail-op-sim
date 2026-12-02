@@ -2,14 +2,6 @@ import { recordField } from "./effect-journal";
 import type { ParapetType } from "./enums";
 import type { FontInfo } from "./types";
 
-// ============================================================================
-// Element — abstract base class for all placeable items
-// ============================================================================
-
-/**
- * @brief Base class for all items the user can place on screen.
- * Ported from RailwayBuilder element.h / element.cpp.
- */
 export abstract class Element {
 	protected locationX: number;
 	protected locationY: number;
@@ -51,26 +43,15 @@ export abstract class Element {
 		this.locationY = newLocationY;
 	}
 
-	/** @returns "x,y" — replaces locationToQString() */
 	locationToString(): string {
 		return `${this.locationX},${this.locationY}`;
 	}
 
-	/** @returns human-readable string representation */
 	abstract toString(): string;
 
-	/** @returns file-save format string representation */
 	abstract toSaveString(): string;
 }
 
-// ============================================================================
-// Text — editable text on canvas
-// ============================================================================
-
-/**
- * @brief A block of text that appears on the canvas with an editable bounding point.
- * Ported from RailwayBuilder element.h Text class.
- */
 export class Text extends Element {
 	private editableX: number;
 	private editableY: number;
@@ -147,25 +128,15 @@ export class Text extends Element {
 		this.font = newFont;
 	}
 
-	/** @returns "Text,x,y,readableText,family,pointSize" */
 	toString(): string {
 		return `Text,${this.locationToString()},${this.readableText},${this.font.family},${this.font.pointSize}`;
 	}
 
-	/** @returns "x,y,readableText,family,pointSize" */
 	toSaveString(): string {
 		return `${this.locationToString()},${this.readableText},${this.font.family},${this.font.pointSize}`;
 	}
 }
 
-// ============================================================================
-// NamedElement — abstract element with an optional Text label
-// ============================================================================
-
-/**
- * @brief Intermediate class for elements that can have an associated Text label.
- * Ported from RailwayBuilder element.h NamedElement class.
- */
 export abstract class NamedElement extends Element {
 	protected text: Text | null = null;
 
@@ -180,24 +151,15 @@ export abstract class NamedElement extends Element {
 		this.text = null;
 	}
 
-	/** @returns true if the element has an associated Text label */
 	getNamed(): boolean {
 		return this.text !== null;
 	}
 
-	/** @returns the linked Text object, or null */
 	getText(): Text | null {
 		return this.text;
 	}
 
-	/**
-	 * Sets the linked Text object.
-	 *
-	 * Every text link and unlink in the package funnels through here, including
-	 * the unbounded neighbour recursion in linkLocalText and the global unlink in
-	 * deleteTextFromAllElements. Journalling this one method is therefore what
-	 * makes naming and deletion invertible without predicting their blast radius.
-	 */
+	/** why: every text link and unlink funnels through here, so journalling this one method makes naming and deletion invertible. */
 	setText(newText: Text | null): void {
 		recordField("setText", this.text, newText, (x) => {
 			this.text = x;
@@ -205,7 +167,6 @@ export abstract class NamedElement extends Element {
 		this.text = newText;
 	}
 
-	/** @returns "NamedElement,x,y[,Text,...]" */
 	toString(): string {
 		let result = `NamedElement,${this.locationToString()}`;
 		const txt = this.getText();
@@ -216,21 +177,13 @@ export abstract class NamedElement extends Element {
 	}
 }
 
-// ============================================================================
-// NamedLocation — blue block, concourse-like, must be named
-// ============================================================================
-
-/**
- * @brief A blue block on the canvas that acts like a concourse and needs a text name.
- * Ported from RailwayBuilder element.h NamedLocation class.
- */
+/** why: drawn as a blue block and, unlike a concourse, it has to be named. */
 export class NamedLocation extends NamedElement {
 	constructor(newLocationX: number, newLocationY: number) {
 		super(newLocationX, newLocationY);
 		this.text = null;
 	}
 
-	/** @returns "NamedLocation,x,y[,Text,...]" */
 	override toString(): string {
 		let result = `NamedLocation,${this.locationToString()}`;
 		const txt = this.getText();
@@ -240,7 +193,6 @@ export class NamedLocation extends NamedElement {
 		return result;
 	}
 
-	/** @returns "x,y[,readableText]" */
 	toSaveString(): string {
 		let result = this.locationToString();
 		const txt = this.getText();
@@ -251,21 +203,13 @@ export class NamedLocation extends NamedElement {
 	}
 }
 
-// ============================================================================
-// Concourse — red block (like platforms)
-// ============================================================================
-
-/**
- * @brief A red block on the canvas (like platforms).
- * Ported from RailwayBuilder element.h Concourse class.
- */
+/** why: drawn as a red block, the same role as a platform. */
 export class Concourse extends NamedElement {
 	constructor(newLocationX: number, newLocationY: number) {
 		super(newLocationX, newLocationY);
 		this.text = null;
 	}
 
-	/** @returns "Concourse,x,y[,Text,...]" */
 	override toString(): string {
 		let result = `Concourse,${this.locationToString()}`;
 		const txt = this.getText();
@@ -275,7 +219,6 @@ export class Concourse extends NamedElement {
 		return result;
 	}
 
-	/** @returns "x,y[,readableText]" */
 	toSaveString(): string {
 		let result = this.locationToString();
 		const txt = this.getText();
@@ -286,14 +229,8 @@ export class Concourse extends NamedElement {
 	}
 }
 
-// ============================================================================
-// Parapet — decorative structure, 28 types, not nameable
-// ============================================================================
+const PARAPET_ENUM_PREFIX = "PARAPET";
 
-/**
- * @brief A structure on the canvas that cannot be named.
- * Ported from RailwayBuilder element.h Parapet class.
- */
 export class Parapet extends Element {
 	private parapetType: ParapetType;
 
@@ -314,17 +251,14 @@ export class Parapet extends Element {
 		this.parapetType = newParapetType;
 	}
 
-	/** @returns "P1" through "P28" */
 	parapetTypeToString(): string {
-		return `P${this.parapetType.slice(7)}`;
+		return `P${this.parapetType.slice(PARAPET_ENUM_PREFIX.length)}`;
 	}
 
-	/** @returns "Parapet,<type>,x,y" */
 	toString(): string {
 		return `Parapet,${this.parapetTypeToString()},${this.locationToString()}`;
 	}
 
-	/** @returns "<type>,x,y" */
 	toSaveString(): string {
 		return `${this.parapetTypeToString()},${this.locationToString()}`;
 	}

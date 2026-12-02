@@ -1,11 +1,4 @@
-/**
- * @brief Error hierarchy replacing QMessageBox patterns.
- *
- * The C++ code used QMessageBox for validation feedback. In the shared
- * library, we throw typed errors. The app layer catches these and
- * presents them in the UI (toast / notification).
- */
-
+/** why: the shared library throws these so the app can show them; the C++ editor used QMessageBox. */
 export class RailwayError extends Error {
 	constructor(message: string) {
 		super(message);
@@ -13,7 +6,6 @@ export class RailwayError extends Error {
 	}
 }
 
-/** An element already exists at the given coordinates. */
 export class ElementAlreadyExistsError extends RailwayError {
 	constructor(
 		public readonly x: number,
@@ -24,7 +16,6 @@ export class ElementAlreadyExistsError extends RailwayError {
 	}
 }
 
-/** No element was found at the given coordinates. */
 export class ElementNotFoundError extends RailwayError {
 	constructor(
 		public readonly x: number,
@@ -35,7 +26,6 @@ export class ElementNotFoundError extends RailwayError {
 	}
 }
 
-/** The track network is not fully connected. */
 export class TrackNotConnectedError extends RailwayError {
 	constructor() {
 		super("Not all tracks are connected.");
@@ -43,7 +33,6 @@ export class TrackNotConnectedError extends RailwayError {
 	}
 }
 
-/** The map contains zero tracks. */
 export class ZeroTrackError extends RailwayError {
 	constructor() {
 		super("There are zero tracks stored.");
@@ -51,7 +40,6 @@ export class ZeroTrackError extends RailwayError {
 	}
 }
 
-/** LinkedTrack validation error (odd count, low count, etc.). */
 export class LinkedTrackError extends RailwayError {
 	constructor(message: string) {
 		super(message);

@@ -66,7 +66,8 @@ function choose(...files: { name: string; text: string }[]) {
 			try {
 				return { name, format, data: parse(text, format) };
 			} catch (err) {
-				throw new Error(`${name}: ${(err as Error).message}`);
+				const reason = err instanceof Error ? err.message : String(err);
+				throw new Error(`${name}: ${reason}`);
 			}
 		}),
 	);

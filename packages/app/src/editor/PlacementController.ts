@@ -11,7 +11,7 @@ import {
 	type Text,
 	undoEntries,
 } from "@rail-op-sim/shared";
-import { type Application, Container } from "pixi.js";
+import { Container } from "pixi.js";
 import { EditHistory, type RefreshFlags } from "#/editor/EditHistory";
 import { AddTool } from "#/editor/tools/AddTool";
 import { CellPickTool } from "#/editor/tools/CellPickTool";
@@ -21,26 +21,28 @@ import { OperateTool } from "#/editor/tools/OperateTool";
 import { type SectionEdit, SectionTool } from "#/editor/tools/SectionTool";
 import { SelectTool } from "#/editor/tools/SelectTool";
 import { TextTool } from "#/editor/tools/TextTool";
-import type {
-	EditorTool,
-	ToolContext,
-	ToolId,
-	ToolLayers,
-	ToolPointer,
-	ToolStores,
+import {
+	type EditorTool,
+	PRIMARY_BUTTON,
+	SECONDARY_BUTTON,
+	type ToolContext,
+	type ToolId,
+	type ToolLayers,
+	type ToolPointer,
+	type ToolStores,
+	type ToolTextures,
 } from "#/editor/tools/Tool";
-import type { ViewportController } from "#/editor/ViewportController";
 import { debugLog } from "#/lib/debugLogger";
 import { worldToGrid } from "#/lib/grid";
 import { buildHoveredTrackInfo } from "#/lib/trackInfo";
 import { buildHoveredTrainInfo, findTrainAt } from "#/lib/trainInfo";
+import type { ZoomableViewport } from "#/lib/viewportActions";
 import type { DirectionLayer } from "#/renderer/layers/DirectionLayer";
 import type { ElementLayer } from "#/renderer/layers/ElementLayer";
 import type { LinkHighlightLayer } from "#/renderer/layers/LinkHighlightLayer";
 import type { TextLayer } from "#/renderer/layers/TextLayer";
 import type { TrackColorLayer } from "#/renderer/layers/TrackColorLayer";
 import type { TrackLayer } from "#/renderer/layers/TrackLayer";
-import type { TextureCache } from "#/renderer/textureCache";
 import {
 	type EditorState,
 	type NameableKind,
@@ -50,20 +52,29 @@ import { type AppMode, type ModeState, useModeStore } from "#/store/mode-store";
 import { type OperateState, useOperateStore } from "#/store/operate-store";
 import { useTimetableStore } from "#/store/timetable-store";
 
-/** Pointer travel (CSS px) above which a release counts as a drag, not a click. */
+// why: CSS pixels; travel below this is still a click.
 const DRAG_THRESHOLD = 3;
 
-/** A store as the controller uses it: read, and subscribe to changes. */
 interface SubscribableStore<S> {
 	getState(): S;
 	subscribe(listener: (state: S, prev: S) => void): () => void;
 }
 
-/** The stores the controller reads, writes and subscribes to. */
 export interface PlacementStores extends ToolStores {
 	editor: SubscribableStore<EditorState>;
 	operate: SubscribableStore<OperateState>;
 	mode: SubscribableStore<ModeState>;
+}
+
+/** why: pointer geometry and the cursor are the only parts of the drawing surface this class uses. */
+export interface PlacementSurface {
+	readonly canvas: HTMLCanvasElement;
+}
+
+/** why: presses are classified against the pan, and the rest of the UI moves this same view. */
+export interface PlacementViewport extends ZoomableViewport {
+	readonly isPanning: boolean;
+	centreOn(wx: number, wy: number): void;
 }
 
 const DEFAULT_STORES: PlacementStores = {
@@ -74,8 +85,7 @@ const DEFAULT_STORES: PlacementStores = {
 };
 
 export interface PlacementControllerOptions {
-	app: Application;
-	/** The pannable/zoomable world container the ghost is parented to. */
+	app: PlacementSurface;
 	world: Container;
 	trackLayer: TrackLayer;
 	elementLayer: ElementLayer;
@@ -83,25 +93,20 @@ export interface PlacementControllerOptions {
 	linkHighlightLayer: LinkHighlightLayer;
 	trackColorLayer: TrackColorLayer;
 	directionLayer: DirectionLayer;
-	textures: TextureCache;
-	viewport: ViewportController;
-	/** The app's stores by default; a test passes its own. */
+	textures: ToolTextures;
+	viewport: PlacementViewport;
+	/** why: a test passes its own stores in place of the app's. */
 	stores?: PlacementStores;
 }
 
-/** Who a click goes to — see {@link resolveClickTarget}. */
 export type ClickTarget = "operate" | "cellPick" | "tool" | null;
 
 /**
- * Decide who handles a click, before any tool sees it:
- *
- * - Operate mode: every click works the signalling, never the map.
- * - Outside railway mode the map is a read-only backdrop, so no tool gets
- *   the click. Entering another mode already puts the tool back to Select,
- *   which edits nothing — this is the backstop, so no path that leaves a tool
- *   armed can reach the map.
- * - Right-click is the active tool's delete gesture.
- * - A pending timetable cell pick borrows a primary click ahead of the tool.
+ * why: operate mode never edits the map, and outside railway mode the map is
+ * a read-only backdrop — entering another mode already selects the idle tool,
+ * and this is the backstop if one stays armed. A pending timetable cell pick
+ * borrows a primary click ahead of the tool; a right-click stays the tool's
+ * delete gesture.
  */
 export function resolveClickTarget(
 	mode: AppMode,
@@ -110,56 +115,46 @@ export function resolveClickTarget(
 ): ClickTarget {
 	if (mode === "operate") return "operate";
 	const mapEditable = mode === "railway";
-	if (button !== 2 && cellPickPending) return "cellPick";
+	if (button !== SECONDARY_BUTTON && cellPickPending) return "cellPick";
 	return mapEditable ? "tool" : null;
 }
 
 /**
- * Owns the map and routes canvas input to the active editor {@link EditorTool}.
- *
- * Each tool lives in its own file under `editor/tools/` and is handed a
- * {@link ToolContext} — the map, the render layers, the stores and the undo
- * `commit` — rather than reaching for any of them itself. This class does
- * nothing tool-specific: it classifies pointer events (pan, drag or click),
- * converts them to grid and world coordinates, picks who handles a click, and
- * calls the matching hook. It also owns what is not a tool: undo/redo, save/
- * load, the connectivity summary, the overlay toggles and the hover tooltips.
+ * why: a tool receives the map, layers and commit through ToolContext, so this
+ * class only classifies the pointer and never grows a per-tool branch.
  */
 export class PlacementController {
-	/** Singleton ref so React components (e.g. TextInputDialog) can call placement methods. */
+	/** why: dialogs reach the map through this, rather than a second store of it. */
 	static instance: PlacementController | null = null;
 
-	/** The authoritative layout. Owned here; React doesn't read it in this scope. */
+	/** why: React does not read the layout; this object is the authority. */
 	readonly map = new Map_();
-	/** Undo/redo over the document, as recorded journal deltas. */
 	private readonly history = new EditHistory();
-	/** Container holding the ghost sprite; the host adds this to the world. */
 	readonly ghost = new Container();
 
-	private readonly app: Application;
+	private readonly app: PlacementSurface;
 	private readonly world: Container;
 	private readonly layers: ToolLayers;
 	private readonly stores: PlacementStores;
 	/**
-	 * Public so React can reach the viewport through {@link instance}, the same
-	 * seam the dialogs use to reach the map — rather than a second singleton on
-	 * ViewportController, or prop-drilling the ref out of usePixiApp.
+	 * why: React reaches the viewport through {@link instance}, the same seam
+	 * the dialogs use for the map, rather than a second singleton or a ref
+	 * drilled out of usePixiApp.
 	 */
-	readonly viewport: ViewportController;
+	readonly viewport: PlacementViewport;
 
 	private readonly addTool: AddTool;
 	private readonly textTool: TextTool;
 	private readonly sectionTool: SectionTool;
-	/** Every editor tool, by the id the editor store names it with. */
 	private readonly tools: Record<ToolId, EditorTool>;
-	/** Takes the clicks a pending timetable "pick on map" borrows. */
+	/** why: a pending timetable cell pick borrows the click ahead of the active tool. */
 	private readonly cellPickTool: CellPickTool;
-	/** Takes every click in operate mode. */
+	/** why: operate mode hands over every click, because nothing there edits the map. */
 	private readonly operateTool: OperateTool;
 
 	private downPos: { x: number; y: number } | null = null;
 	private downWasPanning = false;
-	/** Cached `getBoundingClientRect` from the last pointerdown (avoids forced layout per pointermove). */
+	/** why: cached from pointerdown so pointermove does not force a layout. */
 	private downRect: DOMRect | null = null;
 
 	private abort?: AbortController;
@@ -182,8 +177,7 @@ export class PlacementController {
 			direction: opts.directionLayer,
 		};
 
-		// Phase 0: fix coordinate-unit mismatch so neighbor-math (grid ± 1)
-		// matches app's integer-grid stored coordinates.
+		// why: image size 1 makes a neighbour step of ±1 match the integer grid the app stores.
 		this.map.setImageSize(1);
 
 		this.ghost.label = "ghost";
@@ -219,30 +213,25 @@ export class PlacementController {
 		this.operateTool = new OperateTool(ctx);
 
 		PlacementController.instance = this;
-		// Publish the initial (empty) status so the UI leaves its "loading" state.
+		// why: the UI stays on "loading" until the first, empty, status arrives.
 		this.publishTrackStatus();
 		this.publishHistoryState();
 	}
 
-	/** The editor tool the store says is active. */
 	private activeTool(): EditorTool {
 		return this.tools[this.stores.editor.getState().tool];
 	}
 
 	/**
-	 * Recompute the track connectivity summary and push it to the editor store as
-	 * plain data. This is the single place that reads pixi/map connectivity for
-	 * the UI, keeping browser-only code out of React components (and the SSR
-	 * module graph).
+	 * why: the only place the UI reads map connectivity, so that stays out of
+	 * React components and the SSR module graph.
 	 */
 	private publishTrackStatus(): void {
 		const report = getConnectivityReport(this.map);
 		const connected = report.connected;
 		const editor = this.stores.editor.getState();
 
-		// Point the user at the first thing that is wrong: a dangling link if
-		// there is one, otherwise an unpaired portal, unnamed element, or
-		// undirected track.
+		// why: the footer jumps to the first fault, in this order: dangling link, unpaired portal, unnamed element, undirected track, broken route.
 		const offender =
 			report.dangling[0]?.track ??
 			report.unpairedLinked[0] ??
@@ -265,37 +254,25 @@ export class PlacementController {
 				: null,
 		});
 
-		// The direction tool requires physically joined track; if the map just
-		// became disconnected (e.g. a track deleted, or a load), drop back to
-		// the select tool. Names and preferred directions are not this gate.
+		// why: the direction tool needs physically joined track. Names and preferred directions are not this gate.
 		if (!connected && this.stores.editor.getState().tool === "direction") {
 			editor.setTool("select");
 		}
 
-		// The timetable is validated against this map, so a map edit can
-		// invalidate it — renaming a platform orphans every service booked to
-		// it. Re-checking here, where every mutation already lands, is what
-		// keeps the editor's issue list honest about a railway that moved
-		// underneath it.
+		// why: every map mutation lands here, and a rename can orphan services booked against the old name.
 		this.stores.timetable.getState().revalidate(this.map);
 	}
 
-	/** Push the undo/redo summary to the store for the toolbar to render. */
 	private publishHistoryState(): void {
 		this.stores.editor.getState().setHistoryState(this.history.getState());
 	}
 
 	/**
-	 * Run `fn` as one undoable step.
-	 *
-	 * Records the primitive mutations it causes and pushes a command only if it
-	 * actually changed something. That single rule is what keeps the silently
-	 * refused edits off the stack — a platform on a side the track cannot take,
-	 * the first click of a portal pairing, a speed re-applied unchanged — without
-	 * every call site having to test for its own particular kind of no-op.
-	 *
-	 * The window closes in a `finally` because addTrack throws on a real
-	 * conflict, and a window left open would swallow the next edit.
+	 * why: a command is pushed only when something changed, so a refused edit
+	 * (a platform the track cannot take, the first click of a pairing, a speed
+	 * re-applied unchanged) stays off the stack. The window closes in `finally`
+	 * because addTrack throws on a real conflict, and a window left open would
+	 * swallow the next edit.
 	 */
 	private commit<T>(label: string, refresh: RefreshFlags, fn: () => T): T {
 		beginRecording();
@@ -310,7 +287,6 @@ export class PlacementController {
 		}
 	}
 
-	/** Re-sync the layers a command touched, after an undo or a redo. */
 	private applyRefresh(refresh: RefreshFlags): void {
 		const { layers, map } = this;
 		if (refresh.track) layers.track.sync(map);
@@ -326,16 +302,13 @@ export class PlacementController {
 	}
 
 	/**
-	 * Tell every tool the document is about to change underneath it, so a
-	 * half-made gesture or hover preview describing the old topology is dropped.
+	 * why: a half-made gesture may still name an element the undo or load is
+	 * about to remove.
 	 */
 	private resetTools(): void {
 		for (const tool of Object.values(this.tools)) tool.reset?.();
 	}
 
-	// ── Undo / redo ─────────────────────────────────────────────────
-
-	/** Step the document back one edit. No-op when there is nothing to undo. */
 	undo(): void {
 		const command = this.history.undo();
 		if (!command) return;
@@ -346,7 +319,6 @@ export class PlacementController {
 		debugLog("placement", `undo — ${command.label}`);
 	}
 
-	/** Re-apply the edit the last undo reversed. No-op when there is no redo. */
 	redo(): void {
 		const command = this.history.redo();
 		if (!command) return;
@@ -357,7 +329,6 @@ export class PlacementController {
 		debugLog("placement", `redo — ${command.label}`);
 	}
 
-	/** Attach pointer listeners and subscribe to tool/selection changes. */
 	attach(): void {
 		const { tool, selectedKind, selectedSubtype } =
 			this.stores.editor.getState();
@@ -375,8 +346,7 @@ export class PlacementController {
 		canvas.addEventListener("pointermove", this.onPointerMove, { signal });
 		canvas.addEventListener("pointerleave", this.onPointerLeave, { signal });
 		canvas.addEventListener("pointercancel", this.onPointerCancel, { signal });
-		// Right-click is a delete gesture — suppress the native context menu so
-		// the release lands as our own event.
+		// why: right-click is the delete gesture, and the native menu would swallow the release.
 		canvas.addEventListener("contextmenu", (e) => e.preventDefault(), {
 			signal,
 		});
@@ -388,8 +358,7 @@ export class PlacementController {
 
 			this.applyOverlayToggles(state, prevState);
 
-			// Hand over from the tool being left to the one being picked. The old
-			// tool goes first so it cannot undo an overlay the new one just showed.
+			// why: the old tool goes first, or its teardown would undo an overlay the new one just showed.
 			if (toolChanged) {
 				const prevTool = this.tools[prevState.tool];
 				if (prevTool.deactivate) prevTool.deactivate();
@@ -451,9 +420,8 @@ export class PlacementController {
 	}
 
 	/**
-	 * The toolbar's "show link highlights" and "show directions" toggles. Each
-	 * overlay stays up while the tool that works on it is active, whatever the
-	 * toggle says.
+	 * why: an overlay stays up while the tool that works on it is active,
+	 * whatever the toolbar toggle says.
 	 */
 	private applyOverlayToggles(state: EditorState, prev: EditorState): void {
 		const { layers, map } = this;
@@ -487,32 +455,28 @@ export class PlacementController {
 		this.ghost.destroy({ children: true });
 	}
 
-	/** Force the ghost sprite to be rebuilt (e.g. after a theme/texture refresh). */
 	refreshGhost(): void {
 		this.addTool.invalidate();
 		this.activeTool().refresh?.();
 	}
 
-	// ── Pointer handling (arrow fields keep `this` bound as listeners) ──
-
+	// why: an arrow keeps `this` when the canvas calls the field as a listener.
 	private onPointerDown = (e: PointerEvent): void => {
-		if (e.button !== 0 && e.button !== 2) return;
+		if (e.button !== PRIMARY_BUTTON && e.button !== SECONDARY_BUTTON) return;
 		this.downPos = { x: e.clientX, y: e.clientY };
 		this.downRect = this.app.canvas.getBoundingClientRect();
 		this.downWasPanning = this.viewport.isPanning;
-		// Only a press whose click would reach the tool may start one of its
-		// gestures. Otherwise a drag armed here (moving a text) would edit a
-		// read-only map, or take over a press a cell pick has borrowed.
+		// why: a drag armed here would edit a read-only map, or take a press a cell pick has borrowed.
 		if (this.clickTarget(e.button) === this.activeTool()) {
 			this.activeTool().pointerDown?.(this.toPointer(e));
 		}
 	};
 
 	private onPointerUp = (e: PointerEvent): void => {
-		if (e.button !== 0 && e.button !== 2) return;
+		if (e.button !== PRIMARY_BUTTON && e.button !== SECONDARY_BUTTON) return;
 
 		const down = this.downPos;
-		// Resolve the release point while downRect still describes this gesture.
+		// why: downRect is cleared just below, and it still describes this gesture.
 		const p = this.toPointer(e);
 		this.downPos = null;
 		this.downRect = null;
@@ -544,11 +508,10 @@ export class PlacementController {
 
 		const target = this.clickTarget(e.button);
 		if (!target) return;
-		if (e.button === 2) target.rightClick?.(p);
+		if (e.button === SECONDARY_BUTTON) target.rightClick?.(p);
 		else target.click?.(p);
 	};
 
-	/** The tool a click goes to, if any — see {@link resolveClickTarget}. */
 	private clickTarget(button: number): EditorTool | null {
 		const target = resolveClickTarget(
 			this.stores.mode.getState().mode,
@@ -571,9 +534,7 @@ export class PlacementController {
 		const p = this.toPointer(e);
 		const tool = this.activeTool();
 
-		// A drag owns the pointer: skip the hover preview and the info hover. A
-		// tooltip opened before the drag would otherwise hang frozen until the
-		// release, so drop it.
+		// why: a tooltip opened before the drag would hang frozen until the release.
 		if (tool.pointerMove?.(p)) {
 			this.clearHoverTooltips();
 			return;
@@ -581,8 +542,7 @@ export class PlacementController {
 
 		tool.preview?.(p);
 
-		// Track/train-info hover: independent of the tool, so it works with any
-		// tool (e.g. select tool inspecting track, or operate mode).
+		// why: track and train hover belong to the canvas, not the active tool, so they work in select and operate too.
 		this.lastPointer = { clientX: e.clientX, clientY: e.clientY };
 		this.updateHoverTooltips(e.clientX, e.clientY, p.cell);
 	};
@@ -601,8 +561,6 @@ export class PlacementController {
 		this.downRect = null;
 		this.clearHoverTooltips();
 	};
-
-	// ── Hover tooltips ──
 
 	private clearHoverTooltips(): void {
 		const editor = this.stores.editor.getState();
@@ -680,24 +638,18 @@ export class PlacementController {
 		}
 	}
 
-	// ── Document operations (the dialogs and panels call these) ──
-
-	/** Place a text element at the given world coordinates. */
 	placeText(wx: number, wy: number, content: string, font: FontInfo): void {
 		this.textTool.placeText(wx, wy, content, font);
 	}
 
-	/** Find the Text at exact grid coordinates (used to prefill/apply text edits). */
 	getTextByLocation(tx: number, ty: number): Text | null {
 		return this.textTool.getTextByLocation(tx, ty);
 	}
 
-	/** Rename (or delete, when content is empty) the Text at the given grid coordinates. */
 	updateTextAt(tx: number, ty: number, content: string, font?: FontInfo): void {
 		this.textTool.updateTextAt(tx, ty, content, font);
 	}
 
-	/** Name (or rename/delete) any nameable element at the given grid coordinates. */
 	nameElementAt(
 		gx: number,
 		gy: number,
@@ -707,33 +659,22 @@ export class PlacementController {
 		this.textTool.nameElementAt(gx, gy, content, kind);
 	}
 
-	/** Apply speed/length edits to every track in the selected section. */
 	applySectionEdit(values: SectionEdit): void {
 		this.sectionTool.applySectionEdit(values);
 	}
 
-	/** Clear the section highlight overlay (public for SectionEditPanel). */
 	clearSectionHighlight(): void {
 		this.sectionTool.clearSectionHighlight();
 	}
 
-	/** Restore defaults for all tracks in the selected section. */
 	restoreSection(): void {
 		this.sectionTool.restoreSection();
 	}
 
-	// ── Save / load ─────────────────────────────────────────────────────
-
-	/** Snapshot the current map as a plain-JSON structure for file download. */
 	serialize(): SerializedMap {
 		return serializeMap(this.map);
 	}
 
-	/**
-	 * Replace the current map with a loaded snapshot and rebuild every render
-	 * layer. Mirrors the initial sync in usePixiApp (clearing the track layer
-	 * first so stale cells from the previous map are removed).
-	 */
 	loadFromData(data: SerializedMap): void {
 		// why: the schema checks shapes, not that the pieces fit together; a throwaway build first means a failure cannot follow clearAll and lose unsaved work.
 		deserializeMap(data, new Map_());
@@ -743,28 +684,22 @@ export class PlacementController {
 		deserializeMap(data, this.map);
 
 		const { layers, map } = this;
-		// Rebuild sprites from scratch so stale cells from the previous map go away.
+		// why: a sprite whose cell is gone from the loaded map would otherwise stay on screen.
 		layers.track.clear();
 		layers.element.clear();
 		layers.text.clear();
 		layers.track.sync(map);
-		// Reset the section colour overlay: no section is selected after a load, so
-		// restore plain themed textures (otherwise tracks with non-default speed/
-		// length would appear tinted).
+		// why: no section is selected after a load, and a leftover tint would colour non-default speed and length.
 		layers.trackColor.hide();
 		layers.element.sync(map);
 		layers.text.sync(map);
 		layers.linkHighlight.clearSectionHighlight();
 		layers.linkHighlight.sync(map);
-		// Rebuild direction arrows from the loaded map.
 		layers.direction.sync(map);
 
-		// Any prior section selection now points at removed tracks — clear it.
+		// why: the previous section selection names tracks this map does not have.
 		this.stores.editor.getState().clearSectionSelection();
-		// Opening a file starts a new document. clearAll is not invertible from a
-		// delta, and the steps that built the previous map are not reachable from
-		// here, so they are dropped rather than left to undo into a map the user
-		// never had on screen.
+		// why: clearAll is not invertible, and undoing would show a map the user never had on screen.
 		this.history.clear();
 		this.publishHistoryState();
 		this.publishTrackStatus();
@@ -774,9 +709,6 @@ export class PlacementController {
 		);
 	}
 
-	// ── Helpers ──
-
-	/** Resolve a pointer event to the grid cell and world position tools work in. */
 	private toPointer(e: PointerEvent): ToolPointer {
 		const world = this.screenToWorld(e.clientX, e.clientY);
 		return {
@@ -788,7 +720,7 @@ export class PlacementController {
 		};
 	}
 
-	/** Convert a client pointer position to world coordinates, without grid snapping. */
+	/** why: text placement uses the unsnapped world point, not the nearest cell. */
 	private screenToWorld(
 		clientX: number,
 		clientY: number,
@@ -802,7 +734,6 @@ export class PlacementController {
 		};
 	}
 
-	/** Convert a client pointer position to the nearest grid cell. */
 	private screenToGrid(
 		clientX: number,
 		clientY: number,

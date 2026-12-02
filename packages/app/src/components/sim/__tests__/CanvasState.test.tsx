@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CanvasState } from "#/components/sim/CanvasState";
+import { expectInstance } from "#/lib/__tests__/test-helpers";
 
 afterEach(cleanup);
 
@@ -35,9 +36,11 @@ describe("CanvasState", () => {
 		expect(screen.getByText("Start your railway")).toBeTruthy();
 		expect(screen.getByText(/palette/)).toBeTruthy();
 		expect(
-			(container.firstElementChild as HTMLElement).classList.contains(
-				"pointer-events-none",
-			),
+			expectInstance(
+				container.firstElementChild,
+				HTMLElement,
+				"canvas state",
+			).classList.contains("pointer-events-none"),
 		).toBe(true);
 	});
 });

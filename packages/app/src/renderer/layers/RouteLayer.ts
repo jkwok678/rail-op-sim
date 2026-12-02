@@ -3,7 +3,7 @@ import { Container, Graphics } from "pixi.js";
 import { CELL_SIZE } from "#/lib/grid";
 import { joinedPaths, type Point } from "#/renderer/operateGeometry";
 
-/** RailOS's route colours: blue automatic, green preferred, red unrestricted. */
+/** why: these are the colours RailOS draws for each route kind. */
 const ROUTE_COLORS: Record<RouteKind, number> = {
 	auto: 0x0ea5e9,
 	preferred: 0x10b981,
@@ -24,10 +24,6 @@ function strokePath(g: Graphics, points: Point[]): void {
 	for (const p of rest) g.lineTo(p.x, p.y);
 }
 
-/**
- * Routes set, and the one still setting: a band of colour along each, under
- * the trains. The setting route flashes, as RailOS's does.
- */
 export function createRouteLayer(): RouteLayer {
 	const container = new Container();
 	container.label = "routes";
@@ -44,8 +40,7 @@ export function createRouteLayer(): RouteLayer {
 				routes.push({ id: "pending", ...view.pendingRoute });
 			}
 			for (const route of routes) {
-				// One piece per side of any linked-track hop; flat ends so the
-				// band stops on the cell edge rather than spilling past it.
+				// why: a linked-track hop is two pieces with flat ends, so the band stops on the cell edge.
 				for (const points of joinedPaths(route.segs)) {
 					if (points.length < 2) continue;
 					strokePath(g, points);

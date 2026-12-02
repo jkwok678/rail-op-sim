@@ -24,11 +24,9 @@ import { useModeStore } from "#/store/mode-store";
 import { useTimetableStore } from "#/store/timetable-store";
 
 /**
- * Save and load whichever document the current mode is editing — the railway
- * in railway mode, the timetable in timetable mode. Both are no-ops in operate
- * mode, where neither document is being edited and a worker session owns the
- * canvas. The footer buttons and the Mod+S / Mod+O hotkeys both come through
- * here, so one key never means two things depending on which path reached it.
+ * why: footer and hotkeys share one path, so a key never means two things.
+ * Operate is a no-op: a worker session owns the canvas and neither document
+ * is being edited.
  */
 
 export function saveDocument(): void {
@@ -40,20 +38,18 @@ export function saveDocument(): void {
 			saveTimetable();
 			break;
 		case "operate":
-			// Operate edits neither document, and mid-run session saving is not
-			// implemented yet — do not silently download the static map.
+			// why: operate edits neither document, and saving mid-run is not implemented. Do not download the static map.
 			break;
 	}
 }
 
 async function loadTimetableDocument(): Promise<void> {
-	// The editor (and railway mode) shows a rejected file's reason until it is
-	// dismissed; a successful load (or a cancelled picker) clears any earlier one.
+	// why: a rejected file's reason stays until dismissed; success or a cancelled picker clears it.
 	const error = await loadTimetable();
 	useTimetableStore.getState().setLoadError(error);
 }
 
-/** A file with a `services` list is a timetable; anything else is tried as a map. */
+/** why: a `services` list is what tells a timetable from a map when both can be picked together. */
 function isTimetableText(text: string, format: "json" | "yaml"): boolean {
 	try {
 		return isTimetableDocument(
@@ -64,26 +60,15 @@ function isTimetableText(text: string, format: "json" | "yaml"): boolean {
 	}
 }
 
-/** What a file picked in railway mode turned out to be. */
 type RailwayOrTimetable =
 	| { kind: "map"; data: ReturnType<typeof parseMapText> }
 	| { kind: "timetable"; data: ReturnType<typeof parseTimetableText> };
 
 /**
- * Railway mode's upload: pick a railway, a timetable, or both at once, in any
- * order, and each file is routed by what it contains.
- *
- * The railway is always applied first however the files were listed, because
- * the timetable is validated against the railway it lands on — applied the
- * other way round it would be judged against the old map and report errors
- * the new one does not have. Loading a map keeps the timetable and
- * revalidates it, so railway-then-timetable leaves both in place and the
- * issues Operate is gated on already computed; no visit to timetable mode is
- * needed.
- *
- * Every file is parsed before anything is applied, and a set that cannot
- * make sense (two railways, two timetables, more than two files) is refused
- * whole, so a bad pick never half-replaces the user's work.
+ * why: the railway is applied first, whatever order the files were listed.
+ * A timetable judged against the old map would report errors the new one
+ * does not have. A set that cannot make sense is refused whole, so a bad
+ * pick never half-replaces the work.
  */
 async function loadRailwayOrTimetable(): Promise<void> {
 	try {
@@ -108,11 +93,6 @@ async function loadRailwayOrTimetable(): Promise<void> {
 	}
 }
 
-/**
- * Apply a parsed railway-mode pick — railway first, then timetable — and
- * return the error to show, or `null`. A set with duplicate kinds or more
- * than two files is refused without applying anything.
- */
 function applyRailwayPick(
 	picked: PickedDocument<RailwayOrTimetable>[],
 ): string | null {
@@ -147,16 +127,12 @@ export async function loadDocument(): Promise<void> {
 			await loadTimetableDocument();
 			break;
 		case "operate":
-			// Operate runs a worker snapshot of the railway and timetable; loading
-			// here would replace the canvas map underneath the running session.
+			// why: loading would replace the canvas map underneath the running worker session.
 			break;
 	}
 }
 
-/**
- * Throw the timetable away and start an empty one. The autosave picks the
- * change up like any other, so a refresh no longer brings the old one back.
- */
+/** why: the autosave picks this up, so a refresh does not bring the old timetable back. */
 export function clearTimetable(): void {
 	useTimetableStore
 		.getState()
@@ -168,9 +144,8 @@ export function clearTimetable(): void {
 }
 
 /**
- * Start a new railway: an empty map and an empty timetable. The timetable goes
- * too because it is booked onto the railway — against an empty map every
- * service would be an error. Like opening a file, this drops the undo history.
+ * why: the timetable is booked onto the railway, so an empty map would make
+ * every service an error. Like opening a file, this drops the undo history.
  */
 export function newRailway(): void {
 	const controller = PlacementController.instance;

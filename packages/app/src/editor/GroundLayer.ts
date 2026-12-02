@@ -1,23 +1,17 @@
 import { Container, Graphics } from "pixi.js";
 
 export interface GroundLayerOptions {
-	/** CSS color string for grid lines (called on each redraw for theme support). */
+	/** why: a getter is re-read on each redraw so the lines follow the theme. */
 	gridColor?: string | (() => string);
-	/** CSS color string for axes. */
 	axisColor?: string | (() => string);
-	/** Alpha value for grid lines (0–1). */
 	gridAlpha?: number;
-	/** Stroke width for grid lines. */
 	gridWidth?: number;
-	/** Whether to draw thicker X/Y axes at the origin. */
 	showAxes?: boolean;
-	/** Target screen pixels between grid lines (default ~100). */
+	/** why: adaptive mode aims for this many screen pixels between lines. */
 	targetSpacing?: number;
 	/**
-	 * When set, draw grid lines at this fixed world-unit spacing (one line per
-	 * cell boundary) instead of the adaptive `targetSpacing` behaviour, so the
-	 * visible grid coincides with the discrete placement cells. Lines are offset
-	 * by half a cell so integer grid coordinates land at cell centres.
+	 * why: one line per cell boundary, instead of adaptive `targetSpacing`, so
+	 * the visible grid coincides with the placement cells.
 	 */
 	fixedSpacing?: number;
 }
@@ -42,10 +36,6 @@ function resolve(value: string | (() => string)): string {
 	return typeof value === "function" ? value() : value;
 }
 
-/**
- * Picks a "nice" grid spacing so lines stay roughly `targetPx` apart
- * on screen given the current zoom level.
- */
 function niceSpacing(targetPx: number, zoom: number): number {
 	const worldTarget = targetPx / zoom;
 	const exp = Math.floor(Math.log10(worldTarget));
@@ -63,11 +53,6 @@ export interface GroundLayer {
 	redraw: (zoom: number, screenW: number, screenH: number) => void;
 }
 
-/**
- * Creates a dynamic graph-paper grid that redraws to feel infinite
- * at any zoom level. Colors can be static strings or getter functions
- * so they track the design system's light/dark theme.
- */
 export function createGroundLayer(options?: GroundLayerOptions): GroundLayer {
 	const gridColor = options?.gridColor ?? DEFAULTS.gridColor;
 	const axisColor = options?.axisColor ?? DEFAULTS.axisColor;
@@ -77,7 +62,7 @@ export function createGroundLayer(options?: GroundLayerOptions): GroundLayer {
 	const targetSpacing = options?.targetSpacing ?? DEFAULTS.targetSpacing;
 	const fixedSpacing = options?.fixedSpacing;
 
-	/** Below this on-screen line spacing (px), skip the grid to avoid a dense blur. */
+	// why: closer than this, fixed-cell lines smear into a solid fill.
 	const MIN_SCREEN_SPACING = 4;
 
 	const layer = new Container();
@@ -98,21 +83,17 @@ export function createGroundLayer(options?: GroundLayerOptions): GroundLayer {
 		const wx = world.position.x;
 		const wy = world.position.y;
 
-		// Visible world rect (with generous padding in world units)
-		const pad = 1;
-		const left = (0 - wx - screenW * pad) / zoom;
-		const right = (screenW - wx + screenW * pad) / zoom;
-		const top = (0 - wy - screenH * pad) / zoom;
-		const bottom = (screenH - wy + screenH * pad) / zoom;
+		const extraScreens = 1;
+		const left = (0 - wx - screenW * extraScreens) / zoom;
+		const right = (screenW - wx + screenW * extraScreens) / zoom;
+		const top = (0 - wy - screenH * extraScreens) / zoom;
+		const bottom = (screenH - wy + screenH * extraScreens) / zoom;
 
 		const spacing = fixedSpacing ?? niceSpacing(targetSpacing, zoom);
-		// In fixed-cell mode, offset lines by half a cell so integer grid
-		// coordinates (cell centres) sit between the lines.
+		// why: half a cell puts integer grid coordinates on cell centres, between the lines.
 		const offset = fixedSpacing !== undefined ? spacing / 2 : 0;
 
-		// ── Grid lines ──
 		gridGfx.clear();
-		// Skip dense grids that would smear into a solid fill when zoomed far out.
 		if (fixedSpacing === undefined || spacing * zoom >= MIN_SCREEN_SPACING) {
 			const startX = Math.floor((left - offset) / spacing) * spacing + offset;
 			for (let x = startX; x <= right; x += spacing) {
@@ -131,7 +112,6 @@ export function createGroundLayer(options?: GroundLayerOptions): GroundLayer {
 			});
 		}
 
-		// ── Axes (always full viewport span) ──
 		if (!showAxes) return;
 		axesGfx.clear();
 		axesGfx.moveTo(left, 0);

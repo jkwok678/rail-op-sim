@@ -14,7 +14,6 @@ import { gridToWorld } from "#/lib/grid";
 import { makeTrackSprite } from "#/renderer/layers/TrackLayer";
 import { type ElementKind, isTrackKind } from "#/store/editor-store";
 
-/** Platform enum for each platform subtype string the palette uses. */
 const PLATFORM_SIDES: Readonly<Partial<Record<string, Platform>>> = {
 	PLATFORM_LEFT_SET: Platform.LEFT,
 	PLATFORM_RIGHT_SET: Platform.RIGHT,
@@ -24,14 +23,12 @@ const PLATFORM_SIDES: Readonly<Partial<Record<string, Platform>>> = {
 
 const PARAPET_TYPES: readonly ParapetType[] = Object.values(ParapetType);
 
-/** Map a platform subtype string from the palette to the Platform enum. */
 function platformSubtypeToSide(subtype: string): Platform | null {
 	return Object.hasOwn(PLATFORM_SIDES, subtype)
 		? (PLATFORM_SIDES[subtype] ?? null)
 		: null;
 }
 
-/** Undo labels for the non-track elements the Add palette can place. */
 const ELEMENT_LABELS: Record<ElementKind, string> = {
 	namedLocation: "Add named location",
 	concourse: "Add concourse",
@@ -40,11 +37,6 @@ const ELEMENT_LABELS: Record<ElementKind, string> = {
 	levelCrossing: "Add level crossing",
 };
 
-/**
- * Places whatever the Add palette has selected, and deletes with a
- * right-click. A half-transparent ghost of the selection follows the pointer,
- * snapped to the grid, so the user sees what a click would put down.
- */
 export class AddTool implements EditorTool {
 	private ghostSprite: Sprite | null = null;
 	private ghostSubtype: string | null = null;
@@ -65,7 +57,6 @@ export class AddTool implements EditorTool {
 		this.ctx.ghost.visible = false;
 	}
 
-	/** Move the ghost to the cell under the pointer, or hide it with nothing selected. */
 	preview(p: ToolPointer): void {
 		const { ghost, stores } = this.ctx;
 		if (!stores.editor.getState().selectedSubtype || !this.ghostSprite) {
@@ -77,13 +68,11 @@ export class AddTool implements EditorTool {
 		ghost.visible = true;
 	}
 
-	/** Forget the cached ghost so the next {@link refresh} rebuilds it (new textures). */
 	invalidate(): void {
 		this.ghostSubtype = null;
 		this.ghostAspect = undefined;
 	}
 
-	/** Rebuild the ghost sprite to match the current subtype and aspect, or hide it. */
 	refresh(): void {
 		const { ghost, textures, stores } = this.ctx;
 		const { selectedSubtype, selectedKind, selectedAspect } =
@@ -136,43 +125,46 @@ export class AddTool implements EditorTool {
 		else this.placeElement(selectedKind, selectedSubtype, gx, gy);
 	}
 
-	/**
-	 * Right-click delete, as a cascade: a level crossing first, then a
-	 * platform, then the whole element (a named location riding on a track
-	 * goes before the track under it).
-	 */
 	rightClick(p: ToolPointer): void {
-		const { map, layers } = this.ctx;
 		const { gx, gy } = p.cell;
+		// why: a crossing or a platform sits on the track, so each peels off before the cell itself is deleted.
+		if (this.removeLevelCrossing(gx, gy)) return;
+		if (this.removePlatform(gx, gy)) return;
+		this.deleteWholeElement(gx, gy);
+	}
 
-		// 1) Level crossing first.
+	private removeLevelCrossing(gx: number, gy: number): boolean {
+		const { map, layers } = this.ctx;
 		if (
-			this.ctx.commit("Remove level crossing", { element: true }, () =>
+			!this.ctx.commit("Remove level crossing", { element: true }, () =>
 				map.removeLevelCrossing(gx, gy),
 			)
 		) {
-			layers.element.sync(map);
-			debugLog(
-				"placement",
-				`right-click → removeLevelCrossing at (${gx},${gy})`,
-			);
-			return;
+			return false;
 		}
+		layers.element.sync(map);
+		debugLog("placement", `right-click → removeLevelCrossing at (${gx},${gy})`);
+		return true;
+	}
 
-		// 2) Platform next (may unlink shared text on non-bridge tracks).
+	private removePlatform(gx: number, gy: number): boolean {
+		const { map, layers } = this.ctx;
 		if (
-			this.ctx.commit("Remove platform", { element: true, text: true }, () =>
+			!this.ctx.commit("Remove platform", { element: true, text: true }, () =>
 				map.removePlatform(gx, gy),
 			)
 		) {
-			layers.element.sync(map);
-			layers.text.sync(map);
-			debugLog("placement", `right-click → removePlatform at (${gx},${gy})`);
-			return;
+			return false;
 		}
+		layers.element.sync(map);
+		// why: removing a platform can unlink a name it shared with the track.
+		layers.text.sync(map);
+		debugLog("placement", `right-click → removePlatform at (${gx},${gy})`);
+		return true;
+	}
 
-		// 3) Otherwise delete the whole element (track / NamedLocation /
-		//    Concourse / Parapet) plus any text cascade.
+	private deleteWholeElement(gx: number, gy: number): void {
+		const { map } = this.ctx;
 		const deleted = this.ctx.commit(
 			"Delete element",
 			{
@@ -243,7 +235,6 @@ export class AddTool implements EditorTool {
 		layers.direction.sync(map);
 	}
 
-	/** Place a non-track element on the map and sync the element layer. */
 	private placeElement(
 		kind: ElementKind,
 		subtype: string,
@@ -293,20 +284,18 @@ export class AddTool implements EditorTool {
 				},
 			);
 		} catch (err) {
-			// Silently skip duplicates / invalid placements
+			// why: a duplicate, or a side the track cannot take, is a no-op rather than a failure.
 			debugLog("placement", `placeElement SKIP — ${err}`);
 			return;
 		}
-		// Re-sync both layers — placing a NamedLocation can create/delete
-		// text objects via linkNewElementToText.
+		// why: placing a named location can create or delete text through linkNewElementToText.
 		layers.element.sync(map);
 		layers.text.sync(map);
 	}
 
-	/** Bring every layer up to date after `deleteElement` removed something. */
 	private refreshAfterDelete(gx: number, gy: number): void {
 		const { map, layers } = this.ctx;
-		// A named location riding on a track goes first; the track stays.
+		// why: a named location rides on a track, and deleting it leaves the track in place.
 		if (!map.getTrackAt(gx, gy)) layers.track.removeCell(gx, gy);
 		layers.element.sync(map);
 		layers.text.sync(map);

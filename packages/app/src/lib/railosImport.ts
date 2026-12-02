@@ -15,30 +15,23 @@ import { applyLoadedMap } from "#/lib/mapActions";
 import { applyLoadedTimetable } from "#/lib/timetableActions";
 
 /**
- * Import a legacy RailOS railway (.rly) and/or timetable (.ttb).
- *
- * The conversion is the shared package's — the same code the railway-author
- * skill's CLI runs — so a file converted here and one converted on the
- * command line are the same document. What this adds is the browser end:
- * picking the files, decoding them, and handing the result either to a
- * download (JSON or YAML documents) or to the editor.
+ * why: the same converter the CLI runs, so a file converted here and one
+ * converted on the command line are the same document.
  */
 
-/** One picked file, already read. */
 export interface RailosSourceFile {
 	name: string;
-	bytes: ArrayBuffer;
+	bytes: Uint8Array;
 }
 
-/** A converted pick: either document may be missing, never both. */
+/** why: either document may be missing, never both. A pick is one railway, one timetable, or both. */
 export interface RailosImport {
 	railway?: { name: string; data: SerializedMap; summary: string };
 	timetable?: { name: string; data: Timetable; summary: string };
-	/** What the converter could not carry over, one sentence each. */
 	warnings: string[];
 }
 
-/** Thrown when the picked set cannot be imported; nothing has changed. */
+/** why: a refused set changes nothing, so a bad pick cannot half-replace the editor. */
 export class RailosImportError extends Error {
 	constructor(message: string) {
 		super(message);
@@ -48,25 +41,20 @@ export class RailosImportError extends Error {
 
 const RAILOS_ACCEPT = ".rly,.ttb";
 
-/** RailOS writes Latin-1, which UTF-8 decoding would mangle (£, accents). */
-function decodeLatin1(bytes: ArrayBuffer): string {
+/** why: RailOS writes Latin-1. UTF-8 would mangle £ and accents. */
+function decodeLatin1(bytes: Uint8Array): string {
 	return new TextDecoder("latin1").decode(bytes);
 }
 
 const extensionOf = (name: string): string =>
 	name.slice(name.lastIndexOf(".") + 1).toLowerCase();
 
-/** The file's name without its extension, for titles and download names. */
 const baseName = (name: string): string => name.replace(/\.[^.]*$/, "");
 
 const plural = (n: number, word: string) =>
 	`${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
 
-/**
- * Convert a picked set — one .rly, one .ttb, or one of each — into our
- * documents. Throws {@link RailosImportError} for a set that does not make
- * sense or a file the converter cannot read, naming the file.
- */
+/** why: a set that does not make sense, or a file the converter cannot read, throws and names the file. */
 export function convertRailosFiles(files: RailosSourceFile[]): RailosImport {
 	const rly = files.filter((f) => extensionOf(f.name) === "rly");
 	const ttb = files.filter((f) => extensionOf(f.name) === "ttb");
@@ -124,22 +112,18 @@ function withFileName<T>(file: RailosSourceFile, convert: () => T): T {
 	}
 }
 
-/**
- * Open a picker for RailOS files and read every one chosen. Resolves `null`
- * when the picker is cancelled. Must be called from a user gesture.
- */
+/** why: must run from a user gesture, or the browser will not open the picker. */
 export async function pickRailosFiles(): Promise<RailosSourceFile[] | null> {
 	const files = await pickFiles(RAILOS_ACCEPT);
 	if (!files) return null;
 	return Promise.all(
 		files.map(async (f) => ({
 			name: f.name,
-			bytes: await f.arrayBuffer(),
+			bytes: new Uint8Array(await f.arrayBuffer()),
 		})),
 	);
 }
 
-/** File names for the downloaded documents, after the files they came from. */
 export function railosDownloadNames(
 	result: RailosImport,
 	format: DocumentFileFormat = "json",
@@ -157,7 +141,7 @@ export function railosDownloadNames(
 	};
 }
 
-/** Download each converted document in `format` (JSON by default), leaving the editor untouched. */
+/** why: a download leaves the editor untouched, so trying an import does not replace the session. */
 export function downloadRailosImport(
 	result: RailosImport,
 	format: DocumentFileFormat = "json",
@@ -173,10 +157,8 @@ export function downloadRailosImport(
 }
 
 /**
- * Replace the editor's railway and/or timetable with the converted ones,
- * railway first so the timetable is validated against the railway it lands
- * on. Returns the timetable's load message (errors that block Operate), or
- * `null`. The next save writes `format` (JSON by default).
+ * why: railway first, so the timetable is validated against the railway it
+ * lands on. The returned message is what blocks Operate.
  */
 export function openRailosImport(
 	result: RailosImport,

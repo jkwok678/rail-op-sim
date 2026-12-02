@@ -33,60 +33,35 @@ import {
 	linkNewElementToText,
 } from "./map-text-linking";
 
-// ============================================================================
-// Map_ — data structure storing all user-placed content
-// ============================================================================
-
 function coordKey(x: number, y: number): string {
 	return `${x},${y}`;
 }
 
-/**
- * @brief Data structure for storing all user-placed content.
- * Ported from RailwayBuilder map.h / map.cpp Map class.
- */
 export class Map_ {
-	// ── image & counters ────────────────────────────────────────────────
 	private imageSize: number = 16;
 	private totalTrack: number = 0;
 
-	// ── spatial index — O(1) lookups ────────────────────────────────────
 	private elementsByCoord = new Map<string, Element>();
-	/**
-	 * Named locations riding on a track, by coordinate. RailOS lets a timing
-	 * point or siding name sit on the track it names; keeping these out of
-	 * {@link elementsByCoord} leaves that track where neighbours look for it.
-	 */
+	/** why: RailOS lets a timing point or siding name sit on the track it names, and neighbours still look that track up by coordinate. */
 	private namedOnTrack = new Map<string, NamedLocation>();
 
-	// ── kind-based track arrays (for iteration without scanning) ────────
 	private tracksByKind = new Map<TrackKind, Track[]>();
 
-	// ── non-track element arrays (for iteration & save order) ───────────
 	private namedLocationList: NamedLocation[] = [];
 	private concourseList: Concourse[] = [];
 	private parapetList: Parapet[] = [];
 	private textList: Text[] = [];
 
-	// ── unified track list ──────────────────────────────────────────────
 	private trackList: Track[] = [];
 
-	// ── linked‑track connection state machine ────────────────────────────
 	private linkedTrack1: Track | null = null;
 	private linkedTrack2: Track | null = null;
 
-	// ── text drag‑and‑drop ───────────────────────────────────────────────
 	private textToMove: Text | null = null;
 
-	// ── callbacks ────────────────────────────────────────────────────────
 	private textSelectionPrompt: TextSelectionPrompt | null;
 	private onMessage: MessageCallback | null;
 
-	/**
-	 * Nesting depth for {@link deferPreferredDirectionRevalidation}. While
-	 * non-zero, add/delete/relink skip the prune pass so a deserialize can
-	 * rebuild the whole map before pairs are judged against their neighbours.
-	 */
 	private preferredDirRevalidateDepth = 0;
 
 	constructor(options?: {
@@ -97,10 +72,6 @@ export class Map_ {
 		this.onMessage = options?.onMessage ?? null;
 	}
 
-	// ====================================================================
-	// Internal accessors (for extracted modules)
-	// ====================================================================
-
 	getTextSelectionPrompt(): TextSelectionPrompt | null {
 		return this.textSelectionPrompt;
 	}
@@ -108,10 +79,6 @@ export class Map_ {
 	getOnMessage(): MessageCallback | null {
 		return this.onMessage;
 	}
-
-	// ====================================================================
-	// General map methods
-	// ====================================================================
 
 	getImageSize(): number {
 		return this.imageSize;
@@ -125,11 +92,6 @@ export class Map_ {
 		return this.totalTrack;
 	}
 
-	/**
-	 * Remove every user-placed element and reset all counters and transient
-	 * state machines to their empty defaults. Used before loading a saved map
-	 * into this instance so the caller can repopulate a clean slate.
-	 */
 	clearAll(): void {
 		this.elementsByCoord.clear();
 		this.namedOnTrack.clear();
@@ -145,9 +107,6 @@ export class Map_ {
 		this.textToMove = null;
 	}
 
-	// ── Kind-based track access ─────────────────────────────────────────
-
-	/** O(1) — ensures a kind array exists and returns it. */
 	private getOrCreateKindArray(kind: TrackKind): Track[] {
 		let arr = this.tracksByKind.get(kind);
 		if (!arr) {
@@ -157,19 +116,15 @@ export class Map_ {
 		return arr;
 	}
 
-	/** Get all tracks of a specific kind. */
 	getTracksOfKind(kind: TrackKind): Track[] {
 		return this.tracksByKind.get(kind) ?? [];
 	}
 
-	/** Iterate all tracks regardless of kind. */
 	forEachTrack(fn: (track: Track) => void): void {
 		for (const arr of this.tracksByKind.values()) {
 			for (const t of arr) fn(t);
 		}
 	}
-
-	// ── Existence checks (O(1)) ─────────────────────────────────────────
 
 	checkElementExists(x: number, y: number): boolean {
 		return this.elementsByCoord.has(coordKey(x, y));
@@ -190,8 +145,6 @@ export class Map_ {
 		return el !== undefined && !(el instanceof Track);
 	}
 
-	// ── Generic element lookups ─────────────────────────────────────────
-
 	getElementAt(x: number, y: number): Element | null {
 		return this.elementsByCoord.get(coordKey(x, y)) ?? null;
 	}
@@ -210,7 +163,6 @@ export class Map_ {
 		return null;
 	}
 
-	/** Get a platform-capable track at the given coordinates. */
 	getTrackHasPlatformAt(x: number, y: number): Track | null {
 		const t = this.getTrackAt(x, y);
 		if (t && supportsPlatforms(t.data.kind)) {
@@ -219,30 +171,21 @@ export class Map_ {
 		return null;
 	}
 
-	// ── Can add NamedLocation check ─────────────────────────────────────
-
 	checkCanAddNamedLocation(x: number, y: number): boolean {
-		// If a non-track element occupies this coordinate, refuse
 		if (this.hasElementExcludingTrack(x, y)) return false;
 
 		const t = this.getTrackAt(x, y);
 		if (!t) return true;
 
-		// Use declarative metadata from KIND_META
 		const meta = KIND_META[t.data.kind];
 		if (!isOneOf(meta.canAddNamedLocationSubtypes, t.data.subtype))
 			return false;
 
-		// Additional platform/level-crossing restrictions
 		if (t.hasPlatform()) return false;
 		if (t.data.kind === "straight" && t.hasLevelCrossing()) return false;
 
 		return true;
 	}
-
-	// ====================================================================
-	// Generic add / remove (single source of truth)
-	// ====================================================================
 
 	private indexElement(el: Element): void {
 		const key = el.locationToString();
@@ -260,7 +203,6 @@ export class Map_ {
 		this.elementsByCoord.set(key, el);
 	}
 
-	/** Set or clear the named location riding on the track at `key`, journalled. */
 	private setNamedOnTrack(key: string, nl: NamedLocation | null): void {
 		const prev = this.namedOnTrack.get(key) ?? null;
 		const apply = (value: NamedLocation | null) => {
@@ -291,7 +233,6 @@ export class Map_ {
 		this.elementsByCoord.delete(key);
 	}
 
-	/** Append to a model list, journalling the insertion. */
 	private pushTo<T>(list: T[], item: T): void {
 		list.push(item);
 		record(
@@ -306,11 +247,7 @@ export class Map_ {
 		);
 	}
 
-	/**
-	 * Remove from a model list by identity, journalling the index it came from so
-	 * an undo restores position as well as membership — serializeMap references
-	 * shared labels by their index in textList, so order is part of the state.
-	 */
+	/** why: serializeMap addresses shared labels by textList index, so an undo must restore position as well as membership. */
 	private removeFrom<T>(list: T[], item: T): boolean {
 		const i = list.indexOf(item);
 		if (i === -1) return false;
@@ -328,7 +265,6 @@ export class Map_ {
 		return true;
 	}
 
-	/** Adjust the track counter, journalling the previous value. */
 	private bumpTotalTrack(delta: number): void {
 		const next = this.totalTrack + delta;
 		recordField("totalTrack", this.totalTrack, next, (n) => {
@@ -337,14 +273,11 @@ export class Map_ {
 		this.totalTrack = next;
 	}
 
-	// ── Add Track ───────────────────────────────────────────────────────
-
 	addTrack(data: TrackData, x: number, y: number): Track {
-		// Guard against any existing element (not just tracks) at this coordinate
 		if (this.checkElementExists(x, y)) {
 			const existing = this.getTrackAt(x, y);
 			if (existing) {
-				// Idempotent only when the existing track matches — otherwise refuse
+				// why: a repeat of the same track is a no-op; a different element at the cell is a conflict.
 				if (
 					existing.data.kind === data.kind &&
 					existing.data.subtype === data.subtype
@@ -353,7 +286,6 @@ export class Map_ {
 				}
 				throw new ElementAlreadyExistsError(x, y);
 			}
-			// A non-track element occupies this coordinate — refuse to overwrite
 			throw new Error(
 				`Cannot add track at (${x}, ${y}): a non-track element already exists.`,
 			);
@@ -366,11 +298,7 @@ export class Map_ {
 		return track;
 	}
 
-	/**
-	 * Run `fn` without pruning preferred directions after each topology
-	 * change, then prune once at the end. Deserialize uses this so pairs are
-	 * judged against the finished map, not against half-loaded neighbours.
-	 */
+	/** why: a deserialize must finish loading neighbours before pairs are judged, so the prune runs once at the end. */
 	deferPreferredDirectionRevalidation(fn: () => void): void {
 		this.preferredDirRevalidateDepth++;
 		try {
@@ -389,8 +317,6 @@ export class Map_ {
 		}
 	}
 
-	// ── Add NamedLocation ───────────────────────────────────────────────
-
 	addNamedLocation(nl: NamedLocation): void {
 		const x = nl.getLocationX();
 		const y = nl.getLocationY();
@@ -398,7 +324,6 @@ export class Map_ {
 			const track = this.getTrackAt(x, y);
 			this.pushTo(this.namedLocationList, nl);
 			if (track) {
-				// Rides on the track rather than displacing it from the index.
 				this.setNamedOnTrack(nl.locationToString(), nl);
 				track.setLinkedNamedLocation(nl);
 			} else {
@@ -413,8 +338,6 @@ export class Map_ {
 		this.linkNewElementToText(x, y);
 	}
 
-	// ── Add Concourse ───────────────────────────────────────────────────
-
 	addConcourse(c: Concourse): void {
 		if (!this.checkElementExists(c.getLocationX(), c.getLocationY())) {
 			this.pushTo(this.concourseList, c);
@@ -427,8 +350,6 @@ export class Map_ {
 		this.addConcourse(c);
 		this.linkNewElementToText(x, y);
 	}
-
-	// ── Add Parapet ─────────────────────────────────────────────────────
 
 	addParapet(p: Parapet): void {
 		if (!this.checkElementExists(p.getLocationX(), p.getLocationY())) {
@@ -445,8 +366,6 @@ export class Map_ {
 		const p = new Parapet(parapetType, x, y);
 		this.addParapet(p);
 	}
-
-	// ── Text ────────────────────────────────────────────────────────────
 
 	addText(t: Text): void {
 		this.pushTo(this.textList, t);
@@ -524,11 +443,8 @@ export class Map_ {
 		}
 	}
 
-	// ── Remove ──────────────────────────────────────────────────────────
-
 	deleteElement(x: number, y: number): boolean {
-		// A named location riding on a track is what the user sees on top, so
-		// it goes first and the track stays.
+		// why: the name sits on the track the user sees, so it is removed first and the track stays.
 		const riding = this.namedOnTrack.get(coordKey(x, y));
 		if (riding) {
 			this.deleteNamedText(riding);
@@ -544,14 +460,12 @@ export class Map_ {
 		this.deleteNamedText(el);
 
 		if (el instanceof Track) {
-			// Handle linked track cleanup
 			const linkedPartner =
 				el.data.kind === "linked" ? el.getOtherLinkedTrack() : null;
 			if (linkedPartner) {
 				this.disconnectLinkedTrack(el, linkedPartner);
 			}
 
-			// Remove from kind array
 			const kindArr = this.tracksByKind.get(el.data.kind);
 			if (kindArr) this.removeFrom(kindArr, el);
 			this.bumpTotalTrack(-1);
@@ -568,7 +482,6 @@ export class Map_ {
 		return true;
 	}
 
-	/** Drop a named element's label from every element sharing it, and the map. */
 	private deleteNamedText(el: Element): void {
 		if (!(el instanceof NamedElement) || !el.getNamed()) return;
 		const txt = el.getText();
@@ -577,8 +490,6 @@ export class Map_ {
 			this.deleteText(txt);
 		}
 	}
-
-	// ══ NamedLocation accessors ══════════════════════════════════════════
 
 	getNamedLocationList(): NamedLocation[] {
 		return this.namedLocationList;
@@ -592,8 +503,6 @@ export class Map_ {
 		return null;
 	}
 
-	// ══ Concourse accessors ══════════════════════════════════════════════
-
 	getConcourseList(): Concourse[] {
 		return this.concourseList;
 	}
@@ -603,8 +512,6 @@ export class Map_ {
 		if (el instanceof Concourse) return el;
 		return null;
 	}
-
-	// ══ Parapet accessors ════════════════════════════════════════════════
 
 	getParapetList(): Parapet[] {
 		return this.parapetList;
@@ -616,8 +523,6 @@ export class Map_ {
 		return null;
 	}
 
-	// ══ Text accessors ═══════════════════════════════════════════════════
-
 	getTextList(): Text[] {
 		return this.textList;
 	}
@@ -625,10 +530,6 @@ export class Map_ {
 	textListToSaveString(): string {
 		return this.textList.map((t) => t.toSaveString()).join("\n");
 	}
-
-	// ====================================================================
-	// Linked track connection state machine
-	// ====================================================================
 
 	private connectLinkedTrack(): void {
 		if (this.linkedTrack1 && this.linkedTrack2) {
@@ -674,7 +575,7 @@ export class Map_ {
 			this.linkedTrack1 = clicked;
 		} else if (!this.linkedTrack2 && clicked !== this.linkedTrack1) {
 			this.linkedTrack2 = clicked;
-			// If either is already linked, disconnect first
+			// why: a portal already paired must drop that partner before it can pair with the new one.
 			const clickedPartner = clicked.getOtherLinkedTrack();
 			if (clickedPartner) {
 				this.disconnectLinkedTrack(clicked, clickedPartner);
@@ -698,11 +599,6 @@ export class Map_ {
 		return false;
 	}
 
-	// ====================================================================
-	// Save strings (delegated to individual element methods)
-	// ====================================================================
-
-	/** Generates save strings for all track kinds. */
 	tracksToSaveStrings(): Map<TrackKind, string> {
 		const result = new Map<TrackKind, string>();
 		for (const [kind, tracks] of this.tracksByKind) {
@@ -711,15 +607,10 @@ export class Map_ {
 		return result;
 	}
 
-	// ====================================================================
-	// Unified track list
-	// ====================================================================
-
 	getTrackList(): Track[] {
 		return this.trackList;
 	}
 
-	/** Rebuild the unified track list from all kind arrays. */
 	makeTrackList(): void {
 		const all: Track[] = [];
 		for (const arr of this.tracksByKind.values()) {
@@ -727,10 +618,6 @@ export class Map_ {
 		}
 		this.trackList = all;
 	}
-
-	// ====================================================================
-	// Text linking (delegated)
-	// ====================================================================
 
 	linkLocalText(x: number, y: number, linkedText: Text): void {
 		linkLocalText(this, x, y, linkedText);
@@ -748,10 +635,6 @@ export class Map_ {
 		changeDeleteText(this, readableBit, ok, text);
 	}
 
-	// ====================================================================
-	// Platform & level crossing (delegated)
-	// ====================================================================
-
 	addPlatform(side: Platform, x: number, y: number): void {
 		addPlatformFn(this, side, x, y);
 	}
@@ -767,10 +650,6 @@ export class Map_ {
 	removeLevelCrossing(x: number, y: number): boolean {
 		return removeLevelCrossingFn(this, x, y);
 	}
-
-	// ====================================================================
-	// Connectivity (delegated)
-	// ====================================================================
 
 	isRailwayComplete(): boolean {
 		return isRailwayCompleteFn(this);

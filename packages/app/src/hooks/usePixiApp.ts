@@ -2,7 +2,7 @@ import type { Application } from "pixi.js";
 import { useEffect, useRef, useState } from "react";
 import { guardTicker } from "#/editor/guardTicker";
 import type { PlacementController } from "#/editor/PlacementController";
-import type { ViewportController } from "#/editor/ViewportController";
+import { ViewportController } from "#/editor/ViewportController";
 import { debugLog } from "#/lib/debugLogger";
 import { CELL_SIZE } from "#/lib/grid";
 import { OPERATE_ART_FILES } from "#/lib/operateArt";
@@ -13,20 +13,15 @@ import { useEditorStore } from "#/store/editor-store";
 import { useModeStore } from "#/store/mode-store";
 import { useOperateStore } from "#/store/operate-store";
 
-/** How far the canvas has got: `error` means PixiJS could not start at all. */
+/** why: `error` means PixiJS could not start, distinct from a later frame crash. */
 export type CanvasStatus = "loading" | "ready" | "error";
 
 export interface UsePixiAppReturn {
 	status: CanvasStatus;
-	/** Why the canvas could not start, when `status` is `error`. */
 	error: string | null;
-	/** Attach to a `<div>` in JSX. The PixiJS canvas mounts inside it. */
 	containerRef: React.RefObject<HTMLDivElement | null>;
-	/** The PixiJS Application (null before mount). */
 	appRef: React.MutableRefObject<Application | null>;
-	/** The viewport controller for imperative control. */
 	viewportRef: React.MutableRefObject<ViewportController | null>;
-	/** The placement controller (owns the Map and placement interaction). */
 	placementRef: React.MutableRefObject<PlacementController | null>;
 }
 
@@ -40,7 +35,6 @@ async function loadPixiModules() {
 	const [
 		{ createPixiApp },
 		{ createGroundLayer },
-		{ ViewportController: VC },
 		{ Container },
 		{ createTrackLayer },
 		{ createElementLayer },
@@ -54,7 +48,6 @@ async function loadPixiModules() {
 	] = await Promise.all([
 		import("#/editor/PixiApp"),
 		import("#/editor/GroundLayer"),
-		import("#/editor/ViewportController"),
 		import("pixi.js"),
 		import("#/renderer/layers/TrackLayer"),
 		import("#/renderer/layers/ElementLayer"),
@@ -69,7 +62,6 @@ async function loadPixiModules() {
 	return {
 		createPixiApp,
 		createGroundLayer,
-		VC,
 		Container,
 		createTrackLayer,
 		createElementLayer,
@@ -107,23 +99,18 @@ function createSceneLayers(
 	});
 	ground.container.visible = useEditorStore.getState().showGrid;
 
-	// Shared texture cache + track layer (created before colour layer
-	// so the colour layer can delegate tinting to it).
+	// why: created before the colour layer, which tints through this cache.
 	const textures: TextureCache = mods.createTextureCache(
 		themeKey(),
 		buildThemeColorMap(),
 	);
 	const trackLayer = mods.createTrackLayer(textures);
-	// Track colour overlay (empty container; tints are applied to track sprites).
 	const trackColorLayer = mods.createTrackColorLayer(trackLayer);
 	const elementLayer = mods.createElementLayer(textures);
 	const textLayer = mods.createTextLayer();
 	const linkHighlightLayer = mods.createLinkHighlightLayer(textures);
-	// Preferred-direction overlay (per-route legs + arrow markers), added
-	// after the link highlights and below the ghost.
 	const directionLayer = mods.createDirectionLayer();
 
-	// Scene-graph order: ground → colour → element underlay → tracks → elements → text → links → directions
 	world.addChild(
 		ground.container,
 		trackColorLayer.container,
@@ -134,8 +121,6 @@ function createSceneLayers(
 		linkHighlightLayer.container,
 		directionLayer.container,
 	);
-	// Operate mode's routes and trains, and the signal, point and crossing art,
-	// driven by the engine's view.
 	const stopOperate = mods.attachOperateLayers(
 		world,
 		trackLayer,
@@ -171,8 +156,7 @@ function preloadArtAndSync(
 	syncAllLayers: () => void,
 	isDestroyed: () => boolean,
 ): void {
-	// Preload all track art and operate mode's signal and point art,
-	// then backfill anything placed (or operated) meanwhile.
+	// why: then backfill anything placed while the art was still loading.
 	Promise.all([
 		textures.preload(Object.keys(SVG_MAP)),
 		textures.preloadFiles(OPERATE_ART_FILES),
@@ -183,8 +167,7 @@ function preloadArtAndSync(
 			debugLog("pixi", "init complete — ready for interaction");
 		})
 		.catch((reason: unknown) =>
-			// The canvas works without the art (pieces appear as it loads or
-			// not at all), so this is logged rather than failing the canvas.
+			// why: the canvas still works without the art, so a failed load is logged rather than fatal.
 			console.error("Track art failed to load", reason),
 		);
 }
@@ -203,10 +186,9 @@ function assembleScene(
 	};
 
 	try {
-		// Scene graph: stage → world → { ground, tracks, ghost }
 		const world = new mods.Container();
 		world.label = "world";
-		// Cache colours so getComputedStyle isn't called on every pan/zoom frame.
+		// why: getComputedStyle on every pan or zoom frame would stall the ticker.
 		const colors = {
 			gridColor: cssVar("--sea-ink"),
 			axisColor: cssVar("--lagoon"),
@@ -234,18 +216,22 @@ function assembleScene(
 		});
 		container.appendChild(app.canvas);
 
-		const viewport = new mods.VC({ world, app, onChange: redrawGrid });
+		const viewport = new ViewportController({
+			world,
+			app,
+			onChange: redrawGrid,
+		});
 		viewport.attach();
 		cleanups.push(() => viewport.detach());
-		// A tile-scale starting view (≈ origin centred, cells ~cell-size on screen).
+		// why: a tile-scale start keeps the origin centred, with cells about one cell on screen.
 		viewport.fitToView(FIT_EXTENT, FIT_PADDING);
+		const { x, y, zoom } = viewport.state;
 		debugLog(
 			"pixi",
-			`viewport attached — fitToView(${FIT_EXTENT},${FIT_PADDING}), worldPos=(${world.position.x.toFixed(1)},${world.position.y.toFixed(1)}) worldScale=(${world.scale.x.toFixed(3)},${world.scale.y.toFixed(3)})`,
+			`viewport attached — fitToView(${FIT_EXTENT},${FIT_PADDING}), worldPos=(${x.toFixed(1)},${y.toFixed(1)}) worldScale=(${zoom.toFixed(3)},${zoom.toFixed(3)})`,
 		);
 		redrawGrid();
 
-		// Placement interaction (owns the Map; ghost lives on top of the tracks).
 		const placement = new mods.PC({
 			app,
 			world,
@@ -276,7 +262,6 @@ function assembleScene(
 			app,
 			container,
 			redrawGrid,
-			// Theme: rebuild grid colours and re-bake track/ghost textures.
 			onThemeChange: () => {
 				colors.gridColor = cssVar("--sea-ink");
 				colors.axisColor = cssVar("--lagoon");
@@ -341,12 +326,7 @@ function attachCanvasObservers({
 	};
 }
 
-/**
- * Initializes a PixiJS Application with a fixed-cell ground grid, a track layer
- * driven by a shared texture cache, viewport controls, and click-to-place
- * interaction. All pixi.js-dependent modules are dynamically imported to keep
- * browser-only code out of the SSR module graph.
- */
+/** why: pixi is imported dynamically so browser-only code stays out of the SSR graph. */
 export function usePixiApp(): UsePixiAppReturn {
 	const containerRef = useRef<HTMLDivElement | null>(null);
 	const appRef = useRef<Application | null>(null);
@@ -355,8 +335,8 @@ export function usePixiApp(): UsePixiAppReturn {
 	const [status, setStatus] = useState<CanvasStatus>("loading");
 	const [error, setError] = useState<string | null>(null);
 	/**
-	 * Set to a function that throws, so a crash in a running frame is rethrown
-	 * while rendering, where the canvas's error boundary can catch it.
+	 * why: a function that throws, so a frame crash is rethrown during render
+	 * where the canvas error boundary can catch it.
 	 */
 	const [, setCrash] = useState<null>(null);
 
@@ -377,9 +357,7 @@ export function usePixiApp(): UsePixiAppReturn {
 				app.destroy(true);
 				return;
 			}
-			// An error thrown in a frame would otherwise end the render loop and
-			// leave a frozen canvas with no word why. Throwing it during a render
-			// hands it to the canvas's error boundary, which says so.
+			// why: a frame error would otherwise freeze the canvas with no message.
 			guardTicker(app.ticker, (crash) => {
 				if (destroyed) return;
 				console.error("The canvas crashed while drawing", crash);

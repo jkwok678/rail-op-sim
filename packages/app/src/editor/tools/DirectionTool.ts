@@ -8,18 +8,8 @@ import type { EditorTool, ToolContext, ToolPointer } from "#/editor/tools/Tool";
 import { debugLog } from "#/lib/debugLogger";
 import type { EditorState } from "#/store/editor-store";
 
-/**
- * Assigns preferred directions with a two-click gesture: the first click
- * picks a start track, the second assigns the direction along the route to it
- * (or, in erase mode, removes the directions along it). A right-click clears
- * every preferred direction on one track. Before the second click the hovered
- * cell previews the route.
- *
- * The tool needs physically joined track; the controller drops back to the
- * select tool if the map becomes disconnected.
- */
 export class DirectionTool implements EditorTool {
-	/** Cell key of the last route preview (avoids re-running BFS per pointermove). */
+	/** why: skips re-running the route search on every pointermove. */
 	private hoverKey: string | null = null;
 
 	constructor(private readonly ctx: ToolContext) {}
@@ -28,14 +18,12 @@ export class DirectionTool implements EditorTool {
 		return "pointer";
 	}
 
-	/** Show the arrow overlay for all tracks. */
 	activate(): void {
 		const { map, layers } = this.ctx;
 		layers.direction.sync(map);
 		layers.direction.container.visible = true;
 	}
 
-	/** Clear the pending start, and hide the overlay unless pinned visible. */
 	deactivate(): void {
 		const { layers, stores } = this.ctx;
 		this.clear();
@@ -46,9 +34,8 @@ export class DirectionTool implements EditorTool {
 	}
 
 	/**
-	 * Mirror the pending start and the set/erase mode from the store: either
-	 * can change without a canvas click — re-clicking the active tool resets
-	 * the start, and the toolbar flips the mode.
+	 * why: the pending start and the set/erase mode can change with no canvas
+	 * click — re-clicking the tool resets the start, and the toolbar flips the mode.
 	 */
 	editorChanged(state: EditorState, prev: EditorState): void {
 		const startChanged =
@@ -65,8 +52,7 @@ export class DirectionTool implements EditorTool {
 	click(p: ToolPointer): void {
 		const { map, stores } = this.ctx;
 		const editor = stores.editor.getState();
-		// Gated on physically joined track; the toolbar disables the tool
-		// otherwise, but guard here too in case the map changed mid-gesture.
+		// why: the toolbar disables the tool on a disconnected map, but the map can change mid-gesture.
 		if (!editor.trackStatus?.connected) {
 			debugLog("placement", "direction click ignored — railway not joined");
 			return;
@@ -108,7 +94,6 @@ export class DirectionTool implements EditorTool {
 		this.endGesture(null);
 	}
 
-	/** Right-click clears every preferred direction on the track under the pointer. */
 	rightClick(p: ToolPointer): void {
 		const { map, layers } = this.ctx;
 		const { gx, gy } = p.cell;
@@ -129,17 +114,12 @@ export class DirectionTool implements EditorTool {
 		);
 	}
 
-	/**
-	 * Preview the route a second click would act on: the hovered cell is
-	 * outlined and, when a path exists, each leg the gesture would assign (or
-	 * remove) is stroked.
-	 */
 	preview(p: ToolPointer): void {
 		const { map, layers, stores } = this.ctx;
 		const { directionStart } = stores.editor.getState();
 		const { cell } = p;
 		const end = directionStart ? map.getTrackAt(cell.gx, cell.gy) : null;
-		// Hovering the start itself would cancel on click, so show no route.
+		// why: a click on the start cancels the gesture, so that hover shows no route.
 		if (
 			!directionStart ||
 			!end ||
@@ -160,21 +140,19 @@ export class DirectionTool implements EditorTool {
 		layers.direction.setRoutePreview(map, path, cell);
 	}
 
-	/** Drop any route preview (endpoint outline + stroked legs). */
 	clear(): void {
 		if (this.hoverKey === null) return;
 		this.hoverKey = null;
 		this.ctx.layers.direction.setRoutePreview(this.ctx.map, null, null);
 	}
 
-	/** The pending start may name a track that an undo is about to remove. */
+	/** why: an undo can remove the track the pending start still names. */
 	reset(): void {
 		this.clear();
 		this.ctx.layers.direction.setSelection(null);
 		this.ctx.stores.editor.getState().setDirectionStart(null);
 	}
 
-	/** Remove the directions along the route. */
 	private eraseAlong(startTrack: Track, track: Track): void {
 		const { map } = this.ctx;
 		const result = this.ctx.commit(
@@ -185,8 +163,7 @@ export class DirectionTool implements EditorTool {
 		if (result === null) {
 			debugLog("placement", "direction erase click → no path found");
 		} else if (result.removed === 0) {
-			// Path exists but carried no directions either way round, so there
-			// was nothing along it to undo.
+			// why: the path carried no directions either way, so there is nothing to undo.
 			debugLog(
 				"placement",
 				`direction erase click → nothing to remove (path length=${result.path.length})`,
@@ -201,9 +178,8 @@ export class DirectionTool implements EditorTool {
 	}
 
 	/**
-	 * Assign the directions along the route. Returns false when the gesture
-	 * should stay open — the route ends facing a switch, so the next click past
-	 * it chooses the branch.
+	 * why: returns false while the gesture stays open. The route ends facing a
+	 * switch, and the next click past it chooses the branch.
 	 */
 	private assignAlong(startTrack: Track, track: Track): boolean {
 		const { map, stores } = this.ctx;
@@ -215,8 +191,6 @@ export class DirectionTool implements EditorTool {
 		if (result === null) {
 			debugLog("placement", "direction click → no path found");
 		} else if (result.facingSwitchEndpoint) {
-			// Nothing was written. Keep the start click so the next cell past
-			// the switch can choose the branch.
 			stores.editor
 				.getState()
 				.setDirectionHint("Click past the switch to choose a branch");
@@ -226,8 +200,7 @@ export class DirectionTool implements EditorTool {
 			);
 			return false;
 		} else if (result.applied === 0) {
-			// Path exists but nothing changed — every pair was already set, or
-			// none could be determined.
+			// why: every pair was already set, or none could be determined, so nothing was written to undo.
 			debugLog(
 				"placement",
 				`direction click → no directions applied (path length=${result.path.length})`,
@@ -247,7 +220,6 @@ export class DirectionTool implements EditorTool {
 		this.ctx.publishTrackStatus();
 	}
 
-	/** Close the gesture: drop the pending start and its highlight. */
 	private endGesture(reason: string | null): void {
 		const { layers, stores } = this.ctx;
 		const editor = stores.editor.getState();

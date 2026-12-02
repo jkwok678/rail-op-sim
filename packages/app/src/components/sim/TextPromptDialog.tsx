@@ -39,11 +39,6 @@ function handlePromptKeyDown(
 	}
 }
 
-/**
- * Shared modal prompt shell for naming elements and editing standalone canvas
- * text. Stops Escape propagation so dismissing the dialog does not also cancel
- * the underlying canvas gesture.
- */
 export function TextPromptDialog(props: TextPromptDialogProps) {
 	const { open, onOpenChange, title, inputId, label, placeholder } = props;
 	const { value, onValueChange, onConfirm, onCancel, children } = props;
@@ -52,9 +47,7 @@ export function TextPromptDialog(props: TextPromptDialogProps) {
 			<DialogContent
 				showCloseButton={false}
 				onEscapeKeyDown={(e) => {
-					// Radix dismisses from a capture-phase listener on document; stopping
-					// propagation here keeps the global Escape from *also* firing and
-					// cancelling the tool gesture sitting underneath this dialog.
+					// why: Radix dismisses from a capture listener, and without a stop the global Escape would also cancel the tool gesture underneath.
 					e.stopPropagation();
 					onCancel();
 				}}

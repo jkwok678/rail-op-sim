@@ -1,13 +1,4 @@
-/**
- * Signal aspect constants that encode the signal's capability type
- * (how many aspects/lights it supports). The displayed colour at placement
- * is always the most restrictive (red for main signals, two reds for shunt).
- *
- * - `FOUR_ASPECT` — red / yellow / double-yellow / green
- * - `THREE_ASPECT` — red / yellow / green
- * - `TWO_ASPECT` — red / green
- * - `SHUNT` — position-light shunt signal (two reds / two whites)
- */
+/** why: the value is how many lights the signal can show; placement always starts on the most restrictive. */
 export const SignalAspect = {
 	SHUNT: 1,
 	TWO_ASPECT: 2,
@@ -15,6 +6,5 @@ export const SignalAspect = {
 	FOUR_ASPECT: 4,
 } as const;
 
-/** Union of the four valid signal aspect values. */
 export type SignalAspectValue =
 	(typeof SignalAspect)[keyof typeof SignalAspect];

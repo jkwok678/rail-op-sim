@@ -184,7 +184,7 @@ describe("operate geometry", () => {
 				{ x: 10, y: 0 },
 			],
 		]);
-		near(anchor as { x: number; y: number }, { x: 5, y: 0 });
+		near(defined(anchor, "anchor"), { x: 5, y: 0 });
 		expect(anchor?.angle).toBeCloseTo(0);
 	});
 
@@ -221,7 +221,7 @@ describe("operate geometry", () => {
 				{ x: 0, y: 108 },
 			],
 		]);
-		near(anchor as { x: number; y: number }, { x: 0, y: 104 });
+		near(defined(anchor, "anchor"), { x: 0, y: 104 });
 	});
 
 	it("has no label anchor without a usable piece", () => {

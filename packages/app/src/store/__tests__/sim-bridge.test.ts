@@ -1,6 +1,6 @@
-import type { SimView } from "@rail-op-sim/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyTimetable, lineMap } from "#/host/__tests__/fixture";
+import { simView } from "#/lib/__tests__/test-helpers";
 import { useOperateStore } from "#/store/operate-store";
 import {
 	closeSimSession,
@@ -19,7 +19,7 @@ function setUp() {
 	return { bridge, engine, fromHost, record };
 }
 
-const view = { time: 1, run: "running" } as SimView;
+const view = simView({ time: 1, run: "running" });
 
 beforeEach(() => useOperateStore.getState().reset());
 

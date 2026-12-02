@@ -1,12 +1,12 @@
 import type { SimView, TrainView } from "@rail-op-sim/shared";
-import { Container, type Graphics, type Text } from "pixi.js";
+import { Container, Graphics, Text } from "pixi.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CELL_SIZE, gridToWorld } from "#/lib/grid";
 import {
 	attachOperateLayers,
 	type OperateLayersSource,
 } from "#/renderer/operateLayers";
-import { defined } from "../../lib/__tests__/test-helpers";
+import { defined, simView } from "../../lib/__tests__/test-helpers";
 
 const seg = (gx: number) => ({ gx, gy: 0, entry: 3, exit: 5, from: 0, to: 1 });
 
@@ -30,58 +30,76 @@ const train = (over: Partial<TrainView> = {}): TrainView => ({
 	...over,
 });
 
-const view = (over: Partial<SimView> = {}): SimView => ({
-	time: 0,
-	run: "running",
-	speed: 1,
-	signals: [
-		{
-			gx: 3,
-			gy: 0,
-			subtype: "SIGNALRIGHT",
-			aspect: 2,
-			aspects: 4,
-			callingOn: false,
-		},
-		{
-			gx: 5,
-			gy: 0,
-			subtype: "SIGNALRIGHT",
-			aspect: 0,
-			aspects: 4,
-			callingOn: false,
-		},
-	],
-	points: [{ gx: 4, gy: 0, subtype: "SWITCH3", a: 3, b: 5 }],
-	levelCrossings: [
-		{
-			subtype: "STRAIGHTH",
-			cells: [
-				{ gx: 7, gy: 0 },
-				{ gx: 7, gy: 1 },
-			],
-			barriers: "down",
-		},
-	],
-	routes: [{ id: "R1", kind: "auto", segs: [seg(3), seg(4)] }],
-	pendingRoute: { kind: "preferred", segs: [seg(6)] },
-	trains: [train()],
-	counters: {} as SimView["counters"],
-	...over,
-});
+const view = (over: Partial<SimView> = {}): SimView =>
+	simView({
+		time: 0,
+		run: "running",
+		speed: 1,
+		signals: [
+			{
+				gx: 3,
+				gy: 0,
+				subtype: "SIGNALRIGHT",
+				aspect: 2,
+				aspects: 4,
+				callingOn: false,
+			},
+			{
+				gx: 5,
+				gy: 0,
+				subtype: "SIGNALRIGHT",
+				aspect: 0,
+				aspects: 4,
+				callingOn: false,
+			},
+		],
+		points: [{ gx: 4, gy: 0, subtype: "SWITCH3", a: 3, b: 5 }],
+		levelCrossings: [
+			{
+				subtype: "STRAIGHTH",
+				cells: [
+					{ gx: 7, gy: 0 },
+					{ gx: 7, gy: 1 },
+				],
+				barriers: "down",
+			},
+		],
+		routes: [{ id: "R1", kind: "auto", segs: [seg(3), seg(4)] }],
+		pendingRoute: { kind: "preferred", segs: [seg(6)] },
+		trains: [train()],
+		...over,
+	});
 
-const layer = (world: Container, label: string) =>
-	world.children.find((c) => c.label === label) as Container;
+function childOf<T>(
+	parent: Container,
+	index: number,
+	ctor: abstract new (...args: never[]) => T,
+): T {
+	const child = defined(parent.children[index], `${ctor.name}[${index}]`);
+	if (!(child instanceof ctor)) {
+		throw new Error(`expected child ${index} to be ${ctor.name}`);
+	}
+	return child;
+}
+
+const layer = (world: Container, label: string): Container => {
+	const child = world.children.find((c) => c.label === label);
+	if (!(child instanceof Container)) {
+		throw new Error(`expected layer ${label}`);
+	}
+	return child;
+};
 
 const drawn = (world: Container, label: string): boolean =>
 	layer(world, label).children.some(
-		(c) => "bounds" in c && (c as Graphics).bounds.width > 0,
+		(c) => c instanceof Graphics && c.bounds.width > 0,
 	);
 
 const headcodes = (world: Container): string[] =>
-	(layer(world, "trains").children[1] as Container).children.map(
-		(c) => (c as Text).text,
-	);
+	childOf(layer(world, "trains"), 1, Container).children.map((c) => {
+		if (!(c instanceof Text)) throw new Error("expected a Text");
+		return c.text;
+	});
 
 function createTestSource(): {
 	source: OperateLayersSource;
@@ -207,8 +225,11 @@ describe("attachOperateLayers", () => {
 
 	it("puts a train's headcode on the middle of its body", () => {
 		testSource.setView(view());
-		const text = (layer(world, "trains").children[1] as Container)
-			.children[0] as Text;
+		const text = childOf(
+			childOf(layer(world, "trains"), 1, Container),
+			0,
+			Text,
+		);
 		// Segs at gx 1 and 2 run left to right: the body spans gx 1's entry
 		// edge to gx 2's exit edge, so its middle is the edge between them.
 		const middle = gridToWorld(1, 0).x + CELL_SIZE / 2;

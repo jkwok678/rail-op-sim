@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { simView } from "#/lib/__tests__/test-helpers";
 import { type TrackStatus, useEditorStore } from "#/store/editor-store";
 import {
 	blockedReason,
@@ -162,7 +163,7 @@ describe("operate mode", () => {
 
 	it("asks before throwing away a session that has run", () => {
 		mode().setMode("operate");
-		useOperateStore.setState({ view: { run: "running" } as never });
+		useOperateStore.setState({ view: simView({ run: "running" }) });
 		useModeStore.setState({ confirmLeaveOperate: () => false });
 		expect(mode().setMode("railway")).toBe(false);
 		useModeStore.setState({ confirmLeaveOperate: () => true });
@@ -171,7 +172,7 @@ describe("operate mode", () => {
 
 	it("leaves a session that never started without asking", () => {
 		mode().setMode("operate");
-		useOperateStore.setState({ view: { run: "prestart" } as never });
+		useOperateStore.setState({ view: simView({ run: "prestart" }) });
 		useModeStore.setState({ confirmLeaveOperate: () => false });
 		expect(mode().setMode("timetable")).toBe(true);
 	});
@@ -231,7 +232,7 @@ describe("blockedNotice", () => {
 		});
 		useOperateStore.setState({
 			status: "ready",
-			view: { run: "running" } as never,
+			view: simView({ run: "running" }),
 		});
 		expect(mode().setMode("railway")).toBe(false);
 		expect(mode().blockedNotice).toBeNull();
@@ -243,7 +244,7 @@ describe("blockedNotice", () => {
 		useOperateStore.setState({
 			status: "error",
 			error: "boom",
-			view: { run: "running" } as never,
+			view: simView({ run: "running" }),
 		});
 		expect(mode().setMode("railway")).toBe(true);
 		expect(confirm).not.toHaveBeenCalled();

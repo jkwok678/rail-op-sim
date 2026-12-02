@@ -13,32 +13,52 @@ import type {
 	ToolContext,
 	ToolLayers,
 	ToolPointer,
+	ToolTextures,
 } from "#/editor/tools/Tool";
 import { gridToWorld } from "#/lib/grid";
-import type { TextureCache } from "#/renderer/textureCache";
 import { useEditorStore } from "#/store/editor-store";
 import { useModeStore } from "#/store/mode-store";
 import { useOperateStore } from "#/store/operate-store";
 import { useTimetableStore } from "#/store/timetable-store";
 
-/** Every layer method a tool might call, as a spy; containers are plain objects. */
+function hiddenContainer(): Container {
+	const container = new Container();
+	container.visible = false;
+	return container;
+}
+
 export function stubLayers() {
 	const layers = {
 		track: {
+			container: new Container(),
 			sync: vi.fn(),
 			upsertCell: vi.fn(),
 			removeCell: vi.fn(),
 			clear: vi.fn(),
+			syncColors: vi.fn(),
+			setOverrides: vi.fn(),
+			destroy: vi.fn(),
 		},
-		element: { sync: vi.fn(), clear: vi.fn() },
+		element: {
+			container: new Container(),
+			underlay: new Container(),
+			sync: vi.fn(),
+			upsertElement: vi.fn(),
+			removeCell: vi.fn(),
+			setLevelCrossingArt: vi.fn(),
+			clear: vi.fn(),
+			destroy: vi.fn(),
+		},
 		text: {
+			container: new Container(),
 			sync: vi.fn(),
 			clear: vi.fn(),
 			hitTest: vi.fn((): Text | null => null),
 			moveTo: vi.fn(),
+			destroy: vi.fn(),
 		},
 		linkHighlight: {
-			container: { visible: false },
+			container: hiddenContainer(),
 			sync: vi.fn(),
 			syncSelection: vi.fn(),
 			setLinkPreview: vi.fn(),
@@ -47,15 +67,22 @@ export function stubLayers() {
 			setSectionRouteVisible: vi.fn(),
 			clearSectionHighlight: vi.fn(),
 		},
-		trackColor: { show: vi.fn(), sync: vi.fn(), hide: vi.fn() },
+		trackColor: {
+			container: new Container(),
+			show: vi.fn(),
+			sync: vi.fn(),
+			hide: vi.fn(),
+			destroy: vi.fn(),
+		},
 		direction: {
-			container: { visible: false },
+			container: hiddenContainer(),
 			sync: vi.fn(),
 			setSelection: vi.fn(),
 			setRoutePreview: vi.fn(),
+			destroy: vi.fn(),
 		},
-	};
-	return layers as typeof layers & ToolLayers;
+	} satisfies ToolLayers;
+	return layers;
 }
 
 export type StubLayers = ReturnType<typeof stubLayers>;
@@ -92,9 +119,9 @@ export function makeHarness(map = newMap()): Harness {
 	const publishTrackStatus = vi.fn();
 	const setCursor = vi.fn();
 	const panning = { value: false };
-	const textures = {
-		get: vi.fn(() => Texture.WHITE),
-	} as unknown as TextureCache;
+	const textures: ToolTextures = {
+		get: () => Texture.WHITE,
+	};
 	const ctx: ToolContext = {
 		map,
 		layers,

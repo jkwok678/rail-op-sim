@@ -1,28 +1,20 @@
 import { z } from "zod";
 import type { SimTransport } from "./types";
 
-/**
- * Anything that speaks `postMessage`: a `Worker` from the page's side, the
- * worker's own global scope from the inside.
- */
+/** why: a page `Worker` and the worker global both speak `postMessage`, and neither type covers both. */
 export interface MessagePort {
 	postMessage(message: unknown): void;
-	addEventListener(type: "message", listener: (e: MessageEvent) => void): void;
 	addEventListener(
-		type: "error" | "messageerror",
-		listener: (e: Event) => void,
+		type: "message" | "error" | "messageerror",
+		listener: (event: Event) => void,
 	): void;
 	removeEventListener(
-		type: "message",
-		listener: (e: MessageEvent) => void,
-	): void;
-	removeEventListener(
-		type: "error" | "messageerror",
-		listener: (e: Event) => void,
+		type: "message" | "error" | "messageerror",
+		listener: (event: Event) => void,
 	): void;
 }
 
-/** A sentence for a failure event, which often carries no text of its own. */
+/** why: a failure event often carries no text of its own. */
 function describeFailure(type: "error" | "messageerror", e: Event): string {
 	const text =
 		typeof ErrorEvent !== "undefined" && e instanceof ErrorEvent
@@ -34,7 +26,6 @@ function describeFailure(type: "error" | "messageerror", e: Event): string {
 		: "The simulation sent a message that could not be read.";
 }
 
-/** A {@link SimTransport} over a {@link MessagePort}; `close` tears the port down. */
 export function postMessageTransport<In, Out>(
 	port: MessagePort,
 	close: () => void,
@@ -49,8 +40,9 @@ export function postMessageTransport<In, Out>(
 			port.postMessage(message);
 		},
 		onMessage(handler) {
-			const listener = (e: MessageEvent) => {
-				const parsed = incoming.safeParse(e.data);
+			const listener = (event: Event) => {
+				if (!(event instanceof MessageEvent)) return;
+				const parsed = incoming.safeParse(event.data);
 				if (!parsed.success) {
 					report(z.prettifyError(parsed.error));
 					return;

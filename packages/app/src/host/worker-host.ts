@@ -1,7 +1,4 @@
 /// <reference lib="webworker" />
-/**
- * The Web Worker entry point: one engine, spoken to over `postMessage`.
- */
 
 import { z } from "zod";
 import { after } from "#/lib/timers";

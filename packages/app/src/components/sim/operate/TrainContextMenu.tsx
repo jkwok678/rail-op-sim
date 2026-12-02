@@ -1,5 +1,5 @@
 import { isOneOf, type SimCommand, type TrainView } from "@rail-op-sim/shared";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Separator } from "#/components/ui/separator";
 import { type TrainDialogKind, useOperateStore } from "#/store/operate-store";
 import { simCommand } from "#/store/sim-bridge";
@@ -204,7 +204,6 @@ function timetableMenuItems({
 	];
 }
 
-/** Compute every action for the right-click train popup menu and whether it is available. */
 export function trainMenuItems(
 	train: TrainView,
 	timetableRowCount: number,
@@ -267,6 +266,16 @@ export function TrainContextMenu() {
 	const openTrainDialog = useOperateStore((s) => s.openTrainDialog);
 	const ref = useRef<HTMLDivElement>(null);
 	const [menuHeight, setMenuHeight] = useState(DEFAULT_MENU_HEIGHT);
+	const positionMenu = useCallback(
+		(node: HTMLDivElement | null) => {
+			ref.current = node;
+			if (!node || !menu) return;
+			const measured = node.offsetHeight;
+			if (measured > 0) setMenuHeight(measured);
+			node.focus();
+		},
+		[menu],
+	);
 
 	useEffect(() => {
 		if (!menu) return;
@@ -282,13 +291,6 @@ export function TrainContextMenu() {
 		window.addEventListener("pointerdown", onPointerDown, true);
 		return () => window.removeEventListener("pointerdown", onPointerDown, true);
 	}, [menu, closeTrainMenu]);
-
-	useLayoutEffect(() => {
-		if (!menu || !ref.current) return;
-		const measured = ref.current.offsetHeight;
-		if (measured > 0) setMenuHeight(measured);
-		ref.current.focus();
-	}, [menu]);
 
 	if (!menu) return null;
 	const train = trains?.find((t) => t.id === menu.trainId);
@@ -349,7 +351,7 @@ export function TrainContextMenu() {
 
 	return (
 		<div
-			ref={ref}
+			ref={positionMenu}
 			tabIndex={-1}
 			role="menu"
 			aria-label={`Controls for ${train.headcode}`}

@@ -1,12 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { buildDomColorMap, recolorSvg } from "#/lib/svgColors";
 
 const DOM_COLOR_MAP = buildDomColorMap();
 
-/**
- * Load an SVG markup string asynchronously and recolour it for DOM previews.
- * Cancels stale updates if the key changes or the component unmounts.
- */
 export function useRecoloredSvg(
 	key: string,
 	load: (key: string) => Promise<string>,
@@ -30,13 +26,7 @@ export function useRecoloredSvg(
 	return markup;
 }
 
-/**
- * Mount bundled SVG markup as real DOM nodes.
- *
- * Railway preview art is static files we recolour, not user HTML. Scripts are
- * stripped and the SVG is imported into the document so we never assign
- * `innerHTML`.
- */
+/** why: preview art is a static file, so scripts are stripped and the SVG is imported instead of assigned as innerHTML. */
 export function InlineSvg({
 	markup,
 	className,
@@ -46,19 +36,18 @@ export function InlineSvg({
 	className?: string;
 	title?: string;
 }) {
-	const ref = useRef<HTMLSpanElement>(null);
+	const mountMarkup = useCallback(
+		(host: HTMLSpanElement | null) => {
+			if (!host) return;
+			host.replaceChildren();
+			const doc = new DOMParser().parseFromString(markup, "image/svg+xml");
+			for (const el of doc.querySelectorAll("script")) el.remove();
+			const svg = doc.documentElement;
+			if (svg.localName !== "svg") return;
+			host.appendChild(document.importNode(svg, true));
+		},
+		[markup],
+	);
 
-	useLayoutEffect(() => {
-		const host = ref.current;
-		if (!host) return;
-		host.replaceChildren();
-
-		const doc = new DOMParser().parseFromString(markup, "image/svg+xml");
-		for (const el of doc.querySelectorAll("script")) el.remove();
-		const svg = doc.documentElement;
-		if (svg.localName !== "svg") return;
-		host.appendChild(document.importNode(svg, true));
-	}, [markup]);
-
-	return <span ref={ref} className={className} title={title} />;
+	return <span ref={mountMarkup} className={className} title={title} />;
 }

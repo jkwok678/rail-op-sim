@@ -1,7 +1,8 @@
 import type { NamedElement } from "@rail-op-sim/shared";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { TextPromptDialog } from "#/components/sim/TextPromptDialog";
 import { PlacementController } from "#/editor/PlacementController";
+import { useChanged } from "#/hooks/useChanged";
 import type { NameableKind } from "#/store/editor-store";
 import { useEditorStore } from "#/store/editor-store";
 
@@ -10,7 +11,6 @@ interface NameElementDialogProps {
 	onOpenChange: (open: boolean) => void;
 }
 
-/** Human-readable dialog title for each nameable element kind. */
 const KIND_TITLES: Record<NameableKind, string> = {
 	namedLocation: "Name Location",
 	concourse: "Name Concourse",
@@ -18,10 +18,17 @@ const KIND_TITLES: Record<NameableKind, string> = {
 	bridgeUnderpass: "Name Bridge / Underpass",
 };
 
-/**
- * Look up the NamedElement at (gx, gy) for the given kind.
- * Returns null if no matching element exists.
- */
+function labelFor(
+	pending: { gx: number; gy: number; kind: NameableKind } | null,
+	map: NonNullable<PlacementController["map"]> | null,
+): string {
+	const element =
+		pending && map
+			? getElementAt(map, pending.gx, pending.gy, pending.kind)
+			: null;
+	return element?.getText()?.getReadableText() ?? "";
+}
+
 function getElementAt(
 	map: NonNullable<PlacementController["map"]>,
 	gx: number,
@@ -39,12 +46,6 @@ function getElementAt(
 	}
 }
 
-/**
- * Modal dialog shown after the user clicks a nameable element (NamedLocation,
- * Concourse, platform track, or bridge/underpass) with the Text tool active.
- * Allows setting, changing, or deleting the label on the element and its
- * cardinally-adjacent group.
- */
 export function NameElementDialog({
 	open,
 	onOpenChange,
@@ -52,26 +53,18 @@ export function NameElementDialog({
 	const pendingNameTarget = useEditorStore((s) => s.pendingNameTarget);
 	const setPendingNameTarget = useEditorStore((s) => s.setPendingNameTarget);
 	const controller = PlacementController.instance;
-	const map = controller?.map;
-	const [content, setContent] = useState("");
+	const map = controller?.map ?? null;
+	const [content, setContent] = useState(() =>
+		labelFor(pendingNameTarget, map),
+	);
+	const targetChanged = useChanged(pendingNameTarget);
+	const mapChanged = useChanged(map);
+	if (targetChanged || mapChanged) {
+		setContent(labelFor(pendingNameTarget, map));
+	}
 
-	// Prevent re-entrant execution when Radix Dialog re-dispatches the same
-	// confirmation event (Enter key or button click).
+	// why: Radix re-dispatches the same confirm from Enter and the button, so this latch blocks the second run.
 	const confirmingRef = useRef(false);
-
-	// Pre-fill the input from the current label when the dialog opens for a new target.
-	useEffect(() => {
-		const element =
-			pendingNameTarget && map
-				? getElementAt(
-						map,
-						pendingNameTarget.gx,
-						pendingNameTarget.gy,
-						pendingNameTarget.kind,
-					)
-				: null;
-		setContent(element?.getText()?.getReadableText() ?? "");
-	}, [pendingNameTarget, map]);
 
 	const handleCancel = () => {
 		setContent("");
@@ -80,7 +73,7 @@ export function NameElementDialog({
 	};
 
 	const handleConfirm = () => {
-		if (confirmingRef.current) return; // gate: already executing
+		if (confirmingRef.current) return;
 		if (!pendingNameTarget || !map) return handleCancel();
 		confirmingRef.current = true;
 		try {
@@ -91,8 +84,7 @@ export function NameElementDialog({
 				pendingNameTarget.kind,
 			);
 		} finally {
-			// Always clean up dialog state, even if the model call or PixiJS
-			// layer sync throws unexpectedly.
+			// why: naming syncs Pixi layers and can throw, and the dialog must still close.
 			handleCancel();
 			confirmingRef.current = false;
 		}

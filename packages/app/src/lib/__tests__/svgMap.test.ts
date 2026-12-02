@@ -18,24 +18,19 @@ import { describe, expect, it } from "vitest";
 import { SVG_MAP } from "../svgMap";
 import { defined } from "./test-helpers";
 
-/** Every track subtype enum — the full set the editor can place. */
-const TRACK_ENUMS = {
-	StraightType,
-	DirectedType,
-	CurvedType,
-	LinkedType,
-	ExitType,
-	BufferType,
-	SignalType,
-	BridgeUnderpassType,
-	SwitchType,
-	CrossoverType,
-	FlyoverType,
-};
-
-const ALL_TRACK_SUBTYPES = Object.values(TRACK_ENUMS).flatMap((e) =>
-	Object.values(e),
-) as string[];
+const ALL_TRACK_SUBTYPES: string[] = [
+	...Object.values(StraightType),
+	...Object.values(DirectedType),
+	...Object.values(CurvedType),
+	...Object.values(LinkedType),
+	...Object.values(ExitType),
+	...Object.values(BufferType),
+	...Object.values(SignalType),
+	...Object.values(BridgeUnderpassType),
+	...Object.values(SwitchType),
+	...Object.values(CrossoverType),
+	...Object.values(FlyoverType),
+];
 
 /** Element keys that must exist in SVG_MAP (including Set/Unset variants). */
 const ELEMENT_KEYS = [

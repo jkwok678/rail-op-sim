@@ -1,12 +1,7 @@
 import { PanelCrash } from "#/components/PanelCrash";
 import { useEditorStore } from "#/store/editor-store";
+import { PALETTE_OFFSET_FROM_TOOLBAR_PX } from "./AddPalette";
 
-/**
- * Fallbacks for the two floating railway panels whose position is the user's
- * to move: they read the toolbar's saved position, as the panels themselves
- * do, so each appears where its panel was. The toolbar's is icon-only because
- * the palette sits 56px to its right and the two must never overlap.
- */
 export function ToolbarCrash({
 	error,
 	reset,
@@ -41,7 +36,7 @@ export function PaletteCrash({
 			error={error}
 			reset={reset}
 			className="absolute z-10 w-[220px] rounded-xl border shadow-sm"
-			style={{ left: pos.x + 56, top: pos.y }}
+			style={{ left: pos.x + PALETTE_OFFSET_FROM_TOOLBAR_PX, top: pos.y }}
 		/>
 	);
 }

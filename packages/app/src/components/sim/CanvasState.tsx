@@ -1,16 +1,6 @@
 import { Button } from "#/components/ui/button";
 import { Spinner } from "#/components/ui/spinner";
 
-/**
- * What sits over the canvas when there is nothing to draw yet:
- *
- * - `loading` — PixiJS is still starting.
- * - `error` — it could not start; the canvas will not appear without a reload.
- * - `empty` — the canvas is up but the railway has no track. Passive: it must
- *   not catch the first click, which is the user placing their first piece.
- *
- * Plain props only, so it can be shown and tested without PixiJS.
- */
 export type CanvasStateProps =
 	| { variant: "loading" }
 	| { variant: "error"; message: string | null }
@@ -55,6 +45,7 @@ export function CanvasState(props: CanvasStateProps) {
 			);
 		case "empty":
 			return (
+				// why: the first click places a piece, so this overlay must not catch it.
 				<div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-1 text-center">
 					<p className="text-sm font-medium text-foreground/70">
 						Start your railway

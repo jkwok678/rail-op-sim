@@ -18,7 +18,7 @@ import {
 	type TimetableIssue,
 	type TrainSpec,
 } from "@rail-op-sim/shared";
-import { type Ref, useEffect, useMemo, useRef } from "react";
+import { type Ref, useCallback, useMemo } from "react";
 import { Button } from "#/components/ui/button";
 import {
 	Select,
@@ -45,21 +45,9 @@ import {
 	describeAction,
 } from "./actionKinds";
 import { NumberField, TextField, TimeField } from "./fields";
+import { contentRowKeys, useStableRowKeys } from "./rowKeys";
 
-/**
- * The timetable editor: services on the left, the selected one on the right,
- * its issues underneath.
- *
- * The whole of timetable mode's UI, docked beside the canvas rather than over
- * it — "pick on map" needs the canvas clickable while the editor is open, and
- * a docked panel can never cover the cell being picked. The layout mounts it
- * only in timetable mode; saving and loading go through the footer, which acts
- * on the current mode's document.
- *
- * The map is reached through the singleton placement controller, the way the
- * other panels do, and passed into every mutator so the store can re-validate
- * against it without importing pixi itself.
- */
+/** why: the editor is docked beside the canvas so a map pick stays clickable and the panel cannot cover the cell, and the map is read from the placement controller so the store can re-validate without importing Pixi. */
 export function TimetableEditor() {
 	const timetable = useTimetableStore((s) => s.timetable);
 	const issues = useTimetableStore((s) => s.issues);
@@ -69,16 +57,10 @@ export function TimetableEditor() {
 	const loadError = useTimetableStore((s) => s.loadError);
 	const store = useTimetableStore.getState;
 
-	// Recomputed when the map's completeness summary changes, which the
-	// controller republishes after every map edit — including a rename, which is
-	// exactly what can invalidate a location.
 	const trackStatus = useEditorStore((s) => s.trackStatus);
 	const locations = useMemo(() => {
 		const map = PlacementController.instance?.map;
-		// `trackStatus` is the controller's own change signal: it republishes the
-		// summary after every map edit, a rename included, so depending on it is
-		// what makes this list follow a platform that was renamed underneath a
-		// service booked to it.
+		// why: trackStatus is republished after every map edit, including a rename, so this list follows a platform renamed under a booked service.
 		if (!map || !trackStatus) return [];
 		return getLocationNames(map);
 	}, [trackStatus]);
@@ -148,7 +130,6 @@ export function TimetableEditor() {
 	);
 }
 
-/** Title and start time. */
 function Header() {
 	const timetable = useTimetableStore((s) => s.timetable);
 	const setTitle = useTimetableStore((s) => s.setTitle);
@@ -176,7 +157,10 @@ function Header() {
 	);
 }
 
-/** The left column: every service, with what is wrong with it. */
+function scrollNearest(node: HTMLElement | null): void {
+	node?.scrollIntoView?.({ block: "nearest" });
+}
+
 function ServiceList({
 	services,
 	issues,
@@ -192,12 +176,7 @@ function ServiceList({
 	onAdd: () => void;
 	onRemove: (ref: ServiceRef) => void;
 }) {
-	// Keep the service `[` / `]` landed on inside the column.
-	const selectedRow = useRef<HTMLDivElement>(null);
-	useEffect(() => {
-		if (selectedRef)
-			selectedRow.current?.scrollIntoView?.({ block: "nearest" });
-	}, [selectedRef]);
+	// why: the service `[` / `]` lands on must stay inside the column.
 
 	return (
 		<div className="flex w-48 shrink-0 flex-col border-r border-border">
@@ -210,7 +189,7 @@ function ServiceList({
 					return (
 						<div
 							key={service.ref}
-							ref={selected ? selectedRow : undefined}
+							ref={selected ? scrollNearest : undefined}
 							className={`group flex items-center gap-1 border-b border-border/50 px-2 py-1 ${
 								selected ? "bg-accent" : ""
 							}`}
@@ -256,7 +235,6 @@ function ServiceList({
 	);
 }
 
-/** Where a service runs from and to, and when it starts. */
 function summariseService(service: Service): string {
 	const locations = service.actions
 		.map((a) => (a.kind === "stop" || a.kind === "pass" ? a.location : null))
@@ -270,7 +248,6 @@ function summariseService(service: Service): string {
 	return `${when}${locations[0]} → ${locations[locations.length - 1]}`;
 }
 
-/** The right column: one service's identity, train, and actions. */
 function ServiceDetail({
 	service,
 	locations,
@@ -286,17 +263,16 @@ function ServiceDetail({
 }) {
 	const store = useTimetableStore.getState;
 	const map = PlacementController.instance?.map ?? null;
+	const actionKeys = useStableRowKeys(service.actions, service.ref);
+	// why: a moved action keeps its row key, so the ref must capture the index; a capture-free callback keeps one identity and React never calls it again.
+	const scrollSelectedAction = useCallback(
+		(node: HTMLElement | null) => {
+			if (selectedActionIndex !== null) scrollNearest(node);
+		},
+		[selectedActionIndex],
+	);
 	const first = service.actions[0];
-	// Keep the action Alt+arrows landed on inside the column.
-	const selectedActionRow = useRef<HTMLLIElement>(null);
-	useEffect(() => {
-		if (selectedActionIndex !== null) {
-			selectedActionRow.current?.scrollIntoView?.({ block: "nearest" });
-		}
-	}, [selectedActionIndex]);
-	// A train spec belongs to the service that *creates* a train; a follow-on
-	// inherits one, so showing the fields would invite filling in something the
-	// engine will ignore.
+	// why: a follow-on service inherits its train, so showing a spec would invite values the engine ignores.
 	const needsTrain = Boolean(
 		first && isStartAction(first) && createsTrain(first),
 	);
@@ -352,35 +328,35 @@ function ServiceDetail({
 			) : null}
 
 			<ol className="space-y-1">
-				{service.actions.map((action, index) => (
-					<ActionRow
-						// Actions are positional and two rows can be identical while
-						// being edited, so the index is their only stable identity.
-						// biome-ignore lint/suspicious/noArrayIndexKey: positional list
-						key={index}
-						service={service}
-						action={action}
-						index={index}
-						expanded={selectedActionIndex === index}
-						scrollRef={
-							selectedActionIndex === index ? selectedActionRow : undefined
-						}
-						locations={locations}
-						otherRefs={otherRefs}
-						pendingCellPick={
-							pendingCellPick?.serviceRef === service.ref &&
-							pendingCellPick.actionIndex === index
-								? pendingCellPick
-								: null
-						}
-					/>
-				))}
+				{service.actions.map((action, index) => {
+					const key = actionKeys.at(index);
+					if (key === undefined) throw new Error("action row key missing");
+					return (
+						<ActionRow
+							key={key}
+							service={service}
+							action={action}
+							index={index}
+							expanded={selectedActionIndex === index}
+							scrollRef={
+								selectedActionIndex === index ? scrollSelectedAction : undefined
+							}
+							locations={locations}
+							otherRefs={otherRefs}
+							pendingCellPick={
+								pendingCellPick?.serviceRef === service.ref &&
+								pendingCellPick.actionIndex === index
+									? pendingCellPick
+									: null
+							}
+						/>
+					);
+				})}
 			</ol>
 		</div>
 	);
 }
 
-/** The physical train, shown only for a service that puts one on the map. */
 function TrainSpecFields({
 	spec,
 	onCommit,
@@ -438,7 +414,6 @@ function TrainSpecFields({
 	);
 }
 
-/** Optional repeat rule: interval, headcode increment, and further run count. */
 function RepeatFields({
 	repeat,
 	onCommit,
@@ -498,14 +473,12 @@ function RepeatFields({
 	);
 }
 
-/** The kind picker, which adds a seeded action of whatever is chosen. */
 function AddActionButton({ service }: { service: Service }) {
 	const store = useTimetableStore.getState;
 	const map = PlacementController.instance?.map ?? null;
 
 	const add = (kind: Action["kind"]): void => {
-		// Seed the new action from the one before it, so a stopping pattern is
-		// built by changing a time rather than typing every field again.
+		// why: the new action is seeded from the one before it, so a stopping pattern is a time change rather than retyping every field.
 		const previous = service.actions[service.actions.length - 1];
 		const previousTime = previous ? actionTime(previous) : null;
 		const action = createAction(kind, {
@@ -548,7 +521,6 @@ function AddActionButton({ service }: { service: Service }) {
 	);
 }
 
-/** One action: a summary line that expands into its fields. */
 function ActionRow({
 	service,
 	action,
@@ -563,7 +535,7 @@ function ActionRow({
 	action: Action;
 	index: number;
 	expanded: boolean;
-	/** Set on the selected row so a key that moves the selection can scroll to it. */
+	/** why: set on the selected row so a key that moves the selection can scroll to it. */
 	scrollRef?: Ref<HTMLLIElement> | undefined;
 	locations: string[];
 	otherRefs: ServiceRef[];
@@ -645,7 +617,6 @@ function ActionRow({
 	);
 }
 
-/** Everything wrong with the selected service, clickable through to the row. */
 function IssuePanel({
 	issues,
 	onSelect,
@@ -661,26 +632,33 @@ function IssuePanel({
 		);
 	}
 
+	const issueKeys = contentRowKeys(
+		issues.map(
+			(issue) =>
+				`${issue.severity}\0${issue.code}\0${issue.serviceRef ?? ""}\0${issue.actionIndex ?? ""}\0${issue.message}`,
+		),
+	);
 	return (
 		<ul className="max-h-28 shrink-0 overflow-y-auto border-t border-border">
-			{issues.map((issue, i) => (
-				// Issues are derived, positional and can repeat (one service can
-				// break the same rule twice), so the index is their only identity.
-				// biome-ignore lint/suspicious/noArrayIndexKey: derived positional list
-				<li key={i}>
-					<button
-						type="button"
-						className={`block w-full px-2 py-0.5 text-left text-[10px] ${
-							issue.severity === "error"
-								? "text-destructive"
-								: "text-amber-600 dark:text-amber-400"
-						}`}
-						onClick={() => onSelect(issue.actionIndex ?? null)}
-					>
-						{issue.message}
-					</button>
-				</li>
-			))}
+			{issues.map((issue, i) => {
+				const key = issueKeys.at(i);
+				if (key === undefined) throw new Error("issue row key missing");
+				return (
+					<li key={key}>
+						<button
+							type="button"
+							className={`block w-full px-2 py-0.5 text-left text-[10px] ${
+								issue.severity === "error"
+									? "text-destructive"
+									: "text-amber-600 dark:text-amber-400"
+							}`}
+							onClick={() => onSelect(issue.actionIndex ?? null)}
+						>
+							{issue.message}
+						</button>
+					</li>
+				);
+			})}
 		</ul>
 	);
 }

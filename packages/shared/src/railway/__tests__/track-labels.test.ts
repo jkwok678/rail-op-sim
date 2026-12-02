@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SignalAspect } from "../track/signal-aspects";
-import { KIND_META, kindToLabel, type TrackKind } from "../track/track-data";
+import { kindToLabel, TRACK_KINDS } from "../track/track-data";
 import {
 	aspectToLabel,
 	kindToPhrase,
@@ -8,7 +8,7 @@ import {
 	subtypeWithAspect,
 } from "../track/track-labels";
 
-const ALL_KINDS = Object.keys(KIND_META) as TrackKind[];
+const ALL_KINDS = TRACK_KINDS;
 
 describe("track kind labels", () => {
 	it("covers every track kind", () => {

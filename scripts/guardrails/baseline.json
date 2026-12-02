@@ -6,8 +6,8 @@
 		"@ts-ignore": 0,
 		"@ts-expect-error": 0,
 		"@ts-nocheck": 0,
-		"biome-ignore": 6,
-		"fallow-ignore": 7,
+		"biome-ignore": 2,
+		"fallow-ignore": 0,
 		"v8 ignore": 0,
 		"c8 ignore": 0,
 		"istanbul ignore": 0,
@@ -15,8 +15,8 @@
 	},
 	"test": {
 		"as any": 0,
-		"as unknown as": 16,
-		"as never": 21,
+		"as unknown as": 0,
+		"as never": 0,
 		"@ts-ignore": 0,
 		"@ts-expect-error": 0,
 		"@ts-nocheck": 0,
@@ -25,12 +25,12 @@
 		"v8 ignore": 0,
 		"c8 ignore": 0,
 		"istanbul ignore": 0,
-		"type assertion": 64
+		"type assertion": 0
 	},
 	"ceilings": {
-		"unmarked comments": 2203,
-		"useEffect": 20,
-		"useLayoutEffect": 2,
+		"unmarked comments": 0,
+		"useEffect": 5,
+		"useLayoutEffect": 0,
 		"timers": 0
 	}
 }

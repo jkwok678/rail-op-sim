@@ -12,14 +12,9 @@ import { TooltipProvider } from "#/components/ui/tooltip";
 import { type TrackStatus, useEditorStore } from "#/store/editor-store";
 import { useModeStore } from "#/store/mode-store";
 import { useTimetableStore } from "#/store/timetable-store";
+import { installBrowserStubs } from "#/test/browser-stubs";
 
-class ResizeObserverStub {
-	observe() {}
-	unobserve() {}
-	disconnect() {}
-}
-globalThis.ResizeObserver ??=
-	ResizeObserverStub as unknown as typeof ResizeObserver;
+installBrowserStubs();
 
 const complete: TrackStatus = {
 	total: 2,

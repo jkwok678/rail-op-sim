@@ -1,21 +1,17 @@
 import type { Text } from "../element";
 import type { Map_ } from "./map";
 
-// ============================================================================
-// Text-linking helpers for Map_
-// ============================================================================
-
-/** Cardinal direction offsets (dx, dy) in grid units. */
-const NEIGHBOR_OFFSETS: readonly [number, number][] = [
-	[0, 1], // above
-	[0, -1], // below
-	[1, 0], // right
-	[-1, 0], // left
+const CELL_ABOVE: readonly [number, number] = [0, 1];
+const CELL_BELOW: readonly [number, number] = [0, -1];
+const CELL_RIGHT: readonly [number, number] = [1, 0];
+const CELL_LEFT: readonly [number, number] = [-1, 0];
+const NEIGHBOR_CELLS: readonly (readonly [number, number])[] = [
+	CELL_ABOVE,
+	CELL_BELOW,
+	CELL_RIGHT,
+	CELL_LEFT,
 ];
 
-/**
- * Try to link a text to an adjacent track / concourse / bridge.
- */
 function tryLinkTrackOrConcourseOrBridge(
 	map: Map_,
 	x: number,
@@ -36,7 +32,7 @@ function tryLinkTrackOrConcourseOrBridge(
 		}
 	}
 
-	// Check if it's a bridge/underpass (now included in getTrackHasPlatformAt)
+	// why: a bridge is named without a platform, so the platform-gated branch above does not cover it.
 	if (bridgeTemp && bridgeTemp.data.kind === "bridgeUnderpass") {
 		if (!bridgeTemp.getNamed()) {
 			linkLocalText(map, x, y, linkedText);
@@ -44,9 +40,6 @@ function tryLinkTrackOrConcourseOrBridge(
 	}
 }
 
-/**
- * Try to link a text to an adjacent named location.
- */
 function tryLinkNamedLocationNeighbor(
 	map: Map_,
 	x: number,
@@ -60,10 +53,6 @@ function tryLinkNamedLocationNeighbor(
 	}
 }
 
-/**
- * Link a local text to elements at the given coordinates and propagate
- * to neighbors.
- */
 export function linkLocalText(
 	map: Map_,
 	locationX: number,
@@ -98,7 +87,7 @@ export function linkLocalText(
 	const grid = map.getImageSize();
 
 	if (track || concourse) {
-		for (const [dx, dy] of NEIGHBOR_OFFSETS) {
+		for (const [dx, dy] of NEIGHBOR_CELLS) {
 			if (
 				map.checkElementExists(locationX + dx * grid, locationY + dy * grid)
 			) {
@@ -111,8 +100,7 @@ export function linkLocalText(
 			}
 		}
 	} else {
-		// namedLocation neighbor propagation
-		for (const [dx, dy] of NEIGHBOR_OFFSETS) {
+		for (const [dx, dy] of NEIGHBOR_CELLS) {
 			tryLinkNamedLocationNeighbor(
 				map,
 				locationX + dx * grid,
@@ -123,11 +111,8 @@ export function linkLocalText(
 	}
 }
 
-/**
- * Delete a text from all named elements that reference it.
- */
 export function deleteTextFromAllElements(map: Map_, textToDelete: Text): void {
-	// Iterate all tracks dynamically (no hardcoded kind list)
+	// why: a hardcoded kind list drifts from the tracks the map actually stores.
 	map.forEachTrack((el) => {
 		if (el.getText() === textToDelete) {
 			el.setText(null);
@@ -147,9 +132,6 @@ export function deleteTextFromAllElements(map: Map_, textToDelete: Text): void {
 	}
 }
 
-/**
- * Collect texts from named neighbours in the 4 cardinal directions.
- */
 function collectNeighbourTexts(
 	map: Map_,
 	locationX: number,
@@ -159,7 +141,7 @@ function collectNeighbourTexts(
 	const grid = map.getImageSize();
 	const surroundingTextList: Text[] = [];
 
-	for (const [dx, dy] of NEIGHBOR_OFFSETS) {
+	for (const [dx, dy] of NEIGHBOR_CELLS) {
 		const nx = locationX + dx * grid;
 		const ny = locationY + dy * grid;
 
@@ -185,23 +167,16 @@ function collectNeighbourTexts(
 	return surroundingTextList;
 }
 
-/**
- * The text a new element should take from `texts`: the only one, or the one
- * the user picks when there are several. Null when they pick none.
- */
 function chooseText(map: Map_, texts: readonly Text[]): Text | null {
 	if (texts.length === 1) return texts[0] ?? null;
 	const chosen =
 		map.getTextSelectionPrompt()?.(texts.map((t) => t.getReadableText())) ?? "";
-	// The last match wins, as it always has when two texts read the same.
+	// why: when two labels read the same, the later one wins, matching the historical picker.
 	return (
 		[...texts].reverse().find((t) => t.getReadableText() === chosen) ?? null
 	);
 }
 
-/**
- * Link a newly placed element to text from neighbors.
- */
 export function linkNewElementToText(
 	map: Map_,
 	locationX: number,
@@ -229,9 +204,6 @@ export function linkNewElementToText(
 	}
 }
 
-/**
- * Change or delete a text based on user input.
- */
 export function changeDeleteText(
 	map: Map_,
 	readableBit: string,

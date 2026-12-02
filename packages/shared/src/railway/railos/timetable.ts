@@ -1,10 +1,4 @@
-/**
- * Translate a RailOS timetable (.ttb) into ours, following
- * railway-dot-exe's ts-port/TIMETABLE-FORMAT.md.
- *
- * The timetable is converted on its own — it names cells and locations, not
- * track — so it can be checked against whichever railway it lands on.
- */
+/** why: a .ttb names cells and locations, not track, so it converts alone and is checked later against whichever railway it lands on. */
 
 import { SERIALIZED_TIMETABLE_VERSION } from "../timetable/serialization";
 import type { SimTime } from "../timetable/time";
@@ -17,10 +11,8 @@ import type {
 } from "../timetable/types";
 import { InvalidRailosFileError, railosCell } from "./railway";
 
-/** What {@link convertRailosTimetable} made, and what it had to leave out. */
 export interface RailosTimetableResult {
 	timetable: Timetable;
-	/** Entries skipped or renamed, one sentence each. */
 	warnings: string[];
 }
 
@@ -38,7 +30,7 @@ const timeOf = (s: string): SimTime | null => {
 	return m ? Number(m[1]) * 3600 + Number(m[2]) * 60 : null;
 };
 
-/** RailOS element ID ("57-N4") → our cell. N marks a negative number. */
+/** why: RailOS writes a negative coordinate as N, as in "57-N4". */
 function cellFromId(id: string): Cell {
 	const m = /^(N?)(\d+)-(N?)(\d+)$/.exec(id.trim());
 	if (!m) throw new Error(`bad element ID "${id}"`);
@@ -60,7 +52,7 @@ function trainSpec(parts: string[]): TrainSpec | undefined {
 	};
 }
 
-/** A stop with both times, or a lone time — a departure first, else an arrival. */
+/** why: two times are arrive then depart; a lone time is a departure until a location has been seen, then an arrival. */
 function parseStop(
 	time: SimTime,
 	rest: string,
@@ -279,7 +271,7 @@ function parseService(entry: string): Service {
 		if (action.kind === "stop" || action.kind === "pass") seen = true;
 		actions.push(action);
 	}
-	// Keys in the order the editor writes them.
+	// why: key order matches what the editor writes, so a round-trip does not reshuffle the object.
 	const spec = trainSpec(info);
 	return {
 		ref,
@@ -310,14 +302,7 @@ function uniqueRef(ref: string, seen: Set<string>): string {
 	}
 }
 
-/**
- * Convert the text of a RailOS `.ttb` file into a timetable.
- *
- * Like {@link convertRailosRailway}, the caller decodes the Latin-1 file.
- * An entry that cannot be read is skipped with a warning rather than failing
- * the whole timetable; a file with no start time at all throws
- * {@link InvalidRailosFileError}.
- */
+/** why: the caller decodes Latin-1; a bad entry is skipped with a warning, and a file with no start time throws InvalidRailosFileError. */
 export function convertRailosTimetable(
 	text: string,
 	options: { title?: string } = {},

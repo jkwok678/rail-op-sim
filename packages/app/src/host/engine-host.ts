@@ -6,30 +6,27 @@ import {
 } from "@rail-op-sim/shared";
 import type { Cancel } from "#/lib/timers";
 import { parseHostMessage } from "#/transport/schemas";
-import type { EngineTransport, HostToEngine } from "#/transport/types";
+import type {
+	EngineToHost,
+	HostToEngine,
+	SimTransport,
+} from "#/transport/types";
 
-/**
- * Hosts one engine behind a transport: loads it, feeds it commands, runs its
- * clock against wall time, and publishes what it shows.
- *
- * The clock is injected so the loop can be driven by a test; in the worker it
- * is `performance.now` and `setTimeout`.
- */
+/** why: the clock is injected so a test can drive the loop without `performance.now`. */
 
 export interface HostClock {
 	now(): number;
 	schedule(fn: () => void, ms: number): Cancel;
 }
 
-/** How often the loop runs. */
 const FRAME_MS = 16;
-/** How often a changed view is published: 10 Hz is plenty for a signalling panel. */
+/** why: 10 Hz is enough for a signalling panel, and publishing every frame would flood the host. */
 const VIEW_MS = 100;
-/** Most wall time one frame may make up, so a stalled tab does not lurch. */
+/** why: a stalled tab must not lurch the clock forward by the whole gap. */
 const MAX_FRAME_S = 0.25;
 
-export function startEngineHost(
-	transport: EngineTransport,
+export function startEngineHost<In>(
+	transport: SimTransport<In, EngineToHost>,
 	clock: HostClock,
 ): void {
 	let engine: Engine | null = null;
@@ -38,7 +35,6 @@ export function startEngineHost(
 	let lastView = 0;
 	let lastVersion = -1;
 
-	/** Send the view when the engine has changed since the last one. */
 	const publishView = (): void => {
 		if (!engine) return;
 		lastView = clock.now();
@@ -47,7 +43,7 @@ export function startEngineHost(
 		transport.send({ type: "state_update", view: engine.view() });
 	};
 
-	/** Timetables go ahead of the view, so its trains already have their rows. */
+	/** why: timetables go ahead of the view, so its trains already have their rows. */
 	const publish = (): void => {
 		if (!engine) return;
 		const rows = engine.drainTimetables();
@@ -65,11 +61,9 @@ export function startEngineHost(
 	};
 
 	/**
-	 * Give up on the engine. Whatever threw may have left it half-advanced, so
-	 * its state can no longer be trusted: stop the clock, drop it, and say so —
-	 * otherwise the panel just freezes. Later commands find nothing loaded.
-	 * This is the only place an `error` message is sent, so the host can take
-	 * every one as the end of the session.
+	 * why: a throw may have left the engine half-advanced, so its state cannot
+	 * be trusted. This is the only place an `error` is sent, so the host can
+	 * take every one as the end of the session.
 	 */
 	const fail = (error: unknown): void => {
 		stop();
@@ -136,8 +130,7 @@ export function startEngineHost(
 	});
 	transport.onMessage((raw) => {
 		const parsed = parseHostMessage(raw);
-		// Fatal like any other error: the host and engine no longer agree on
-		// the protocol, and a command lost here could never be answered.
+		// why: a protocol mismatch can never be answered, so it ends the session like any other failure.
 		if (!parsed.ok) {
 			fail(parsed.error);
 			return;

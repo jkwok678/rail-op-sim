@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { type HostClock, startEngineHost } from "#/host/engine-host";
 import { memoryTransports } from "#/transport/__tests__/memory";
-import type { EngineToHost, HostToEngine } from "#/transport/types";
+import type { EngineToHost } from "#/transport/types";
 import { emptyTimetable, lineMap } from "./fixture";
 
 function fakeClock() {
@@ -35,10 +35,7 @@ function fakeClock() {
 }
 
 function setUp() {
-	const [host, engineEnd, record] = memoryTransports<
-		HostToEngine,
-		EngineToHost
-	>();
+	const [host, engineEnd, record] = memoryTransports<unknown, EngineToHost>();
 	const { clock, advance } = fakeClock();
 	startEngineHost(engineEnd, clock);
 	const received: EngineToHost[] = [];
@@ -78,7 +75,7 @@ describe("engine host", () => {
 
 	it("reports a malformed message instead of acting on it", () => {
 		const { host, received } = setUp();
-		host.send({ type: "command", id: 1, cmd: { type: "fly" } } as never);
+		host.send({ type: "command", id: 1, cmd: { type: "fly" } });
 		expect(received[0]?.type).toBe("error");
 	});
 

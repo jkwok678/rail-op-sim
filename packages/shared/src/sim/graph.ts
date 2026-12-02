@@ -1,13 +1,7 @@
 /**
- * The railway as the simulator sees it: an immutable snapshot of a map, with
- * every track numbered and every way through it spelled out.
- *
- * The editor's {@link Map_} is the wrong shape to run trains on — it is keyed
- * by coordinates, holds mutable undo-recorded state, and only knows its
- * neighbours by looking them up. The graph is built once when operation starts
- * and never changes; everything that *does* change while trains run (point
- * lies, signal aspects, routes, occupancy) lives in the sim state, keyed by
- * {@link NodeId}.
+ * why: built once when operation starts and never changed. The editor's map is
+ * keyed by coordinates and mutable; lies, aspects, routes and occupancy live
+ * in the sim state, keyed by node.
  */
 
 import type { Map_ } from "../railway/map/map";
@@ -25,29 +19,31 @@ import {
 	type TrackKind,
 } from "../railway/track/track-data";
 
-/** Index of a track in {@link RailGraph.nodes}. */
 export type NodeId = number;
 
-/** One way through a cell: in at `entry`, out at `exit`. */
+/** why: nine neighbour slots, RailOS links 0–8, packed per node in `RailGraph.next`. */
+export const LINKS_PER_NODE = 9;
+
+/** why: a dead-end cell's own path is not an index into `rails`. */
+const OWN_PATH_RAIL = -1;
+
 export interface Seg {
 	node: NodeId;
 	entry: number;
 	exit: number;
 }
 
-/** Where a train arrives leaving a node through a link. */
 export interface Step {
 	node: NodeId;
 	entry: number;
 }
 
-/** A directed path through one cell and what it costs to run along it. */
 export interface GraphPath {
 	entry: number;
 	exit: number;
 	lengthM: number;
 	speedKmh: number;
-	/** Index into {@link GraphNode.rails}; -1 for a dead-end cell's own path. */
+	/** why: an index into `GraphNode.rails`, or `OWN_PATH_RAIL` for a dead-end cell. */
 	rail: number;
 }
 
@@ -58,49 +54,41 @@ export interface GraphNode {
 	subtype: string;
 	rails: Rail[];
 	paths: GraphPath[];
-	/** The rail a switch lies on with no route set. */
+	/** why: the rail a switch lies on with no route set, so a trailing move still has a way out. */
 	defaultLie: number;
-	/** Exit link the signal protects, or null when this is not a signal. */
 	signalExit: number | null;
-	/** 1 shunt, 2/3/4-aspect; 0 when not a signal. */
+	/** why: 0 when this node is not a signal; otherwise how many aspects it can show. */
 	signalAspects: number;
-	/** The dead-end edge of a buffer, exit or portal, or null. */
 	deadEnd: number | null;
-	/** Timetable location this cell belongs to, or null. */
 	location: string | null;
 	preferred: readonly PreferredDirection[];
 	/**
-	 * Occupancy key for each rail. Two trains (or routes) may share a cell only
-	 * on a flyover, whose rails are grade separated; everywhere else the whole
-	 * cell is one key.
+	 * why: one key per rail. Two trains may share a cell only on a flyover,
+	 * whose rails are grade separated; everywhere else the whole cell is one key.
 	 */
 	occKeys: number[];
-	/** Index into {@link RailGraph.crossings} when a level crossing is here. */
 	crossing: number | null;
 }
 
 /**
- * A level crossing: one cell, or several parallel tracks side by side whose
- * crossing cells touch (RailOS's linked level crossings). The barriers of all
- * of them move together.
+ * why: RailOS links parallel crossings whose cells touch, and their barriers
+ * move together. `nodes` runs top to bottom, then left to right.
  */
 export interface LevelCrossing {
-	/** Top to bottom, then left to right. */
 	nodes: NodeId[];
 }
 
 export interface RailGraph {
 	nodes: GraphNode[];
-	/** Node at a cell, by `"gx,gy"`. */
+	/** why: keyed by `cellKey`, `gx,gy`, so a cell lookup does not scan the nodes. */
 	byCell: ReadonlyMap<string, NodeId>;
-	/** Cells of every location name. */
 	locations: ReadonlyMap<string, NodeId[]>;
-	/** `next[node * 9 + link]`: where leaving through `link` arrives, or null. */
+	/** why: null where the link runs off the railway. Stride is `LINKS_PER_NODE`. */
 	next: (Step | null)[];
 	crossings: LevelCrossing[];
 }
 
-/** The node with id `id`. Throws if the id was not handed out by this graph. */
+/** why: an id from another graph is a programming error, not an empty cell. */
 export function nodeOf(graph: RailGraph, id: NodeId): GraphNode {
 	const node = graph.nodes[id];
 	if (!node) throw new RangeError(`node ${id} is not in this graph`);
@@ -109,20 +97,18 @@ export function nodeOf(graph: RailGraph, id: NodeId): GraphNode {
 
 export const cellKey = (cell: Cell): string => `${cell.gx},${cell.gy}`;
 
-/** Where leaving `node` through `link` arrives, or null off the end of the line. */
 export function stepFrom(
 	graph: RailGraph,
 	node: NodeId,
 	link: number,
 ): Step | null {
-	return graph.next[node * 9 + link] ?? null;
+	return graph.next[node * LINKS_PER_NODE + link] ?? null;
 }
 
 export function nodeAt(graph: RailGraph, cell: Cell): NodeId | null {
 	return graph.byCell.get(cellKey(cell)) ?? null;
 }
 
-/** The path for a segment, or undefined when it is not a way through the node. */
 export function pathOf(graph: RailGraph, seg: Seg): GraphPath | undefined {
 	return nodeOf(graph, seg.node).paths.find(
 		(p) => p.entry === seg.entry && p.exit === seg.exit,
@@ -133,7 +119,6 @@ export function segLength(graph: RailGraph, seg: Seg): number {
 	return pathOf(graph, seg)?.lengthM ?? 0;
 }
 
-/** Occupancy key of the rail a segment runs along. */
 export function occKeyOf(graph: RailGraph, seg: Seg): number {
 	const node = nodeOf(graph, seg.node);
 	const path = pathOf(graph, seg);
@@ -143,24 +128,21 @@ export function occKeyOf(graph: RailGraph, seg: Seg): number {
 	return key;
 }
 
-/** Whether a train running along `seg` passes a signal facing it. */
 export function isFacingSignal(graph: RailGraph, seg: Seg): boolean {
 	return nodeOf(graph, seg.node).signalExit === seg.exit;
 }
 
-/** Whether leaving `seg` takes a train off the map. */
 export function leavesMap(graph: RailGraph, seg: Seg): boolean {
 	const node = nodeOf(graph, seg.node);
 	return node.kind === "exit" && node.deadEnd === seg.exit;
 }
 
-/** Whether `seg` runs into buffer stops. */
 export function endsAtBuffers(graph: RailGraph, seg: Seg): boolean {
 	const node = nodeOf(graph, seg.node);
 	return node.kind === "buffer" && node.deadEnd === seg.exit;
 }
 
-/** Build the graph for `map`. Pure: the map is only read. */
+/** why: the map is only read. Operation must not mutate the editor's document. */
 export function buildGraph(map: Map_): RailGraph {
 	const tracks: Track[] = [];
 	map.forEachTrack((t) => {
@@ -194,12 +176,14 @@ export function buildGraph(map: Map_): RailGraph {
 		}
 	}
 
-	const next: (Step | null)[] = new Array(nodes.length * 9).fill(null);
+	const next: (Step | null)[] = new Array(nodes.length * LINKS_PER_NODE).fill(
+		null,
+	);
 	tracks.forEach((track, id) => {
 		for (let link = 0; link <= 8; link++) {
 			if (link === 4) continue;
 			if (!track.getLinkAt(link) && !track.isTerminusDeadEnd(link)) continue;
-			next[id * 9 + link] = resolveStep(map, track, link, ids);
+			next[id * LINKS_PER_NODE + link] = resolveStep(map, track, link, ids);
 		}
 	});
 
@@ -213,9 +197,8 @@ export function buildGraph(map: Map_): RailGraph {
 }
 
 /**
- * The cell next to a crossing on a track of `subtype` that would carry the
- * same road: below a horizontal track, right of a vertical one. Diagonal
- * crossings stand alone.
+ * why: the road runs below a horizontal track and to the right of a vertical
+ * one. A diagonal crossing has no neighbour, so it stands alone.
  */
 function roadNeighbour(subtype: string, cell: Cell): Cell | null {
 	if (subtype === "STRAIGHTH") return { gx: cell.gx, gy: cell.gy + 1 };
@@ -224,9 +207,8 @@ function roadNeighbour(subtype: string, cell: Cell): Cell | null {
 }
 
 /**
- * Group level-crossing cells into crossings and number each node's crossing.
- * Nodes are sorted top to bottom, so walking down (or right) from the first
- * cell of each crossing finds the rest in order.
+ * why: nodes are sorted top to bottom, then left to right, so walking the road
+ * from the first cell of a crossing finds the rest in order.
  */
 function groupCrossings(
 	nodes: GraphNode[],
@@ -321,8 +303,8 @@ function pathsOf(
 	if (deadEnd !== null) {
 		const only = 8 - deadEnd;
 		return [
-			{ entry: only, exit: deadEnd, ...main, rail: -1 },
-			{ entry: deadEnd, exit: only, ...main, rail: -1 },
+			{ entry: only, exit: deadEnd, ...main, rail: OWN_PATH_RAIL },
+			{ entry: deadEnd, exit: only, ...main, rail: OWN_PATH_RAIL },
 		];
 	}
 	return rails.flatMap((r, i) => {
@@ -335,9 +317,8 @@ function pathsOf(
 }
 
 /**
- * The timetable location a track belongs to — the same reading as
- * `getLocationNames`: a platform's own label, or the named location it is
- * linked to.
+ * why: the same reading as `getLocationNames`, so a service booked to a label
+ * finds the cells that label names.
  */
 function locationOf(track: Track): string | null {
 	if (!track.hasPlatform() && !track.hasLinkedNamedLocation()) return null;

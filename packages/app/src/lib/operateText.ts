@@ -1,8 +1,6 @@
 import type { RunState, TrainView } from "@rail-op-sim/shared";
 
-/**
- * Words for the operate panel, kept pure so they can be tested as tables.
- */
+/** why: kept pure so the panel's wording tests as a table. */
 
 export function runLabel(run: RunState | undefined): string {
 	switch (run) {
@@ -17,7 +15,7 @@ export function runLabel(run: RunState | undefined): string {
 	}
 }
 
-/** How a speed multiplier reads: ×¼, ×½, ×1, ×16. */
+/** why: ¼ and ½ are written as fractions; every other speed is a plain multiple. */
 export function speedLabel(speed: number): string {
 	if (speed === 0.25) return "×¼";
 	if (speed === 0.5) return "×½";
@@ -33,7 +31,6 @@ const WAITING: Record<NonNullable<TrainView["wait"]>, string> = {
 	signaller: "Signaller hold",
 };
 
-/** What a train is doing, in a couple of words. */
 export function trainStatusLabel(train: TrainView): string {
 	switch (train.status) {
 		case "running":
@@ -51,7 +48,6 @@ export function trainStatusLabel(train: TrainView): string {
 	}
 }
 
-/** Whether a train needs the signaller's attention. */
 export function needsAttention(train: TrainView): boolean {
 	return (
 		train.signallerControl ||

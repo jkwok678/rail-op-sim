@@ -9,7 +9,7 @@ import {
 	TRACK_COLOR_SPEED,
 } from "@rail-op-sim/shared";
 import { useHotkey } from "@tanstack/react-hotkeys";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
 import { KbdGroup } from "#/components/ui/kbd";
@@ -17,15 +17,11 @@ import { PlacementController } from "#/editor/PlacementController";
 import { SHORTCUTS, shortcutKeys } from "#/lib/shortcuts";
 import { useEditorStore } from "#/store/editor-store";
 
-/** A PixiJS 0xRRGGBB colour as a CSS hex string. */
+/** why: Pixi colours are 0xRRGGBB numbers, and the legend needs a CSS hex. */
 const cssHex = (color: number): string =>
 	`#${color.toString(16).padStart(6, "0")}`;
 
-/**
- * What each track colour on the map means. Mirrors `getTrackColorState` in the
- * shared package — a track is tinted only where it deviates from the defaults,
- * so an untinted track is the fourth (colourless) case.
- */
+/** why: a track is tinted only where it deviates from the defaults, matching getTrackColorState, so an untinted track is its own row. */
 const COLOR_LEGEND: { color: string | null; label: string; meaning: string }[] =
 	[
 		{
@@ -410,6 +406,31 @@ function SectionEditFormFields({
 	);
 }
 
+function draftFromTrack(
+	visible: boolean,
+	sectionTracks: { gx: number; gy: number }[],
+	totalLength: number,
+	previous: SectionValues,
+): SectionValues {
+	if (!visible) return previous;
+	const first = sectionTracks.at(0);
+	const track = first
+		? PlacementController.instance?.map.getTrackAt(first.gx, first.gy)
+		: null;
+	if (!track) return previous;
+	const secondary = hasSecondaryPath(track.data.kind);
+	return {
+		mainSpeed: String(track.getTrackMainSpeed()),
+		mainLength: String(totalLength),
+		secondarySpeed: secondary
+			? String(track.getTrackSecondarySpeed())
+			: previous.secondarySpeed,
+		secondaryLength: secondary
+			? String(track.getTrackSecondaryLength())
+			: previous.secondaryLength,
+	};
+}
+
 function useSectionForm(
 	visible: boolean,
 	sectionTracks: { gx: number; gy: number }[],
@@ -418,28 +439,23 @@ function useSectionForm(
 	clearSectionSelection: () => void,
 ) {
 	const [values, setValues] = useState<SectionValues>(DEFAULT_SECTION_VALUES);
+	const [source, setSource] = useState<{
+		visible: boolean;
+		sectionTracks: { gx: number; gy: number }[];
+		totalLength: number;
+	} | null>(null);
 	const confirmingRef = useRef(false);
 
-	// Pre-fill from the first track in the section when the panel becomes visible.
-	useEffect(() => {
-		if (!visible) return;
-		const first = sectionTracks[0];
-		const track = first
-			? PlacementController.instance?.map.getTrackAt(first.gx, first.gy)
-			: null;
-		if (!track) return;
-		setValues((prev) => ({
-			mainSpeed: String(track.getTrackMainSpeed()),
-			// Main length shows total section length, not per-track.
-			mainLength: String(totalLength),
-			secondarySpeed: hasSecondaryPath(track.data.kind)
-				? String(track.getTrackSecondarySpeed())
-				: prev.secondarySpeed,
-			secondaryLength: hasSecondaryPath(track.data.kind)
-				? String(track.getTrackSecondaryLength())
-				: prev.secondaryLength,
-		}));
-	}, [visible, sectionTracks, totalLength]);
+	// why: the form is prefilled from the first track when the panel opens or the selection changes, during render so it does not need an effect.
+	if (
+		source === null ||
+		source.visible !== visible ||
+		source.sectionTracks !== sectionTracks ||
+		source.totalLength !== totalLength
+	) {
+		setSource({ visible, sectionTracks, totalLength });
+		setValues(draftFromTrack(visible, sectionTracks, totalLength, values));
+	}
 
 	const handleApply = useCallback(() => {
 		if (confirmingRef.current) return;
@@ -450,9 +466,7 @@ function useSectionForm(
 			: null;
 		if (ctrl && payload) {
 			ctrl.applySectionEdit(payload);
-			// The edit is done: close the panel and drop the selection (route
-			// tint + endpoint outlines). The speed/length colours stay on, so
-			// the result of the edit is what is left on screen.
+			// why: closing drops the route tint, and the speed and length colours stay so the edit remains visible.
 			ctrl.clearSectionHighlight();
 			clearSectionSelection();
 		}
@@ -479,7 +493,6 @@ function useSectionForm(
 	return { values, setValues, handleApply, handleDefaults, handleCancel };
 }
 
-/** Floating sidepanel for editing speed/length of a selected section. */
 export function SectionEditPanel() {
 	const sectionStart = useEditorStore((s) => s.sectionStart);
 	const sectionEnd = useEditorStore((s) => s.sectionEnd);
@@ -500,15 +513,7 @@ export function SectionEditPanel() {
 		clearSectionSelection,
 	);
 
-	// Enter applies the edit. Bound here rather than globally because the values
-	// being applied are this component's local state.
-	//
-	// `ignoreInputs: false` is the load-bearing option — Enter defaults to
-	// ignoring input-originated events, and the cursor sitting in a speed field is
-	// exactly where you want Enter to mean "apply". Scoping to the panel keeps it
-	// from firing anywhere else; element listeners also run before the document
-	// one and stop propagation by default, so this beats any global binding for
-	// free. `handleApply`'s `confirmingRef` latch makes key-repeat safe.
+	// why: Enter is bound on the panel with ignoreInputs false, because the default ignores the speed field where Enter should apply, and that listener beats a global one. The confirming latch makes key-repeat safe.
 	useHotkey(SHORTCUTS.applySection.hotkey, form.handleApply, {
 		target: panelRef,
 		ignoreInputs: false,

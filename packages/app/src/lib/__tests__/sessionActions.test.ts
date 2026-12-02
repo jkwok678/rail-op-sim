@@ -1,17 +1,20 @@
+// @vitest-environment jsdom
 import "fake-indexeddb/auto";
 import {
 	createEmptyTimetable,
-	Map as Map_,
 	parseSimTime,
 	SERIALIZED_MAP_VERSION,
 	type SerializedMap,
 } from "@rail-op-sim/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { mountPlacementController } from "#/editor/__tests__/mountController";
 import { PlacementController } from "#/editor/PlacementController";
 import {
 	AUTOSAVE_SESSION_ID,
 	deleteSession,
 	loadSession,
+	SESSION_STATE_VERSION,
+	type SessionState,
 	saveSession,
 } from "#/lib/db";
 import {
@@ -22,6 +25,7 @@ import {
 } from "#/lib/sessionActions";
 import { useEditorStore } from "#/store/editor-store";
 import { useTimetableStore } from "#/store/timetable-store";
+import { defined } from "./test-helpers";
 
 const map: SerializedMap = {
 	version: SERIALIZED_MAP_VERSION,
@@ -33,8 +37,7 @@ const map: SerializedMap = {
 	texts: [],
 };
 
-const loadFromData = vi.fn();
-const stub = { map: new Map_(), serialize: () => map, loadFromData };
+let loadFromData: ReturnType<typeof mountPlacementController>["loadFromData"];
 
 const state = (overrides: Record<string, unknown> = {}) => ({
 	version: 1,
@@ -44,9 +47,48 @@ const state = (overrides: Record<string, unknown> = {}) => ({
 	...overrides,
 });
 
+async function saveCorruptAutosave(stored: unknown): Promise<void> {
+	const valid: SessionState = {
+		version: SESSION_STATE_VERSION,
+		map,
+		timetable: createEmptyTimetable(parseSimTime("04:30")),
+		saveFormat: "yaml",
+	};
+	await saveSession({
+		id: AUTOSAVE_SESSION_ID,
+		name: "Autosave",
+		description: "",
+		createdAt: 1,
+		updatedAt: 1,
+		state: valid,
+	});
+	await new Promise<void>((resolve, reject) => {
+		const open = indexedDB.open("rail-op-sim");
+		open.onerror = () =>
+			reject(open.error ?? new Error("indexedDB open failed"));
+		open.onsuccess = () => {
+			const db = open.result;
+			const tx = db.transaction("sessions", "readwrite");
+			tx.objectStore("sessions").put({
+				id: AUTOSAVE_SESSION_ID,
+				name: "Autosave",
+				description: "",
+				createdAt: 1,
+				updatedAt: 1,
+				state: stored,
+			});
+			tx.oncomplete = () => {
+				db.close();
+				resolve();
+			};
+			tx.onerror = () => reject(tx.error ?? new Error("indexedDB put failed"));
+		};
+	});
+}
+
 describe("sessionActions", () => {
 	beforeEach(() => {
-		PlacementController.instance = stub as unknown as PlacementController;
+		loadFromData = mountPlacementController().loadFromData;
 		vi.spyOn(console, "warn").mockImplementation(() => {});
 	});
 
@@ -69,13 +111,17 @@ describe("sessionActions", () => {
 			timetable: createEmptyTimetable(parseSimTime("05:00")),
 		});
 		useEditorStore.setState({ saveFormat: "yaml" });
+		const saved = defined(
+			PlacementController.instance,
+			"controller",
+		).serialize();
 		await autosaveNow();
 
 		useTimetableStore.setState({ timetable: createEmptyTimetable() });
 		useEditorStore.setState({ saveFormat: "json" });
 
 		expect(await restoreAutosave()).toBe(true);
-		expect(loadFromData).toHaveBeenCalledWith(map);
+		expect(loadFromData).toHaveBeenCalledWith(saved);
 		expect(useTimetableStore.getState().timetable.startTime).toBe(
 			parseSimTime("05:00"),
 		);
@@ -101,14 +147,7 @@ describe("sessionActions", () => {
 	});
 
 	it("deletes a corrupt autosave record on restore", async () => {
-		await saveSession({
-			id: AUTOSAVE_SESSION_ID,
-			name: "Autosave",
-			description: "",
-			createdAt: 1,
-			updatedAt: 1,
-			state: state({ map: null }) as never,
-		});
+		await saveCorruptAutosave(state({ map: null }));
 		expect(await restoreAutosave()).toBe(false);
 		expect(await loadSession(AUTOSAVE_SESSION_ID)).toBeNull();
 	});

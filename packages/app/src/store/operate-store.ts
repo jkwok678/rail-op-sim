@@ -8,17 +8,14 @@ import type {
 import { create } from "zustand";
 
 /**
- * What operate mode shows and how the signaller is working the panel.
- *
- * The simulation itself runs in a worker; this is only its latest published
- * view and the log so far, plus the panel's own state — which kind of route
- * the next clicks set, whether right-click cancels, and the route half-made.
+ * why: the simulation runs in a worker. This holds only its latest view, the
+ * log, and the panel's own gesture state.
  */
 
-/** Oldest lines are dropped beyond this, so a long session stays light. */
+/** why: oldest lines are dropped past this, so a long session stays light. */
 const LOG_LIMIT = 2000;
 
-/** A log line with a sequence number, so a list can key it stably. */
+/** why: a sequence number, so a list can key a line that has no id of its own. */
 export type NumberedLogLine = LogLine & { seq: number };
 
 export type SessionStatus = "idle" | "loading" | "ready" | "error";
@@ -45,20 +42,16 @@ export interface OperateState {
 	error: string | null;
 	view: SimView | null;
 	log: NumberedLogLine[];
-	/** Formatted timetable rows by train id; static per working. */
+	/** why: static per working, and only resent when that working changes. */
 	timetables: Record<number, TrainTimetableRow[]>;
 	routeKind: RouteKind;
-	/** Right-click cancels the route under the cursor while armed. */
 	cancelArmed: boolean;
-	/** Next click on a qualifying stop signal calls its waiting train on (§5.13). */
+	/** why: calling-on (§5.13) is a one-click mode, not a route kind. */
 	callOnArmed: boolean;
-	/** First click of a route being set, awaiting its end. */
 	routeStart: Cell | null;
-	/** Open right-click popup menu for a train. */
 	trainMenu: TrainMenuState | null;
-	/** Open dialog for a timetable-linked train command or reminder. */
 	trainDialog: TrainDialogState | null;
-	/** The last thing the engine refused, shown until the next action. */
+	/** why: the last refusal stays up until the next action, so a miss is not silent. */
 	notice: string | null;
 	showSummary: boolean;
 	showLog: boolean;
@@ -66,7 +59,6 @@ export interface OperateState {
 	setStatus: (status: SessionStatus, error?: string | null) => void;
 	setView: (view: SimView) => void;
 	appendLog: (lines: LogLine[]) => void;
-	/** Merge rows for trains whose working is new or changed. */
 	mergeTimetables: (rows: Record<number, TrainTimetableRow[]>) => void;
 	setRouteKind: (kind: RouteKind) => void;
 	setCancelArmed: (armed: boolean) => void;
@@ -121,7 +113,7 @@ export const useOperateStore = create<OperateState>((set) => ({
 				s.trainDialog && !live.has(s.trainDialog.trainId)
 					? null
 					: s.trainDialog;
-			// Drop rows of trains that have left the railway.
+			// why: rows of trains that have left would otherwise stay in the tooltip forever.
 			const ids = Object.keys(s.timetables);
 			if (ids.length === 0 || ids.every((id) => live.has(Number(id)))) {
 				return { view, callOnArmed, trainMenu, trainDialog };

@@ -26,8 +26,7 @@ const applyEscape: Record<EscapeAction["type"], () => void> = {
 	disarmRouteCancel: () => useOperateStore.getState().setCancelArmed(false),
 	cancelCellPick: () => useTimetableStore.getState().cancelCellPick(),
 	cancelSection: () => {
-		// Both halves: the store action alone leaves the pixi highlight on
-		// screen, which is why the panel's Cancel button does the same pair.
+		// why: the store action alone leaves the pixi highlight on screen.
 		useEditorStore.getState().clearSectionSelection();
 		PlacementController.instance?.clearSectionHighlight();
 	},
@@ -37,7 +36,6 @@ const applyEscape: Record<EscapeAction["type"], () => void> = {
 	none: () => {},
 };
 
-/** Escape's target depends on state; `resolveEscape` decides, this applies. */
 function runEscape(): void {
 	const state = useEditorStore.getState();
 	const timetable = useTimetableStore.getState();
@@ -53,7 +51,6 @@ function runEscape(): void {
 	applyEscape[action.type]();
 }
 
-/** `[` / `]` — wrap through the service list. */
 function stepSelectedService(direction: 1 | -1): void {
 	const timetable = useTimetableStore.getState();
 	const next = stepService(
@@ -64,7 +61,6 @@ function stepSelectedService(direction: 1 | -1): void {
 	if (next) timetable.selectService(next);
 }
 
-/** `N` — open the next problem under the service on screen. */
 function jumpToNextIssue(): void {
 	const timetable = useTimetableStore.getState();
 	const target = nextIssueTarget(
@@ -79,7 +75,6 @@ function jumpToNextIssue(): void {
 	useTimetableStore.getState().selectAction(target.actionIndex);
 }
 
-/** Alt+arrows — reorder the selected action, and follow it. */
 function moveSelectedAction(direction: -1 | 1): void {
 	const timetable = useTimetableStore.getState();
 	const ref = timetable.selectedServiceRef;
@@ -99,7 +94,7 @@ function moveSelectedAction(direction: -1 | 1): void {
 	);
 }
 
-/** What each shortcut does. Keys live in the registry, behaviour lives here. */
+/** why: keys live in the registry, so badges and the overlay cannot disagree with what fires. */
 const run: Record<ShortcutId, () => void> = {
 	toolSelect: () => useEditorStore.getState().setTool("select"),
 	toolAdd: () => useEditorStore.getState().setTool("add"),
@@ -154,29 +149,10 @@ const run: Record<ShortcutId, () => void> = {
 	help: () => useEditorStore.getState().toggleShortcuts(),
 	escape: runEscape,
 
-	// Bound by SectionEditPanel, which owns the values being applied.
+	// why: SectionEditPanel owns the values being applied, so this binding stays empty.
 	applySection: () => {},
 };
 
-/**
- * Bind the editor's keyboard shortcuts. Mount once, from the layout that owns
- * the canvas.
- *
- * Every key comes from the `SHORTCUTS` registry — this file says what a shortcut
- * *does*, never what it is called — so the keys, the toolbar badges and the `?`
- * overlay cannot disagree.
- *
- * Reaches the document through the singleton placement controller, the same way
- * the dialogs and the save/load controls do — the map lives there, not in the
- * store.
- *
- * Only the state that gates a binding is subscribed to; callbacks read the rest
- * through `getState()`, since the library re-syncs them every render and a
- * subscription to (say) the hovered track would re-render this on every pointer
- * move for nothing. The timetable list keys subscribe to selection for the same
- * reason: whether `]` or Alt+Down can fire depends on it.
- */
-/** Timetable selection and issue state that gates the list shortcuts. */
 function useTimetableGateState() {
 	const services = useTimetableStore((s) => s.timetable.services);
 	const selectedServiceRef = useTimetableStore((s) => s.selectedServiceRef);
@@ -201,7 +177,10 @@ function useTimetableGateState() {
 	};
 }
 
-/** Subscribe only to the store slices that gate a shortcut binding. */
+/**
+ * why: `useHotkeys` re-syncs options every render, so subscribing to the
+ * hovered track would re-render on every pointer move.
+ */
 function useShortcutGateState(): ShortcutGateState {
 	const timetable = useTimetableGateState();
 	return {
@@ -225,25 +204,17 @@ function useShortcutGateState(): ShortcutGateState {
 export function useEditorHotkeys(): void {
 	const enabled = liveShortcuts(useShortcutGateState());
 
-	// One row per registry entry, always, in registry order: `useHotkeys` keys
-	// registrations by array index, so a row that disappears would re-register
-	// every row after it. Conditionality goes through `enabled`, which only
-	// suppresses firing.
+	// why: `useHotkeys` keys registrations by array index, so a missing row would re-register every row after it.
 	const definitions: UseHotkeyDefinition[] = SHORTCUT_ORDER.map((id) => {
 		const shortcut = SHORTCUTS[id];
 		return {
 			hotkey: shortcut.hotkey,
 			callback: () => run[id](),
 			options: {
-				// Has to be set explicitly: it defaults to false for Ctrl/Meta combos,
-				// so without this Mod+Z would fire while the user is typing in the name
-				// or text dialog and undo a map edit instead of their keystroke.
-				// Escape is the deliberate exception — it must reach us from inside an
-				// input to cancel the gesture the input belongs to.
+				// why: defaults to false for Ctrl/Meta, so Mod+Z would undo a map edit while typing. Escape must still leave an input to cancel its gesture.
 				ignoreInputs: id !== "escape",
 				enabled: enabled[id],
-				// Keep Mod+S / Mod+O from falling through to the browser's native
-				// "Save Page" / "Open File" dialogs while disabled in operate mode.
+				// why: while disabled in operate mode, Mod+S / Mod+O would otherwise open the browser's save and open dialogs.
 				preventDefault: id === "save" || id === "load" ? "always" : true,
 				meta: { name: shortcut.label, description: shortcut.label },
 			},

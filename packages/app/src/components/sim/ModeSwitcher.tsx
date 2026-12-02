@@ -30,17 +30,7 @@ const MODES: {
 	{ mode: "operate", label: "Operate", Icon: Train, shortcut: "modeOperate" },
 ];
 
-/**
- * The segmented control at the top of the canvas that says which document is
- * being edited, and switches it.
- *
- * Timetable is locked until the railway is complete, and Operate until there
- * is also a timetable without errors, with the reason in the tooltip. A locked
- * mode is `aria-disabled` rather than `disabled`: it stays focusable, so the
- * tooltip fires on hover and focus without a wrapper, and a click still
- * reaches `setMode`, which refuses it and raises the notice saying why — a
- * dead button explains nothing to someone who did not hover it.
- */
+/** why: a locked mode stays focusable so its tooltip still shows and the click still reaches setMode, which raises the notice. */
 export function ModeSwitcher() {
 	const mode = useModeStore((s) => s.mode);
 	const setMode = useModeStore((s) => s.setMode);
@@ -72,8 +62,7 @@ export function ModeSwitcher() {
 				return (
 					<Tooltip key={m}>
 						<TooltipTrigger asChild>{button}</TooltipTrigger>
-						{/* No badge while operating: the mode keys are off there, so
-						    a slip can't end the session. */}
+						{/* why: mode keys are off while operating, so a slip cannot end the session. */}
 						<ModeTip
 							shortcut={reason || mode === "operate" ? undefined : shortcut}
 						>
@@ -86,7 +75,6 @@ export function ModeSwitcher() {
 	);
 }
 
-/** Tooltip body with the shortcut badge alongside it, as in the toolbar. */
 function ModeTip({
 	children,
 	shortcut,
@@ -94,7 +82,7 @@ function ModeTip({
 	children: React.ReactNode;
 	shortcut?: ShortcutId | undefined;
 }) {
-	// Hooks can't be conditional, so always resolve and decide at render.
+	// why: hooks cannot be conditional, so the keys are resolved even when no badge is shown.
 	const keys = useShortcutKeys(shortcut ?? "modeRailway");
 	return (
 		<TooltipContent side="bottom">
