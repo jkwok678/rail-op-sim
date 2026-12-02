@@ -418,16 +418,11 @@ const TIMETABLE_ACTION_FORMATTERS: TimetableActionFormatters = {
 	}),
 };
 
-function formatTimetableAction(
-	a: Action,
+function formatTimetableAction<K extends Action["kind"]>(
+	a: ActionOf<K>,
 	offset: number,
 ): Pick<TrainTimetableEntry, "time" | "label"> {
-	return (
-		TIMETABLE_ACTION_FORMATTERS[a.kind] as (
-			action: Action,
-			offset: number,
-		) => Pick<TrainTimetableEntry, "time" | "label">
-	)(a, offset);
+	return TIMETABLE_ACTION_FORMATTERS[a.kind](a, offset);
 }
 
 /** Booked timetable rows for `train`'s working, formatted once with repeat offsets applied. */

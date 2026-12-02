@@ -1,10 +1,12 @@
 import { Plus, Trash } from "@phosphor-icons/react";
-import type {
-	Action,
-	ActionOf,
-	Cell,
-	ServiceRef,
-	SimTime,
+import {
+	type Action,
+	type ActionOf,
+	applyPatch,
+	type Cell,
+	type Patch,
+	type ServiceRef,
+	type SimTime,
 } from "@rail-op-sim/shared";
 import type { ReactNode } from "react";
 import { Button } from "#/components/ui/button";
@@ -46,7 +48,7 @@ export interface ActionFormProps {
 interface FieldKit<A extends Action> {
 	action: A;
 	/** Edit some fields of the action, keeping its kind. */
-	patch(changes: Partial<A>): void;
+	patch(changes: Patch<A>): void;
 	refField(
 		label: string,
 		value: string,
@@ -68,12 +70,15 @@ type Renderer<K extends Action["kind"]> = (
 ) => ReactNode;
 
 /** The time field nearly every kind leads with. */
-function timeField<A extends Action & { time: SimTime }>(kit: FieldKit<A>) {
+function timeField(kit: {
+	action: { time: SimTime };
+	patch(changes: { time: SimTime }): void;
+}) {
 	return (
 		<TimeField
 			label="Time"
 			value={kit.action.time}
-			onCommit={(time) => kit.patch({ time } as Partial<A>)}
+			onCommit={(time) => kit.patch({ time })}
 		/>
 	);
 }
@@ -337,15 +342,21 @@ const RENDERERS: { [K in Action["kind"]]: Renderer<K> } = {
 	),
 };
 
-export function ActionForm({
-	action,
-	onChange,
-	locations,
-	otherRefs,
-	selfRef,
-	onPick,
-	pendingPick,
-}: ActionFormProps) {
+export function ActionForm(props: ActionFormProps) {
+	return renderActionForm(props.action, props);
+}
+
+function renderActionForm<K extends Action["kind"]>(
+	action: ActionOf<K>,
+	{
+		onChange,
+		locations,
+		otherRefs,
+		selfRef,
+		onPick,
+		pendingPick,
+	}: ActionFormProps,
+) {
 	const picking = (field: PendingCellPick["field"], exitIndex?: number) =>
 		pendingPick?.field === field &&
 		(field !== "exit" || pendingPick.exitIndex === exitIndex);
@@ -354,9 +365,9 @@ export function ActionForm({
 			? [selfRef, ...otherRefs]
 			: otherRefs;
 
-	const kit: FieldKit<Action> = {
+	const kit: FieldKit<ActionOf<K>> = {
 		action,
-		patch: (changes) => onChange({ ...action, ...changes } as Action),
+		patch: (changes) => onChange(applyPatch(action, changes)),
 		refField: (label, value, commit, allowSelf = false) => (
 			<ChoiceField
 				label={label}
@@ -386,6 +397,5 @@ export function ActionForm({
 		),
 	};
 
-	const render = RENDERERS[action.kind] as Renderer<Action["kind"]>;
-	return render(kit);
+	return RENDERERS[action.kind](kit);
 }

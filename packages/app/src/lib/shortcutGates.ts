@@ -1,3 +1,4 @@
+import { recordOf } from "@rail-op-sim/shared";
 import { SHORTCUT_ORDER, type ShortcutId } from "#/lib/shortcuts";
 import type { Tool } from "#/store/editor-store";
 import type { AppMode } from "#/store/mode-store";
@@ -137,7 +138,5 @@ export function liveShortcuts(
 		load: state.mode !== "operate",
 	};
 
-	return Object.fromEntries(
-		SHORTCUT_ORDER.map((id) => [id, exceptions[id] ?? !overlayOpen]),
-	) as Record<ShortcutId, boolean>;
+	return recordOf(SHORTCUT_ORDER, (id) => exceptions[id] ?? !overlayOpen);
 }

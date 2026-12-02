@@ -225,7 +225,9 @@ const timed = (time: number, text: string): string =>
 /**
  * Each kind's list-row summary.
  */
-const DESCRIBERS: { [K in Action["kind"]]?: (a: ActionOf<K>) => string } = {
+const DESCRIBERS: {
+	[K in Action["kind"]]: ((a: ActionOf<K>) => string) | undefined;
+} = {
 	stop: (a) => {
 		const times = [a.arrive, a.depart]
 			.filter((t): t is number => t !== undefined)
@@ -234,6 +236,7 @@ const DESCRIBERS: { [K in Action["kind"]]?: (a: ActionOf<K>) => string } = {
 		return `${times} ${a.location || "(nowhere)"}`.trim();
 	},
 	pass: (a) => timed(a.time, `pass ${a.location || "(nowhere)"}`),
+	changeDirection: undefined,
 	startNew: (a) => timed(a.time, `new train at (${a.rear.gx}, ${a.rear.gy})`),
 	startNewService: (a) => timed(a.time, `from ${a.fromRef || "—"}`),
 	startFromSplit: (a) => timed(a.time, `from ${a.fromRef || "—"}`),
@@ -265,9 +268,9 @@ const DESCRIBERS: { [K in Action["kind"]]?: (a: ActionOf<K>) => string } = {
  * A one-line summary of an action, for the list row: what it does, where, and
  * when. Keeps the list readable without opening each row's form.
  */
-export function describeAction(action: Action): string {
-	const describe = DESCRIBERS[action.kind] as
-		| ((a: Action) => string)
-		| undefined;
+export function describeAction<K extends Action["kind"]>(
+	action: ActionOf<K>,
+): string {
+	const describe = DESCRIBERS[action.kind];
 	return describe ? describe(action) : actionKindLabel(action.kind);
 }

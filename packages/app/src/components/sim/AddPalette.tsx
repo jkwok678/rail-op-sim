@@ -11,6 +11,7 @@ import {
 	kindToShortLabel,
 	LinkedType,
 	ParapetType,
+	recordOf,
 	SignalAspect,
 	type SignalAspectValue,
 	SignalType,
@@ -45,13 +46,14 @@ const CATEGORY_KINDS: TrackKind[] = [
 	"bridgeUnderpass",
 ];
 
-const CATEGORIES: { kind: TrackKind; label: string }[] = CATEGORY_KINDS.map(
-	(kind) => ({ kind, label: kindToShortLabel(kind) }),
+const CATEGORY_LABELS: Record<TrackKind, string> = recordOf(
+	CATEGORY_KINDS,
+	kindToShortLabel,
 );
 
-const CATEGORY_LABELS: Record<TrackKind, string> = Object.fromEntries(
-	CATEGORIES.map((c) => [c.kind, c.label]),
-) as Record<TrackKind, string>;
+const CATEGORIES: { kind: TrackKind; label: string }[] = CATEGORY_KINDS.map(
+	(kind) => ({ kind, label: CATEGORY_LABELS[kind] }),
+);
 
 /** Element types shown in the Elements section. */
 const ELEMENT_TYPES: {
@@ -66,9 +68,16 @@ const ELEMENT_TYPES: {
 	{ kind: "levelCrossing", label: "Level Crossing", hasSubtypes: false },
 ];
 
-const ELEMENT_LABELS: Record<ElementKind, string> = Object.fromEntries(
-	ELEMENT_TYPES.map((e) => [e.kind, e.label]),
-) as Record<ElementKind, string>;
+const ELEMENT_LABELS: Record<ElementKind, string> = recordOf(
+	ELEMENT_TYPES.map((entry) => entry.kind),
+	(kind) => {
+		let label = "";
+		for (const entry of ELEMENT_TYPES) {
+			if (entry.kind === kind) label = entry.label;
+		}
+		return label;
+	},
+);
 
 /** Label lookup for all categories (tracks + elements). */
 const ALL_LABELS: Record<string, string> = {

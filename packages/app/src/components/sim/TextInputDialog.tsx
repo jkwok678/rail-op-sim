@@ -1,4 +1,4 @@
-import type { FontInfo } from "@rail-op-sim/shared";
+import { applyPatch, type FontInfo } from "@rail-op-sim/shared";
 import { useEffect, useRef, useState } from "react";
 import { TextPromptDialog } from "#/components/sim/TextPromptDialog";
 import { Button } from "#/components/ui/button";
@@ -52,16 +52,6 @@ function defaultFontInfo(): Required<FontInfo> {
 	};
 }
 
-function mergeDefined<T extends object>(defaults: T, patch?: Partial<T>): T {
-	if (!patch) return defaults;
-	const result = { ...defaults };
-	for (const key of Object.keys(patch) as (keyof T)[]) {
-		const value = patch[key];
-		if (value !== undefined) result[key] = value;
-	}
-	return result;
-}
-
 function loadPendingTextDraft(pendingText: PendingText | null): {
 	content: string;
 	font: FontInfo;
@@ -76,7 +66,7 @@ function loadPendingTextDraft(pendingText: PendingText | null): {
 	);
 	return {
 		content: text?.getReadableText() ?? "",
-		font: mergeDefined(defaults, text?.getFont()),
+		font: applyPatch(defaults, text?.getFont() ?? {}),
 	};
 }
 
