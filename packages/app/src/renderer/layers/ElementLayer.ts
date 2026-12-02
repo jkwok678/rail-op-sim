@@ -5,14 +5,9 @@ import { CELL_SIZE } from "#/lib/grid";
 import { makeTrackSprite } from "#/renderer/layers/TrackLayer";
 import type { TextureCache } from "#/renderer/textureCache";
 
-// ============================================================================
-// Platform side reverse-mapping
-// ============================================================================
-
 /**
- * For a given track subtype, which Platform direction does platform1 correspond
- * to, and which does platform2 correspond to? Derived from the `addPlatform`
- * logic in map-platform.ts.
+ * why: platform sides are the reverse of addPlatform, so the overlay matches
+ * the side the map stored.
  */
 interface PlatformSideMapping {
 	platform1Side: string | null;
@@ -20,35 +15,29 @@ interface PlatformSideMapping {
 }
 
 const PLATFORM_SIDE_MAP: Record<string, PlatformSideMapping> = {
-	// ── Straight ──
 	STRAIGHTH: { platform1Side: "UP", platform2Side: "DOWN" },
 	STRAIGHTV: { platform1Side: "LEFT", platform2Side: "RIGHT" },
 
-	// ── Directed (UP/DOWN variants: p1=LEFT, p2=RIGHT; LEFT/RIGHT variants: p1=UP, p2=DOWN) ──
 	DIRECTEDUP: { platform1Side: "LEFT", platform2Side: "RIGHT" },
 	DIRECTEDDOWN: { platform1Side: "LEFT", platform2Side: "RIGHT" },
 	DIRECTEDLEFT: { platform1Side: "UP", platform2Side: "DOWN" },
 	DIRECTEDRIGHT: { platform1Side: "UP", platform2Side: "DOWN" },
 
-	// ── Buffer ──
 	BUFFERUP: { platform1Side: "LEFT", platform2Side: "RIGHT" },
 	BUFFERDOWN: { platform1Side: "LEFT", platform2Side: "RIGHT" },
 	BUFFERLEFT: { platform1Side: "UP", platform2Side: "DOWN" },
 	BUFFERRIGHT: { platform1Side: "UP", platform2Side: "DOWN" },
 
-	// ── Signal ──
 	SIGNALUP: { platform1Side: "LEFT", platform2Side: "RIGHT" },
 	SIGNALDOWN: { platform1Side: "LEFT", platform2Side: "RIGHT" },
 	SIGNALLEFT: { platform1Side: "UP", platform2Side: "DOWN" },
 	SIGNALRIGHT: { platform1Side: "UP", platform2Side: "DOWN" },
 
-	// ── Bridge / Underpass (BRIDGE1/UNDERPASS1: p1=UP, p2=DOWN; BRIDGE2/UNDERPASS2: p1=LEFT, p2=RIGHT) ──
 	BRIDGE1: { platform1Side: "UP", platform2Side: "DOWN" },
 	BRIDGE2: { platform1Side: "LEFT", platform2Side: "RIGHT" },
 	UNDERPASS1: { platform1Side: "UP", platform2Side: "DOWN" },
 	UNDERPASS2: { platform1Side: "LEFT", platform2Side: "RIGHT" },
 
-	// ── Switch ──
 	SWITCHTIGHT1: { platform1Side: null, platform2Side: "DOWN" },
 	SWITCHTIGHT2: { platform1Side: null, platform2Side: "DOWN" },
 	SWITCH1: { platform1Side: null, platform2Side: "DOWN" },
@@ -67,70 +56,42 @@ const PLATFORM_SIDE_MAP: Record<string, PlatformSideMapping> = {
 	SWITCH8: { platform1Side: "LEFT", platform2Side: null },
 };
 
-/** Build a PLATFORM_{SIDE}_{SET|UNSET} SVG key for a given direction and named state. */
 function platformSvgKey(side: string, isNamed: boolean): string {
 	const suffix = isNamed ? "_SET" : "_UNSET";
 	return `PLATFORM_${side}${suffix}`;
 }
 
-// ============================================================================
-// Sprite helpers
-// ============================================================================
-
 function cellKey(gx: number, gy: number): string {
 	return `${gx},${gy}`;
 }
 
-/** Suffix of a level crossing's sprite key, after its cell key. */
 const LC_SUFFIX = ":lc";
-
-// ============================================================================
-// Entry types
-// ============================================================================
 
 interface SpriteEntry {
 	sprite: Sprite;
-	/** Key for change detection (e.g. "NAMEDLOCATION_SET"). */
 	lookupKey: string;
-	/** The container the sprite sits in — {@link ElementLayer.underlay} or the main one. */
 	parent: Container;
 }
-
-// ============================================================================
-// Layer interface
-// ============================================================================
 
 export interface ElementLayer {
 	container: Container;
 	/**
-	 * Goes below TrackLayer. Holds named locations that ride on a track: their
-	 * sprite fills the cell, so drawn above it would hide the track, while
-	 * RailOS paints the location behind the line.
+	 * why: named locations fill the cell, so they sit under the track the way
+	 * RailOS paints them, or they would hide the line.
 	 */
 	underlay: Container;
-	/** Full reconcile against the map. */
 	sync(map: Map_): void;
-	/** Add or update a single element cell. */
 	upsertElement(lookupKey: string, gx: number, gy: number): void;
-	/** Remove all sprites at a cell. */
 	removeCell(gx: number, gy: number): void;
 	/**
-	 * Draw these level-crossing cells (keyed `"x,y"`) with the given
-	 * `public/graphics/` file in place of their usual crossing art — operate
-	 * mode's lowered barriers. Cells left out, or whose file isn't preloaded,
-	 * show the usual art. Pass an empty map to restore all.
+	 * why: operate mode swaps in barrier art by cell key, and a missing file or
+	 * an empty map leaves the usual crossing.
 	 */
 	setLevelCrossingArt(art: ReadonlyMap<string, string>): void;
-	/** Drop everything so the next sync rebuilds. */
 	clear(): void;
 	destroy(): void;
 }
 
-/**
- * Renders non-track elements (NamedLocation, Concourse, Parapet), platform
- * overlays, bridge/underpass Set/Unset variants, and level crossing icons.
- * Lives above TrackLayer in the scene graph, apart from its underlay.
- */
 export function createElementLayer(textures: TextureCache): ElementLayer {
 	const container = new Container();
 	container.label = "element-layer";
@@ -138,7 +99,7 @@ export function createElementLayer(textures: TextureCache): ElementLayer {
 	underlay.label = "element-underlay";
 
 	const spriteEntries = new Map<string, SpriteEntry>();
-	/** Level-crossing art last asked for, re-applied after a rebuild. */
+	/** why: a rebuild drops the sprites, so the last operate art is kept and put back. */
 	let crossingArt: ReadonlyMap<string, string> = new Map();
 
 	const resolveCrossingTexture = (key: string, entry: SpriteEntry) => {
@@ -155,14 +116,12 @@ export function createElementLayer(textures: TextureCache): ElementLayer {
 		entry.sprite.height = CELL_SIZE;
 	};
 
-	/** Point each crossing sprite at its operate art, or back at its usual art. */
 	const applyCrossingArt = () => {
 		for (const [key, entry] of spriteEntries) {
 			if (key.endsWith(LC_SUFFIX)) syncCrossingSprite(key, entry);
 		}
 	};
 
-	/** Remove a sprite entry and its display object. */
 	const removeSpriteEntry = (key: string, entry: SpriteEntry) => {
 		entry.parent.removeChild(entry.sprite);
 		entry.sprite.destroy();
@@ -178,7 +137,6 @@ export function createElementLayer(textures: TextureCache): ElementLayer {
 		existing.lookupKey === lookupKey &&
 		existing.parent === parent;
 
-	/** Add or update a sprite at a cell, keyed by composite key. */
 	const upsertSprite = (
 		compositeKey: string,
 		lookupKey: string,
@@ -210,7 +168,6 @@ export function createElementLayer(textures: TextureCache): ElementLayer {
 		sync(map) {
 			const seenSpriteKeys = new Set<string>();
 
-			// ── 1. NamedLocations ──
 			for (const nl of map.getNamedLocationList()) {
 				const gx = nl.getLocationX();
 				const gy = nl.getLocationY();
@@ -222,7 +179,6 @@ export function createElementLayer(textures: TextureCache): ElementLayer {
 				upsertSprite(key, lookupKey, gx, gy, parent);
 			}
 
-			// ── 2. Concourses ──
 			for (const c of map.getConcourseList()) {
 				const gx = c.getLocationX();
 				const gy = c.getLocationY();
@@ -233,25 +189,22 @@ export function createElementLayer(textures: TextureCache): ElementLayer {
 				upsertSprite(key, lookupKey, gx, gy);
 			}
 
-			// ── 3. Parapets ──
 			for (const p of map.getParapetList()) {
 				const gx = p.getLocationX();
 				const gy = p.getLocationY();
 				const key = cellKey(gx, gy);
-				const lookupKey = p.getParapetType(); // e.g. "PARAPET1"
+				const lookupKey = p.getParapetType();
 				seenSpriteKeys.add(key);
 				upsertSprite(key, lookupKey, gx, gy);
 			}
 
-			// ── 4. Platforms & 5. Bridge/Underpass & 6. Level Crossings ──
-			// Single pass over all tracks to avoid redundant iteration.
+			// why: platforms, bridges, and crossings share one walk of the tracks.
 			map.forEachTrack((track: Track) => {
 				const gx = track.getLocationX();
 				const gy = track.getLocationY();
 				const isNamed = track.getNamed();
 				const subtype = track.data.subtype;
 
-				// ── Platforms ──
 				if (track.hasPlatform()) {
 					const mapping = PLATFORM_SIDE_MAP[subtype];
 					if (mapping) {
@@ -272,7 +225,6 @@ export function createElementLayer(textures: TextureCache): ElementLayer {
 					}
 				}
 
-				// ── Bridge / Underpass Set/Unset overlay ──
 				if (track.data.kind === "bridgeUnderpass") {
 					const lookupKey = isNamed ? subtype : `${subtype}_UNSET`;
 					const key = `${cellKey(gx, gy)}:bridge`;
@@ -280,7 +232,6 @@ export function createElementLayer(textures: TextureCache): ElementLayer {
 					upsertSprite(key, lookupKey, gx, gy);
 				}
 
-				// ── Level Crossings ──
 				if (track.data.kind === "straight" && track.hasLevelCrossing()) {
 					const lcKey =
 						subtype === "STRAIGHTH"
@@ -294,7 +245,6 @@ export function createElementLayer(textures: TextureCache): ElementLayer {
 				}
 			});
 
-			// ── Remove sprites no longer in the map ──
 			let removed = 0;
 			for (const [key, entry] of spriteEntries) {
 				if (!seenSpriteKeys.has(key)) {
@@ -302,7 +252,7 @@ export function createElementLayer(textures: TextureCache): ElementLayer {
 					removed++;
 				}
 			}
-			// Rebuilt crossing sprites start on their usual art.
+			// why: a rebuild starts crossings on their usual art, so the operate override is put back.
 			applyCrossingArt();
 
 			debugLog(

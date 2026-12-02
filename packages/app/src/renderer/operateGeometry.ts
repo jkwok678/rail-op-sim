@@ -1,13 +1,15 @@
-import { linkOffset, type TrainView, type ViewSeg } from "@rail-op-sim/shared";
+import {
+	linkOffset,
+	SignalAspect,
+	type TrainView,
+	type ViewSeg,
+} from "@rail-op-sim/shared";
 import { CELL_SIZE, gridToWorld } from "#/lib/grid";
 
 /**
- * Where things in operate mode are drawn. Pure — no pixi — so the geometry
- * can be tested on its own.
- *
- * A segment runs from the middle of its entry edge to the middle of the cell
- * and on to the middle of its exit edge; a fraction along it is measured the
- * same way, half the cell on each side of the middle.
+ * why: pure, with no pixi, so the geometry can be tested on its own. A segment
+ * runs from the middle of its entry edge through the cell centre to the middle
+ * of its exit edge, and a fraction is measured the same way.
  */
 
 export interface Point {
@@ -15,11 +17,10 @@ export interface Point {
 	y: number;
 }
 
-/** The middle of the edge of cell `(gx, gy)` that `link` leaves through. */
 export function edgePoint(gx: number, gy: number, link: number): Point {
 	const centre = gridToWorld(gx, gy);
 	const [dx, dy] = linkOffset(link);
-	// Grid +Y is up; world +Y is down.
+	// why: grid +Y is up and world +Y is down.
 	return {
 		x: centre.x + (dx * CELL_SIZE) / 2,
 		y: centre.y - (dy * CELL_SIZE) / 2,
@@ -35,23 +36,28 @@ const dist = (a: Point, b: Point): number => Math.hypot(b.x - a.x, b.y - a.y);
 
 const samePoint = (a: Point, b: Point): boolean => dist(a, b) < 1e-6;
 
-/** Points a tight curve is drawn with: plenty for a smooth band. */
+/** why: eight samples is enough for a tight curve to read as a smooth band. */
 const CURVE_STEPS = 8;
 
-const isOrthogonal = (link: number): boolean =>
-	link === 1 || link === 3 || link === 5 || link === 7;
+const LINK_UP = 1;
+const LINK_LEFT = 3;
+const LINK_RIGHT = 5;
+const LINK_DOWN = 7;
 
-/** Up/down against left/right: a 90° turn within the cell. */
+const isVerticalLink = (link: number): boolean =>
+	link === LINK_UP || link === LINK_DOWN;
+
+const isCardinalLink = (link: number): boolean =>
+	isVerticalLink(link) || link === LINK_LEFT || link === LINK_RIGHT;
+
 const isQuarterTurn = (entry: number, exit: number): boolean =>
-	isOrthogonal(entry) &&
-	isOrthogonal(exit) &&
-	(entry === 1 || entry === 7) !== (exit === 1 || exit === 7);
+	isCardinalLink(entry) &&
+	isCardinalLink(exit) &&
+	isVerticalLink(entry) !== isVerticalLink(exit);
 
 /**
- * The centre line of a segment as the track art draws it, entry edge to exit
- * edge. Most rails pass through the middle of the cell; a quarter turn (tight
- * curves, the branch of tight points) cuts the corner instead, so it is drawn
- * as a curve with the middle as its control point.
+ * why: a quarter turn cuts the corner, with the cell centre as the curve's
+ * control point; other rails pass through the middle.
  */
 export function segPath(seg: ViewSeg): Point[] {
 	const entry = edgePoint(seg.gx, seg.gy, seg.entry);
@@ -66,7 +72,6 @@ export function segPath(seg: ViewSeg): Point[] {
 	return points;
 }
 
-/** A point on a polyline, with how far along the polyline it is. */
 interface Station {
 	point: Point;
 	at: number;
@@ -85,7 +90,6 @@ function measure(points: readonly Point[]): Station[] {
 const lengthOf = (stations: readonly Station[]): number =>
 	stations.at(-1)?.at ?? 0;
 
-/** The point `d` along a measured polyline, clamped to its ends. */
 function atDistance(stations: readonly Station[], d: number): Point {
 	const [first, ...rest] = stations;
 	if (!first) throw new Error("an empty polyline has no points");
@@ -102,7 +106,6 @@ function atDistance(stations: readonly Station[], d: number): Point {
 	return first.point;
 }
 
-/** The inner points of a polyline that lie strictly between `start` and `end`. */
 function innerPoints(
 	stations: readonly Station[],
 	start: number,
@@ -114,13 +117,12 @@ function innerPoints(
 		.map((s) => s.point);
 }
 
-/** The point `t` (0–1) of the way along a segment, measured along its rail. */
+/** why: t is a fraction of the rail length, 0 at the entry edge and 1 at the exit. */
 export function pointAlong(seg: ViewSeg, t: number): Point {
 	const stations = measure(segPath(seg));
 	return atDistance(stations, t * lengthOf(stations));
 }
 
-/** The polyline covering the span `from`–`to` of a segment, along its rail. */
 export function spanPoints(seg: ViewSeg): Point[] {
 	const stations = measure(segPath(seg));
 	const total = lengthOf(stations);
@@ -133,7 +135,6 @@ export function spanPoints(seg: ViewSeg): Point[] {
 	];
 }
 
-/** The last `d` of a polyline, as a polyline — all of it if it is shorter. */
 export function pathTail(points: Point[], d: number): Point[] {
 	const stations = measure(points);
 	const total = lengthOf(stations);
@@ -147,10 +148,6 @@ export function pathTail(points: Point[], d: number): Point[] {
 	];
 }
 
-/**
- * Where a train's headcode sits: the middle of its longest piece, with the
- * angle (radians) of the rail there, turned so text never reads upside down.
- */
 export function labelAnchor(
 	paths: Point[][],
 ): { x: number; y: number; angle: number } | null {
@@ -165,7 +162,6 @@ export function labelAnchor(
 	const [first, ...rest] = best;
 	if (!first) return null;
 	const mid = lengthOf(best) / 2;
-	// The leg the middle falls on: up to the first point at or past it.
 	const last = rest.at(-1);
 	let a = first;
 	let b = first;
@@ -175,22 +171,20 @@ export function labelAnchor(
 		a = s;
 	}
 	let angle = Math.atan2(b.point.y - a.point.y, b.point.x - a.point.x);
+	// why: keep the headcode in the right-side-up half-turn.
 	if (angle > Math.PI / 2) angle -= Math.PI;
 	else if (angle <= -Math.PI / 2) angle += Math.PI;
 	const at = atDistance(best, mid);
 	return { x: at.x, y: at.y, angle };
 }
 
-/** A train's body, rear to front, one polyline per piece (see {@link joinedPaths}). */
 export function trainPaths(train: TrainView): Point[][] {
 	return joinedPaths(train.segs);
 }
 
 /**
- * Consecutive segments as polylines, so a stroke along them has no seams where
- * a cap would overlap the next segment's. A new polyline starts wherever one
- * segment does not begin where the last one ended — a hop between linked
- * tracks — so nothing is drawn across the map between the two.
+ * why: segments that meet are one stroke so caps do not overlap, and a
+ * linked-track hop starts a new piece so nothing is drawn across the map.
  */
 export function joinedPaths(segs: readonly ViewSeg[]): Point[][] {
 	const paths: Point[][] = [];
@@ -214,24 +208,25 @@ export function joinedPaths(segs: readonly ViewSeg[]): Point[][] {
 
 export type Lamp = "red" | "yellow" | "doubleYellow" | "green" | "white";
 
+const LAMP_RED = 0;
+const LAMP_YELLOW = 1;
+const LAMP_DOUBLE_YELLOW = 2;
+
 /**
- * What a signal head shows for an aspect (0 red … 3 green), given what it can
- * show: a two-aspect signal goes straight to green, a three-aspect one has no
- * double yellow, and a shunt signal shows white for proceed.
+ * why: a two-aspect signal jumps to green, a three-aspect one has no double
+ * yellow, and a shunt shows white for proceed.
  */
 export function signalLamp(aspect: number, capability: number): Lamp {
-	if (aspect <= 0) return "red";
-	if (capability === 1) return "white";
-	if (capability === 2) return "green";
-	if (aspect === 1) return "yellow";
-	if (aspect === 2 && capability >= 4) return "doubleYellow";
+	if (aspect <= LAMP_RED) return "red";
+	if (capability === SignalAspect.SHUNT) return "white";
+	if (capability === SignalAspect.TWO_ASPECT) return "green";
+	if (aspect === LAMP_YELLOW) return "yellow";
+	if (aspect === LAMP_DOUBLE_YELLOW && capability >= SignalAspect.FOUR_ASPECT)
+		return "doubleYellow";
 	return "green";
 }
 
-/**
- * Train body colours, after RailOS's headcode backgrounds (OPERATE-MODE §6.7):
- * grey when moving, green at a red signal, yellow after a SPAD, and so on.
- */
+/** why: these match RailOS headcode backgrounds. */
 const STATUS_COLORS: Record<Exclude<TrainView["status"], "waiting">, number> = {
 	running: 0xcbd5e1,
 	dwelling: 0x86efac,

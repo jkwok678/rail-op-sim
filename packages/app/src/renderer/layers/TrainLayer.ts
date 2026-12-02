@@ -11,8 +11,7 @@ import {
 const BODY_WIDTH = CELL_SIZE * 0.42;
 const FONT_SIZE = CELL_SIZE * 0.36;
 const PLATE_PADDING = CELL_SIZE * 0.12;
-// The headcode font is monospaced, so its width is known without measuring
-// (which needs a canvas).
+// why: the headcode font is monospaced, so its width is known without measuring, which needs a canvas.
 const GLYPH_WIDTH = FONT_SIZE * 0.6;
 
 export interface TrainLayer {
@@ -20,11 +19,6 @@ export interface TrainLayer {
 	sync(view: SimView | null): void;
 }
 
-/**
- * Every train as a square-ended band along the track, with a red block at its
- * front and its headcode on the body, turned to run along the rail. A plate in
- * the body colour sits under the headcode so it reads on a short train.
- */
 function strokePolyline(
 	bodies: Graphics,
 	points: readonly { x: number; y: number }[],
@@ -37,6 +31,7 @@ function strokePolyline(
 	bodies.stroke({ width: BODY_WIDTH, color, cap: "butt", join: "miter" });
 }
 
+/** why: the plate is the body colour so the headcode stays readable on a short train. */
 function drawHeadcodePlate(
 	bodies: Graphics,
 	train: TrainView,
@@ -98,8 +93,7 @@ export function createTrainLayer(): TrainLayer {
 	};
 
 	const drawTrain = (train: TrainView, seen: Set<number>): void => {
-		// A train part way through a linked-track hop is two pieces, one
-		// at each end, never a line across the map between them.
+		// why: a train mid-hop is two pieces, so nothing is drawn across the map between them.
 		const pieces = trainPaths(train).filter((p) => p.length >= 2);
 		if (pieces.length === 0) return;
 		seen.add(train.id);
