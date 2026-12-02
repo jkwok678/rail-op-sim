@@ -1,21 +1,13 @@
 /**
- * Clock arithmetic for timetables.
- *
- * Every time in a timetable is a {@link SimTime}: whole seconds since 00:00 on
- * the first day of the timetable. Overnight services are the reason it is not
- * wrapped into a 0–86399 range — a sleeper booked 23:50 → 06:20 has a departure
- * of 85800 and an arrival of 109200, and comparing the two has to stay a plain
- * `<`. Wrapping would make "arrives before it departs" indistinguishable from
- * "arrives the next morning", and the validator leans on that difference.
+ * why: whole seconds since 00:00 on day one, and not wrapped at a day, so an
+ * overnight arrival stays greater than its departure. Wrapping would make
+ * "arrives before it departs" look like "arrives the next morning".
  */
-
-/** Whole seconds since 00:00 on day one. May exceed a day for overnight work. */
 export type SimTime = number;
 
-/** Seconds in a day, the modulus for the wall-clock part of a {@link SimTime}. */
+/** why: the wall-clock face wraps here; a `SimTime` value does not. */
 export const SECONDS_PER_DAY = 24 * 60 * 60;
 
-/** Thrown by {@link parseSimTime} when the text is not a clock time. */
 export class InvalidTimeError extends Error {
 	constructor(message: string) {
 		super(message);
@@ -24,11 +16,8 @@ export class InvalidTimeError extends Error {
 }
 
 /**
- * Parse `HH:MM` or `HH:MM:SS` into a {@link SimTime}.
- *
- * Hours beyond 23 are accepted and carried rather than wrapped, so `25:10`
- * round-trips as the next day's 01:10 — the notation the railway itself uses
- * for late-night services, and the one that keeps a timetable's times sorted.
+ * why: hours past 23 are carried, not wrapped, so `25:10` stays the next day's
+ * 01:10 and a timetable's times stay in order.
  */
 export function parseSimTime(text: string): SimTime {
 	const match = /^(\d{1,3}):([0-5]\d)(?::([0-5]\d))?$/.exec(text.trim());
@@ -43,7 +32,7 @@ export function parseSimTime(text: string): SimTime {
 	return hours * 3600 + minutes * 60 + seconds;
 }
 
-/** {@link parseSimTime} that answers `null` instead of throwing, for live input. */
+/** why: live input is incomplete, so a bad string is `null` rather than a throw. */
 export function tryParseSimTime(text: string): SimTime | null {
 	try {
 		return parseSimTime(text);
@@ -53,11 +42,8 @@ export function tryParseSimTime(text: string): SimTime | null {
 }
 
 /**
- * Render a {@link SimTime} as `HH:MM`, or `HH:MM:SS` when `withSeconds`.
- *
- * Hours keep counting past 24 (`25:10`, not `01:10`) so the text a user reads
- * back is the text {@link parseSimTime} accepted. Use {@link formatWallClock}
- * for the face of a station clock, which has no such memory.
+ * why: hours keep counting past 24 so the text round-trips through
+ * `parseSimTime`. A station clock uses `formatWallClock`.
  */
 export function formatSimTime(time: SimTime, withSeconds = false): string {
 	const total = Math.max(0, Math.round(time));
@@ -70,19 +56,18 @@ export function formatSimTime(time: SimTime, withSeconds = false): string {
 	return `${hh}:${mm}:${String(seconds).padStart(2, "0")}`;
 }
 
-/** Render the wall-clock face of a {@link SimTime}, wrapping 25:10 back to 01:10. */
+/** why: a station clock has no memory of the day, so 25:10 reads as 01:10. */
 export function formatWallClock(time: SimTime, withSeconds = false): string {
 	const wrapped =
 		((time % SECONDS_PER_DAY) + SECONDS_PER_DAY) % SECONDS_PER_DAY;
 	return formatSimTime(wrapped, withSeconds);
 }
 
-/** Which day of the timetable a {@link SimTime} falls on (0 = the first day). */
+/** why: 0 is the timetable's first day. */
 export function dayOffset(time: SimTime): number {
 	return Math.floor(time / SECONDS_PER_DAY);
 }
 
-/** Render a gap between two times as a short human duration ("4m", "1h 12m"). */
 export function formatDuration(seconds: number): string {
 	const total = Math.max(0, Math.round(seconds));
 	const hours = Math.floor(total / 3600);

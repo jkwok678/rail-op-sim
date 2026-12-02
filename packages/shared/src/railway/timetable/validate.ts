@@ -1,21 +1,3 @@
-/**
- * Timetable validation — a pure function from a {@link Timetable} (and
- * optionally the railway it runs on) to a list of {@link TimetableIssue}.
- *
- * This is railway-dot-exe's two-pass check (`SecondPassActions` for syntax and
- * sequence, then the cross-reference and against-the-railway passes) turned
- * inside out. There it runs during parsing and reports through `ShowMessage`,
- * so an error is a modal and a test can only assert on prose. Here it runs on
- * the finished object and *returns* its findings, each carrying the service and
- * action index it belongs to — which is what lets the editor mark the offending
- * row while the user is still typing, and lets the tests assert on codes.
- *
- * The split into {@link validateTimetableStructure} and
- * {@link validateTimetableAgainstMap} is the other change: everything that can
- * be judged from the timetable alone is judged without a map, so most of the
- * rules are testable with no railway fixture at all.
- */
-
 import type { Map_ } from "../map/map";
 import { isRailwayComplete, linkIndexForOffset } from "../map/map-connectivity";
 import { getLocationNames, trackAtCell } from "./locations";
@@ -38,23 +20,17 @@ import {
 } from "./types";
 
 /**
- * One thing wrong with a timetable, addressed to the place it is wrong.
- *
- * `code` is the stable identity — the editor groups on it and the tests assert
- * on it — while `message` is prose for a human and may be reworded freely.
+ * why: `code` is the stable identity the editor and the tests key on.
+ * `message` is prose and may be reworded.
  */
 export interface TimetableIssue {
 	severity: "error" | "warning";
-	/** Stable kebab-case identifier, e.g. `"no-start"`, `"unknown-location"`. */
 	code: string;
 	message: string;
-	/** The service the issue belongs to; absent for whole-timetable issues. */
 	serviceRef?: ServiceRef;
-	/** Index into that service's `actions`; absent when the issue is the service. */
 	actionIndex?: number;
 }
 
-/** Collects issues, so each rule below reads as one statement per finding. */
 class IssueList {
 	readonly issues: TimetableIssue[] = [];
 
@@ -75,12 +51,10 @@ class IssueList {
 	}
 }
 
-/** A cross-reference one action makes to another service. */
 interface Reference {
 	serviceRef: ServiceRef;
 	actionIndex: number;
 	kind: Action["kind"];
-	/** The service being named. */
 	target: ServiceRef;
 	time: SimTime | null;
 }
@@ -91,11 +65,8 @@ export type TimetableStructureInput = Omit<Timetable, "version"> & {
 };
 
 /**
- * Check everything that can be judged from the timetable alone: each service's
- * shape and times, then the references between services.
- *
- * Needs no railway, so an editor can run it on every keystroke and a test can
- * exercise every rule without a map fixture.
+ * why: judged from the timetable alone, so the editor can run it on every
+ * keystroke and a test can exercise every rule without a map fixture.
  */
 export function validateTimetableStructure(
 	tt: TimetableStructureInput,
@@ -136,7 +107,6 @@ export function validateTimetableStructure(
 	return out.issues;
 }
 
-/** One service's ref, train spec, action sequence, and times. */
 function validateService(
 	tt: TimetableStructureInput,
 	service: Service,
@@ -150,7 +120,6 @@ function validateService(
 	validateTimes(tt, service, out);
 }
 
-/** The service's own identity. */
 function validateRef(ref: ServiceRef, out: IssueList): void {
 	if (ref.trim() === "") {
 		out.error("empty-ref", "A service has no headcode.", { serviceRef: ref });
@@ -184,8 +153,7 @@ function validateRepeat(ref: ServiceRef, repeat: Repeat, out: IssueList): void {
 			{ serviceRef: ref },
 		);
 	}
-	// RailOS increments the numeric tail of the headcode, so it has to be
-	// numeric for the repeats to have distinct, legible names.
+	// why: RailOS numbers each repeat from the headcode's numeric tail, so that tail has to be digits.
 	if (headcodeIncrement > 0 && !/\d\d$/.test(ref)) {
 		out.error(
 			"repeat-headcode",
@@ -195,11 +163,7 @@ function validateRepeat(ref: ServiceRef, repeat: Repeat, out: IssueList): void {
 	}
 }
 
-/**
- * The shape of the action list: one start, first; one finish, last; nothing
- * unsupported in between. False when there are no actions at all, since
- * nothing after this has anything to check.
- */
+/** why: false when the service has no actions, so the checks after this have nothing to read. */
 function validateShape(service: Service, out: IssueList): boolean {
 	const { ref, actions } = service;
 	const at = (actionIndex: number) => ({ serviceRef: ref, actionIndex });
@@ -245,7 +209,6 @@ function validateShape(service: Service, out: IssueList): boolean {
 	return true;
 }
 
-/** A train spec is required exactly when the service creates the train. */
 function validateTrainPresence(service: Service, out: IssueList): void {
 	const { ref } = service;
 	const first = service.actions[0];
@@ -259,8 +222,7 @@ function validateTrainPresence(service: Service, out: IssueList): void {
 		);
 	}
 	if (!startCreatesTrain && service.train) {
-		// RailOS ignores a spec on a follow-on: the train already exists and keeps
-		// the one it was built with. Say so rather than silently dropping it.
+		// why: RailOS ignores a spec on a follow-on, because the train already exists; warn instead of dropping it.
 		out.warn(
 			"unused-train",
 			`"${ref}" takes over an existing train, so its train type is ignored.`,
@@ -313,13 +275,8 @@ function validateTrainSpec(service: Service, out: IssueList): void {
 }
 
 /**
- * Times must not go backwards along a service, and a stop must not depart
- * before it arrives.
- *
- * A stop booked with a single time is RailOS's `HH:MM;Location`, whose meaning
- * depends on where it sits: the service's first location is a departure (the
- * train is already there), anywhere else is an arrival. That reading is applied
- * here so the ordering check compares like with like.
+ * why: a stop with one time is RailOS `HH:MM;Location` — a departure at the
+ * first location, an arrival later — so the order check compares like with like.
  */
 function validateTimes(
 	tt: TimetableStructureInput,
@@ -367,10 +324,6 @@ function validateTimes(
 	});
 }
 
-/**
- * One timed stop: its own span, its dwell, and where it falls in the service's
- * order. Returns the time to carry forward.
- */
 function checkStop(
 	out: IssueList,
 	ref: ServiceRef,
@@ -419,7 +372,7 @@ function stopSpan(
 	return null;
 }
 
-/** Report a time that goes backwards, and carry the later of the two forward. */
+/** why: the later time is carried forward, so one backwards booking does not flag every stop after it. */
 function checkOrder(
 	out: IssueList,
 	ref: ServiceRef,
@@ -448,7 +401,6 @@ function indexServicesByRef(
 	return byRef;
 }
 
-/** References made *by* a service, keyed by the kind of link. */
 function collectCrossReferences(tt: TimetableStructureInput) {
 	const splitsOut: Reference[] = [];
 	const splitsIn: Reference[] = [];
@@ -523,15 +475,9 @@ function validateReferenceTargets(
 }
 
 /**
- * Every link between services must be matched exactly once, from both ends, and
- * both ends must agree on the time.
- *
- * A split names the portion it becomes and that portion names its parent; a
- * finishing service names its successor and the successor names it; a join
- * names the train it couples onto and that train is waiting with a `joinedBy`.
- * A one-sided link is the mistake RailOS catches in its cross-reference pass,
- * and it is caught the same way here — by collecting both directions and
- * pairing them off.
+ * why: RailOS pairs each link from both ends — a split and its portion, a
+ * finish and its successor, a join and a `joinedBy` — and both ends must name
+ * each other at the same time. A one-sided link is the mistake.
  */
 function validateCrossReferences(
 	tt: TimetableStructureInput,
@@ -540,8 +486,7 @@ function validateCrossReferences(
 	const byRef = indexServicesByRef(tt);
 	const refs = collectCrossReferences(tt);
 
-	// Every reference must name a service that exists, whichever direction it
-	// runs — checked once here so the pairing below only has real names to match.
+	// why: unknown names are reported once here, so pairing only matches services that exist.
 	validateReferenceTargets(
 		[
 			...refs.splitsOut,
@@ -578,8 +523,8 @@ const SHUTTLE_FINISHES = new Set<Action["kind"]>([
 	"finishShuttleNewService",
 ]);
 
-/** Ten seconds, the slack RailOS allows on a shuttle's repeat times. */
-const SHUTTLE_TIME_SLACK = 10;
+/** why: RailOS allows this many seconds of slack on a shuttle's repeat times. */
+const SHUTTLE_REPEAT_SLACK_SECONDS = 10;
 
 function lookupShuttleRef(
 	byRef: Map<ServiceRef, Service>,
@@ -668,7 +613,7 @@ function validateShuttlePairTiming(
 		);
 	}
 	const expected = startTime + service.repeat.intervalMinutes * 60;
-	if (Math.abs(expected - finishTime) > SHUTTLE_TIME_SLACK) {
+	if (Math.abs(expected - finishTime) > SHUTTLE_REPEAT_SLACK_SECONDS) {
 		out.error(
 			"shuttle-time",
 			`"${other.ref}" should finish its first shuttle leg at ${formatSimTime(expected)}.`,
@@ -881,7 +826,7 @@ function validateShuttleTail(
 	if (!service.repeat) return;
 	const expected =
 		finish.time + service.repeat.count * service.repeat.intervalMinutes * 60;
-	if (Math.abs(tailStart.time - expected) > SHUTTLE_TIME_SLACK) {
+	if (Math.abs(tailStart.time - expected) > SHUTTLE_REPEAT_SLACK_SECONDS) {
 		out.error(
 			"shuttle-time",
 			`"${finish.nextRef}" should start at ${formatSimTime(expected)}, when "${service.ref}" finishes its last repeat.`,
@@ -891,11 +836,9 @@ function validateShuttleTail(
 }
 
 /**
- * Shuttle links: a repeating pair that names each other, a feeder with no
- * repeat of its own, and a tail that starts when the last repeat finishes.
- *
- * RailOS checks these in `CheckCrossReferencesAndSetData`,
- * `CheckNonRepeatingShuttleLinksAndSetData` and `CheckShuttleServiceIntegrity`.
+ * why: a shuttle is a pair that names each other, a feeder with no repeat of
+ * its own, and a tail that starts when the last repeat finishes. RailOS checks
+ * those apart from ordinary cross-references.
  */
 function validateShuttles(tt: TimetableStructureInput, out: IssueList): void {
 	const byRef = indexServicesByRef(tt);
@@ -917,10 +860,7 @@ function validateShuttles(tt: TimetableStructureInput, out: IssueList): void {
 	}
 }
 
-/**
- * The shuttle finish reached by following `finishNewService` links from
- * `start`, or null when the chain leaves the shuttle or loops.
- */
+/** why: null when the chain leaves the shuttle or loops, so a broken link is reported rather than followed forever. */
 function shuttleFinish(
 	byRef: Map<ServiceRef, Service>,
 	start: Service,
@@ -942,13 +882,7 @@ function shuttleFinish(
 	return null;
 }
 
-/**
- * Match one direction of a non-shuttle link against the other.
- *
- * A reference pairs when the service it names names it back. Anything left over
- * on either side is reported against the end that made it — which is the end
- * the user has to fix.
- */
+/** why: a leftover is reported on the end that named it, because that is the row the user can fix. */
 function pairUp(
 	out: IssueList,
 	byRef: Map<ServiceRef, Service>,
@@ -959,7 +893,7 @@ function pairUp(
 	const unmatchedIn = new Set(incoming);
 
 	for (const from of outgoing) {
-		if (!byRef.has(from.target)) continue; // already reported as unknown
+		if (!byRef.has(from.target)) continue; // why: already reported as an unknown service.
 		const matches = incoming.filter(
 			(to) => to.serviceRef === from.target && to.target === from.serviceRef,
 		);
@@ -990,7 +924,7 @@ function pairUp(
 	}
 
 	for (const to of unmatchedIn) {
-		if (!byRef.has(to.target)) continue; // already reported as unknown
+		if (!byRef.has(to.target)) continue; // why: already reported as an unknown service.
 		out.error(
 			"unmatched-reference",
 			`"${to.serviceRef}" expects to ${labels.inName} from "${to.target}", but "${to.target}" has no matching ${labels.outName}.`,
@@ -1045,13 +979,9 @@ function validateActionAgainstMap(
 }
 
 /**
- * Check a timetable against the railway it is meant to run on: locations that
- * exist, start positions a train actually fits on, and exits that are exits.
- *
- * Ported from railway-dot-exe's `CheckLocationsExistInRailway` and
- * `CheckStartPositionValidity`, with the adjacency test taken from the same
- * helpers the connectivity report uses, so "these two cells are joined" means
- * exactly the same thing to the timetable as it does to the map.
+ * why: locations, start cells, and exits are checked against the loaded
+ * railway. "Joined" uses the connectivity report's reciprocal link, so the
+ * timetable and the map agree.
  */
 export function validateTimetableAgainstMap(
 	tt: Timetable,
@@ -1090,8 +1020,7 @@ function checkStartTracksConnected(
 	out: IssueList,
 	where: { serviceRef: ServiceRef; actionIndex: number },
 ): void {
-	// Adjacency is geometry; joining is the reciprocal link, which is what the
-	// connectivity report means by "connected".
+	// why: neighbours are not joined — an H straight sits beside a V straight — so the start needs the reciprocal link.
 	const link = linkIndexForOffset(front.gx - rear.gx, front.gy - rear.gy);
 	if (link === null) {
 		out.error(
@@ -1110,14 +1039,6 @@ function checkStartTracksConnected(
 	}
 }
 
-/**
- * A start position is a rear and a front cell: both track, adjacent, joined to
- * each other, and somewhere a train can legitimately stand.
- *
- * "Joined" is the same reciprocal-link test the connectivity report uses: two
- * cells being neighbours is not enough, since an H straight sits beside a V
- * straight without connecting to it.
- */
 function checkStartPosition(
 	map: Map_,
 	rear: Cell,
@@ -1145,8 +1066,7 @@ function checkStartPosition(
 		);
 		return;
 	}
-	// Front-first, because a train placed nose-out of an exit would leave the
-	// map the instant it moved.
+	// why: a train placed nose-out of an exit would leave the map the instant it moved.
 	if (frontTrack.data.kind === "exit") {
 		out.error(
 			"start-on-exit",
@@ -1165,11 +1085,8 @@ function checkStartPosition(
 }
 
 /**
- * Everything wrong with `tt`, against `map` when one is given.
- *
- * Without a map only the structural half runs, which is the right answer while
- * a timetable is being written against a railway that is not loaded — the
- * missing checks are the ones that would need the railway to answer.
+ * why: with no map only the structural half runs, which is correct while the
+ * timetable is edited against a railway that is not loaded.
  */
 export function validateTimetable(
 	tt: Timetable,
@@ -1180,12 +1097,11 @@ export function validateTimetable(
 	return issues;
 }
 
-/** Whether any issue is an error (warnings do not stop a timetable running). */
+/** why: warnings do not stop a timetable running. */
 export function hasErrors(issues: readonly TimetableIssue[]): boolean {
 	return issues.some((issue) => issue.severity === "error");
 }
 
-/** The issues belonging to one service, in the order they were found. */
 export function issuesForService(
 	issues: readonly TimetableIssue[],
 	ref: ServiceRef,
