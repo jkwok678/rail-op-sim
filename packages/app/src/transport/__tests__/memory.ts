@@ -16,9 +16,11 @@ export function memoryTransports<A, B>(): [
 	const rightHandlers = new Set<(m: A) => void>();
 	const leftErrors = new Set<(message: string) => void>();
 	const rightErrors = new Set<(message: string) => void>();
+	const sentByLeft: A[] = [];
+	const sentByRight: B[] = [];
 	const record = {
-		sentByLeft: [] as A[],
-		sentByRight: [] as B[],
+		sentByLeft,
+		sentByRight,
 		closed: { left: false, right: false },
 		fail: {
 			left: (message: string) => {

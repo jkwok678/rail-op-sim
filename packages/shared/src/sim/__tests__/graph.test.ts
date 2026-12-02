@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { defined } from "../../railway/__tests__/test-helpers";
 import { Text } from "../../railway/element";
 import {
 	buildGraph,
@@ -58,7 +59,7 @@ describe("buildGraph", () => {
 
 	it("gives a switch two rails and lies it on the main one", () => {
 		const graph = buildGraph(passingLoop());
-		const sw = nodeOf(graph, nodeAt(graph, cell(2)) as number);
+		const sw = nodeOf(graph, defined(nodeAt(graph, cell(2)), "switch"));
 		expect(sw.rails).toHaveLength(2);
 		expect(sw.rails[sw.defaultLie]).toMatchObject({ secondary: false });
 		expect(sw.paths).toHaveLength(4);

@@ -22,6 +22,7 @@ export {
 	getLinksForSubtype,
 	getRails,
 	hasSecondaryPath,
+	isTrackKind,
 	isTraversableLinkPair,
 	isValidSubtype,
 	KIND_META,
@@ -30,6 +31,7 @@ export {
 	subtypeToCode,
 	supportsLevelCrossing,
 	supportsPlatforms,
+	TRACK_KINDS,
 } from "./track-data";
 export type { CreateTrackDataOptions } from "./track-factory";
 export { createTrackData } from "./track-factory";

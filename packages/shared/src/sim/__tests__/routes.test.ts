@@ -138,7 +138,7 @@ describe("setting routes", () => {
 describe("points", () => {
 	it("sets the points a route needs and locks them", () => {
 		const engine = engineFor(passingLoop());
-		const sw = nodeAt(engine.graph, cell(2)) as number;
+		const sw = defined(nodeAt(engine.graph, cell(2)), "switch");
 		const main = engine.state.lies[sw];
 		engine.handle({
 			type: "setRoute",
@@ -152,7 +152,7 @@ describe("points", () => {
 
 	it("throws free points over by hand", () => {
 		const engine = engineFor(passingLoop());
-		const sw = nodeAt(engine.graph, cell(5)) as number;
+		const sw = defined(nodeAt(engine.graph, cell(5)), "switch");
 		const before = defined(engine.state.lies[sw], "lies[sw]");
 		expect(engine.handle({ type: "togglePoints", at: cell(5) })).toEqual({
 			ok: true,
@@ -219,7 +219,7 @@ describe("points", () => {
 
 	it("runs straight even when that means throwing points lying for the loop", () => {
 		const engine = engineFor(passingLoop());
-		const sw = nodeAt(engine.graph, cell(2)) as number;
+		const sw = defined(nodeAt(engine.graph, cell(2)), "switch");
 		const main = engine.state.lies[sw];
 		engine.handle({ type: "togglePoints", at: cell(2) });
 		engine.handle({
@@ -239,7 +239,7 @@ describe("points", () => {
 			[cell(4, 1), { gx: 3, gy: 1 }],
 		] as const) {
 			const engine = engineFor(passingLoop());
-			const sw = nodeAt(engine.graph, cell(2)) as number;
+			const sw = defined(nodeAt(engine.graph, cell(2)), "switch");
 			const result = engine.handle({
 				type: "setRoute",
 				from: cell(1),
@@ -256,7 +256,7 @@ describe("points", () => {
 	it("throws points lying the other way back for either leg", () => {
 		for (const to of [cell(4), cell(4, 1)]) {
 			const engine = engineFor(passingLoop());
-			const sw = nodeAt(engine.graph, cell(2)) as number;
+			const sw = defined(nodeAt(engine.graph, cell(2)), "switch");
 			const fresh = engineFor(passingLoop());
 			fresh.handle({
 				type: "setRoute",
@@ -289,7 +289,7 @@ describe("points", () => {
 				[cell(4, 1), { gx: 3, gy: 1 }],
 			] as const) {
 				const engine = engineFor(signalledLoop());
-				const sw = nodeAt(engine.graph, cell(2)) as number;
+				const sw = defined(nodeAt(engine.graph, cell(2)), "switch");
 				const result = engine.handle({
 					type: "setRoute",
 					from: cell(1),
@@ -406,8 +406,8 @@ describe("setting every automatic route", () => {
 	it("clears the signals at once", () => {
 		const engine = engineFor(line("X->-->-X", {}, { oneWay: true }));
 		setAll(engine);
-		const signal = nodeAt(engine.graph, cell(2));
-		expect(engine.state.aspects[signal as number]).toBeGreaterThan(0);
+		const signal = defined(nodeAt(engine.graph, cell(2)), "signal");
+		expect(engine.state.aspects[signal]).toBeGreaterThan(0);
 	});
 
 	it("leaves a section into buffers alone", () => {

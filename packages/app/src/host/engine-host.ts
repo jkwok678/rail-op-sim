@@ -6,7 +6,11 @@ import {
 } from "@rail-op-sim/shared";
 import type { Cancel } from "#/lib/timers";
 import { parseHostMessage } from "#/transport/schemas";
-import type { EngineTransport, HostToEngine } from "#/transport/types";
+import type {
+	EngineToHost,
+	HostToEngine,
+	SimTransport,
+} from "#/transport/types";
 
 /**
  * Hosts one engine behind a transport: loads it, feeds it commands, runs its
@@ -28,8 +32,8 @@ const VIEW_MS = 100;
 /** Most wall time one frame may make up, so a stalled tab does not lurch. */
 const MAX_FRAME_S = 0.25;
 
-export function startEngineHost(
-	transport: EngineTransport,
+export function startEngineHost<In>(
+	transport: SimTransport<In, EngineToHost>,
 	clock: HostClock,
 ): void {
 	let engine: Engine | null = null;

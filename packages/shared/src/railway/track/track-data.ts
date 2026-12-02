@@ -1,3 +1,4 @@
+import { isOneOf } from "../../util/is-one-of";
 import type {
 	BridgeUnderpassType,
 	BufferType,
@@ -65,6 +66,31 @@ export type TrackData =
 	| { kind: "flyover"; subtype: FlyoverType };
 
 export type TrackKind = TrackData["kind"];
+
+function exactTrackKinds<const T extends readonly TrackKind[]>(
+	keys: T,
+	..._proof: [TrackKind] extends [T[number]] ? [] : [never]
+): T {
+	return keys;
+}
+
+export const TRACK_KINDS = exactTrackKinds([
+	"straight",
+	"directed",
+	"curved",
+	"linked",
+	"exit",
+	"buffer",
+	"signal",
+	"bridgeUnderpass",
+	"switch",
+	"crossover",
+	"flyover",
+]);
+
+export function isTrackKind(kind: string): kind is TrackKind {
+	return isOneOf(TRACK_KINDS, kind);
+}
 
 /** why: a template type so both enum members and their string literals are accepted, while any other string is not. */
 export type TrackSubtypeName = `${TrackData["subtype"]}`;

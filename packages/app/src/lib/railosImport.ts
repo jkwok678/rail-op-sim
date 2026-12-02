@@ -27,7 +27,7 @@ import { applyLoadedTimetable } from "#/lib/timetableActions";
 /** One picked file, already read. */
 export interface RailosSourceFile {
 	name: string;
-	bytes: ArrayBuffer;
+	bytes: Uint8Array;
 }
 
 /** A converted pick: either document may be missing, never both. */
@@ -49,7 +49,7 @@ export class RailosImportError extends Error {
 const RAILOS_ACCEPT = ".rly,.ttb";
 
 /** RailOS writes Latin-1, which UTF-8 decoding would mangle (£, accents). */
-function decodeLatin1(bytes: ArrayBuffer): string {
+function decodeLatin1(bytes: Uint8Array): string {
 	return new TextDecoder("latin1").decode(bytes);
 }
 
@@ -134,7 +134,7 @@ export async function pickRailosFiles(): Promise<RailosSourceFile[] | null> {
 	return Promise.all(
 		files.map(async (f) => ({
 			name: f.name,
-			bytes: await f.arrayBuffer(),
+			bytes: new Uint8Array(await f.arrayBuffer()),
 		})),
 	);
 }

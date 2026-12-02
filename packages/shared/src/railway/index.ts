@@ -192,6 +192,7 @@ export {
 	getRails,
 	getTrackColorState,
 	hasSecondaryPath,
+	isTrackKind,
 	isTraversableLinkPair,
 	isValidSubtype,
 	KIND_META,
@@ -208,6 +209,7 @@ export {
 	TRACK_COLOR_BOTH,
 	TRACK_COLOR_LENGTH,
 	TRACK_COLOR_SPEED,
+	TRACK_KINDS,
 	Track,
 } from "./track";
 // Types

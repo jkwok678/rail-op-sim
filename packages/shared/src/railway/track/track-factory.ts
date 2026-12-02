@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import { SignalAspect } from "./signal-aspects";
-import type { TrackData, TrackKind } from "./track-data";
+import { isTrackKind, type TrackData, type TrackKind } from "./track-data";
 import { SUBTYPE_SCHEMAS } from "./track-schema";
 
 /** Options for constructing a new track's data. */
@@ -31,15 +31,18 @@ export function createTrackData<K extends TrackKind>(
 	options?: CreateTrackDataOptions,
 ): Extract<TrackData, { kind: K }>;
 export function createTrackData(
-	kind: TrackKind,
+	kind: string,
 	subtype: string,
 	options?: CreateTrackDataOptions,
 ): TrackData;
 export function createTrackData(
-	kind: TrackKind,
+	kind: string,
 	subtype: string,
 	options: CreateTrackDataOptions = {},
 ): TrackData {
+	if (!isTrackKind(kind)) {
+		throw new Error(`Unknown track kind: ${kind}`);
+	}
 	const {
 		platform1 = false,
 		platform2 = false,

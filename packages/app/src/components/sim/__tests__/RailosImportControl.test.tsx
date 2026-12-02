@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
+import {
+	SERIALIZED_MAP_VERSION,
+	type SerializedMap,
+} from "@rail-op-sim/shared";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { RailosImportControl } from "#/components/sim/RailosImportControl";
+import { expectInstance } from "#/lib/__tests__/test-helpers";
 import {
 	convertRailosFiles,
 	downloadRailosImport,
@@ -13,10 +18,20 @@ import { useEditorStore } from "#/store/editor-store";
 import { useModeStore } from "#/store/mode-store";
 import { useTimetableStore } from "#/store/timetable-store";
 
+const railwayData: SerializedMap = {
+	version: SERIALIZED_MAP_VERSION,
+	imageSize: 16,
+	tracks: [],
+	namedLocations: [],
+	concourses: [],
+	parapets: [],
+	texts: [],
+};
+
 const converted: RailosImport = {
 	railway: {
 		name: "Line.rly",
-		data: {} as never,
+		data: railwayData,
 		summary: "3 track elements",
 	},
 	warnings: ["RailOS (1, 2): something odd."],
@@ -24,7 +39,7 @@ const converted: RailosImport = {
 
 vi.mock("#/lib/railosImport", () => ({
 	pickRailosFiles: vi.fn(async () => [
-		{ name: "Line.rly", bytes: new ArrayBuffer(0) },
+		{ name: "Line.rly", bytes: new Uint8Array() },
 	]),
 	convertRailosFiles: vi.fn(() => converted),
 	downloadRailosImport: vi.fn(),
@@ -92,7 +107,10 @@ describe("RailosImportControl", () => {
 		useEditorStore.setState({ saveFormat: "yaml" });
 		await convert();
 		expect(
-			(screen.getByRole("radio", { name: "YAML" }) as HTMLInputElement).checked,
+			expectInstance(
+				screen.getByRole("radio", { name: "YAML" }),
+				HTMLInputElement,
+			).checked,
 		).toBe(true);
 		expect(screen.getByRole("button", { name: "Download YAML" })).toBeDefined();
 	});

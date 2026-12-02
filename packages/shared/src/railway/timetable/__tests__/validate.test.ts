@@ -27,12 +27,12 @@ function oneService(actions: Action[], extra: Patch<Service> = {}): Timetable {
 	]);
 }
 
-const startNew: Action = {
+const startNew = {
 	kind: "startNew",
 	time: parseSimTime("06:00"),
 	rear: { gx: 0, gy: 0 },
 	front: { gx: 1, gy: 0 },
-};
+} satisfies Action;
 const finishRemainHere: Action = { kind: "finishRemainHere" };
 
 /** An outward shuttle and the return that finishes it, one interval later. */
@@ -517,7 +517,7 @@ describe("validateTimetableStructure — times", () => {
 					ref: "1A01",
 					train: { ...TRAIN },
 					actions: [
-						{ ...startNew, time: parseSimTime("04:00") } as Action,
+						{ ...startNew, time: parseSimTime("04:00") },
 						finishRemainHere,
 					],
 				},
@@ -588,7 +588,7 @@ describe("validateTimetableStructure — times", () => {
 		// is in order. Reading it as an arrival would be fine too here — what this
 		// pins is that the *start* time may precede it without complaint.
 		const tt = oneService([
-			{ ...startNew, time: parseSimTime("05:58") } as Action,
+			{ ...startNew, time: parseSimTime("05:58") },
 			{ kind: "stop", location: "Ashfield", depart: parseSimTime("06:00") },
 			{ kind: "stop", location: "Barton", arrive: parseSimTime("06:05") },
 			finishRemainHere,
@@ -598,7 +598,7 @@ describe("validateTimetableStructure — times", () => {
 
 	it("lets an overnight service run past midnight without going backwards", () => {
 		const tt = oneService([
-			{ ...startNew, time: parseSimTime("23:45") } as Action,
+			{ ...startNew, time: parseSimTime("23:45") },
 			{ kind: "stop", location: "Ashfield", depart: parseSimTime("23:50") },
 			{ kind: "stop", location: "Barton", arrive: parseSimTime("25:10") },
 			finishRemainHere,

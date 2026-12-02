@@ -16,7 +16,7 @@
 	"test": {
 		"as any": 0,
 		"as unknown as": 16,
-		"as never": 21,
+		"as never": 0,
 		"@ts-ignore": 0,
 		"@ts-expect-error": 0,
 		"@ts-nocheck": 0,
@@ -25,7 +25,7 @@
 		"v8 ignore": 0,
 		"c8 ignore": 0,
 		"istanbul ignore": 0,
-		"type assertion": 64
+		"type assertion": 2
 	},
 	"ceilings": {
 		"unmarked comments": 2196,

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { SimView, TrainView } from "@rail-op-sim/shared";
+import type { TrainView } from "@rail-op-sim/shared";
 import {
 	act,
 	cleanup,
@@ -12,9 +12,10 @@ import {
 	TrainContextMenu,
 	trainMenuItems,
 } from "#/components/sim/operate/TrainContextMenu";
+import { simView } from "#/lib/__tests__/test-helpers";
 import { useOperateStore } from "#/store/operate-store";
 
-const sent = vi.hoisted(() => [] as unknown[]);
+const sent = vi.hoisted((): unknown[] => []);
 vi.mock("#/store/sim-bridge", () => ({
 	simCommand: async (cmd: unknown) => {
 		sent.push(cmd);
@@ -133,7 +134,7 @@ describe("TrainContextMenu", () => {
 			canRestoreTimetable: true,
 		});
 		useOperateStore.setState({
-			view: { trains: [t] } as SimView,
+			view: simView({ trains: [t] }),
 			timetables: {
 				1: [
 					{ time: "06:00", label: "start" },

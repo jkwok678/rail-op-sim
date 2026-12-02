@@ -25,16 +25,13 @@ const source = (name: string): RailosSourceFile => {
 	);
 	return {
 		name,
-		bytes: buffer.buffer.slice(
-			buffer.byteOffset,
-			buffer.byteOffset + buffer.byteLength,
-		) as ArrayBuffer,
+		bytes: new Uint8Array(buffer),
 	};
 };
 
 const text = (name: string, body: string): RailosSourceFile => ({
 	name,
-	bytes: new TextEncoder().encode(body).buffer as ArrayBuffer,
+	bytes: new TextEncoder().encode(body),
 });
 
 const RLY = "Lea Valley.rly";

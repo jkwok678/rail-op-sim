@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { SimView, TrainView } from "@rail-op-sim/shared";
+import type { TrainView } from "@rail-op-sim/shared";
 import {
 	act,
 	cleanup,
@@ -9,9 +9,10 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TrainDialogs } from "#/components/sim/operate/TrainDialogs";
+import { simView } from "#/lib/__tests__/test-helpers";
 import { useOperateStore } from "#/store/operate-store";
 
-const sent = vi.hoisted(() => [] as unknown[]);
+const sent = vi.hoisted((): unknown[] => []);
 vi.mock("#/store/sim-bridge", () => ({
 	simCommand: async (cmd: unknown) => {
 		sent.push(cmd);
@@ -43,7 +44,7 @@ beforeEach(() => {
 	sent.length = 0;
 	useOperateStore.getState().reset();
 	useOperateStore.setState({
-		view: { trains: [train()] } as SimView,
+		view: simView({ trains: [train()] }),
 		timetables: {
 			1: [
 				{ time: "06:00", label: "start" },
@@ -86,7 +87,7 @@ describe("TrainDialogs", () => {
 
 	it("saves and clears a reminder", () => {
 		useOperateStore.setState({
-			view: { trains: [train({ reminder: "Old note" })] } as SimView,
+			view: simView({ trains: [train({ reminder: "Old note" })] }),
 			trainDialog: { kind: "setReminder", trainId: 1 },
 		});
 		render(<TrainDialogs />);

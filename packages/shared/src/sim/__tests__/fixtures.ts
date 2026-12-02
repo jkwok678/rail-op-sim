@@ -11,6 +11,7 @@ import type {
 } from "../../railway/timetable/types";
 import type { TrackKind } from "../../railway/track/track-data";
 import { createTrackData } from "../../railway/track/track-factory";
+import { isOneOf } from "../../util/is-one-of";
 import { applyPatch, type Patch } from "../../util/patch";
 import { createEngine, type Engine } from "../engine";
 import { nodeOf } from "../graph";
@@ -58,7 +59,15 @@ export function place(
  * - `>` / `<` a signal for traffic running right / left
  * - `]` / `[` buffer stops at the right / left end
  */
-export type Token = "X" | "-" | "P" | "L" | ">" | "<" | "]" | "[";
+const LINE_TOKENS = ["X", "-", "P", "L", ">", "<", "]", "["] as const;
+export type Token = (typeof LINE_TOKENS)[number];
+
+function lineToken(token: string): Token {
+	if (!isOneOf(LINE_TOKENS, token)) {
+		throw new Error(`line fixture has no track for ${token}`);
+	}
+	return token;
+}
 
 /**
  * A straight railway from tokens, with preferred directions set both ways
@@ -72,7 +81,7 @@ export function line(
 	const map = new Map_();
 	const last = tokens.length - 1;
 	[...tokens].forEach((token, gx) => {
-		placeToken(map, gx, token as Token, gx === 0, gx === last);
+		placeToken(map, gx, lineToken(token), gx === 0, gx === last);
 	});
 	for (const [gx, name] of Object.entries(names))
 		nameCells(map, [Number(gx)], name);

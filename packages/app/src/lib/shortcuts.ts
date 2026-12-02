@@ -13,48 +13,51 @@ import {
  */
 
 /** Stable identifier for a shortcut, used to look one up from a binding site. */
-export type ShortcutId =
-	| "toolSelect"
-	| "toolAdd"
-	| "toolText"
-	| "toolLink"
-	| "toolSection"
-	| "toolDirection"
-	| "toggleEraseMode"
-	| "toggleGrid"
-	| "toggleLinkHighlights"
-	| "toggleDirections"
-	| "toggleTrackInfo"
-	| "toggleTrainInfo"
-	| "toggleTrainTimetable"
-	| "modeRailway"
-	| "modeTimetable"
-	| "modeOperate"
-	| "operateRunPause"
-	| "operateSlower"
-	| "operateFaster"
-	| "routeAuto"
-	| "routeAutoAll"
-	| "routePreferred"
-	| "routeUnrestricted"
-	| "routeCallOn"
-	| "routeCancel"
-	| "operateLog"
-	| "prevService"
-	| "nextService"
-	| "nextIssue"
-	| "moveActionUp"
-	| "moveActionDown"
-	| "zoomIn"
-	| "zoomOut"
-	| "fitToView"
-	| "save"
-	| "load"
-	| "undo"
-	| "redo"
-	| "help"
-	| "escape"
-	| "applySection";
+export const SHORTCUT_IDS = [
+	"toolSelect",
+	"toolAdd",
+	"toolText",
+	"toolLink",
+	"toolSection",
+	"toolDirection",
+	"toggleEraseMode",
+	"toggleGrid",
+	"toggleLinkHighlights",
+	"toggleDirections",
+	"toggleTrackInfo",
+	"toggleTrainInfo",
+	"toggleTrainTimetable",
+	"modeRailway",
+	"modeTimetable",
+	"modeOperate",
+	"operateRunPause",
+	"operateSlower",
+	"operateFaster",
+	"routeAuto",
+	"routeAutoAll",
+	"routePreferred",
+	"routeUnrestricted",
+	"routeCallOn",
+	"routeCancel",
+	"operateLog",
+	"prevService",
+	"nextService",
+	"nextIssue",
+	"moveActionUp",
+	"moveActionDown",
+	"zoomIn",
+	"zoomOut",
+	"fitToView",
+	"save",
+	"load",
+	"undo",
+	"redo",
+	"escape",
+	"applySection",
+	"help",
+] as const;
+
+export type ShortcutId = (typeof SHORTCUT_IDS)[number];
 
 /** Heading a shortcut is listed under in the reference overlay. */
 export type ShortcutGroup =
@@ -399,7 +402,9 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
 
 /** The shortcuts in a group, in registry order. */
 export function shortcutsInGroup(group: ShortcutGroup): Shortcut[] {
-	return Object.values(SHORTCUTS).filter((s) => s.group === group);
+	return SHORTCUT_IDS.map((id) => SHORTCUTS[id]).filter(
+		(s) => s.group === group,
+	);
 }
 
 /**

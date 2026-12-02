@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	isPlatformDependent,
 	SHORTCUT_GROUPS,
+	SHORTCUT_IDS,
 	SHORTCUT_ORDER,
 	SHORTCUTS,
 	type ShortcutId,
@@ -31,9 +32,7 @@ describe("shortcut registry", () => {
 	});
 
 	it("registers every shortcut that isn't scoped elsewhere", () => {
-		const global = (Object.keys(SHORTCUTS) as ShortcutId[]).filter(
-			(id) => !SHORTCUTS[id].scoped,
-		);
+		const global = SHORTCUT_IDS.filter((id) => !SHORTCUTS[id].scoped);
 		expect([...SHORTCUT_ORDER].sort()).toEqual([...global].sort());
 	});
 
@@ -45,9 +44,7 @@ describe("shortcut registry", () => {
 
 	it("lists every shortcut under exactly one overlay group", () => {
 		const listed = SHORTCUT_GROUPS.flatMap(shortcutsInGroup).map((s) => s.id);
-		expect([...listed].sort()).toEqual(
-			[...(Object.keys(SHORTCUTS) as ShortcutId[])].sort(),
-		);
+		expect([...listed].sort()).toEqual([...SHORTCUT_IDS].sort());
 	});
 });
 
@@ -85,7 +82,7 @@ describe("isPlatformDependent", () => {
 	// nothing; anything not flagged must be identical, or it mismatches on
 	// hydration.
 	it("agrees with what the formatter actually does", () => {
-		for (const id of Object.keys(SHORTCUTS) as ShortcutId[]) {
+		for (const id of SHORTCUT_IDS) {
 			const differs =
 				shortcutDisplay(id, "mac") !== shortcutDisplay(id, "windows");
 			expect(isPlatformDependent(id), `${id}`).toBe(differs);
@@ -113,7 +110,7 @@ describe("shortcutKeys", () => {
 	});
 
 	it("never yields an empty cap", () => {
-		for (const id of Object.keys(SHORTCUTS) as ShortcutId[]) {
+		for (const id of SHORTCUT_IDS) {
 			for (const platform of ["mac", "windows"] as const) {
 				const caps = shortcutKeys(id, platform);
 				expect(caps.length, `${id}`).toBeGreaterThan(0);
@@ -125,7 +122,7 @@ describe("shortcutKeys", () => {
 	// The caps are what the user reads; they must say the same thing the
 	// single-string form does, or the overlay and a title attribute disagree.
 	it("agrees with the single-string form", () => {
-		for (const id of Object.keys(SHORTCUTS) as ShortcutId[]) {
+		for (const id of SHORTCUT_IDS) {
 			for (const platform of ["mac", "windows"] as const) {
 				const joined = shortcutKeys(id, platform).join("");
 				const display = shortcutDisplay(id, platform).replace(/[+ ]/g, "");

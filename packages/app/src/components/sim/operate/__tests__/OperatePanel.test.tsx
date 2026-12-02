@@ -9,10 +9,11 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OperatePanel } from "#/components/sim/operate/OperatePanel";
+import { expectInstance } from "#/lib/__tests__/test-helpers";
 import { useModeStore } from "#/store/mode-store";
 import { useOperateStore } from "#/store/operate-store";
 
-const sent = vi.hoisted(() => [] as unknown[]);
+const sent = vi.hoisted((): unknown[] => []);
 vi.mock("#/store/sim-bridge", () => ({
 	simCommand: async (cmd: unknown) => {
 		sent.push(cmd);
@@ -80,12 +81,16 @@ describe("OperatePanel", () => {
 		expect(alert.textContent).toContain("The simulation stopped");
 		expect(alert.textContent).toContain("worker exploded");
 		expect(
-			(screen.getByRole("button", { name: /Run/ }) as HTMLButtonElement)
-				.disabled,
+			expectInstance(
+				screen.getByRole("button", { name: /Run/ }),
+				HTMLButtonElement,
+			).disabled,
 		).toBe(true);
 		expect(
-			(screen.getByRole("radio", { name: /Unrestricted/ }) as HTMLButtonElement)
-				.disabled,
+			expectInstance(
+				screen.getByRole("radio", { name: /Unrestricted/ }),
+				HTMLButtonElement,
+			).disabled,
 		).toBe(true);
 		expect(screen.getByRole("log").textContent).toContain("ERROR: oops");
 	});
@@ -133,9 +138,10 @@ describe("OperatePanel", () => {
 		render(<OperatePanel />);
 		fireEvent.click(screen.getByRole("radio", { name: /Unrestricted/ }));
 		expect(useOperateStore.getState().routeKind).toBe("unrestricted");
-		const callOnBtn = screen.getByRole("button", {
-			name: /Calling-on/,
-		}) as HTMLButtonElement;
+		const callOnBtn = expectInstance(
+			screen.getByRole("button", { name: /Calling-on/ }),
+			HTMLButtonElement,
+		);
 		expect(callOnBtn.disabled).toBe(true);
 		fireEvent.click(screen.getByRole("button", { name: /Cancel/ }));
 		expect(useOperateStore.getState().cancelArmed).toBe(true);
@@ -155,9 +161,10 @@ describe("OperatePanel", () => {
 	it("will not set every automatic route while paused", () => {
 		useOperateStore.setState({ view: view({ run: "paused" }) });
 		render(<OperatePanel />);
-		const button = screen.getByRole("button", {
-			name: /Set all automatic/,
-		}) as HTMLButtonElement;
+		const button = expectInstance(
+			screen.getByRole("button", { name: /Set all automatic/ }),
+			HTMLButtonElement,
+		);
 		expect(button.disabled).toBe(true);
 	});
 
@@ -194,8 +201,10 @@ describe("OperatePanel", () => {
 		expect(screen.getByText("At signal")).toBeTruthy();
 		expect(screen.getByText("arr Barton 06:10")).toBeTruthy();
 		expect(
-			(screen.getByRole("button", { name: /Calling-on/ }) as HTMLButtonElement)
-				.disabled,
+			expectInstance(
+				screen.getByRole("button", { name: /Calling-on/ }),
+				HTMLButtonElement,
+			).disabled,
 		).toBe(true);
 		fireEvent.contextMenu(screen.getByText("1A01"), {
 			clientX: 120,
@@ -281,7 +290,7 @@ describe("OperatePanel", () => {
 			.closest("tr");
 		expect(arrivalsRow).not.toBeNull();
 		expect(
-			within(arrivalsRow as HTMLElement)
+			within(expectInstance(arrivalsRow, HTMLTableRowElement))
 				.getAllByRole("cell")
 				.map((c) => c.textContent),
 		).toEqual(["9", "1", "0", "4", "0"]);
@@ -291,7 +300,7 @@ describe("OperatePanel", () => {
 			.closest("tr");
 		expect(departuresRow).not.toBeNull();
 		expect(
-			within(departuresRow as HTMLElement)
+			within(expectInstance(departuresRow, HTMLTableRowElement))
 				.getAllByRole("cell")
 				.map((c) => c.textContent),
 		).toEqual(["0", "0", "—", "0", "—"]);

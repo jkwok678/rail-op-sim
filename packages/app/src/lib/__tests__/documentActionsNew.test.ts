@@ -2,7 +2,6 @@ import {
 	createEmptyTimetable,
 	Map as Map_,
 	parseSimTime,
-	type Service,
 } from "@rail-op-sim/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PlacementController } from "#/editor/PlacementController";
@@ -17,7 +16,7 @@ const stub = { map: new Map_(), loadFromData };
 function busyTimetable() {
 	return {
 		...createEmptyTimetable(parseSimTime("06:00")),
-		services: [{ ref: "1A01" } as Service],
+		services: [{ ref: "1A01", actions: [] }],
 	};
 }
 

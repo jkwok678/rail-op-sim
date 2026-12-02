@@ -1,3 +1,5 @@
+import { emptyCounters, type SimView } from "@rail-op-sim/shared";
+
 // Shared assertions for the app tests, matching packages/shared's
 // railway/__tests__/test-helpers.ts. They narrow a nullable lookup to its
 // value and fail the test with a readable message when it is missing, in
@@ -7,6 +9,35 @@
 export function defined<T>(value: T | null | undefined, what = "value"): T {
 	if (value === null || value === undefined) {
 		throw new Error(`expected ${what} to be defined, got ${value}`);
+	}
+	return value;
+}
+
+export function simView(overrides: Partial<SimView> = {}): SimView {
+	return Object.assign(
+		{
+			time: 0,
+			run: "prestart" as const,
+			speed: 1,
+			signals: [],
+			points: [],
+			levelCrossings: [],
+			routes: [],
+			pendingRoute: null,
+			trains: [],
+			counters: emptyCounters(),
+		},
+		overrides,
+	);
+}
+
+export function expectInstance<T>(
+	value: unknown,
+	ctor: abstract new (...args: never[]) => T,
+	what = ctor.name,
+): T {
+	if (!(value instanceof ctor)) {
+		throw new Error(`expected ${what} to be ${ctor.name}`);
 	}
 	return value;
 }

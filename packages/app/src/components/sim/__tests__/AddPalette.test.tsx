@@ -1,17 +1,17 @@
 // @vitest-environment jsdom
-import { SignalAspect } from "@rail-op-sim/shared";
+import { SignalAspect, type SignalAspectValue } from "@rail-op-sim/shared";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { AddPalette } from "#/components/sim/AddPalette";
 import { useEditorStore } from "#/store/editor-store";
 
 /** Open the palette on the signal category with `aspect` selected. */
-function showSignals(aspect: number) {
+function showSignals(aspect: SignalAspectValue) {
 	useEditorStore.setState({
 		tool: "add",
 		selectedKind: "signal",
 		selectedSubtype: null,
-		selectedAspect: aspect as never,
+		selectedAspect: aspect,
 	});
 	render(<AddPalette />);
 }

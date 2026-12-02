@@ -12,6 +12,8 @@ import {
 	AUTOSAVE_SESSION_ID,
 	deleteSession,
 	loadSession,
+	SESSION_STATE_VERSION,
+	type SessionState,
 	saveSession,
 } from "#/lib/db";
 import {
@@ -43,6 +45,45 @@ const state = (overrides: Record<string, unknown> = {}) => ({
 	saveFormat: "yaml",
 	...overrides,
 });
+
+async function saveCorruptAutosave(stored: unknown): Promise<void> {
+	const valid: SessionState = {
+		version: SESSION_STATE_VERSION,
+		map,
+		timetable: createEmptyTimetable(parseSimTime("04:30")),
+		saveFormat: "yaml",
+	};
+	await saveSession({
+		id: AUTOSAVE_SESSION_ID,
+		name: "Autosave",
+		description: "",
+		createdAt: 1,
+		updatedAt: 1,
+		state: valid,
+	});
+	await new Promise<void>((resolve, reject) => {
+		const open = indexedDB.open("rail-op-sim");
+		open.onerror = () =>
+			reject(open.error ?? new Error("indexedDB open failed"));
+		open.onsuccess = () => {
+			const db = open.result;
+			const tx = db.transaction("sessions", "readwrite");
+			tx.objectStore("sessions").put({
+				id: AUTOSAVE_SESSION_ID,
+				name: "Autosave",
+				description: "",
+				createdAt: 1,
+				updatedAt: 1,
+				state: stored,
+			});
+			tx.oncomplete = () => {
+				db.close();
+				resolve();
+			};
+			tx.onerror = () => reject(tx.error ?? new Error("indexedDB put failed"));
+		};
+	});
+}
 
 describe("sessionActions", () => {
 	beforeEach(() => {
@@ -101,14 +142,7 @@ describe("sessionActions", () => {
 	});
 
 	it("deletes a corrupt autosave record on restore", async () => {
-		await saveSession({
-			id: AUTOSAVE_SESSION_ID,
-			name: "Autosave",
-			description: "",
-			createdAt: 1,
-			updatedAt: 1,
-			state: state({ map: null }) as never,
-		});
+		await saveCorruptAutosave(state({ map: null }));
 		expect(await restoreAutosave()).toBe(false);
 		expect(await loadSession(AUTOSAVE_SESSION_ID)).toBeNull();
 	});
