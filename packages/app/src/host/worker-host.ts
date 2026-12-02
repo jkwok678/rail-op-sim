@@ -8,10 +8,10 @@ import { postMessageTransport } from "#/transport/postmessage-transport";
 import type { EngineToHost, HostToEngine } from "#/transport/types";
 import { startEngineHost } from "./engine-host";
 
-const scope = self as unknown as DedicatedWorkerGlobalScope;
+declare const self: DedicatedWorkerGlobalScope;
 
 startEngineHost(
-	postMessageTransport<HostToEngine, EngineToHost>(scope, () => scope.close()),
+	postMessageTransport<HostToEngine, EngineToHost>(self, () => self.close()),
 	{
 		now: () => performance.now(),
 		schedule: (fn, ms) => after(ms, fn),

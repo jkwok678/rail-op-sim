@@ -514,8 +514,7 @@ export function findPathBetween(
 	});
 
 	let goal: PathNode | null = null;
-	while (queue.size > 0) {
-		const current = queue.pop() as PathNode;
+	for (let current = queue.pop(); current; current = queue.pop()) {
 		if (current.track === end) {
 			goal = current;
 			break;

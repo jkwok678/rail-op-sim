@@ -23,7 +23,10 @@ export interface MessagePort {
 
 /** A sentence for a failure event, which often carries no text of its own. */
 function describeFailure(type: "error" | "messageerror", e: Event): string {
-	const text = (e as ErrorEvent).message;
+	const text =
+		typeof ErrorEvent !== "undefined" && e instanceof ErrorEvent
+			? e.message
+			: "";
 	if (text) return text;
 	return type === "error"
 		? "The simulation worker failed unexpectedly."

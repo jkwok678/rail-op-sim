@@ -340,7 +340,7 @@ export function convertRailosTimetable(
 			services.push(service);
 		} catch (error) {
 			warnings.push(
-				`timetable entry "${entry.slice(0, 40)}…": ${(error as Error).message}; skipped.`,
+				`timetable entry "${entry.slice(0, 40)}…": ${error instanceof Error ? error.message : String(error)}; skipped.`,
 			);
 		}
 	}

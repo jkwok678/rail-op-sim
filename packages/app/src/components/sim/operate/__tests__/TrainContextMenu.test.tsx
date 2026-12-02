@@ -166,5 +166,26 @@ describe("TrainContextMenu", () => {
 			kind: "removeTrain",
 			trainId: 1,
 		});
+
+		t.status = "crashed";
+		t.speedKmh = 0;
+		act(() => {
+			useOperateStore.getState().closeTrainDialog();
+			useOperateStore.getState().openTrainMenu(1, 40, 40);
+		});
+		fireEvent.pointerDown(screen.getByRole("menu"));
+		expect(useOperateStore.getState().trainMenu).not.toBeNull();
+		fireEvent.pointerDown(document.body);
+		expect(useOperateStore.getState().trainMenu).toBeNull();
+
+		act(() => {
+			useOperateStore.getState().openTrainMenu(1, 40, 40);
+		});
+		fireEvent.click(screen.getByRole("menuitem", { name: "Remove Train" }));
+		expect(sent).toEqual([
+			{ type: "stepForward", trainId: 1 },
+			{ type: "removeTrain", trainId: 1 },
+		]);
+		expect(useOperateStore.getState().trainDialog).toBeNull();
 	});
 });

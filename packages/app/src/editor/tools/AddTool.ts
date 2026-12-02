@@ -1,8 +1,9 @@
 import {
 	createTrackData,
 	ElementAlreadyExistsError,
+	isOneOf,
 	kindToPhrase,
-	type ParapetType,
+	ParapetType,
 	Platform,
 	type TrackKind,
 } from "@rail-op-sim/shared";
@@ -20,6 +21,8 @@ const PLATFORM_SIDES: Readonly<Partial<Record<string, Platform>>> = {
 	PLATFORM_UP_SET: Platform.UP,
 	PLATFORM_DOWN_SET: Platform.DOWN,
 };
+
+const PARAPET_TYPES: readonly ParapetType[] = Object.values(ParapetType);
 
 /** Map a platform subtype string from the palette to the Platform enum. */
 function platformSubtypeToSide(subtype: string): Platform | null {
@@ -263,11 +266,13 @@ export class AddTool implements EditorTool {
 							debugLog("placement", `createAddConcourse at (${gx},${gy})`);
 							break;
 						case "parapet":
-							map.createAddParapet(subtype as ParapetType, gx, gy);
-							debugLog(
-								"placement",
-								`createAddParapet type=${subtype} at (${gx},${gy})`,
-							);
+							if (isOneOf(PARAPET_TYPES, subtype)) {
+								map.createAddParapet(subtype, gx, gy);
+								debugLog(
+									"placement",
+									`createAddParapet type=${subtype} at (${gx},${gy})`,
+								);
+							}
 							break;
 						case "platform": {
 							const side = platformSubtypeToSide(subtype);

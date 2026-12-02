@@ -80,6 +80,10 @@ export const ACTION_KIND_OPTIONS: ActionKindOption[] = [
 	},
 ];
 
+export const ACTION_KINDS: readonly Action["kind"][] = ACTION_KIND_OPTIONS.map(
+	(option) => option.kind,
+);
+
 /** The groups in the order the picker shows them. */
 export const ACTION_KIND_GROUPS: ActionKindOption["group"][] = [
 	"Start",

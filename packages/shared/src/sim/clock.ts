@@ -7,6 +7,7 @@
  * clock of its own.
  */
 
+import { isOneOf } from "../util/is-one-of";
 import type { RunState } from "./types";
 
 /** Seconds of timetable time per engine step. */
@@ -25,7 +26,7 @@ export function stepSpeed(speed: number, direction: 1 | -1): number {
 
 /** Whether `speed` is one of {@link SPEEDS}. */
 export function isSpeed(speed: number): boolean {
-	return (SPEEDS as readonly number[]).includes(speed);
+	return isOneOf(SPEEDS, speed);
 }
 
 /** The run state after pressing Run, or null when already running. */

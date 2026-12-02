@@ -7,6 +7,7 @@ import {
 	createsTrain,
 	formatSimTime,
 	getLocationNames,
+	isOneOf,
 	isStartAction,
 	issuesForService,
 	MAX_SERVICE_REF_LENGTH,
@@ -38,6 +39,7 @@ import { ActionForm } from "./ActionForm";
 import {
 	ACTION_KIND_GROUPS,
 	ACTION_KIND_OPTIONS,
+	ACTION_KINDS,
 	actionKindLabel,
 	createAction,
 	describeAction,
@@ -521,7 +523,12 @@ function AddActionButton({ service }: { service: Service }) {
 	};
 
 	return (
-		<Select value="" onValueChange={(kind) => add(kind as Action["kind"])}>
+		<Select
+			value=""
+			onValueChange={(kind) => {
+				if (isOneOf(ACTION_KINDS, kind)) add(kind);
+			}}
+		>
 			<SelectTrigger size="sm" className="w-48" aria-label="Add an action">
 				<SelectValue placeholder="Add an action…" />
 			</SelectTrigger>

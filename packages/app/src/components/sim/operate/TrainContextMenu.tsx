@@ -1,22 +1,72 @@
-import type { TrainView } from "@rail-op-sim/shared";
+import { isOneOf, type SimCommand, type TrainView } from "@rail-op-sim/shared";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Separator } from "#/components/ui/separator";
-import { useOperateStore } from "#/store/operate-store";
+import { type TrainDialogKind, useOperateStore } from "#/store/operate-store";
 import { simCommand } from "#/store/sim-bridge";
 
-export type TrainMenuItemId =
-	| "takeControl"
-	| "restoreTimetable"
-	| "moveForwards"
-	| "changeDirection"
-	| "passRed"
-	| "stepForward"
-	| "stop"
-	| "signallerJoin"
-	| "skipActions"
-	| "becomeNewService"
-	| "setReminder"
-	| "removeTrain";
+const TRAIN_MENU_ITEM_IDS = [
+	"takeControl",
+	"restoreTimetable",
+	"moveForwards",
+	"changeDirection",
+	"passRed",
+	"stepForward",
+	"stop",
+	"signallerJoin",
+	"skipActions",
+	"becomeNewService",
+	"setReminder",
+	"removeTrain",
+] as const;
+
+export type TrainMenuItemId = (typeof TRAIN_MENU_ITEM_IDS)[number];
+
+const DIRECT_COMMAND_IDS = [
+	"takeControl",
+	"restoreTimetable",
+	"moveForwards",
+	"changeDirection",
+	"passRed",
+	"stepForward",
+	"stop",
+	"signallerJoin",
+] as const satisfies readonly TrainMenuItemId[];
+
+const DIALOG_IDS = [
+	"skipActions",
+	"becomeNewService",
+	"setReminder",
+	"removeTrain",
+] as const satisfies readonly TrainDialogKind[];
+
+type MenuCommandId = (typeof DIRECT_COMMAND_IDS)[number] | "removeTrain";
+
+const menuCommand = {
+	takeControl: (trainId: number) => ({ type: "takeControl", trainId }),
+	restoreTimetable: (trainId: number) => ({
+		type: "restoreTimetable",
+		trainId,
+	}),
+	moveForwards: (trainId: number) => ({ type: "moveForwards", trainId }),
+	changeDirection: (trainId: number) => ({
+		type: "changeDirection",
+		trainId,
+	}),
+	passRed: (trainId: number) => ({ type: "passRed", trainId }),
+	stepForward: (trainId: number) => ({ type: "stepForward", trainId }),
+	stop: (trainId: number) => ({ type: "stop", trainId }),
+	signallerJoin: (trainId: number) => ({ type: "signallerJoin", trainId }),
+	removeTrain: (trainId: number) => ({ type: "removeTrain", trainId }),
+} satisfies {
+	[K in MenuCommandId]: (trainId: number) => Extract<SimCommand, { type: K }>;
+};
+
+function sendMenuCommand<K extends MenuCommandId>(
+	type: K,
+	trainId: number,
+): void {
+	void simCommand(menuCommand[type](trainId));
+}
 
 export interface TrainMenuItem {
 	id: TrainMenuItemId;
@@ -191,17 +241,6 @@ function clampMenuPosition(
 	return { left, top };
 }
 
-const DIRECT_COMMANDS = new Set<TrainMenuItemId>([
-	"takeControl",
-	"restoreTimetable",
-	"moveForwards",
-	"changeDirection",
-	"passRed",
-	"stepForward",
-	"stop",
-	"signallerJoin",
-]);
-
 function dispatchTrainMenuItem(
 	id: TrainMenuItemId,
 	train: TrainView,
@@ -209,29 +248,15 @@ function dispatchTrainMenuItem(
 		typeof useOperateStore.getState
 	>["openTrainDialog"],
 ): void {
-	if (
-		DIRECT_COMMANDS.has(id) ||
-		(id === "removeTrain" && train.status === "crashed")
-	) {
-		void simCommand({
-			type: id as
-				| "takeControl"
-				| "restoreTimetable"
-				| "moveForwards"
-				| "changeDirection"
-				| "passRed"
-				| "stepForward"
-				| "stop"
-				| "signallerJoin"
-				| "removeTrain",
-			trainId: train.id,
-		});
+	if (isOneOf(DIRECT_COMMAND_IDS, id)) {
+		sendMenuCommand(id, train.id);
 		return;
 	}
-	openTrainDialog(
-		id as "removeTrain" | "skipActions" | "becomeNewService" | "setReminder",
-		train.id,
-	);
+	if (id === "removeTrain" && train.status === "crashed") {
+		sendMenuCommand(id, train.id);
+		return;
+	}
+	if (isOneOf(DIALOG_IDS, id)) openTrainDialog(id, train.id);
 }
 
 export function TrainContextMenu() {
@@ -246,7 +271,11 @@ export function TrainContextMenu() {
 	useEffect(() => {
 		if (!menu) return;
 		const onPointerDown = (e: PointerEvent) => {
-			if (ref.current && !ref.current.contains(e.target as Node)) {
+			const target = e.target;
+			if (
+				ref.current &&
+				!(target instanceof Node && ref.current.contains(target))
+			) {
 				closeTrainMenu();
 			}
 		};
@@ -301,9 +330,9 @@ export function TrainContextMenu() {
 		);
 		if (buttons.length === 0) return;
 		e.preventDefault();
-		const activeIndex = buttons.indexOf(
-			document.activeElement as HTMLButtonElement,
-		);
+		const active = document.activeElement;
+		const activeIndex =
+			active instanceof HTMLButtonElement ? buttons.indexOf(active) : -1;
 		let nextIndex = 0;
 		if (e.key === "ArrowDown") {
 			nextIndex = activeIndex < 0 ? 0 : (activeIndex + 1) % buttons.length;

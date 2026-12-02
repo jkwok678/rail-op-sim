@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 import {
 	type MessagePort,
@@ -17,8 +18,8 @@ function fakePort() {
 			listeners.get(type)?.delete(listener);
 		},
 	};
-	const fire = (type: string, e: Partial<ErrorEvent> = {}) => {
-		for (const l of [...(listeners.get(type) ?? [])]) l(e as Event);
+	const fire = (type: string, e: Event) => {
+		for (const l of [...(listeners.get(type) ?? [])]) l(e);
 	};
 	const count = (type: string) => listeners.get(type)?.size ?? 0;
 	return { port: port as unknown as MessagePort, fire, count };
@@ -29,7 +30,12 @@ describe("postMessageTransport onError", () => {
 		const { port, fire } = fakePort();
 		const handler = vi.fn();
 		postMessageTransport(port, () => {}).onError(handler);
-		fire("error", { message: "Uncaught TypeError: x is not a function" });
+		fire(
+			"error",
+			new ErrorEvent("error", {
+				message: "Uncaught TypeError: x is not a function",
+			}),
+		);
 		expect(handler).toHaveBeenCalledWith(
 			"Uncaught TypeError: x is not a function",
 		);
@@ -39,8 +45,8 @@ describe("postMessageTransport onError", () => {
 		const { port, fire } = fakePort();
 		const handler = vi.fn();
 		postMessageTransport(port, () => {}).onError(handler);
-		fire("error", { message: "" });
-		fire("messageerror");
+		fire("error", new ErrorEvent("error", { message: "" }));
+		fire("messageerror", new Event("messageerror"));
 		expect(handler).toHaveBeenNthCalledWith(
 			1,
 			"The simulation worker failed unexpectedly.",
@@ -60,7 +66,7 @@ describe("postMessageTransport onError", () => {
 		stop();
 		expect(count("error")).toBe(0);
 		expect(count("messageerror")).toBe(0);
-		fire("error", { message: "late" });
+		fire("error", new ErrorEvent("error", { message: "late" }));
 		expect(handler).not.toHaveBeenCalled();
 	});
 });

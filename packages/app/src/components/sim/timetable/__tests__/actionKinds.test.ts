@@ -8,6 +8,7 @@ import {
 import { describe, expect, it } from "vitest";
 import {
 	ACTION_KIND_OPTIONS,
+	ACTION_KINDS,
 	createAction,
 	describeAction,
 } from "#/components/sim/timetable/actionKinds";
@@ -18,6 +19,12 @@ const ALL_KINDS: Action["kind"][] = [
 	...FINISH_KINDS,
 ];
 const t = parseSimTime("07:15");
+
+describe("ACTION_KINDS", () => {
+	it("lists every action kind the editor can add", () => {
+		expect([...ACTION_KINDS].sort()).toEqual([...ALL_KINDS].sort());
+	});
+});
 
 describe("createAction", () => {
 	it.each(ALL_KINDS)("builds a %s of that kind", (kind) => {

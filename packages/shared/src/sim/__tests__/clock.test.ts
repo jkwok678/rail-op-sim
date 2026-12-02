@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { stepSpeed } from "../clock";
+import { isSpeed, stepSpeed } from "../clock";
 import { engineFor, line } from "./fixtures";
+
+describe("isSpeed", () => {
+	it("accepts only the offered clock speeds", () => {
+		expect(isSpeed(1)).toBe(true);
+		expect(isSpeed(0.25)).toBe(true);
+		expect(isSpeed(3)).toBe(false);
+	});
+});
 
 describe("stepSpeed", () => {
 	it("steps through the speeds and stops at the ends", () => {

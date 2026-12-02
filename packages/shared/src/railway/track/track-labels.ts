@@ -1,3 +1,4 @@
+import { isOneOf } from "../../util/is-one-of";
 import { SignalAspect, type SignalAspectValue } from "./signal-aspects";
 import type { TrackKind } from "./track-data";
 
@@ -53,14 +54,20 @@ const SIGNAL_ASPECT_LABELS: Record<SignalAspectValue, string> = {
 	[SignalAspect.SHUNT]: "Shunt",
 };
 
+const SIGNAL_ASPECT_VALUES = [
+	SignalAspect.FOUR_ASPECT,
+	SignalAspect.THREE_ASPECT,
+	SignalAspect.TWO_ASPECT,
+	SignalAspect.SHUNT,
+] as const satisfies readonly SignalAspectValue[];
+
 /**
  * Label for a signal's aspect capability. Falls back to the raw number for a
  * value outside the enum, which a hand-edited save file can still carry.
  */
 export function aspectToLabel(aspect: number): string {
-	return (
-		SIGNAL_ASPECT_LABELS[aspect as SignalAspectValue] ?? `${aspect}-aspect`
-	);
+	if (!isOneOf(SIGNAL_ASPECT_VALUES, aspect)) return `${aspect}-aspect`;
+	return SIGNAL_ASPECT_LABELS[aspect];
 }
 
 /**

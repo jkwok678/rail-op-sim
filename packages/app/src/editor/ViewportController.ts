@@ -273,10 +273,9 @@ export class ViewportController {
 	}
 
 	private isTypingTarget(target: EventTarget | null): boolean {
-		const el = target as HTMLElement | null;
-		if (!el) return false;
-		const tag = el.tagName;
-		return tag === "INPUT" || tag === "TEXTAREA" || el.isContentEditable;
+		if (!(target instanceof HTMLElement)) return false;
+		const tag = target.tagName;
+		return tag === "INPUT" || tag === "TEXTAREA" || target.isContentEditable;
 	}
 
 	// --- Ticker: continuous keyboard panning ---

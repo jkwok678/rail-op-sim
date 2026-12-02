@@ -1,3 +1,4 @@
+import { isOneOf } from "../../util/is-one-of";
 import { record, recordField } from "../effect-journal";
 import {
 	Concourse,
@@ -229,8 +230,8 @@ export class Map_ {
 
 		// Use declarative metadata from KIND_META
 		const meta = KIND_META[t.data.kind];
-		const allowed = meta.canAddNamedLocationSubtypes as readonly string[];
-		if (!allowed.includes(t.data.subtype)) return false;
+		if (!isOneOf(meta.canAddNamedLocationSubtypes, t.data.subtype))
+			return false;
 
 		// Additional platform/level-crossing restrictions
 		if (t.hasPlatform()) return false;

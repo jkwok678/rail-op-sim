@@ -85,12 +85,13 @@ function startSegs(node: GraphNode, kind: RouteKind): [Seg, ...Seg[]] | string {
 			}
 			return [{ node: node.id, entry: seg.entry, exit: seg.exit }];
 		}
-		const leaving = node.deadEnd !== null && node.kind !== "linked";
-		if (!leaving) return "A route must start at a signal, buffers or an exit.";
+		if (node.deadEnd === null || node.kind === "linked") {
+			return "A route must start at a signal, buffers or an exit.";
+		}
 		if (kind === "auto" && node.kind === "buffer") {
 			return "An automatic signals route cannot start at buffers.";
 		}
-		const dead = node.deadEnd as number;
+		const dead = node.deadEnd;
 		return [{ node: node.id, entry: dead, exit: 8 - dead }];
 	}
 	if (isJunction(node)) return "A route cannot start on points or a crossing.";
@@ -281,8 +282,13 @@ function search(
 	for (const seg of starts)
 		offer({ seg, parent: null }, segCost(graph, lies, seg));
 
-	for (let looked = 0; queue.size > 0 && looked < SEARCH_LIMIT; looked++) {
-		const next = queue.pop() as Candidate;
+	let looked = 0;
+	for (
+		let next = queue.pop();
+		next && looked < SEARCH_LIMIT;
+		next = queue.pop()
+	) {
+		looked += 1;
 		if (next.done) return unwind(next.at);
 		const k = key(next.at.seg);
 		if (settled.has(k)) continue;

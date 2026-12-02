@@ -82,13 +82,21 @@ export interface OperateState {
 	reset: () => void;
 }
 
-const initial = {
-	status: "idle" as SessionStatus,
+type OperateData = {
+	[K in keyof OperateState as OperateState[K] extends (
+		...args: never[]
+	) => unknown
+		? never
+		: K]: OperateState[K];
+};
+
+const initial: OperateData = {
+	status: "idle",
 	error: null,
 	view: null,
 	log: [],
 	timetables: {},
-	routeKind: "preferred" as RouteKind,
+	routeKind: "preferred",
 	cancelArmed: false,
 	callOnArmed: false,
 	routeStart: null,

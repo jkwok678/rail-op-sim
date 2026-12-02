@@ -14,6 +14,7 @@
  * one structure.
  */
 
+import { isOneOf } from "../../util/is-one-of";
 import type { SimTime } from "./time";
 
 /**
@@ -287,27 +288,27 @@ export const TRAIN_CREATING_KINDS = [
 ] as const satisfies readonly StartAction["kind"][];
 
 export function isStartAction(action: Action): action is StartAction {
-	return (START_KINDS as readonly string[]).includes(action.kind);
+	return isOneOf(START_KINDS, action.kind);
 }
 
 export function isFinishAction(action: Action): action is FinishAction {
-	return (FINISH_KINDS as readonly string[]).includes(action.kind);
+	return isOneOf(FINISH_KINDS, action.kind);
 }
 
 export function isIntermediateAction(
 	action: Action,
 ): action is IntermediateAction {
-	return (INTERMEDIATE_KINDS as readonly string[]).includes(action.kind);
+	return isOneOf(INTERMEDIATE_KINDS, action.kind);
 }
 
 /** True for an action that only a shuttle uses. */
 export function isShuttleAction(action: Action): boolean {
-	return (SHUTTLE_KINDS as readonly string[]).includes(action.kind);
+	return isOneOf(SHUTTLE_KINDS, action.kind);
 }
 
 /** True when this start creates a train, so the service must carry a spec. */
 export function createsTrain(action: Action): boolean {
-	return (TRAIN_CREATING_KINDS as readonly string[]).includes(action.kind);
+	return isOneOf(TRAIN_CREATING_KINDS, action.kind);
 }
 
 /**
