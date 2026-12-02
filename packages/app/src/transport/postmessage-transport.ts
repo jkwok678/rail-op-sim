@@ -1,10 +1,7 @@
 import { z } from "zod";
 import type { SimTransport } from "./types";
 
-/**
- * Anything that speaks `postMessage`: a `Worker` from the page's side, the
- * worker's own global scope from the inside.
- */
+/** why: a page `Worker` and the worker global both speak `postMessage`, and neither type covers both. */
 export interface MessagePort {
 	postMessage(message: unknown): void;
 	addEventListener(
@@ -17,7 +14,7 @@ export interface MessagePort {
 	): void;
 }
 
-/** A sentence for a failure event, which often carries no text of its own. */
+/** why: a failure event often carries no text of its own. */
 function describeFailure(type: "error" | "messageerror", e: Event): string {
 	const text =
 		typeof ErrorEvent !== "undefined" && e instanceof ErrorEvent
@@ -29,7 +26,6 @@ function describeFailure(type: "error" | "messageerror", e: Event): string {
 		: "The simulation sent a message that could not be read.";
 }
 
-/** A {@link SimTransport} over a {@link MessagePort}; `close` tears the port down. */
 export function postMessageTransport<In, Out>(
 	port: MessagePort,
 	close: () => void,

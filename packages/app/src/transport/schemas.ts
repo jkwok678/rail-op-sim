@@ -136,7 +136,6 @@ export const engineToHostSchema = z.discriminatedUnion("type", [
 	z.object({ type: z.literal("error"), message: z.string() }),
 ]) satisfies z.ZodType<EngineToHost>;
 
-/** `message` as a {@link HostToEngine}, or an error describing what is wrong. */
 export function parseHostMessage(
 	message: unknown,
 ): { ok: true; message: HostToEngine } | { ok: false; error: string } {
