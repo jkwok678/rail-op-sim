@@ -85,6 +85,11 @@ interface Reference {
 	time: SimTime | null;
 }
 
+/** why: rejecting an unknown version is this function's job, so the input is not yet pinned to version 1. */
+export type TimetableStructureInput = Omit<Timetable, "version"> & {
+	readonly version: number;
+};
+
 /**
  * Check everything that can be judged from the timetable alone: each service's
  * shape and times, then the references between services.
@@ -92,7 +97,9 @@ interface Reference {
  * Needs no railway, so an editor can run it on every keystroke and a test can
  * exercise every rule without a map fixture.
  */
-export function validateTimetableStructure(tt: Timetable): TimetableIssue[] {
+export function validateTimetableStructure(
+	tt: TimetableStructureInput,
+): TimetableIssue[] {
 	const out = new IssueList();
 
 	if (tt.version !== 1) {
@@ -131,7 +138,7 @@ export function validateTimetableStructure(tt: Timetable): TimetableIssue[] {
 
 /** One service's ref, train spec, action sequence, and times. */
 function validateService(
-	tt: Timetable,
+	tt: TimetableStructureInput,
 	service: Service,
 	out: IssueList,
 ): void {
@@ -314,7 +321,11 @@ function validateTrainSpec(service: Service, out: IssueList): void {
  * train is already there), anywhere else is an arrival. That reading is applied
  * here so the ordering check compares like with like.
  */
-function validateTimes(tt: Timetable, service: Service, out: IssueList): void {
+function validateTimes(
+	tt: TimetableStructureInput,
+	service: Service,
+	out: IssueList,
+): void {
 	const ref = service.ref;
 	const first = service.actions[0];
 
@@ -427,7 +438,9 @@ function checkOrder(
 	return time;
 }
 
-function indexServicesByRef(tt: Timetable): Map<ServiceRef, Service> {
+function indexServicesByRef(
+	tt: TimetableStructureInput,
+): Map<ServiceRef, Service> {
 	const byRef = new Map<ServiceRef, Service>();
 	for (const service of tt.services) {
 		if (!byRef.has(service.ref)) byRef.set(service.ref, service);
@@ -436,7 +449,7 @@ function indexServicesByRef(tt: Timetable): Map<ServiceRef, Service> {
 }
 
 /** References made *by* a service, keyed by the kind of link. */
-function collectCrossReferences(tt: Timetable) {
+function collectCrossReferences(tt: TimetableStructureInput) {
 	const splitsOut: Reference[] = [];
 	const splitsIn: Reference[] = [];
 	const handoversOut: Reference[] = [];
@@ -520,7 +533,10 @@ function validateReferenceTargets(
  * and it is caught the same way here — by collecting both directions and
  * pairing them off.
  */
-function validateCrossReferences(tt: Timetable, out: IssueList): void {
+function validateCrossReferences(
+	tt: TimetableStructureInput,
+	out: IssueList,
+): void {
 	const byRef = indexServicesByRef(tt);
 	const refs = collectCrossReferences(tt);
 
@@ -881,7 +897,7 @@ function validateShuttleTail(
  * RailOS checks these in `CheckCrossReferencesAndSetData`,
  * `CheckNonRepeatingShuttleLinksAndSetData` and `CheckShuttleServiceIntegrity`.
  */
-function validateShuttles(tt: Timetable, out: IssueList): void {
+function validateShuttles(tt: TimetableStructureInput, out: IssueList): void {
 	const byRef = indexServicesByRef(tt);
 
 	for (const service of tt.services) {

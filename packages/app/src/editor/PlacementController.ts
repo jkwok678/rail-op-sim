@@ -11,7 +11,7 @@ import {
 	type Text,
 	undoEntries,
 } from "@rail-op-sim/shared";
-import { type Application, Container } from "pixi.js";
+import { Container } from "pixi.js";
 import { EditHistory, type RefreshFlags } from "#/editor/EditHistory";
 import { AddTool } from "#/editor/tools/AddTool";
 import { CellPickTool } from "#/editor/tools/CellPickTool";
@@ -28,19 +28,19 @@ import type {
 	ToolLayers,
 	ToolPointer,
 	ToolStores,
+	ToolTextures,
 } from "#/editor/tools/Tool";
-import type { ViewportController } from "#/editor/ViewportController";
 import { debugLog } from "#/lib/debugLogger";
 import { worldToGrid } from "#/lib/grid";
 import { buildHoveredTrackInfo } from "#/lib/trackInfo";
 import { buildHoveredTrainInfo, findTrainAt } from "#/lib/trainInfo";
+import type { ZoomableViewport } from "#/lib/viewportActions";
 import type { DirectionLayer } from "#/renderer/layers/DirectionLayer";
 import type { ElementLayer } from "#/renderer/layers/ElementLayer";
 import type { LinkHighlightLayer } from "#/renderer/layers/LinkHighlightLayer";
 import type { TextLayer } from "#/renderer/layers/TextLayer";
 import type { TrackColorLayer } from "#/renderer/layers/TrackColorLayer";
 import type { TrackLayer } from "#/renderer/layers/TrackLayer";
-import type { TextureCache } from "#/renderer/textureCache";
 import {
 	type EditorState,
 	type NameableKind,
@@ -66,6 +66,17 @@ export interface PlacementStores extends ToolStores {
 	mode: SubscribableStore<ModeState>;
 }
 
+/** why: pointer geometry and the cursor are the only parts of the drawing surface this class uses. */
+export interface PlacementSurface {
+	readonly canvas: HTMLCanvasElement;
+}
+
+/** why: presses are classified against the pan, and the rest of the UI moves this same view. */
+export interface PlacementViewport extends ZoomableViewport {
+	readonly isPanning: boolean;
+	centreOn(wx: number, wy: number): void;
+}
+
 const DEFAULT_STORES: PlacementStores = {
 	editor: useEditorStore,
 	timetable: useTimetableStore,
@@ -74,7 +85,7 @@ const DEFAULT_STORES: PlacementStores = {
 };
 
 export interface PlacementControllerOptions {
-	app: Application;
+	app: PlacementSurface;
 	/** The pannable/zoomable world container the ghost is parented to. */
 	world: Container;
 	trackLayer: TrackLayer;
@@ -83,8 +94,8 @@ export interface PlacementControllerOptions {
 	linkHighlightLayer: LinkHighlightLayer;
 	trackColorLayer: TrackColorLayer;
 	directionLayer: DirectionLayer;
-	textures: TextureCache;
-	viewport: ViewportController;
+	textures: ToolTextures;
+	viewport: PlacementViewport;
 	/** The app's stores by default; a test passes its own. */
 	stores?: PlacementStores;
 }
@@ -136,7 +147,7 @@ export class PlacementController {
 	/** Container holding the ghost sprite; the host adds this to the world. */
 	readonly ghost = new Container();
 
-	private readonly app: Application;
+	private readonly app: PlacementSurface;
 	private readonly world: Container;
 	private readonly layers: ToolLayers;
 	private readonly stores: PlacementStores;
@@ -145,7 +156,7 @@ export class PlacementController {
 	 * seam the dialogs use to reach the map — rather than a second singleton on
 	 * ViewportController, or prop-drilling the ref out of usePixiApp.
 	 */
-	readonly viewport: ViewportController;
+	readonly viewport: PlacementViewport;
 
 	private readonly addTool: AddTool;
 	private readonly textTool: TextTool;

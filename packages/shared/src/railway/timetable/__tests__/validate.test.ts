@@ -7,6 +7,7 @@ import {
 	hasErrors,
 	issuesForService,
 	type TimetableIssue,
+	type TimetableStructureInput,
 	validateTimetableStructure,
 } from "../validate";
 import { TRAIN, timetable, twoServiceTimetable } from "./fixtures";
@@ -16,7 +17,7 @@ function codes(issues: TimetableIssue[]): string[] {
 	return issues.map((issue) => issue.code);
 }
 
-function structureCodes(tt: Timetable): string[] {
+function structureCodes(tt: TimetableStructureInput): string[] {
 	return codes(validateTimetableStructure(tt));
 }
 
@@ -151,7 +152,7 @@ describe("validateTimetableStructure — a valid timetable", () => {
 
 describe("validateTimetableStructure — the timetable itself", () => {
 	it("unsupported-version: a version this build does not know", () => {
-		const tt = { ...twoServiceTimetable(), version: 2 as unknown as 1 };
+		const tt = { ...twoServiceTimetable(), version: 2 };
 		expect(structureCodes(tt)).toContain("unsupported-version");
 	});
 

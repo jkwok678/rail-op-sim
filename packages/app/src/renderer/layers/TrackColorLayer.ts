@@ -1,6 +1,10 @@
 import type { Map as Map_ } from "@rail-op-sim/shared";
 import { Container } from "pixi.js";
-import type { TrackLayer } from "#/renderer/layers/TrackLayer";
+
+/** why: colour mode only retints sprites the track layer already owns. */
+export interface TrackColorSource {
+	syncColors(map: Map_, active: boolean): void;
+}
 
 export interface TrackColorLayer {
 	container: Container;
@@ -23,7 +27,9 @@ export interface TrackColorLayer {
  * calling `sync()` while hidden is a no-op so background refreshes such as
  * texture preload, theme switches, or track edits never turn colours on.
  */
-export function createTrackColorLayer(trackLayer: TrackLayer): TrackColorLayer {
+export function createTrackColorLayer(
+	trackLayer: TrackColorSource,
+): TrackColorLayer {
 	const container = new Container();
 	container.label = "track-color-layer";
 	// No Graphics child — colour is applied directly as sprite tints

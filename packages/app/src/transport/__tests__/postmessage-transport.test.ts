@@ -7,24 +7,40 @@ import {
 } from "../postmessage-transport";
 import { hostToEngineSchema } from "../schemas";
 
-/** A port that remembers its listeners, so a test can fire events at them. */
+class FakePort implements MessagePort {
+	readonly postMessage = vi.fn<(message: unknown) => void>();
+	private readonly listeners = new Map<string, Set<(event: Event) => void>>();
+
+	addEventListener(
+		type: "message" | "error" | "messageerror",
+		listener: (event: Event) => void,
+	): void {
+		const set = this.listeners.get(type) ?? new Set<(event: Event) => void>();
+		set.add(listener);
+		this.listeners.set(type, set);
+	}
+
+	removeEventListener(
+		type: "message" | "error" | "messageerror",
+		listener: (event: Event) => void,
+	): void {
+		this.listeners.get(type)?.delete(listener);
+	}
+
+	fire(type: string, event: Event): void {
+		for (const listener of [...(this.listeners.get(type) ?? [])]) {
+			listener(event);
+		}
+	}
+
+	count(type: string): number {
+		return this.listeners.get(type)?.size ?? 0;
+	}
+}
+
 function fakePort() {
-	const listeners = new Map<string, Set<(e: Event) => void>>();
-	const port = {
-		postMessage: vi.fn(),
-		addEventListener(type: string, listener: (e: Event) => void) {
-			if (!listeners.has(type)) listeners.set(type, new Set());
-			listeners.get(type)?.add(listener);
-		},
-		removeEventListener(type: string, listener: (e: Event) => void) {
-			listeners.get(type)?.delete(listener);
-		},
-	};
-	const fire = (type: string, e: Event) => {
-		for (const l of [...(listeners.get(type) ?? [])]) l(e);
-	};
-	const count = (type: string) => listeners.get(type)?.size ?? 0;
-	return { port: port as unknown as MessagePort, fire, count };
+	const port = new FakePort();
+	return { port, fire: port.fire.bind(port), count: port.count.bind(port) };
 }
 
 describe("postMessageTransport onError", () => {

@@ -1,12 +1,13 @@
+// @vitest-environment jsdom
 import "fake-indexeddb/auto";
 import {
 	createEmptyTimetable,
-	Map as Map_,
 	parseSimTime,
 	SERIALIZED_MAP_VERSION,
 	type SerializedMap,
 } from "@rail-op-sim/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { mountPlacementController } from "#/editor/__tests__/mountController";
 import { PlacementController } from "#/editor/PlacementController";
 import {
 	AUTOSAVE_SESSION_ID,
@@ -24,6 +25,7 @@ import {
 } from "#/lib/sessionActions";
 import { useEditorStore } from "#/store/editor-store";
 import { useTimetableStore } from "#/store/timetable-store";
+import { defined } from "./test-helpers";
 
 const map: SerializedMap = {
 	version: SERIALIZED_MAP_VERSION,
@@ -35,8 +37,7 @@ const map: SerializedMap = {
 	texts: [],
 };
 
-const loadFromData = vi.fn();
-const stub = { map: new Map_(), serialize: () => map, loadFromData };
+let loadFromData: ReturnType<typeof mountPlacementController>["loadFromData"];
 
 const state = (overrides: Record<string, unknown> = {}) => ({
 	version: 1,
@@ -87,7 +88,7 @@ async function saveCorruptAutosave(stored: unknown): Promise<void> {
 
 describe("sessionActions", () => {
 	beforeEach(() => {
-		PlacementController.instance = stub as unknown as PlacementController;
+		loadFromData = mountPlacementController().loadFromData;
 		vi.spyOn(console, "warn").mockImplementation(() => {});
 	});
 
@@ -110,13 +111,17 @@ describe("sessionActions", () => {
 			timetable: createEmptyTimetable(parseSimTime("05:00")),
 		});
 		useEditorStore.setState({ saveFormat: "yaml" });
+		const saved = defined(
+			PlacementController.instance,
+			"controller",
+		).serialize();
 		await autosaveNow();
 
 		useTimetableStore.setState({ timetable: createEmptyTimetable() });
 		useEditorStore.setState({ saveFormat: "json" });
 
 		expect(await restoreAutosave()).toBe(true);
-		expect(loadFromData).toHaveBeenCalledWith(map);
+		expect(loadFromData).toHaveBeenCalledWith(saved);
 		expect(useTimetableStore.getState().timetable.startTime).toBe(
 			parseSimTime("05:00"),
 		);

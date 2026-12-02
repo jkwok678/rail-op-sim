@@ -7,18 +7,13 @@ import type { SimTransport } from "./types";
  */
 export interface MessagePort {
 	postMessage(message: unknown): void;
-	addEventListener(type: "message", listener: (e: MessageEvent) => void): void;
 	addEventListener(
-		type: "error" | "messageerror",
-		listener: (e: Event) => void,
+		type: "message" | "error" | "messageerror",
+		listener: (event: Event) => void,
 	): void;
 	removeEventListener(
-		type: "message",
-		listener: (e: MessageEvent) => void,
-	): void;
-	removeEventListener(
-		type: "error" | "messageerror",
-		listener: (e: Event) => void,
+		type: "message" | "error" | "messageerror",
+		listener: (event: Event) => void,
 	): void;
 }
 
@@ -49,8 +44,9 @@ export function postMessageTransport<In, Out>(
 			port.postMessage(message);
 		},
 		onMessage(handler) {
-			const listener = (e: MessageEvent) => {
-				const parsed = incoming.safeParse(e.data);
+			const listener = (event: Event) => {
+				if (!(event instanceof MessageEvent)) return;
+				const parsed = incoming.safeParse(event.data);
 				if (!parsed.success) {
 					report(z.prettifyError(parsed.error));
 					return;

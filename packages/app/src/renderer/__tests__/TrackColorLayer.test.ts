@@ -6,11 +6,7 @@ import {
 import { Texture } from "pixi.js";
 import { describe, expect, it, vi } from "vitest";
 import { createTrackColorLayer } from "#/renderer/layers/TrackColorLayer";
-import {
-	createTrackLayer,
-	type TrackLayer,
-} from "#/renderer/layers/TrackLayer";
-import type { TextureCache } from "#/renderer/textureCache";
+import { createTrackLayer } from "#/renderer/layers/TrackLayer";
 
 function mapWithCustomTrack(): Map_ {
 	const map = new Map_();
@@ -27,9 +23,8 @@ function mapWithCustomTrack(): Map_ {
 
 describe("TrackColorLayer", () => {
 	it("does not enable colour tints when sync() is called while hidden", () => {
-		const syncColors = vi.fn();
-		const trackLayer = { syncColors } as unknown as TrackLayer;
-		const colorLayer = createTrackColorLayer(trackLayer);
+		const syncColors = vi.fn<(map: Map_, active: boolean) => void>();
+		const colorLayer = createTrackColorLayer({ syncColors });
 		const map = new Map_();
 
 		colorLayer.sync(map);
@@ -42,9 +37,8 @@ describe("TrackColorLayer", () => {
 	});
 
 	it("applies tints only between show() and hide()", () => {
-		const syncColors = vi.fn();
-		const trackLayer = { syncColors } as unknown as TrackLayer;
-		const colorLayer = createTrackColorLayer(trackLayer);
+		const syncColors = vi.fn<(map: Map_, active: boolean) => void>();
+		const colorLayer = createTrackColorLayer({ syncColors });
 		const map = new Map_();
 
 		colorLayer.show(map);
@@ -66,10 +60,10 @@ describe("TrackColorLayer", () => {
 		const colored = Texture.EMPTY;
 		let preloaded = false;
 		const textures = {
-			get: vi.fn(() => (preloaded ? themed : null)),
-			getColored: vi.fn(() => (preloaded ? colored : null)),
-			getFile: vi.fn(() => null),
-		} as unknown as TextureCache;
+			get: vi.fn((): Texture | null => (preloaded ? themed : null)),
+			getColored: vi.fn((): Texture | null => (preloaded ? colored : null)),
+			getFile: vi.fn((): Texture | null => null),
+		};
 
 		const trackLayer = createTrackLayer(textures);
 		const colorLayer = createTrackColorLayer(trackLayer);

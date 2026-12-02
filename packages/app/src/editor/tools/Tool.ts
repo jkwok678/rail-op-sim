@@ -1,5 +1,5 @@
 import type { Map as Map_ } from "@rail-op-sim/shared";
-import type { Container } from "pixi.js";
+import type { Container, Texture } from "pixi.js";
 import type { RefreshFlags } from "#/editor/EditHistory";
 import type { DirectionLayer } from "#/renderer/layers/DirectionLayer";
 import type { ElementLayer } from "#/renderer/layers/ElementLayer";
@@ -7,7 +7,6 @@ import type { LinkHighlightLayer } from "#/renderer/layers/LinkHighlightLayer";
 import type { TextLayer } from "#/renderer/layers/TextLayer";
 import type { TrackColorLayer } from "#/renderer/layers/TrackColorLayer";
 import type { TrackLayer } from "#/renderer/layers/TrackLayer";
-import type { TextureCache } from "#/renderer/textureCache";
 import type { EditorState, Tool as ToolId } from "#/store/editor-store";
 import type { ModeState } from "#/store/mode-store";
 import type { OperateState } from "#/store/operate-store";
@@ -58,6 +57,11 @@ export interface ToolStores {
 	mode: StoreReader<ModeState>;
 }
 
+/** why: a tool only stamps a texture that is already loaded; preload and theme stay on the cache. */
+export interface ToolTextures {
+	get(subtype: string, aspect?: number): Texture | null;
+}
+
 /** The render layers a tool may redraw after it changes the map. */
 export interface ToolLayers {
 	track: TrackLayer;
@@ -80,7 +84,7 @@ export interface ToolContext {
 	readonly stores: ToolStores;
 	/** The world-space container the Add tool's ghost sprite lives in. */
 	readonly ghost: Container;
-	readonly textures: TextureCache;
+	readonly textures: ToolTextures;
 	/**
 	 * Run `fn` as one undoable step, recorded only if it changed something.
 	 * See {@link PlacementController} for the rule.

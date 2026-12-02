@@ -75,7 +75,9 @@ export interface TrackLayer {
  * shared textures from the {@link TextureCache}; `sync` adds new cells, rebuilds
  * cells whose subtype changed, and removes deleted cells.
  */
-export function createTrackLayer(textures: TextureCache): TrackLayer {
+export function createTrackLayer(
+	textures: Pick<TextureCache, "get" | "getColored" | "getFile">,
+): TrackLayer {
 	const container = new Container();
 	container.label = "track-layer";
 	/** One sprite per placed track. */
