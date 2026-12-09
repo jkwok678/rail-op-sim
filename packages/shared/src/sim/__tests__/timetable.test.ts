@@ -892,3 +892,49 @@ describe("timetableStepState", () => {
 		expect(timetableStepState(2, 1, true, "running")).toBe("upcoming");
 	});
 });
+
+describe("next arrivals at exits", () => {
+	it("lists the earliest run still to enter at each exit", () => {
+		const engine = engineFor(
+			twoStations(),
+			timetable([
+				service("2B10", [enter("06:20")]),
+				service("1A01", [enter("06:05")], {
+					description: "Ashfield stopper",
+					repeat: { intervalMinutes: 10, headcodeIncrement: 2, count: 2 },
+				}),
+				service("1C01", [enter("06:30", 6, 5)]),
+				// why: a start inside the railway is not an arrival at an exit.
+				service("5D01", [enter("06:01", 2, 3)]),
+			]),
+		);
+		expect(engine.view().arrivals).toEqual([
+			{
+				gx: 0,
+				gy: 0,
+				headcode: "1A01",
+				description: "Ashfield stopper",
+				due: t("06:05"),
+			},
+			{ gx: 6, gy: 0, headcode: "1C01", description: "", due: t("06:30") },
+		]);
+	});
+
+	it("moves on to the next repeat once a train has entered", () => {
+		const engine = engineFor(
+			twoStations(),
+			timetable([
+				service("1A01", [enter("06:05")], {
+					repeat: { intervalMinutes: 10, headcodeIncrement: 2, count: 1 },
+				}),
+			]),
+		);
+		engine.handle({ type: "run" });
+		engine.advance(6 * 60);
+		expect(engine.view().arrivals).toEqual([
+			{ gx: 0, gy: 0, headcode: "1A03", description: "", due: t("06:15") },
+		]);
+		engine.advance(20 * 60);
+		expect(engine.view().arrivals).toEqual([]);
+	});
+});

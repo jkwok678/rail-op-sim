@@ -289,6 +289,15 @@ export interface TrainView {
 	callingOnAllowed: boolean;
 }
 
+/** why: one per exit, the earliest run still to enter there, so the view stays small however long the timetable is. */
+export interface ExitArrivalView {
+	gx: number;
+	gy: number;
+	headcode: string;
+	description: string;
+	due: SimTime;
+}
+
 export interface SimView {
 	time: SimTime;
 	run: RunState;
@@ -312,5 +321,6 @@ export interface SimView {
 	routes: { id: string; kind: RouteKind; segs: ViewSeg[] }[];
 	pendingRoute: { kind: RouteKind; segs: ViewSeg[] } | null;
 	trains: TrainView[];
+	arrivals: ExitArrivalView[];
 	counters: Counters;
 }

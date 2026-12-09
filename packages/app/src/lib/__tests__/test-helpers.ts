@@ -25,6 +25,7 @@ export function simView(overrides: Partial<SimView> = {}): SimView {
 			routes: [],
 			pendingRoute: null,
 			trains: [],
+			arrivals: [],
 			counters: emptyCounters(),
 		},
 		overrides,
