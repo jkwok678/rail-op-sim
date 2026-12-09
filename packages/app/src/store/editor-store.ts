@@ -64,6 +64,18 @@ export type HoveredTrainInfo = {
 	screenY: number;
 };
 
+/** why: serialisable, so the tooltip can read it without a pixi or model reference. */
+export type HoveredExitInfo = {
+	/** why: null once no train is still to enter at this exit. */
+	next: {
+		headcode: string;
+		description: string | null;
+		statusLabel: string;
+	} | null;
+	screenX: number;
+	screenY: number;
+};
+
 export function isTrackKind(kind: AddKind): kind is TrackKind {
 	const TRACK_KINDS: Set<string> = new Set([
 		"straight",
@@ -128,6 +140,7 @@ export interface EditorState {
 
 	hoveredTrackInfo: HoveredTrackInfo | null;
 	hoveredTrainInfo: HoveredTrainInfo | null;
+	hoveredExitInfo: HoveredExitInfo | null;
 
 	/**
 	 * why: plain data pushed by the placement controller. Reaching into pixi
@@ -167,6 +180,7 @@ export interface EditorState {
 	}) => void;
 	setHoveredTrackInfo: (info: HoveredTrackInfo | null) => void;
 	setHoveredTrainInfo: (info: HoveredTrainInfo | null) => void;
+	setHoveredExitInfo: (info: HoveredExitInfo | null) => void;
 	setTrackStatus: (status: TrackStatus | null) => void;
 	setHistoryState: (state: {
 		canUndo: boolean;
@@ -221,6 +235,7 @@ export const useEditorStore = create<EditorState>((set) => ({
 	showShortcuts: false,
 	hoveredTrackInfo: null,
 	hoveredTrainInfo: null,
+	hoveredExitInfo: null,
 	trackStatus: null,
 	historyRevision: 0,
 	canUndo: false,
@@ -312,6 +327,7 @@ export const useEditorStore = create<EditorState>((set) => ({
 				showTrainInfo: next,
 				hoveredTrainInfo:
 					!next && !s.showTrainTimetable ? null : s.hoveredTrainInfo,
+				hoveredExitInfo: next ? s.hoveredExitInfo : null,
 			};
 		}),
 	toggleShowTrainTimetable: () =>
@@ -332,6 +348,7 @@ export const useEditorStore = create<EditorState>((set) => ({
 	setShortcuts: (open) => set({ showShortcuts: open }),
 	setHoveredTrackInfo: (info) => set({ hoveredTrackInfo: info }),
 	setHoveredTrainInfo: (info) => set({ hoveredTrainInfo: info }),
+	setHoveredExitInfo: (info) => set({ hoveredExitInfo: info }),
 	setTrackStatus: (status) => set({ trackStatus: status }),
 	setHistoryState: (state) =>
 		set((s) => ({ ...state, historyRevision: s.historyRevision + 1 })),

@@ -20,11 +20,16 @@ export {
 	parseEngineSnapshot,
 	SNAPSHOT_LOG_LIMIT,
 } from "./snapshot";
-export { timetableEntries, timetableStepState } from "./timetable";
+export {
+	nextExitArrivals,
+	timetableEntries,
+	timetableStepState,
+} from "./timetable";
 export type {
 	BarrierState,
 	CommandResult,
 	Counters,
+	ExitArrivalView,
 	LogLevel,
 	LogLine,
 	Route,

@@ -17,6 +17,7 @@ import { clearCallingOnSignal } from "./callingOn";
 import {
 	cellKey,
 	type GraphNode,
+	nodeAt,
 	nodeOf,
 	type RailGraph,
 	type Seg,
@@ -33,6 +34,7 @@ import {
 	trainFromSpec,
 } from "./trains";
 import type {
+	ExitArrivalView,
 	ServiceRun,
 	SimState,
 	Train,
@@ -123,6 +125,36 @@ export function dispatchDue(ctx: RunnerContext): void {
 			continue;
 		dispatch(ctx, run, service, start);
 	}
+}
+
+/** why: a run that is due but still pending is held because its entry is occupied, and stays the next one in. */
+export function nextExitArrivals(ctx: RunnerContext): ExitArrivalView[] {
+	const next = new Map<string, ExitArrivalView>();
+	for (const run of ctx.state.runs) {
+		if (run.status !== "pending") continue;
+		const service = serviceByRef(ctx.timetable, run.ref);
+		const start = service?.actions[0];
+		if (
+			!service ||
+			(start?.kind !== "startNew" && start?.kind !== "startNewShuttle")
+		) {
+			continue;
+		}
+		const rearId = nodeAt(ctx.graph, start.rear);
+		if (rearId === null || nodeOf(ctx.graph, rearId).kind !== "exit") continue;
+		const due = start.time + repeatOffset(service, run.repeat);
+		const key = cellKey(start.rear);
+		const current = next.get(key);
+		if (current && current.due <= due) continue;
+		next.set(key, {
+			gx: start.rear.gx,
+			gy: start.rear.gy,
+			headcode: repeatHeadcode(service, run.repeat),
+			description: service.description ?? "",
+			due,
+		});
+	}
+	return [...next.values()];
 }
 
 function dispatch(

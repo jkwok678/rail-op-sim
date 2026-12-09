@@ -33,6 +33,7 @@ import {
 	type ToolTextures,
 } from "#/editor/tools/Tool";
 import { debugLog } from "#/lib/debugLogger";
+import { buildHoveredExitInfo } from "#/lib/exitInfo";
 import { worldToGrid } from "#/lib/grid";
 import { buildHoveredTrackInfo } from "#/lib/trackInfo";
 import { buildHoveredTrainInfo, findTrainAt } from "#/lib/trainInfo";
@@ -412,7 +413,9 @@ export class PlacementController {
 
 		this.unsubMode = this.stores.mode.subscribe((state, prevState) => {
 			if (state.mode !== prevState.mode && state.mode !== "operate") {
-				this.stores.editor.getState().setHoveredTrainInfo(null);
+				const editor = this.stores.editor.getState();
+				editor.setHoveredTrainInfo(null);
+				editor.setHoveredExitInfo(null);
 			}
 		});
 
@@ -567,6 +570,7 @@ export class PlacementController {
 		const editor = this.stores.editor.getState();
 		editor.setHoveredTrackInfo(null);
 		editor.setHoveredTrainInfo(null);
+		editor.setHoveredExitInfo(null);
 	}
 
 	private findHoveredTrain(hoverCell: { gx: number; gy: number }) {
@@ -590,6 +594,26 @@ export class PlacementController {
 				})
 			: null;
 		this.stores.editor.getState().setHoveredTrainInfo(info);
+	}
+
+	/** why: an exit is where the next train appears, so hovering one answers what comes in next and when. */
+	private updateExitHoverTooltip(
+		hoverCell: { gx: number; gy: number },
+		blockedByTrain: boolean,
+		clientX: number,
+		clientY: number,
+	): boolean {
+		const view = this.stores.operate.getState().view;
+		const onExit =
+			!blockedByTrain &&
+			view !== null &&
+			this.stores.mode.getState().mode === "operate" &&
+			this.map.getTrackAt(hoverCell.gx, hoverCell.gy)?.data.kind === "exit";
+		const info = onExit
+			? buildHoveredExitInfo(view, hoverCell.gx, hoverCell.gy, clientX, clientY)
+			: null;
+		this.stores.editor.getState().setHoveredExitInfo(info);
+		return info !== null;
 	}
 
 	private updateTrackHoverTooltip(
@@ -634,8 +658,17 @@ export class PlacementController {
 				showTrainTimetable,
 			);
 		}
+		// why: the exit tooltip takes the spot the track tooltip would, as a train's does.
+		const onExit = showTrainInfo
+			? this.updateExitHoverTooltip(hoverCell, train !== null, clientX, clientY)
+			: false;
 		if (showTrackInfo) {
-			this.updateTrackHoverTooltip(hoverCell, train !== null, clientX, clientY);
+			this.updateTrackHoverTooltip(
+				hoverCell,
+				train !== null || onExit,
+				clientX,
+				clientY,
+			);
 		}
 	}
 

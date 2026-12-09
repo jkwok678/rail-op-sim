@@ -43,6 +43,7 @@ import {
 	dwellForJoin,
 	expandRuns,
 	nextActionText,
+	nextExitArrivals,
 	onEnterLocation,
 	onLeftRailway,
 	onStationStop,
@@ -414,6 +415,7 @@ function buildSimView(ctx: RunnerContext): SimView {
 				}
 			: null,
 		trains: state.trains.map((t) => buildTrainView(ctx, t)),
+		arrivals: nextExitArrivals(ctx),
 		counters: { ...state.counters },
 	};
 }

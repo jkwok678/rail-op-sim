@@ -35,6 +35,7 @@ const view = (over: Partial<SimView> = {}): SimView => ({
 	routes: [],
 	pendingRoute: null,
 	trains: [],
+	arrivals: [],
 	counters: emptyCounters(),
 	...over,
 });
