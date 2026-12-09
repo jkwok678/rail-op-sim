@@ -36,7 +36,7 @@ import { debugLog } from "#/lib/debugLogger";
 import { worldToGrid } from "#/lib/grid";
 import { buildHoveredTrackInfo } from "#/lib/trackInfo";
 import { buildHoveredTrainInfo, findTrainAt } from "#/lib/trainInfo";
-import type { ZoomableViewport } from "#/lib/viewportActions";
+import type { WorldRect, ZoomableViewport } from "#/lib/viewportActions";
 import type { DirectionLayer } from "#/renderer/layers/DirectionLayer";
 import type { ElementLayer } from "#/renderer/layers/ElementLayer";
 import type { LinkHighlightLayer } from "#/renderer/layers/LinkHighlightLayer";
@@ -75,6 +75,7 @@ export interface PlacementSurface {
 export interface PlacementViewport extends ZoomableViewport {
 	readonly isPanning: boolean;
 	centreOn(wx: number, wy: number): void;
+	frame(rect: WorldRect, padding: number): void;
 }
 
 const DEFAULT_STORES: PlacementStores = {

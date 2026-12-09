@@ -24,6 +24,8 @@ const FRAME_MS = 16;
 const VIEW_MS = 100;
 /** why: a stalled tab must not lurch the clock forward by the whole gap. */
 const MAX_FRAME_S = 0.25;
+/** why: often enough that a reload loses only seconds, rarely enough that saving does not cost frames. */
+const SNAPSHOT_MS = 5000;
 
 export function startEngineHost<In>(
 	transport: SimTransport<In, EngineToHost>,
@@ -34,6 +36,18 @@ export function startEngineHost<In>(
 	let last = 0;
 	let lastView = 0;
 	let lastVersion = -1;
+	let lastSnapshot = 0;
+	let lastSnapshotVersion = -1;
+
+	/** why: `force` follows a command, so a signaller's action is saved without waiting for the next tick. */
+	const publishSnapshot = (force: boolean): void => {
+		if (!engine || engine.version === lastSnapshotVersion) return;
+		const now = clock.now();
+		if (!force && now - lastSnapshot < SNAPSHOT_MS) return;
+		lastSnapshot = now;
+		lastSnapshotVersion = engine.version;
+		transport.send({ type: "snapshot", snapshot: engine.snapshot() });
+	};
 
 	const publishView = (): void => {
 		if (!engine) return;
@@ -82,6 +96,7 @@ export function startEngineHost<In>(
 			last = now;
 			engine.advance(seconds * engine.state.speed);
 			if (now - lastView >= VIEW_MS) publish();
+			publishSnapshot(false);
 		} catch (error) {
 			fail(error);
 			return;
@@ -93,9 +108,11 @@ export function startEngineHost<In>(
 		const map = new RailMap();
 		deserializeMap(message.map, map);
 		lastVersion = -1;
+		lastSnapshotVersion = -1;
 		engine = createEngine({
 			map,
 			timetable: message.timetable,
+			snapshot: message.snapshot,
 		});
 		transport.send({ type: "ready" });
 		publish();
@@ -115,6 +132,7 @@ export function startEngineHost<In>(
 					: { ok: false as const, message: "Nothing is loaded." };
 				transport.send({ type: "command_result", id: message.id, result });
 				publish();
+				publishSnapshot(true);
 				return;
 			}
 			case "dispose":

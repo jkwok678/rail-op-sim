@@ -1,4 +1,5 @@
 import type { Application, Container, Ticker } from "pixi.js";
+import type { WorldRect } from "#/lib/viewportActions";
 import type { PlacementViewport } from "./PlacementController";
 
 export interface ViewportState {
@@ -129,6 +130,28 @@ export class ViewportController implements PlacementViewport {
 		const sy = screenY !== undefined ? screenY : this.app.screen.height / 2;
 		const clamped = Math.max(this.minZoom, Math.min(this.maxZoom, zoom));
 		this.applyZoom(clamped, sx, sy);
+		this.notify();
+	}
+
+	/**
+	 * why: measured from the canvas's container, not the renderer, because a
+	 * mode change resizes the layout before the renderer catches up, and the
+	 * framed railway must fit the space it will actually have.
+	 */
+	frame(rect: WorldRect, padding: number): void {
+		const box = this.canvas.parentElement?.getBoundingClientRect();
+		const width = box?.width || this.app.screen.width;
+		const height = box?.height || this.app.screen.height;
+		const zoom = Math.min(
+			(width - padding * 2) / Math.max(1, rect.right - rect.left),
+			(height - padding * 2) / Math.max(1, rect.bottom - rect.top),
+		);
+		const scale = Math.max(this.minZoom, Math.min(this.maxZoom, zoom));
+		this.world.scale.set(scale);
+		this.world.position.set(
+			width / 2 - ((rect.left + rect.right) / 2) * scale,
+			height / 2 - ((rect.top + rect.bottom) / 2) * scale,
+		);
 		this.notify();
 	}
 

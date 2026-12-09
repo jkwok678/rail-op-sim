@@ -21,6 +21,7 @@ export function mountPlacementController() {
 			zoomTo() {},
 			fitToView() {},
 			centreOn() {},
+			frame() {},
 		},
 	});
 	return { controller, loadFromData: vi.spyOn(controller, "loadFromData") };

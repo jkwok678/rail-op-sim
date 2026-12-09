@@ -48,6 +48,7 @@ describe("PlacementController dispatch", () => {
 		zoomTo(): void;
 		fitToView(): void;
 		centreOn(): void;
+		frame(): void;
 	};
 	let controller: PlacementController;
 
@@ -82,6 +83,7 @@ describe("PlacementController dispatch", () => {
 			zoomTo() {},
 			fitToView() {},
 			centreOn() {},
+			frame() {},
 		};
 		controller = new PlacementController({
 			app: { canvas },

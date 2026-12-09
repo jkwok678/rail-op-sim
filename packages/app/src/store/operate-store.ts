@@ -1,5 +1,6 @@
 import type {
 	Cell,
+	EngineSnapshot,
 	LogLine,
 	RouteKind,
 	SimView,
@@ -55,7 +56,10 @@ export interface OperateState {
 	notice: string | null;
 	showSummary: boolean;
 	showLog: boolean;
+	/** why: the latest state the engine sent, which autosave stores so a reload can resume the session. */
+	snapshot: EngineSnapshot | null;
 
+	setSnapshot: (snapshot: EngineSnapshot) => void;
 	setStatus: (status: SessionStatus, error?: string | null) => void;
 	setView: (view: SimView) => void;
 	appendLog: (lines: LogLine[]) => void;
@@ -97,11 +101,13 @@ const initial: OperateData = {
 	notice: null,
 	showSummary: false,
 	showLog: true,
+	snapshot: null,
 };
 
 export const useOperateStore = create<OperateState>((set) => ({
 	...initial,
 	setStatus: (status, error = null) => set({ status, error }),
+	setSnapshot: (snapshot) => set({ snapshot }),
 	setView: (view) =>
 		set((s) => {
 			const callOnArmed =

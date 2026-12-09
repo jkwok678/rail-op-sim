@@ -1,5 +1,6 @@
 import type {
 	CommandResult,
+	EngineSnapshot,
 	LogLine,
 	SerializedMap,
 	SimCommand,
@@ -14,7 +15,13 @@ import type {
  */
 
 export type HostToEngine =
-	| { type: "load"; map: SerializedMap; timetable: Timetable }
+	| {
+			type: "load";
+			map: SerializedMap;
+			timetable: Timetable;
+			/** why: present when resuming a saved session rather than starting a new one. */
+			snapshot?: EngineSnapshot | undefined;
+	  }
 	| { type: "command"; id: number; cmd: SimCommand }
 	| { type: "dispose" };
 
@@ -25,6 +32,8 @@ export type EngineToHost =
 	/** why: only trains whose working is new or changed, so a steady panel is not resent its rows. */
 	| { type: "timetables"; rows: Record<number, TrainTimetableRow[]> }
 	| { type: "command_result"; id: number; result: CommandResult }
+	/** why: sent now and then while the session changes, so the host can save it and resume it after a reload. */
+	| { type: "snapshot"; snapshot: EngineSnapshot }
 	/**
 	 * why: the engine has dropped its state and will answer nothing more. A
 	 * refused command stays a `command_result` with `ok: false`.

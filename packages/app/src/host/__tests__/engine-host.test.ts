@@ -1,3 +1,8 @@
+import {
+	createEngine,
+	deserializeMap,
+	Map as RailMap,
+} from "@rail-op-sim/shared";
 import { describe, expect, it } from "vitest";
 import { type HostClock, startEngineHost } from "#/host/engine-host";
 import { memoryTransports } from "#/transport/__tests__/memory";
@@ -108,5 +113,52 @@ describe("engine host", () => {
 		expect(updates()).toBe(before);
 		host.send({ type: "command", id: 1, cmd: { type: "setSpeed", speed: 4 } });
 		expect(updates()).toBe(before + 1);
+	});
+
+	it("sends a snapshot after a command and every few seconds while it changes", () => {
+		const { host, received, advance } = setUp();
+		host.send({ type: "load", map: lineMap(), timetable: emptyTimetable });
+		const snapshots = () => received.filter((m) => m.type === "snapshot");
+		const before = snapshots().length;
+		host.send({ type: "command", id: 1, cmd: { type: "run" } });
+		expect(snapshots()).toHaveLength(before + 1);
+		advance(1000);
+		expect(snapshots()).toHaveLength(before + 1);
+		advance(5000);
+		expect(snapshots()).toHaveLength(before + 2);
+	});
+
+	it("resumes a loaded snapshot paused at its clock time", () => {
+		const map = new RailMap();
+		deserializeMap(lineMap(), map);
+		const engine = createEngine({ map, timetable: emptyTimetable });
+		engine.handle({ type: "run" });
+		engine.advance(120);
+		const { host, received } = setUp();
+		host.send({
+			type: "load",
+			map: lineMap(),
+			timetable: emptyTimetable,
+			snapshot: engine.snapshot(),
+		});
+		expect(latestView(received)).toMatchObject({
+			run: "paused",
+			time: engine.state.time,
+		});
+	});
+
+	it("ends the session when the snapshot belongs to another railway", () => {
+		const engine = createEngine({
+			map: new RailMap(),
+			timetable: emptyTimetable,
+		});
+		const { host, received } = setUp();
+		host.send({
+			type: "load",
+			map: lineMap(),
+			timetable: emptyTimetable,
+			snapshot: engine.snapshot(),
+		});
+		expect(received.at(-1)).toMatchObject({ type: "error" });
 	});
 });

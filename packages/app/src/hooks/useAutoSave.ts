@@ -2,7 +2,10 @@ import { useEffect } from "react";
 import { autosaveNow, restoreAutosave } from "#/lib/sessionActions";
 import { after, type Cancel } from "#/lib/timers";
 import { useEditorStore } from "#/store/editor-store";
+import { useModeStore } from "#/store/mode-store";
+import { useOperateStore } from "#/store/operate-store";
 import { useTimetableStore } from "#/store/timetable-store";
+import { useWelcomeStore } from "#/store/welcome-store";
 
 /** why: short, so a refresh seconds after an edit still keeps the session. */
 export const AUTOSAVE_DEBOUNCE_MS = 1000;
@@ -62,6 +65,7 @@ export function useAutoSave(ready: boolean): void {
 			if (cancelled) return;
 			// why: a change during the read is not saved yet, and a restore that did not apply must not count as one.
 			if (!restored && !pristine()) schedule();
+			useWelcomeStore.getState().setBooted(restored);
 			cleanups.push(
 				useEditorStore.subscribe((state, prev) => {
 					if (
@@ -73,6 +77,17 @@ export function useAutoSave(ready: boolean): void {
 				}),
 				useTimetableStore.subscribe((state, prev) => {
 					if (state.timetable !== prev.timetable) schedule();
+				}),
+				useModeStore.subscribe((state, prev) => {
+					if (state.mode !== prev.mode) schedule();
+				}),
+				useOperateStore.subscribe((state, prev) => {
+					if (
+						state.snapshot !== prev.snapshot ||
+						state.status !== prev.status
+					) {
+						schedule();
+					}
 				}),
 			);
 			window.addEventListener("pagehide", onPageHide);

@@ -1,0 +1,231 @@
+import { z } from "zod";
+import type { RailGraph } from "./graph";
+import type {
+	Counters,
+	CrossingState,
+	LogLine,
+	PendingRoute,
+	Route,
+	ServiceRun,
+	SimState,
+	Train,
+	TrainControl,
+	TrainWorking,
+} from "./types";
+
+/**
+ * why: a session saved mid-run must come back exactly, so the snapshot is the
+ * engine's own state plus the log already shown. It is checked on the way in,
+ * because it is read back from storage that an older build may have written.
+ */
+export interface EngineSnapshot {
+	state: SimState;
+	log: LogLine[];
+}
+
+/** why: matches the operate panel's own limit, so a long session does not grow every save. */
+export const SNAPSHOT_LOG_LIMIT = 2000;
+
+export class InvalidSnapshotError extends Error {
+	constructor(message: string) {
+		super(message);
+		this.name = "InvalidSnapshotError";
+	}
+}
+
+const int = z.number().int();
+const time = z.number();
+const nodeId = int.nonnegative();
+
+const seg = z.object({ node: nodeId, entry: int, exit: int });
+
+const route = z.object({
+	id: z.string(),
+	kind: z.enum(["auto", "preferred", "unrestricted"]),
+	segs: z.array(seg),
+}) satisfies z.ZodType<Route>;
+
+const pendingRoute = z.object({
+	route,
+	commitAt: time,
+	lies: z.array(z.tuple([nodeId, int])),
+}) satisfies z.ZodType<PendingRoute>;
+
+const crossing = z.object({
+	barriers: z.enum(["up", "lowering", "down", "raising"]),
+	changeAt: time,
+	downSince: time,
+	trainSeen: z.boolean(),
+}) satisfies z.ZodType<CrossingState>;
+
+const signallerOrder = z.discriminatedUnion("kind", [
+	z.object({ kind: z.literal("stop") }),
+	z.object({ kind: z.literal("move") }),
+	z.object({ kind: z.literal("step"), remainingM: z.number() }),
+]);
+
+const control = z.discriminatedUnion("mode", [
+	z.object({ mode: z.literal("timetable") }),
+	z.object({
+		mode: z.literal("signaller"),
+		order: signallerOrder,
+		restoreLocation: z.string().nullable(),
+		allowedRedSignalNode: nodeId.nullable(),
+	}),
+]) satisfies z.ZodType<TrainControl>;
+
+const working = z.object({
+	ref: z.string(),
+	repeat: int,
+	index: int,
+	at: z.string().nullable(),
+	arrivedAt: time.nullable(),
+	lastActionAt: time,
+	releaseAt: time.nullable(),
+	extraDwell: z.number(),
+	heldReported: z.boolean(),
+	done: z.boolean(),
+}) satisfies z.ZodType<TrainWorking>;
+
+const train = z.object({
+	id: int,
+	headcode: z.string(),
+	description: z.string(),
+	massKg: z.number(),
+	powerW: z.number(),
+	brakeRate: z.number(),
+	maxSpeed: z.number(),
+	signallerMaxSpeed: z.number().nullable(),
+	lengthM: z.number(),
+	segs: z.array(seg),
+	frontM: z.number(),
+	speed: z.number(),
+	status: z.enum([
+		"running",
+		"dwelling",
+		"waiting",
+		"spad",
+		"crashed",
+		"finished",
+	]),
+	wait: z
+		.enum(["signal", "train", "buffers", "points", "station", "signaller"])
+		.nullable(),
+	control,
+	reminder: z.string().nullable(),
+	callingOnAllowed: z.boolean(),
+	callingOn: z.boolean(),
+	allowedCallOnNode: nodeId.nullable(),
+	working,
+}) satisfies z.ZodType<Train>;
+
+const serviceRun = z.object({
+	ref: z.string(),
+	repeat: int,
+	status: z.enum(["pending", "running", "done"]),
+	blockedReported: z.boolean(),
+	trainId: int.nullable(),
+}) satisfies z.ZodType<ServiceRun>;
+
+const count = z.number();
+const counters = z.object({
+	onTimeArrivals: count,
+	lateArrivals: count,
+	earlyArrivals: count,
+	totLateArrMins: count,
+	totEarlyArrMins: count,
+	onTimePasses: count,
+	latePasses: count,
+	earlyPasses: count,
+	totLatePassMins: count,
+	totEarlyPassMins: count,
+	onTimeDeps: count,
+	lateDeps: count,
+	totLateDepMins: count,
+	onTimeExits: count,
+	lateExits: count,
+	earlyExits: count,
+	totLateExitMins: count,
+	totEarlyExitMins: count,
+	missedStops: count,
+	otherMissedEvents: count,
+	unexpectedExits: count,
+	incorrectExits: count,
+	spads: count,
+	crashedTrains: count,
+	excessLcDownMins: count,
+}) satisfies z.ZodType<Counters>;
+
+const simState = z.object({
+	time,
+	run: z.enum(["prestart", "running", "paused"]),
+	speed: z.number(),
+	lies: z.array(int),
+	aspects: z.array(int),
+	callingOnSignals: z.array(nodeId),
+	crossings: z.array(crossing),
+	routes: z.array(route),
+	pending: pendingRoute.nullable(),
+	nextRouteId: int,
+	trains: z.array(train),
+	nextTrainId: int,
+	runs: z.array(serviceRun),
+	counters,
+}) satisfies z.ZodType<SimState>;
+
+const logLine = z.object({
+	time,
+	level: z.enum(["info", "warning", "error"]),
+	text: z.string(),
+}) satisfies z.ZodType<LogLine>;
+
+const engineSnapshot = z.object({
+	state: simState,
+	log: z.array(logLine),
+}) satisfies z.ZodType<EngineSnapshot>;
+
+export function parseEngineSnapshot(input: unknown): EngineSnapshot {
+	const result = engineSnapshot.safeParse(input);
+	if (result.success) return result.data;
+	throw new InvalidSnapshotError(
+		`The saved session is not usable. ${z.prettifyError(result.error)}`,
+	);
+}
+
+/**
+ * why: node ids are positions in the graph built from the railway, so a
+ * snapshot taken on another railway would point at the wrong track. This is
+ * the cheap structural check; a node id past the end is refused too.
+ */
+export function checkSnapshotFits(
+	graph: RailGraph,
+	{ state }: EngineSnapshot,
+): void {
+	const nodes = graph.nodes.length;
+	const fits =
+		state.lies.length === nodes &&
+		state.aspects.length === nodes &&
+		state.crossings.length === graph.crossings.length &&
+		segsOf(state).every((s) => s.node < nodes);
+	if (!fits) {
+		throw new InvalidSnapshotError(
+			"The saved session belongs to a different railway.",
+		);
+	}
+}
+
+function segsOf(state: SimState) {
+	return [
+		...state.routes.flatMap((r) => r.segs),
+		...(state.pending?.route.segs ?? []),
+		...state.trains.flatMap((t) => t.segs),
+	];
+}
+
+/** why: a copy, so the saved snapshot cannot change under the engine that was built from it. */
+export function takeSnapshot(state: SimState, log: LogLine[]): EngineSnapshot {
+	return {
+		state: structuredClone(state),
+		log: log.slice(-SNAPSHOT_LOG_LIMIT),
+	};
+}
