@@ -32,6 +32,7 @@ describe("a train at a signal", () => {
 		engine.advance(5);
 		engine.handle({
 			type: "setRoute",
+			via: [],
 			from: cell(3),
 			to: cell(6),
 			kind: "preferred",
@@ -49,6 +50,7 @@ describe("a train at a signal", () => {
 		addTrain(engine, cell(1), cell(2));
 		engine.handle({
 			type: "setRoute",
+			via: [],
 			from: cell(3),
 			to: cell(6),
 			kind: "auto",
@@ -63,6 +65,7 @@ describe("a train at a signal", () => {
 		addTrain(engine, cell(1), cell(2));
 		engine.handle({
 			type: "setRoute",
+			via: [],
 			from: cell(3),
 			to: cell(10),
 			kind: "auto",
@@ -159,6 +162,7 @@ describe("other trains and points", () => {
 		addTrain(engine, cell(5), cell(6));
 		engine.handle({
 			type: "setRoute",
+			via: [],
 			from: cell(9),
 			to: cell(13),
 			kind: "preferred",
@@ -175,6 +179,7 @@ describe("signals passed at danger", () => {
 		const train = addTrain(engine, cell(1), cell(2));
 		engine.handle({
 			type: "setRoute",
+			via: [],
 			from: cell(4),
 			to: cell(11),
 			kind: "auto",

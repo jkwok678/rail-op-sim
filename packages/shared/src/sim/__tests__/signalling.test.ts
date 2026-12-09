@@ -17,6 +17,7 @@ describe("signal aspects", () => {
 		const engine = engineFor(fourSignals());
 		engine.handle({
 			type: "setRoute",
+			via: [],
 			from: cell(2),
 			to: cell(4),
 			kind: "preferred",
@@ -33,6 +34,7 @@ describe("signal aspects", () => {
 		] as const) {
 			engine.handle({
 				type: "setRoute",
+				via: [],
 				from: cell(from),
 				to: cell(to),
 				kind: "auto",
@@ -43,6 +45,7 @@ describe("signal aspects", () => {
 		]);
 		engine.handle({
 			type: "setRoute",
+			via: [],
 			from: cell(8),
 			to: cell(10),
 			kind: "auto",
@@ -56,6 +59,7 @@ describe("signal aspects", () => {
 		const engine = engineFor(line("X->-]"));
 		engine.handle({
 			type: "setRoute",
+			via: [],
 			from: cell(2),
 			to: cell(4),
 			kind: "preferred",
@@ -67,6 +71,7 @@ describe("signal aspects", () => {
 		const engine = engineFor(line("X->---->-X"));
 		engine.handle({
 			type: "setRoute",
+			via: [],
 			from: cell(1),
 			to: cell(4),
 			kind: "unrestricted",
@@ -80,6 +85,7 @@ describe("aspects on a route through signals", () => {
 		const engine = engineFor(fourSignals());
 		const result = engine.handle({
 			type: "setRoute",
+			via: [],
 			from: cell(2),
 			to: cell(6),
 			kind: "preferred",

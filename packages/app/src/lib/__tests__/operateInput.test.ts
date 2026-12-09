@@ -10,6 +10,7 @@ const idle: OperateInputState = {
 	routeKind: "preferred",
 	cancelArmed: false,
 	routeStart: null,
+	routeVia: [],
 };
 
 describe("resolveOperateClick", () => {
@@ -23,11 +24,18 @@ describe("resolveOperateClick", () => {
 		],
 		["left on points, idle", idle, "left", true, { type: "togglePoints", at }],
 		[
-			"left with a route started",
+			"left on a signal with a route started",
+			{ ...idle, routeStart: start },
+			"left",
+			false,
+			{ type: "finishRoute", from: start, to: at, via: [], kind: "preferred" },
+		],
+		[
+			"left on points with a route started",
 			{ ...idle, routeStart: start },
 			"left",
 			true,
-			{ type: "finishRoute", from: start, to: at, kind: "preferred" },
+			{ type: "addVia", at },
 		],
 		[
 			"left on the start again",
@@ -59,9 +67,15 @@ describe("resolveOperateClick", () => {
 			{ type: "none" },
 		],
 	] as const)("%s", (_, state, button, onPoints, expected) => {
-		expect(resolveOperateClick(state, { button, cell: at, onPoints })).toEqual(
-			expected,
-		);
+		expect(
+			resolveOperateClick(state, {
+				button,
+				cell: at,
+				onPoints,
+				onTrack: true,
+				endsRoute: !onPoints,
+			}),
+		).toEqual(expected);
 	});
 
 	it("opens the train menu on idle right-click over a train, but respects cancel/routeStart first", () => {
@@ -70,6 +84,8 @@ describe("resolveOperateClick", () => {
 				button: "right",
 				cell: at,
 				onPoints: false,
+				onTrack: true,
+				endsRoute: false,
 				trainId: 7,
 				screenX: 100,
 				screenY: 200,
@@ -83,14 +99,88 @@ describe("resolveOperateClick", () => {
 		expect(
 			resolveOperateClick(
 				{ ...idle, cancelArmed: true },
-				{ button: "right", cell: at, onPoints: false, trainId: 7 },
+				{
+					button: "right",
+					cell: at,
+					onPoints: false,
+					onTrack: true,
+					endsRoute: false,
+					trainId: 7,
+				},
 			),
 		).toEqual({ type: "cancelRoute", at });
 		expect(
 			resolveOperateClick(
 				{ ...idle, routeStart: start },
-				{ button: "right", cell: at, onPoints: false, trainId: 7 },
+				{
+					button: "right",
+					cell: at,
+					onPoints: false,
+					onTrack: true,
+					endsRoute: false,
+					trainId: 7,
+				},
 			),
 		).toEqual({ type: "abandonRoute" });
+	});
+
+	describe("with a route started", () => {
+		const via1 = { gx: 4, gy: 2 };
+		const via2 = { gx: 5, gy: 2 };
+		const started = { ...idle, routeStart: start, routeVia: [via1] };
+		const left = (cell: { gx: number; gy: number }, endsRoute = false) =>
+			resolveOperateClick(started, {
+				button: "left",
+				cell,
+				onPoints: false,
+				onTrack: true,
+				endsRoute,
+			});
+
+		it("pins plain track as the next via point", () => {
+			expect(left(via2)).toEqual({ type: "addVia", at: via2 });
+		});
+
+		it("ends at a signal, buffers or exit through the via points", () => {
+			expect(left(at, true)).toEqual({
+				type: "finishRoute",
+				from: start,
+				to: at,
+				via: [via1],
+				kind: "preferred",
+			});
+		});
+
+		it("ends on the last via point when it is clicked again", () => {
+			expect(left(via1)).toEqual({
+				type: "finishRoute",
+				from: start,
+				to: via1,
+				via: [],
+				kind: "preferred",
+			});
+		});
+
+		it("ignores an earlier via point and empty ground", () => {
+			const twice = { ...started, routeVia: [via1, via2] };
+			expect(
+				resolveOperateClick(twice, {
+					button: "left",
+					cell: via1,
+					onPoints: false,
+					onTrack: true,
+					endsRoute: false,
+				}),
+			).toEqual({ type: "none" });
+			expect(
+				resolveOperateClick(started, {
+					button: "left",
+					cell: { gx: 9, gy: 9 },
+					onPoints: false,
+					onTrack: false,
+					endsRoute: false,
+				}),
+			).toEqual({ type: "none" });
+		});
 	});
 });

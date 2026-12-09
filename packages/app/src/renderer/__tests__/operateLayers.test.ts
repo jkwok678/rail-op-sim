@@ -105,12 +105,15 @@ function createTestSource(): {
 	source: OperateLayersSource;
 	setMode: (next: "railway" | "operate") => void;
 	setView: (next: SimView | null) => void;
+	setMarks: (next: { gx: number; gy: number }[]) => void;
 	reset: () => void;
 } {
 	let mode: "railway" | "operate" = "operate";
 	let currentView: SimView | null = null;
+	let marks: { gx: number; gy: number }[] = [];
 	const modeListeners = new Set<() => void>();
 	const viewListeners = new Set<() => void>();
+	const markListeners = new Set<() => void>();
 
 	return {
 		source: {
@@ -124,11 +127,20 @@ function createTestSource(): {
 				viewListeners.add(onChange);
 				return () => viewListeners.delete(onChange);
 			},
+			getRouteMarks: () => marks,
+			subscribeRouteMarks: (onChange) => {
+				markListeners.add(onChange);
+				return () => markListeners.delete(onChange);
+			},
 		},
 		setMode(next) {
 			if (next === mode) return;
 			mode = next;
 			for (const listener of modeListeners) listener();
+		},
+		setMarks(next) {
+			marks = next;
+			for (const listener of markListeners) listener();
 		},
 		setView(next) {
 			if (next === currentView) return;
@@ -138,6 +150,7 @@ function createTestSource(): {
 		reset() {
 			mode = "operate";
 			currentView = null;
+			marks = [];
 		},
 	};
 }
@@ -254,6 +267,19 @@ describe("attachOperateLayers", () => {
 		const shown = drawn(world, "routes");
 		vi.advanceTimersByTime(250);
 		expect(drawn(world, "routes")).not.toBe(shown);
+	});
+
+	it("rings a half-made route's start and via points until they are cleared", () => {
+		const rings = () => childOf(layer(world, "routes"), 1, Graphics);
+		testSource.setView(view({ routes: [], pendingRoute: null }));
+		expect(rings().bounds.width).toBe(0);
+		testSource.setMarks([
+			{ gx: 1, gy: 0 },
+			{ gx: 4, gy: 0 },
+		]);
+		expect(rings().bounds.width).toBeGreaterThan(0);
+		testSource.setMarks([]);
+		expect(rings().bounds.width).toBe(0);
 	});
 
 	it("draws nothing outside operate mode", () => {

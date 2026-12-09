@@ -760,6 +760,7 @@ Each milestone delivers a visible, testable increment. Milestones are ordered by
 
 - [ ] Build `RoutePanel.tsx`:
   - **Set route mode**: click entry signal on the canvas → it highlights → click exit signal → sends `set_route` command
+  - Via points: with a route started, clicking plain track or points pins it (ringed on the canvas) and the search must pass each in order — one Dijkstra run whose state includes how many via points are passed. Clicking the last via point again ends the route there, so an unrestricted route can still end on plain track.
   - **Active routes list**: each route shows entry→exit, state, set time
   - **Clear button** per route: sends `clear_route` command
   - **Cancel button** for routes not yet entered by a train

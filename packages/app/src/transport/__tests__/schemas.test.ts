@@ -16,6 +16,7 @@ describe("parseHostMessage", () => {
 			{ type: "checkRouteStart", at: { gx: 1, gy: 2 }, kind: "auto" },
 			{
 				type: "setRoute",
+				via: [],
 				from: { gx: 1, gy: 0 },
 				to: { gx: 5, gy: 0 },
 				kind: "preferred",

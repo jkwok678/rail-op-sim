@@ -39,6 +39,7 @@ const simCommand = z.discriminatedUnion("type", [
 		from: cell,
 		to: cell,
 		kind: routeKind,
+		via: z.array(cell),
 	}),
 	z.object({ type: z.literal("setAllAutoRoutes") }),
 	z.object({ type: z.literal("callOn"), at: cell }),

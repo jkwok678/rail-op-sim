@@ -7,12 +7,18 @@ export interface OperateInputState {
 	cancelArmed: boolean;
 	callOnArmed?: boolean;
 	routeStart: Cell | null;
+	/** why: tracks pinned since the start was chosen, so the route goes the way the signaller means. */
+	routeVia: readonly Cell[];
 }
 
 export interface OperateClick {
 	button: "left" | "right";
 	cell: Cell;
 	onPoints: boolean;
+	/** why: a click on track that cannot end a route pins it as a via point instead. */
+	onTrack: boolean;
+	/** why: signals, buffers and exits are where a route ends. */
+	endsRoute: boolean;
 	trainId?: number | null;
 	screenX?: number;
 	screenY?: number;
@@ -21,7 +27,14 @@ export interface OperateClick {
 export type OperateIntent =
 	| { type: "none" }
 	| { type: "startRoute"; at: Cell; kind: RouteKind }
-	| { type: "finishRoute"; from: Cell; to: Cell; kind: RouteKind }
+	| {
+			type: "finishRoute";
+			from: Cell;
+			to: Cell;
+			via: Cell[];
+			kind: RouteKind;
+	  }
+	| { type: "addVia"; at: Cell }
 	| { type: "abandonRoute" }
 	| { type: "cancelRoute"; at: Cell }
 	| { type: "callOn"; at: Cell }
@@ -54,15 +67,35 @@ export function resolveOperateClick(
 	}
 	if (state.cancelArmed) return { type: "none" };
 	if (state.callOnArmed) return { type: "callOn", at: click.cell };
-	if (state.routeStart) {
-		if (sameCell(state.routeStart, click.cell)) return { type: "abandonRoute" };
-		return {
-			type: "finishRoute",
-			from: state.routeStart,
-			to: click.cell,
-			kind: state.routeKind,
-		};
-	}
+	if (state.routeStart) return routeClick(state, state.routeStart, click);
 	if (click.onPoints) return { type: "togglePoints", at: click.cell };
 	return { type: "startRoute", at: click.cell, kind: state.routeKind };
+}
+
+/**
+ * why: clicking the last via point again ends the route there, so an
+ * unrestricted route can still end on plain track.
+ */
+function routeClick(
+	state: OperateInputState,
+	from: Cell,
+	click: OperateClick,
+): OperateIntent {
+	const { cell } = click;
+	if (sameCell(from, cell)) return { type: "abandonRoute" };
+	const via = [...state.routeVia];
+	const last = via.at(-1);
+	const finish = (to: Cell, through: Cell[]): OperateIntent => ({
+		type: "finishRoute",
+		from,
+		to,
+		via: through,
+		kind: state.routeKind,
+	});
+	if (last && sameCell(last, cell)) return finish(cell, via.slice(0, -1));
+	if (click.endsRoute) return finish(cell, via);
+	if (!click.onTrack || via.some((v) => sameCell(v, cell))) {
+		return { type: "none" };
+	}
+	return { type: "addVia", at: cell };
 }

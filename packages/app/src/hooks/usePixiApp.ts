@@ -137,6 +137,19 @@ function createSceneLayers(
 				useOperateStore.subscribe((state, prev) => {
 					if (state.view !== prev.view) onChange();
 				}),
+			getRouteMarks: () => {
+				const { routeStart, routeVia } = useOperateStore.getState();
+				return routeStart ? [routeStart, ...routeVia] : [];
+			},
+			subscribeRouteMarks: (onChange) =>
+				useOperateStore.subscribe((state, prev) => {
+					if (
+						state.routeStart !== prev.routeStart ||
+						state.routeVia !== prev.routeVia
+					) {
+						onChange();
+					}
+				}),
 		},
 	);
 	return {

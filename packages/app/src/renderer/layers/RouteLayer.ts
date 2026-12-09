@@ -1,6 +1,6 @@
-import type { RouteKind, SimView } from "@rail-op-sim/shared";
+import type { Cell, RouteKind, SimView } from "@rail-op-sim/shared";
 import { Container, Graphics } from "pixi.js";
-import { CELL_SIZE } from "#/lib/grid";
+import { CELL_SIZE, gridToWorld } from "#/lib/grid";
 import { joinedPaths, type Point } from "#/renderer/operateGeometry";
 
 /** why: these are the colours RailOS draws for each route kind. */
@@ -11,10 +11,14 @@ const ROUTE_COLORS: Record<RouteKind, number> = {
 };
 const ROUTE_ALPHA = 0.55;
 const ROUTE_WIDTH = CELL_SIZE * 0.3;
+/** why: one colour for every kind, so the start and via points read as clicks, not as a route. */
+const MARK_COLOR = 0xf59e0b;
+const MARK_RADIUS = CELL_SIZE * 0.35;
 
 export interface RouteLayer {
 	container: Container;
-	sync(view: SimView | null, flashOn: boolean): void;
+	/** why: `marks` are the half-made route's start and via points, ringed until it is set. */
+	sync(view: SimView | null, flashOn: boolean, marks: readonly Cell[]): void;
 }
 
 function strokePath(g: Graphics, points: Point[]): void {
@@ -28,13 +32,20 @@ export function createRouteLayer(): RouteLayer {
 	const container = new Container();
 	container.label = "routes";
 	const g = new Graphics();
-	container.addChild(g);
+	const rings = new Graphics();
+	container.addChild(g, rings);
 
 	return {
 		container,
-		sync(view, flashOn) {
+		sync(view, flashOn, marks) {
 			g.clear();
+			rings.clear();
 			if (!view) return;
+			for (const mark of marks) {
+				const centre = gridToWorld(mark.gx, mark.gy);
+				rings.circle(centre.x, centre.y, MARK_RADIUS);
+				rings.stroke({ width: CELL_SIZE * 0.12, color: MARK_COLOR });
+			}
 			const routes = [...view.routes];
 			if (view.pendingRoute && flashOn) {
 				routes.push({ id: "pending", ...view.pendingRoute });

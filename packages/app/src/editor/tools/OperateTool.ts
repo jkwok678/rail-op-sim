@@ -9,6 +9,8 @@ import { applyOperateIntent } from "#/lib/operateActions";
 import { resolveOperateClick } from "#/lib/operateInput";
 import { findTrainAt } from "#/lib/trainInfo";
 
+const ROUTE_ENDS: ReadonlySet<string> = new Set(["signal", "buffer", "exit"]);
+
 /**
  * why: the controller hands this every click in operate mode, left or right,
  * because nothing there edits the map.
@@ -41,6 +43,8 @@ export class OperateTool implements EditorTool {
 			button: p.button === SECONDARY_BUTTON ? "right" : "left",
 			cell,
 			onPoints: track?.data.kind === "switch",
+			onTrack: track !== null,
+			endsRoute: ROUTE_ENDS.has(track?.data.kind ?? ""),
 			trainId: train?.id ?? null,
 			screenX: p.clientX,
 			screenY: p.clientY,

@@ -62,24 +62,39 @@ describe("applyOperateIntent", () => {
 		expect(useOperateStore.getState().routeStart).toBeNull();
 	});
 
-	it("clears the start once a route is set, and keeps it if refused", async () => {
-		useOperateStore.setState({ routeStart: at });
+	it("clears the start and via points once a route is set, and keeps them if refused", async () => {
+		const via = [{ gx: 9, gy: 9 }];
+		useOperateStore.setState({ routeStart: at, routeVia: via });
 		answer.ok = false;
-		await applyOperateIntent({
+		const finish = {
 			type: "finishRoute",
 			from: at,
 			to,
+			via,
 			kind: "preferred",
-		});
+		} as const;
+		await applyOperateIntent(finish);
 		expect(useOperateStore.getState().routeStart).toEqual(at);
+		expect(useOperateStore.getState().routeVia).toEqual(via);
 		answer.ok = true;
-		await applyOperateIntent({
-			type: "finishRoute",
+		await applyOperateIntent(finish);
+		expect(sent.at(-1)).toEqual({
+			type: "setRoute",
 			from: at,
 			to,
+			via,
 			kind: "preferred",
 		});
 		expect(useOperateStore.getState().routeStart).toBeNull();
+		expect(useOperateStore.getState().routeVia).toEqual([]);
+	});
+
+	it("pins a via point without asking the engine", async () => {
+		useOperateStore.setState({ routeStart: at });
+		await applyOperateIntent({ type: "addVia", at: to });
+		await applyOperateIntent({ type: "addVia", at });
+		expect(useOperateStore.getState().routeVia).toEqual([to, at]);
+		expect(sent).toEqual([]);
 	});
 
 	it("abandons a half-made route without asking the engine", async () => {
