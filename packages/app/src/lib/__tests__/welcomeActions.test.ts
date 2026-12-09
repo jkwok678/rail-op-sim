@@ -19,6 +19,7 @@ import {
 	startTimetable,
 } from "#/lib/welcomeActions";
 import { type TrackStatus, useEditorStore } from "#/store/editor-store";
+import { useImportNoticeStore } from "#/store/import-notice-store";
 import { useModeStore } from "#/store/mode-store";
 import { useOperateStore } from "#/store/operate-store";
 import { resumeNextSession } from "#/store/sim-bridge";
@@ -65,6 +66,7 @@ const timetableWithService: Timetable = {
 };
 
 const railway: LoadedRailway = {
+	name: "test.railway",
 	map: {
 		version: SERIALIZED_MAP_VERSION,
 		imageSize: 16,
@@ -75,10 +77,13 @@ const railway: LoadedRailway = {
 		texts: [],
 	},
 	format: "json",
+	warnings: [],
 };
 const timetable: LoadedTimetable = {
+	name: "test.timetable",
 	timetable: createEmptyTimetable(),
 	format: "json",
+	warnings: [],
 };
 
 const mode = () => useModeStore.getState().mode;
@@ -112,14 +117,22 @@ describe("resumeSession", () => {
 		expect(resumeNextSession).toHaveBeenLastCalledWith(null);
 		expect(mode()).toBe("railway");
 	});
+
+	it("clears any prior import warnings when resuming", () => {
+		useImportNoticeStore.getState().show(["old.rly"], ["old warning"]);
+		resumeSession({ mode: "railway", operate: null, savedAt: 1 });
+		expect(useImportNoticeStore.getState().warnings).toEqual([]);
+	});
 });
 
 describe("starting work", () => {
 	it("a new railway clears the map and lands in railway mode", () => {
+		useImportNoticeStore.getState().show(["old.rly"], ["old warning"]);
 		useModeStore.setState({ mode: "timetable" });
 		expect(startNewRailway()).toEqual({ ok: true });
 		expect(newRailway).toHaveBeenCalled();
 		expect(mode()).toBe("railway");
+		expect(useImportNoticeStore.getState().warnings).toEqual([]);
 	});
 
 	it("leaves a running session only if the user confirms", () => {
@@ -160,6 +173,19 @@ describe("operateWith", () => {
 		expect(mode()).toBe("operate");
 	});
 
+	it("shows what a RailOS import left out once the documents are applied", () => {
+		operateWith(
+			{ ...railway, name: "line.rly", warnings: ["RailOS (1, 0): skipped."] },
+			timetable,
+		);
+		expect(useImportNoticeStore.getState()).toMatchObject({
+			fileNames: ["line.rly"],
+			warnings: ["RailOS (1, 0): skipped."],
+		});
+		operateWith(railway, timetable);
+		expect(useImportNoticeStore.getState().warnings).toEqual([]);
+	});
+
 	it("keeps the documents and says why when operate is refused", () => {
 		vi.mocked(applyLoadedTimetable).mockReturnValueOnce("It has errors");
 		useEditorStore.setState({ trackStatus: status(false) });
@@ -175,7 +201,10 @@ describe("operateWith", () => {
 describe("reading uploaded files", () => {
 	it("reads a saved railway and timetable in their own encoding", async () => {
 		const map = new File([JSON.stringify(railway.map)], "line.json");
-		expect(await readRailwayFile(map)).toEqual(railway);
+		expect(await readRailwayFile(map)).toEqual({
+			...railway,
+			name: "line.json",
+		});
 		const tt = new File(
 			["version: 1\nstartTime: 0\nservices: []\n"],
 			"line.yaml",

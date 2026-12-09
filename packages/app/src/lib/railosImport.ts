@@ -1,6 +1,8 @@
 import {
 	convertRailosRailway,
 	convertRailosTimetable,
+	parseSerializedMap,
+	parseTimetable,
 	type SerializedMap,
 	serializeMap,
 	type Timetable,
@@ -13,6 +15,7 @@ import {
 } from "#/lib/documentFile";
 import { applyLoadedMap } from "#/lib/mapActions";
 import { applyLoadedTimetable } from "#/lib/timetableActions";
+import { useImportNoticeStore } from "#/store/import-notice-store";
 
 /**
  * why: the same converter the CLI runs, so a file converted here and one
@@ -54,7 +57,12 @@ const baseName = (name: string): string => name.replace(/\.[^.]*$/, "");
 const plural = (n: number, word: string) =>
 	`${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
 
-/** why: a set that does not make sense, or a file the converter cannot read, throws and names the file. */
+/**
+ * why: a set that does not make sense, or a file the converter cannot read,
+ * throws and names the file. The output then passes the same schema gate as
+ * an opened file, so a converter bug is refused here instead of reaching the
+ * editor.
+ */
 export function convertRailosFiles(files: RailosSourceFile[]): RailosImport {
 	const rly = files.filter((f) => extensionOf(f.name) === "rly");
 	const ttb = files.filter((f) => extensionOf(f.name) === "ttb");
@@ -76,26 +84,32 @@ export function convertRailosFiles(files: RailosSourceFile[]): RailosImport {
 	const [timetableFile] = ttb;
 
 	if (railwayFile) {
-		const converted = withFileName(railwayFile, () =>
-			convertRailosRailway(decodeLatin1(railwayFile.bytes)),
-		);
+		const converted = withFileName(railwayFile, () => {
+			const railway = convertRailosRailway(decodeLatin1(railwayFile.bytes));
+			return {
+				...railway,
+				data: parseSerializedMap(serializeMap(railway.map)),
+			};
+		});
 		const { trackElements, otherElements, labels } = converted.counts;
 		result.railway = {
 			name: railwayFile.name,
-			data: serializeMap(converted.map),
+			data: converted.data,
 			summary: `${plural(trackElements, "track element")}, ${plural(otherElements, "other element")}, ${plural(labels, "label")}`,
 		};
 		result.warnings.push(...converted.warnings);
 	}
 	if (timetableFile) {
-		const converted = withFileName(timetableFile, () =>
-			convertRailosTimetable(decodeLatin1(timetableFile.bytes), {
-				title: baseName(timetableFile.name),
-			}),
-		);
+		const converted = withFileName(timetableFile, () => {
+			const timetable = convertRailosTimetable(
+				decodeLatin1(timetableFile.bytes),
+				{ title: baseName(timetableFile.name) },
+			);
+			return { ...timetable, data: parseTimetable(timetable.timetable) };
+		});
 		result.timetable = {
 			name: timetableFile.name,
-			data: converted.timetable,
+			data: converted.data,
 			summary: plural(converted.timetable.services.length, "service"),
 		};
 		result.warnings.push(...converted.warnings);
@@ -164,6 +178,7 @@ export function openRailosImport(
 	result: RailosImport,
 	format: DocumentFileFormat = "json",
 ): string | null {
+	useImportNoticeStore.getState().dismiss();
 	if (result.railway) {
 		applyLoadedMap({ data: result.railway.data, format });
 	}

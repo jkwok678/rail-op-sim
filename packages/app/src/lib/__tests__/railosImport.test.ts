@@ -12,6 +12,7 @@ import {
 	railosDownloadNames,
 } from "#/lib/railosImport";
 import { applyLoadedTimetable } from "#/lib/timetableActions";
+import { useImportNoticeStore } from "#/store/import-notice-store";
 
 vi.mock("#/lib/documentFile", () => ({ downloadDocument: vi.fn() }));
 vi.mock("#/lib/mapActions", () => ({ applyLoadedMap: vi.fn() }));
@@ -134,9 +135,11 @@ describe("openRailosImport", () => {
 	});
 
 	it("leaves the timetable alone when only a railway was imported", () => {
+		useImportNoticeStore.getState().show(["old.rly"], ["old warning"]);
 		openRailosImport(convertRailosFiles([source(RLY)]));
 		expect(applyLoadedMap).toHaveBeenCalledOnce();
 		expect(vi.mocked(applyLoadedMap).mock.calls[0]?.[0].format).toBe("json");
 		expect(applyLoadedTimetable).not.toHaveBeenCalled();
+		expect(useImportNoticeStore.getState().warnings).toEqual([]);
 	});
 });

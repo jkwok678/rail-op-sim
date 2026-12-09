@@ -1,5 +1,6 @@
 import { ArrowSquareIn } from "@phosphor-icons/react";
 import { useState } from "react";
+import { ImportWarningsList } from "#/components/sim/ImportWarningsNotice";
 import { Button } from "#/components/ui/button";
 import {
 	Dialog,
@@ -199,18 +200,14 @@ function ConvertedSummary({
 				) : null}
 			</ul>
 			{result.warnings.length > 0 ? (
-				<details>
-					<summary className="cursor-pointer text-amber-600 dark:text-amber-400">
-						{result.warnings.length === 1
+				<ImportWarningsList
+					summary={
+						result.warnings.length === 1
 							? "1 warning"
-							: `${result.warnings.length} warnings`}
-					</summary>
-					<ul className="mt-1 max-h-40 list-disc space-y-0.5 overflow-y-auto pl-4 text-muted-foreground">
-						{result.warnings.map((w) => (
-							<li key={w}>{w}</li>
-						))}
-					</ul>
-				</details>
+							: `${result.warnings.length} warnings`
+					}
+					warnings={result.warnings}
+				/>
 			) : null}
 			<p className="text-muted-foreground">
 				Opening in the editor replaces the current {replaces}. Save first if you

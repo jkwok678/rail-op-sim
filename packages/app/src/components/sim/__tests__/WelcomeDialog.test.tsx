@@ -48,6 +48,7 @@ vi.mock("#/lib/documentFile", async (importActual) => ({
 }));
 
 const railway: LoadedRailway = {
+	name: "test.railway",
 	map: {
 		version: SERIALIZED_MAP_VERSION,
 		imageSize: 16,
@@ -58,10 +59,13 @@ const railway: LoadedRailway = {
 		texts: [],
 	},
 	format: "yaml",
+	warnings: [],
 };
 const timetable: LoadedTimetable = {
+	name: "test.timetable",
 	timetable: createEmptyTimetable(),
 	format: "yaml",
+	warnings: [],
 };
 
 const resume: RestoredSession = {

@@ -30,6 +30,15 @@ const timeOf = (s: string): SimTime | null => {
 	return m ? Number(m[1]) * 3600 + Number(m[2]) * 60 : null;
 };
 
+/** why: Number() turns "abc" into NaN and "" into 0, which the timetable schema would refuse or misread; this skips the entry instead. */
+function numberField(text: string | undefined, what: string): number {
+	const n = Number(text);
+	if (text === undefined || text.trim() === "" || !Number.isFinite(n)) {
+		throw new Error(`${what} "${text ?? ""}" is not a number`);
+	}
+	return n;
+}
+
 /** why: RailOS writes a negative coordinate as N, as in "57-N4". */
 function cellFromId(id: string): Cell {
 	const m = /^(N?)(\d+)-(N?)(\d+)$/.exec(id.trim());
@@ -41,7 +50,7 @@ function cellFromId(id: string): Cell {
 
 function trainSpec(parts: string[]): TrainSpec | undefined {
 	if (parts.length < 7) return undefined;
-	const n = (i: number) => Number(parts[i]);
+	const n = (i: number) => numberField(parts[i], "train figure");
 	return {
 		startSpeedKmh: n(2),
 		maxSpeedKmh: n(3),
@@ -72,7 +81,7 @@ function parseStop(
 		kind: "stop",
 		location,
 		...timing,
-		...(dwell ? { minDwellSeconds: Number(dwell) } : {}),
+		...(dwell ? { minDwellSeconds: numberField(dwell, "dwell") } : {}),
 		...w,
 	};
 }
@@ -130,7 +139,7 @@ const COMMAND_PARSERS: Readonly<Record<string, CommandParser>> = {
 	cms: (time, third, _fourth, w) => ({
 		kind: "changeMaxSpeed",
 		time,
-		maxSpeedKmh: Number(third),
+		maxSpeedKmh: numberField(third, "max speed"),
 		...w,
 	}),
 	fsp: (time, third, _fourth, w) => ({
@@ -260,11 +269,12 @@ function parseService(entry: string): Service {
 	let seen = false;
 	for (const field of restFields) {
 		if (field.startsWith("R;")) {
-			const [, mins, digits, count] = field.split(";").map(Number);
-			if (mins === undefined || digits === undefined || count === undefined) {
-				throw new Error(`incomplete repeat "${field}"`);
-			}
-			repeat = { intervalMinutes: mins, headcodeIncrement: digits, count };
+			const [, mins, digits, count] = field.split(";");
+			repeat = {
+				intervalMinutes: numberField(mins, "repeat interval"),
+				headcodeIncrement: numberField(digits, "repeat increment"),
+				count: numberField(count, "repeat count"),
+			};
 			continue;
 		}
 		const action = parseAction(field, seen);

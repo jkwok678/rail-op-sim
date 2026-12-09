@@ -26,7 +26,7 @@ export function ModeGateNotice() {
 	return (
 		<div
 			role="status"
-			className="absolute left-1/2 top-16 z-10 flex max-w-md -translate-x-1/2 items-center gap-2 rounded-xl border border-border bg-background/95 px-3 py-1.5 text-xs shadow-sm backdrop-blur-sm"
+			className="pointer-events-auto flex w-full max-w-md items-center gap-2 rounded-xl border border-border bg-background/95 px-3 py-1.5 text-xs shadow-sm backdrop-blur-sm"
 		>
 			<span className="flex-1">
 				{MODE_LABEL[notice]} is locked — {reason}
