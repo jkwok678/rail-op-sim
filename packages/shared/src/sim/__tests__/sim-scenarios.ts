@@ -1,0 +1,461 @@
+import fc from "fast-check";
+import type { Map_ } from "../../railway/map/map";
+import type { Action, Cell, Service } from "../../railway/timetable/types";
+import { SIM_DT } from "../clock";
+import { createEngine, type Engine } from "../engine";
+import {
+	buildGraph,
+	isFacingSignal,
+	nodeAt,
+	nodeOf,
+	occKeyOf,
+	type Seg,
+	stepFrom,
+} from "../graph";
+import { nextSeg, trainKeys } from "../occupancy";
+import { startPosition, trainFromSpec } from "../trains";
+import type { RouteKind, SimCommand, SimState } from "../types";
+import {
+	line,
+	linkedLine,
+	passingLoop,
+	service,
+	signalledLoop,
+	TRAIN,
+	t,
+	timetable,
+} from "./fixtures";
+import { checkInvariants } from "./invariants";
+
+export interface Fixture {
+	name: string;
+	make: () => Map_;
+}
+
+/** why: phase one fuzzes commands over hand-built railways; generated railways come later. */
+export const FIXTURES: Fixture[] = [
+	{ name: "two-way line", make: () => line("X->-P-<-X") },
+	{ name: "level crossing", make: () => line("X->-<L>-<-X") },
+	{ name: "terminus", make: () => line("X->--<-P]") },
+	{ name: "passing loop", make: passingLoop },
+	{ name: "signalled loop", make: signalledLoop },
+	{ name: "linked line", make: linkedLine },
+];
+
+interface Entry {
+	rear: Cell;
+	front: Cell;
+}
+
+interface MapInfo {
+	cells: Cell[];
+	/** why: signals, exits and buffers, where a preferred or automatic route can start or end. */
+	endpoints: Cell[];
+	entries: Entry[];
+	exits: Cell[];
+	placements: Entry[];
+}
+
+function mapInfo(map: Map_): MapInfo {
+	const graph = buildGraph(map);
+	const info: MapInfo = {
+		cells: [],
+		endpoints: [],
+		entries: [],
+		exits: [],
+		placements: [],
+	};
+	for (const node of graph.nodes) {
+		info.cells.push(node.cell);
+		if (node.signalExit !== null || node.deadEnd !== null) {
+			info.endpoints.push(node.cell);
+		}
+		for (const path of node.paths) {
+			const step = stepFrom(graph, node.id, path.exit);
+			if (step) {
+				info.placements.push({
+					rear: node.cell,
+					front: nodeOf(graph, step.node).cell,
+				});
+			}
+		}
+		if (node.kind !== "exit" || node.deadEnd === null) continue;
+		info.exits.push(node.cell);
+		const inward = stepFrom(graph, node.id, 8 - node.deadEnd);
+		if (inward) {
+			info.entries.push({
+				rear: node.cell,
+				front: nodeOf(graph, inward.node).cell,
+			});
+		}
+	}
+	return info;
+}
+
+export type Op =
+	| { op: "run" }
+	| { op: "pause" }
+	| { op: "setSpeed"; speed: number }
+	| { op: "checkRouteStart"; at: Cell; kind: RouteKind }
+	| { op: "setRoute"; from: Cell; to: Cell; kind: RouteKind; via: Cell[] }
+	| { op: "setAllAutoRoutes" }
+	| { op: "callOn"; at: Cell }
+	| { op: "cancelRoute"; at: Cell }
+	| { op: "togglePoints"; at: Cell }
+	| { op: "advance"; steps: number }
+	| { op: "train"; command: TrainOp; pick: number };
+
+const SAFE_TRAIN_OPS = [
+	"takeControl",
+	"restoreTimetable",
+	"stop",
+	"moveForwards",
+	"stepForward",
+] as const;
+
+/** why: these let the signaller drive past a red, turn a train to face an unsignalled crossing, or rewrite a working, so they may cause SPADs and crashes. */
+const UNSAFE_TRAIN_OPS = [
+	"passRed",
+	"changeDirection",
+	"removeTrain",
+	"signallerJoin",
+	"becomeNewService",
+	"skipActions",
+] as const;
+
+type TrainOp =
+	| (typeof SAFE_TRAIN_OPS)[number]
+	| (typeof UNSAFE_TRAIN_OPS)[number];
+
+const KINDS = ["auto", "preferred", "unrestricted"] as const;
+
+function cellArb(info: MapInfo): fc.Arbitrary<Cell> {
+	return fc.oneof(
+		{ weight: 4, arbitrary: fc.constantFrom(...info.endpoints) },
+		{ weight: 2, arbitrary: fc.constantFrom(...info.cells) },
+		{
+			weight: 1,
+			arbitrary: fc.record({
+				gx: fc.integer({ min: -1, max: 10 }),
+				gy: fc.integer({ min: -1, max: 4 }),
+			}),
+		},
+	);
+}
+
+const sameCell = (a: Cell, b: Cell): boolean => a.gx === b.gx && a.gy === b.gy;
+
+function opArb(
+	info: MapInfo,
+	safe: boolean,
+	noRouteInto: readonly Cell[],
+): fc.Arbitrary<Op> {
+	const at = cellArb(info);
+	const endpoint = fc.oneof(
+		{ weight: 6, arbitrary: fc.constantFrom(...info.endpoints) },
+		{ weight: 1, arbitrary: at },
+	);
+	const to = endpoint.filter((c) => !noRouteInto.some((n) => sameCell(n, c)));
+	const kind = fc.constantFrom(...KINDS);
+	const trainOps: readonly TrainOp[] = safe
+		? SAFE_TRAIN_OPS
+		: [...SAFE_TRAIN_OPS, ...UNSAFE_TRAIN_OPS];
+	return fc.oneof(
+		{ weight: 1, arbitrary: fc.constant({ op: "run" as const }) },
+		{ weight: 1, arbitrary: fc.constant({ op: "pause" as const }) },
+		{
+			weight: 1,
+			arbitrary: fc.record({
+				op: fc.constant("setSpeed" as const),
+				speed: fc.constantFrom(0.25, 1, 4, 16, 3),
+			}),
+		},
+		{
+			weight: 1,
+			arbitrary: fc.record({
+				op: fc.constant("checkRouteStart" as const),
+				at,
+				kind,
+			}),
+		},
+		{
+			weight: 8,
+			arbitrary: fc.record({
+				op: fc.constant("setRoute" as const),
+				from: endpoint,
+				to,
+				kind,
+				via: fc.array(fc.constantFrom(...info.cells), { maxLength: 1 }),
+			}),
+		},
+		{
+			weight: 1,
+			arbitrary: fc.constant({ op: "setAllAutoRoutes" as const }),
+		},
+		{
+			weight: 1,
+			arbitrary: fc.record({ op: fc.constant("callOn" as const), at }),
+		},
+		{
+			weight: 3,
+			arbitrary: fc.record({ op: fc.constant("cancelRoute" as const), at }),
+		},
+		{
+			weight: 3,
+			arbitrary: fc.record({ op: fc.constant("togglePoints" as const), at }),
+		},
+		{
+			weight: 8,
+			arbitrary: fc.record({
+				op: fc.constant("advance" as const),
+				steps: fc.oneof(
+					{ weight: 3, arbitrary: fc.integer({ min: 1, max: 50 }) },
+					{ weight: 2, arbitrary: fc.integer({ min: 200, max: 1200 }) },
+				),
+			}),
+		},
+		{
+			weight: 3,
+			arbitrary: fc.record({
+				op: fc.constant("train" as const),
+				command: fc.constantFrom(...trainOps),
+				pick: fc.nat(4),
+			}),
+		},
+	);
+}
+
+function trainCommand(state: SimState, command: TrainOp, pick: number) {
+	const target = state.trains[pick % Math.max(1, state.trains.length)];
+	const trainId = target?.id ?? 999;
+	if (command === "skipActions") {
+		return { type: command, trainId, toIndex: pick } satisfies SimCommand;
+	}
+	return { type: command, trainId } satisfies SimCommand;
+}
+
+function toCommand(state: SimState, op: Exclude<Op, { op: "advance" }>) {
+	switch (op.op) {
+		case "run":
+		case "pause":
+		case "setAllAutoRoutes":
+			return { type: op.op } satisfies SimCommand;
+		case "setSpeed":
+			return { type: op.op, speed: op.speed } satisfies SimCommand;
+		case "checkRouteStart":
+			return { type: op.op, at: op.at, kind: op.kind } satisfies SimCommand;
+		case "setRoute":
+			return {
+				type: op.op,
+				from: op.from,
+				to: op.to,
+				kind: op.kind,
+				via: op.via,
+			} satisfies SimCommand;
+		case "callOn":
+		case "cancelRoute":
+		case "togglePoints":
+			return { type: op.op, at: op.at } satisfies SimCommand;
+		case "train":
+			return trainCommand(state, op.command, op.pick);
+	}
+}
+
+/** why: the property body; it throws with every broken invariant and the step it broke on. */
+export class Harness {
+	readonly engine: Engine;
+	readonly safe: boolean;
+	private ops = 0;
+
+	constructor(engine: Engine, safe: boolean) {
+		this.engine = engine;
+		this.safe = safe;
+		this.assertClean(null, null, "setup");
+	}
+
+	apply(op: Op): void {
+		this.ops++;
+		if (op.op === "advance") {
+			for (let i = 0; i < op.steps; i++) {
+				const prev = structuredClone(this.engine.state);
+				this.engine.advance(SIM_DT);
+				this.assertClean(prev, null, `advance step ${i + 1}`);
+				if (this.engine.state.run !== "running") return;
+			}
+			return;
+		}
+		const prev = structuredClone(this.engine.state);
+		this.engine.handle(toCommand(prev, op));
+		const toggled =
+			op.op === "togglePoints" ? nodeAt(this.engine.graph, op.at) : null;
+		this.assertClean(prev, toggled, JSON.stringify(op));
+	}
+
+	private assertClean(
+		prev: SimState | null,
+		toggledNode: number | null,
+		during: string,
+	): void {
+		const broken = checkInvariants(this.engine, prev, {
+			safe: this.safe,
+			toggledNode,
+		});
+		if (broken.length === 0) return;
+		throw new Error(
+			`after op ${this.ops} (${during}) at t=${this.engine.state.time.toFixed(1)}:\n  ${broken.join("\n  ")}`,
+		);
+	}
+}
+
+export class SimOp implements fc.Command<object, Harness> {
+	readonly op: Op;
+	constructor(op: Op) {
+		this.op = op;
+	}
+	check(): boolean {
+		return true;
+	}
+	run(_model: object, real: Harness): void {
+		real.apply(this.op);
+	}
+	toString(): string {
+		return JSON.stringify(this.op);
+	}
+}
+
+function serviceArb(info: MapInfo, i: number): fc.Arbitrary<Service> {
+	return fc
+		.record({
+			entry: fc.constantFrom(...info.entries),
+			startMin: fc.integer({ min: 0, max: 8 }),
+			exits: fc.subarray(info.exits, { minLength: 1 }),
+		})
+		.map(({ entry, startMin, exits }) => {
+			const start = t("06:00") + startMin * 60;
+			const actions: Action[] = [
+				{ kind: "startNew", time: start, rear: entry.rear, front: entry.front },
+				{ kind: "finishExit", time: start + 600, exits },
+			];
+			return service(`1A${String(i + 1).padStart(2, "0")}`, actions);
+		});
+}
+
+export interface Scenario {
+	fixture: string;
+	services: readonly Service[];
+	placed: Entry[];
+	running: boolean;
+	ops: Iterable<fc.Command<object, Harness>>;
+}
+
+/**
+ * why: the map comes first so every generated cell, entry and exit belongs to
+ * it. In the safe property no route is set into an exit a service enters by:
+ * the entering train lands on that route and drops its signals in front of the
+ * train cleared along it. See the known-gap test.
+ */
+export function scenarioArb(safe: boolean): fc.Arbitrary<Scenario> {
+	return fc.constantFrom(...FIXTURES).chain((fixture) => {
+		const info = mapInfo(fixture.make());
+		const services: fc.Arbitrary<readonly Service[]> =
+			info.entries.length === 0
+				? fc.constant([])
+				: fc
+						.integer({ min: 0, max: 3 })
+						.chain((n) =>
+							fc.tuple(
+								...Array.from({ length: n }, (_, i) => serviceArb(info, i)),
+							),
+						);
+		return services.chain((chosen) => {
+			const entryExits = safe ? chosen.flatMap(entryCell) : [];
+			return fc.record({
+				fixture: fc.constant(fixture.name),
+				services: fc.constant(chosen),
+				placed: fc.array(fc.constantFrom(...info.placements), {
+					maxLength: 3,
+				}),
+				running: fc.oneof(
+					{ weight: 4, arbitrary: fc.constant(true) },
+					{ weight: 1, arbitrary: fc.constant(false) },
+				),
+				ops: fc.commands(
+					[opArb(info, safe, entryExits).map((op) => new SimOp(op))],
+					{ maxCommands: 60, size: "max" },
+				),
+			});
+		});
+	});
+}
+
+function entryCell(s: Service): Cell[] {
+	const start = s.actions[0];
+	return start?.kind === "startNew" ? [start.rear] : [];
+}
+
+/**
+ * why: a train obeys signals only, so one placed with no facing signal before a
+ * level crossing runs through it with the barriers up, however it is signalled.
+ */
+function protectedAhead(engine: Engine, segs: readonly Seg[]): boolean {
+	const { graph, state } = engine;
+	const seen = new Set<number>();
+	for (let seg = segs.at(-1) ?? null; seg && !seen.has(seg.node); ) {
+		seen.add(seg.node);
+		const next = nextSeg(graph, state.lies, seg);
+		if (!next || isFacingSignal(graph, next)) return true;
+		if (nodeOf(graph, next.node).crossing !== null) return false;
+		seg = next;
+	}
+	return true;
+}
+
+/** why: placements that do not fit, or that would overlap a train already placed, are skipped rather than discarded. */
+function placeTrains(
+	engine: Engine,
+	placed: readonly Entry[],
+	safe: boolean,
+): void {
+	const { graph, state } = engine;
+	for (const { rear, front } of placed) {
+		const position = startPosition(graph, state.lies, rear, front);
+		if (!position) continue;
+		const taken = trainKeys(graph, state.trains);
+		if (position.segs.some((s) => taken.has(occKeyOf(graph, s)))) continue;
+		if (safe && !protectedAhead(engine, position.segs)) continue;
+		const id = state.nextTrainId++;
+		const headcode = `9Z${String(id).padStart(2, "0")}`;
+		const train = trainFromSpec(id, headcode, "", TRAIN, {
+			ref: headcode,
+			repeat: 0,
+			index: 0,
+			at: null,
+			arrivedAt: null,
+			lastActionAt: 0,
+			releaseAt: null,
+			extraDwell: 0,
+			heldReported: false,
+			done: false,
+		});
+		train.segs = position.segs;
+		train.frontM = position.frontM;
+		state.trains.push(train);
+	}
+}
+
+export function runScenario(scenario: Scenario, safe: boolean): Engine {
+	const fixture = FIXTURES.find((f) => f.name === scenario.fixture);
+	if (!fixture) throw new Error(`no fixture ${scenario.fixture}`);
+	const engine = createEngine({
+		map: fixture.make(),
+		timetable: timetable([...scenario.services]),
+	});
+	placeTrains(engine, scenario.placed, safe);
+	engine.handle({ type: "setSpeed", speed: 1 });
+	if (scenario.running) engine.handle({ type: "run" });
+	fc.modelRun(
+		() => ({ model: {}, real: new Harness(engine, safe) }),
+		scenario.ops,
+	);
+	return engine;
+}
