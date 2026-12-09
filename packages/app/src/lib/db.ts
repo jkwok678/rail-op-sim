@@ -1,6 +1,11 @@
-import type { SerializedMap, Timetable } from "@rail-op-sim/shared";
+import type {
+	EngineSnapshot,
+	SerializedMap,
+	Timetable,
+} from "@rail-op-sim/shared";
 import Dexie, { type EntityTable } from "dexie";
 import type { DocumentFileFormat } from "#/lib/documentFile";
+import type { AppMode } from "#/store/mode-store";
 
 /**
  * why: opened lazily, so importing this module during SSR never touches
@@ -8,17 +13,21 @@ import type { DocumentFileFormat } from "#/lib/documentFile";
  */
 
 /** why: bump when {@link SessionState} changes shape, so an old autosave is not read as the new one. */
-export const SESSION_STATE_VERSION = 1;
+export const SESSION_STATE_VERSION = 2;
 
 /** why: the one session the editor writes itself, distinct from a named save. */
 export const AUTOSAVE_SESSION_ID = "autosave";
 
-/** why: a refresh must not lose the railway, its timetable, or the encoding. */
+/** why: a refresh must not lose the railway, its timetable, the encoding, or a session part way through. */
 export interface SessionState {
 	version: typeof SESSION_STATE_VERSION;
 	map: SerializedMap;
 	timetable: Timetable;
 	saveFormat: DocumentFileFormat;
+	/** why: resume returns to the mode the user left. */
+	mode: AppMode;
+	/** why: the operate session as it stood, or null when none was open. */
+	operate: EngineSnapshot | null;
 }
 
 export interface SessionRecord {

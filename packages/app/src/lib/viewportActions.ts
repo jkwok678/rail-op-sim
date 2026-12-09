@@ -1,3 +1,4 @@
+import { CELL_SIZE, gridToWorld } from "#/lib/grid";
 import {
 	DEFAULT_MAX_ZOOM,
 	DEFAULT_MIN_ZOOM,
@@ -35,4 +36,46 @@ export function zoomOut(viewport: ZoomableViewport | null | undefined): void {
 export function fitToView(viewport: ZoomableViewport | null | undefined): void {
 	if (!viewport) return;
 	viewport.fitToView(FIT_EXTENT, FIT_PADDING);
+}
+
+/** why: world pixels, +Y down as Pixi draws them. */
+export interface WorldRect {
+	left: number;
+	top: number;
+	right: number;
+	bottom: number;
+}
+
+/** why: the cells' outer edges, so track at the border is not cut in half. Null when there are none. */
+export function cellsRect(
+	cells: readonly { gx: number; gy: number }[],
+): WorldRect | null {
+	if (cells.length === 0) return null;
+	const half = CELL_SIZE / 2;
+	const rect = {
+		left: Number.POSITIVE_INFINITY,
+		top: Number.POSITIVE_INFINITY,
+		right: Number.NEGATIVE_INFINITY,
+		bottom: Number.NEGATIVE_INFINITY,
+	};
+	for (const { gx, gy } of cells) {
+		const { x, y } = gridToWorld(gx, gy);
+		rect.left = Math.min(rect.left, x - half);
+		rect.right = Math.max(rect.right, x + half);
+		rect.top = Math.min(rect.top, y - half);
+		rect.bottom = Math.max(rect.bottom, y + half);
+	}
+	return rect;
+}
+
+/** why: a loaded railway can lie anywhere on the grid, often far outside the opening view. */
+export function frameCells(
+	viewport:
+		| { frame(rect: WorldRect, padding: number): void }
+		| null
+		| undefined,
+	cells: readonly { gx: number; gy: number }[],
+): void {
+	const rect = cellsRect(cells);
+	if (viewport && rect) viewport.frame(rect, FIT_PADDING);
 }

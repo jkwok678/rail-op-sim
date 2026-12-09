@@ -1,4 +1,4 @@
-import { Keyboard, Moon, Sun } from "@phosphor-icons/react";
+import { House, Keyboard, Moon, Sun } from "@phosphor-icons/react";
 import { formatSimTime } from "@rail-op-sim/shared";
 import { useMemo } from "react";
 import { Button } from "#/components/ui/button";
@@ -8,6 +8,7 @@ import { runLabel, speedLabel } from "#/lib/operateText";
 import { useEditorStore } from "#/store/editor-store";
 import { useModeStore } from "#/store/mode-store";
 import { useOperateStore } from "#/store/operate-store";
+import { useWelcomeStore } from "#/store/welcome-store";
 import { NewDocumentControl } from "./NewDocumentControl";
 import { RailosImportControl } from "./RailosImportControl";
 import { SaveLoadControls } from "./SaveLoadControls";
@@ -26,6 +27,7 @@ export function StatusBar() {
 	const toggleShortcuts = useEditorStore((s) => s.toggleShortcuts);
 	const autosave = useEditorStore((s) => s.autosave);
 	const operating = useModeStore((s) => s.mode === "operate");
+	const showWelcome = useWelcomeStore((s) => s.show);
 
 	// why: the footer reads the store's plain summary, not Pixi, so it can render on the server.
 	const connectivity = useMemo(
@@ -48,6 +50,15 @@ export function StatusBar() {
 			</span>
 			<div className="flex items-center gap-1">
 				<AutosaveStatus autosave={autosave} />
+				<Button
+					variant="ghost"
+					size="icon-xs"
+					onClick={showWelcome}
+					aria-label="Home"
+					title="Home"
+				>
+					<House />
+				</Button>
 				<Button
 					variant="ghost"
 					size="icon-xs"

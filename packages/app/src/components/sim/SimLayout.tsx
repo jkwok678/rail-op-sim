@@ -23,6 +23,7 @@ import { Toolbar } from "./Toolbar";
 import { TrackInfoTooltip } from "./TrackInfoTooltip";
 import { TrainInfoTooltip } from "./TrainInfoTooltip";
 import { TimetableEditor } from "./timetable/TimetableEditor";
+import { WelcomeDialog } from "./WelcomeDialog";
 
 function RailwayOverlays({ loadError }: { loadError: string | null }) {
 	return (
@@ -166,6 +167,7 @@ export function SimLayout() {
 							}}
 						/>
 						<ShortcutsDialog />
+						<WelcomeDialog />
 						<TrackInfoTooltip />
 						<TrainInfoTooltip />
 					</ErrorBoundary>

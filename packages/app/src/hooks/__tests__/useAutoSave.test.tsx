@@ -3,7 +3,11 @@ import { createEmptyTimetable, parseSimTime } from "@rail-op-sim/shared";
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AUTOSAVE_DEBOUNCE_MS, useAutoSave } from "#/hooks/useAutoSave";
-import { autosaveNow, restoreAutosave } from "#/lib/sessionActions";
+import {
+	autosaveNow,
+	type RestoredSession,
+	restoreAutosave,
+} from "#/lib/sessionActions";
 import { useEditorStore } from "#/store/editor-store";
 import { useTimetableStore } from "#/store/timetable-store";
 
@@ -11,6 +15,12 @@ vi.mock("#/lib/sessionActions", () => ({
 	autosaveNow: vi.fn(),
 	restoreAutosave: vi.fn(),
 }));
+
+const restored: RestoredSession = {
+	mode: "railway",
+	operate: null,
+	savedAt: 1,
+};
 
 const save = vi.mocked(autosaveNow);
 const restore = vi.mocked(restoreAutosave);
@@ -31,7 +41,7 @@ describe("useAutoSave", () => {
 	beforeEach(() => {
 		vi.useFakeTimers();
 		save.mockResolvedValue(true);
-		restore.mockResolvedValue(true);
+		restore.mockResolvedValue(restored);
 	});
 
 	afterEach(() => {
@@ -54,7 +64,7 @@ describe("useAutoSave", () => {
 	});
 
 	it("does not save before the restore has finished", async () => {
-		let finish: (restored: boolean) => void = () => {};
+		let finish: (value: RestoredSession | null) => void = () => {};
 		restore.mockReturnValue(new Promise((resolve) => (finish = resolve)));
 		render(<Harness ready />);
 
@@ -62,7 +72,7 @@ describe("useAutoSave", () => {
 		await vi.advanceTimersByTimeAsync(AUTOSAVE_DEBOUNCE_MS * 2);
 		expect(save).not.toHaveBeenCalled();
 
-		await act(async () => finish(true));
+		await act(async () => finish(restored));
 	});
 
 	it("saves a timetable edit after the debounce", async () => {
@@ -162,7 +172,7 @@ describe("useAutoSave", () => {
 	});
 
 	it("keeps and saves an edit made while the restore was reading", async () => {
-		let finish: (restored: boolean) => void = () => {};
+		let finish: (value: RestoredSession | null) => void = () => {};
 		restore.mockReturnValue(new Promise((resolve) => (finish = resolve)));
 		render(<Harness ready />);
 		const shouldApply = restore.mock.calls[0]?.[0];
@@ -170,7 +180,7 @@ describe("useAutoSave", () => {
 
 		editTimetable();
 		expect(shouldApply?.()).toBe(false);
-		await act(async () => finish(false));
+		await act(async () => finish(null));
 
 		await vi.advanceTimersByTimeAsync(AUTOSAVE_DEBOUNCE_MS);
 		expect(save).toHaveBeenCalledTimes(1);
@@ -183,11 +193,11 @@ describe("useAutoSave", () => {
 	});
 
 	it("stops watching once unmounted, even mid-restore", async () => {
-		let finish: (restored: boolean) => void = () => {};
+		let finish: (value: RestoredSession | null) => void = () => {};
 		restore.mockReturnValue(new Promise((resolve) => (finish = resolve)));
 		const view = render(<Harness ready />);
 		view.unmount();
-		await act(async () => finish(true));
+		await act(async () => finish(restored));
 
 		editTimetable();
 		await vi.advanceTimersByTimeAsync(AUTOSAVE_DEBOUNCE_MS * 2);

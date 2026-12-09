@@ -6,10 +6,11 @@ import {
 	render,
 	screen,
 } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SimLayout } from "#/components/sim/SimLayout";
 import { TooltipProvider } from "#/components/ui/tooltip";
 import { useEditorStore } from "#/store/editor-store";
+import { useWelcomeStore } from "#/store/welcome-store";
 import { installBrowserStubs } from "#/test/browser-stubs";
 
 vi.mock("#/components/sim/SimCanvas", () => ({
@@ -26,8 +27,13 @@ function renderLayout() {
 	);
 }
 
+beforeEach(() => {
+	useWelcomeStore.setState({ open: false });
+});
+
 afterEach(() => {
 	cleanup();
+	useWelcomeStore.setState(useWelcomeStore.getInitialState(), true);
 	useEditorStore.setState(useEditorStore.getInitialState(), true);
 });
 

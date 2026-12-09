@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+	cellsRect,
 	FIT_EXTENT,
 	FIT_PADDING,
 	fitToView,
+	frameCells,
 	type ZoomableViewport,
 	zoomIn,
 	zoomOut,
@@ -66,5 +68,28 @@ describe("with no viewport yet", () => {
 			fitToView(absent);
 			zoomIn(undefined);
 		}).not.toThrow();
+	});
+});
+
+describe("framing cells", () => {
+	it("bounds the cells' outer edges in world pixels, +Y down", () => {
+		expect(cellsRect([])).toBeNull();
+		expect(
+			cellsRect([
+				{ gx: -1, gy: 2 },
+				{ gx: 3, gy: -1 },
+			]),
+		).toEqual({ left: -48, top: -80, right: 112, bottom: 48 });
+	});
+
+	it("frames the cells with the standard padding", () => {
+		const frame = vi.fn();
+		frameCells({ frame }, [{ gx: 0, gy: 0 }]);
+		expect(frame).toHaveBeenCalledWith(
+			{ left: -16, top: -16, right: 16, bottom: 16 },
+			FIT_PADDING,
+		);
+		frameCells({ frame }, []);
+		expect(frame).toHaveBeenCalledTimes(1);
 	});
 });

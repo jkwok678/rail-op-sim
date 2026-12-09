@@ -1,6 +1,8 @@
 import {
 	type CommandResult,
+	type EngineSnapshot,
 	type LogLine,
+	parseEngineSnapshot,
 	parseSerializedMap,
 	parseTimetable,
 	type SimView,
@@ -72,6 +74,7 @@ export const hostToEngineSchema = z.discriminatedUnion("type", [
 		type: z.literal("load"),
 		map: parsedBy(parseSerializedMap),
 		timetable: parsedBy(parseTimetable),
+		snapshot: z.optional(parsedBy(parseEngineSnapshot)),
 	}),
 	z.object({ type: z.literal("command"), id: z.number(), cmd: simCommand }),
 	z.object({ type: z.literal("dispose") }),
@@ -81,6 +84,16 @@ export const hostToEngineSchema = z.discriminatedUnion("type", [
 const simView = z.custom<SimView>(
 	(value) => typeof value === "object" && value !== null,
 	"expected a simulation view",
+);
+
+/** why: our own engine's state, parsed in full when it is read back from storage, so only the envelope is checked here. */
+const engineSnapshot = z.custom<EngineSnapshot>(
+	(value) =>
+		typeof value === "object" &&
+		value !== null &&
+		"state" in value &&
+		"log" in value,
+	"expected a session snapshot",
 );
 
 const logLine = z.object({
@@ -133,6 +146,7 @@ export const engineToHostSchema = z.discriminatedUnion("type", [
 		id: z.number(),
 		result: commandResult,
 	}),
+	z.object({ type: z.literal("snapshot"), snapshot: engineSnapshot }),
 	z.object({ type: z.literal("error"), message: z.string() }),
 ]) satisfies z.ZodType<EngineToHost>;
 

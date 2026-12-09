@@ -1,5 +1,6 @@
 import type {
 	CommandResult,
+	EngineSnapshot,
 	SerializedMap,
 	SimCommand,
 	Timetable,
@@ -25,6 +26,7 @@ export function startSimBridge(
 	transport: HostTransport,
 	map: SerializedMap,
 	timetable: Timetable,
+	snapshot?: EngineSnapshot,
 ): SimBridge {
 	const store = useOperateStore.getState;
 	const waiting = new Map<number, (result: CommandResult) => void>();
@@ -57,6 +59,9 @@ export function startSimBridge(
 				waiting.get(message.id)?.(message.result);
 				waiting.delete(message.id);
 				return;
+			case "snapshot":
+				store().setSnapshot(message.snapshot);
+				return;
 			case "error":
 				debugLog("sim", `engine error: ${message.message}`);
 				fail(message.message);
@@ -71,7 +76,9 @@ export function startSimBridge(
 
 	store().reset();
 	store().setStatus("loading");
-	transport.send({ type: "load", map, timetable });
+	// why: until the engine sends its own, the session being resumed is the one to keep saving.
+	if (snapshot) store().setSnapshot(snapshot);
+	transport.send({ type: "load", map, timetable, snapshot });
 
 	return {
 		command(cmd) {
@@ -146,7 +153,15 @@ function connect(): HostTransport {
 let active: SimBridge | null = null;
 /** why: kept so restart can open the same railway and timetable on a fresh worker. */
 let last: { map: SerializedMap; timetable: Timetable } | null = null;
+/** why: the next session opened resumes from this instead of prestart. Used once. */
+let pendingResume: EngineSnapshot | null = null;
 
+/** why: operate mode opens its session from an effect, so resume is handed over here rather than through it. */
+export function resumeNextSession(snapshot: EngineSnapshot | null): void {
+	pendingResume = snapshot;
+}
+
+/** why: restart opens `last` again, which has no snapshot, so a restart always starts the timetable over. */
 export function openSimSession(
 	map: SerializedMap,
 	timetable: Timetable,
@@ -154,7 +169,9 @@ export function openSimSession(
 ): SimBridge {
 	active?.dispose();
 	last = { map, timetable };
-	active = startSimBridge(transport ?? connect(), map, timetable);
+	const snapshot = pendingResume ?? undefined;
+	pendingResume = null;
+	active = startSimBridge(transport ?? connect(), map, timetable, snapshot);
 	return active;
 }
 

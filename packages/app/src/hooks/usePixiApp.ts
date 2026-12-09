@@ -12,6 +12,7 @@ import { FIT_EXTENT, FIT_PADDING } from "#/lib/viewportActions";
 import { useEditorStore } from "#/store/editor-store";
 import { useModeStore } from "#/store/mode-store";
 import { useOperateStore } from "#/store/operate-store";
+import { useWelcomeStore } from "#/store/welcome-store";
 
 /** why: `error` means PixiJS could not start, distinct from a later frame crash. */
 export type CanvasStatus = "loading" | "ready" | "error";
@@ -377,6 +378,8 @@ export function usePixiApp(): UsePixiAppReturn {
 			console.error("The canvas failed to start", reason);
 			setError(reason instanceof Error ? reason.message : String(reason));
 			setStatus("error");
+			// why: none of the welcome choices can work without the canvas, so its error is shown instead.
+			useWelcomeStore.getState().close();
 		});
 
 		return () => {

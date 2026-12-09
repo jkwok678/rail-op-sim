@@ -24,7 +24,7 @@ const record = (
 	createdAt,
 	updatedAt,
 	state: {
-		version: 1,
+		version: 2,
 		map: {
 			version: SERIALIZED_MAP_VERSION,
 			imageSize: 1,
@@ -36,6 +36,8 @@ const record = (
 		},
 		timetable: createEmptyTimetable(),
 		saveFormat: "json",
+		mode: "railway",
+		operate: null,
 	},
 });
 

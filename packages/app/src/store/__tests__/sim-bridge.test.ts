@@ -1,3 +1,8 @@
+import {
+	createEngine,
+	deserializeMap,
+	Map as RailMap,
+} from "@rail-op-sim/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyTimetable, lineMap } from "#/host/__tests__/fixture";
 import { simView } from "#/lib/__tests__/test-helpers";
@@ -6,6 +11,7 @@ import {
 	closeSimSession,
 	openSimSession,
 	restartSimSession,
+	resumeNextSession,
 	startSimBridge,
 } from "#/store/sim-bridge";
 import { memoryTransports } from "#/transport/__tests__/memory";
@@ -165,5 +171,39 @@ describe("openSimSession", () => {
 		closeSimSession();
 		restartSimSession();
 		expect(useOperateStore.getState().status).toBe("idle");
+	});
+});
+
+describe("resuming a session", () => {
+	afterEach(() => closeSimSession());
+
+	const snapshot = () => {
+		const map = new RailMap();
+		deserializeMap(lineMap(), map);
+		return createEngine({ map, timetable: emptyTimetable }).snapshot();
+	};
+
+	it("stores the snapshots the engine sends", () => {
+		const { engine } = setUp();
+		const snap = snapshot();
+		engine.send({ type: "snapshot", snapshot: snap });
+		expect(useOperateStore.getState().snapshot).toEqual(snap);
+	});
+
+	it("loads the next session from the handed-over snapshot, once", () => {
+		const snap = snapshot();
+		resumeNextSession(snap);
+		const first = memoryTransports<HostToEngine, EngineToHost>();
+		const sent: HostToEngine[] = [];
+		first[1].onMessage((m) => sent.push(m));
+		openSimSession(lineMap(), emptyTimetable, first[0]);
+		expect(sent[0]).toMatchObject({ type: "load", snapshot: snap });
+		expect(useOperateStore.getState().snapshot).toEqual(snap);
+
+		const second = memoryTransports<HostToEngine, EngineToHost>();
+		const again: HostToEngine[] = [];
+		second[1].onMessage((m) => again.push(m));
+		openSimSession(lineMap(), emptyTimetable, second[0]);
+		expect(again[0]).toMatchObject({ type: "load", snapshot: undefined });
 	});
 });

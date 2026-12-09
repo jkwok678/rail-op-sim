@@ -13,6 +13,13 @@ export {
 	type RailGraph,
 	type Seg,
 } from "./graph";
+export {
+	checkSnapshotFits,
+	type EngineSnapshot,
+	InvalidSnapshotError,
+	parseEngineSnapshot,
+	SNAPSHOT_LOG_LIMIT,
+} from "./snapshot";
 export { timetableEntries, timetableStepState } from "./timetable";
 export type {
 	BarrierState,

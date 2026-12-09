@@ -34,6 +34,11 @@ import {
 } from "./routes";
 import { computeAspects } from "./signalling";
 import {
+	checkSnapshotFits,
+	type EngineSnapshot,
+	takeSnapshot,
+} from "./snapshot";
+import {
 	dispatchDue,
 	dwellForJoin,
 	expandRuns,
@@ -64,6 +69,8 @@ import type {
 export interface EngineOptions {
 	map: Map_;
 	timetable: Timetable;
+	/** why: resumes a saved session on the same railway and timetable instead of starting at prestart. */
+	snapshot?: EngineSnapshot | undefined;
 }
 
 export interface Engine {
@@ -84,6 +91,8 @@ export interface Engine {
 	drainTimetables(): Record<number, TrainTimetableRow[]>;
 	/** why: equal versions mean an equal view, so the host can skip a redraw. */
 	readonly version: number;
+	/** why: everything needed to resume this session later, including the log already shown. */
+	snapshot(): EngineSnapshot;
 }
 
 export function emptyCounters(): Counters {
@@ -130,7 +139,7 @@ function initialState(graph: RailGraph, timetable: Timetable): SimState {
 		nextRouteId: 1,
 		trains: [],
 		nextTrainId: 1,
-		runs: [],
+		runs: expandRuns(timetable),
 		counters: emptyCounters(),
 	};
 }
@@ -428,11 +437,28 @@ function drainEngineTimetables(
 	return rows;
 }
 
-export function createEngine({ map, timetable }: EngineOptions): Engine {
+/**
+ * why: a resumed session comes back paused, so the clock does not run on
+ * before the signaller has seen the panel again.
+ */
+function resumedState(graph: RailGraph, snapshot: EngineSnapshot): SimState {
+	checkSnapshotFits(graph, snapshot);
+	const state = structuredClone(snapshot.state);
+	if (state.run === "running") state.run = "paused";
+	return state;
+}
+
+export function createEngine({
+	map,
+	timetable,
+	snapshot,
+}: EngineOptions): Engine {
 	const graph = buildGraph(map);
-	const state = initialState(graph, timetable);
-	state.runs = expandRuns(timetable);
+	const state = snapshot
+		? resumedState(graph, snapshot)
+		: initialState(graph, timetable);
 	const log = new PerformanceLog(state.counters);
+	if (snapshot) log.lines.push(...snapshot.log);
 	const ctx: RunnerContext = { graph, state, timetable, log };
 	let drained = 0;
 	let carry = 0;
@@ -461,6 +487,7 @@ export function createEngine({ map, timetable }: EngineOptions): Engine {
 			}
 		},
 		view: () => buildSimView(ctx),
+		snapshot: () => takeSnapshot(state, log.lines),
 		drainTimetables: () => drainEngineTimetables(ctx, sentWorking),
 		drainLog() {
 			const lines = log.lines.slice(drained);
