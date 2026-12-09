@@ -65,6 +65,32 @@ describe("engine snapshots", () => {
 		expect(resumed.drainLog()).toEqual(straight.drainLog());
 	});
 
+	it("keeps a part-step of time, so a resumed engine steps on the same tick", () => {
+		const { map, tt } = scenario();
+		const straight = createEngine({ map, timetable: tt });
+		straight.handle({ type: "run" });
+		straight.advance(0.05);
+		const resumed = createEngine({
+			map,
+			timetable: tt,
+			snapshot: straight.snapshot(),
+		});
+		resumed.handle({ type: "run" });
+		straight.advance(0.05);
+		resumed.advance(0.05);
+		expect(resumed.state.time).toBe(straight.state.time);
+	});
+
+	it("loads a snapshot saved before the part-step was kept", () => {
+		const { map, tt } = scenario();
+		const { carry: _, ...state } = createEngine({
+			map,
+			timetable: tt,
+		}).snapshot().state;
+		const snap = parseEngineSnapshot({ state, log: [] });
+		expect(snap.state.carry).toBe(0);
+	});
+
 	it("is a copy the engine does not keep writing to", () => {
 		const { map, tt } = scenario();
 		const engine = createEngine({ map, timetable: tt });

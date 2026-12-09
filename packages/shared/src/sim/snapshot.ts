@@ -158,6 +158,8 @@ const counters = z.object({
 
 const simState = z.object({
 	time,
+	// why: sessions saved before the carry was kept have none, and lose at most one partial step.
+	carry: z.number().default(0),
 	run: z.enum(["prestart", "running", "paused"]),
 	speed: z.number(),
 	lies: z.array(int),

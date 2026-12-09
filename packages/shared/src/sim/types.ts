@@ -190,6 +190,11 @@ export interface ServiceRun {
 export interface SimState {
 	/** why: seconds since 00:00 on day one, the same clock as a timetable `SimTime`. */
 	time: SimTime;
+	/**
+	 * why: timetable seconds advanced but not yet stepped, as `advance` only
+	 * steps in whole `SIM_DT`s. Saved, so a resumed session steps on the same ticks.
+	 */
+	carry: number;
 	run: RunState;
 	speed: number;
 	/** why: the rail each switch lies on, indexed by node, because a route locks points before the train arrives. */
