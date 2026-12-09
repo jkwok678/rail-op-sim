@@ -169,7 +169,8 @@ const scatteredMapArb: fc.Arbitrary<SerializedMap> = fc
 		} satisfies SerializedMap;
 	});
 
-const baseBuiltMapArb: fc.Arbitrary<Map_> = fc.oneof(
+/** why: a builder, not a map: the map is changed after it is drawn, and fast-check reuses drawn values while it shrinks a failure. */
+const baseBuiltMapArb: fc.Arbitrary<() => Map_> = fc.oneof(
 	fc
 		.tuple(
 			fc.constantFrom("X", "["),
@@ -180,7 +181,7 @@ const baseBuiltMapArb: fc.Arbitrary<Map_> = fc.oneof(
 			fc.constantFrom("X", "]"),
 			fc.boolean(),
 		)
-		.map(([left, middle, right, oneWay]) => {
+		.map(([left, middle, right, oneWay]) => () => {
 			const tokens = [left, ...middle, right];
 			const map = line(tokens.join(""), {}, { oneWay });
 			tokens.forEach((token, gx) => {
@@ -188,9 +189,7 @@ const baseBuiltMapArb: fc.Arbitrary<Map_> = fc.oneof(
 			});
 			return map;
 		}),
-	fc
-		.constantFrom(passingLoop, signalledLoop, linkedLine)
-		.map((build) => build()),
+	fc.constantFrom(passingLoop, signalledLoop, linkedLine),
 );
 
 const namedElementsArb = fc.array(
@@ -233,13 +232,14 @@ export const builtMapArb: fc.Arbitrary<SerializedMap> = fc
 	)
 	.map(
 		([
-			map,
+			buildMap,
 			namedLocations,
 			concourses,
 			parapets,
 			speedOverrides,
 			extraText,
 		]) => {
+			const map = buildMap();
 			let idx = 0;
 			map.forEachTrack((track) => {
 				const override = speedOverrides[idx % speedOverrides.length];
