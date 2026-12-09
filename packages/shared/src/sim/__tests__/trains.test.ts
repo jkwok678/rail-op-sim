@@ -204,4 +204,24 @@ describe("the train view", () => {
 			[2, 0, 1],
 		]);
 	});
+
+	it("stays two cells long over short track while it runs", () => {
+		const map = line(`X${"-".repeat(12)}X`);
+		for (let gx = 0; gx <= 13; gx++) {
+			defined(map.getTrackAt(gx * CELL, 0), `track ${gx}`).setTrackMainLength(
+				40,
+			);
+		}
+		const engine = running(map);
+		const train = addTrain(engine, cell(1), cell(2));
+		for (let i = 0; i < 40 && engine.state.trains.length > 0; i++) {
+			engine.advance(0.5);
+			const view = engine.view().trains[0];
+			if (!view || frontCell(engine, train).gx >= 13) break;
+			const cells = view.segs.reduce((sum, s) => sum + s.to - s.from, 0);
+			expect(cells).toBeCloseTo(2, 6);
+			expect(train.segs.length).toBeLessThanOrEqual(3);
+		}
+		expect(frontCell(engine, train).gx).toBeGreaterThan(4);
+	});
 });

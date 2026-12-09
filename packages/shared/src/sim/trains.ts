@@ -1,5 +1,5 @@
 /**
- * why: a train is a fixed length laid back from its front. Each step it brakes
+ * why: a train is a fixed number of cells laid back from its front. Each step it brakes
  * toward the nearest thing it must stop for. It never reads the timetable; the
  * runner tells it where it is due to stop.
  */
@@ -23,8 +23,14 @@ import {
 import { followSeg, liesAgainst, nextSeg, trainKeys } from "./occupancy";
 import type { Route, SimState, Train, TrainWorking, WaitReason } from "./types";
 
-/** why: RailOS's two default elements, so a train with no spec still occupies two cells. */
+/** why: RailOS's two default elements of 100 m; the look-ahead and split and join share it out in metres. */
 const DEFAULT_TRAIN_LENGTH_M = 200;
+/**
+ * why: RailOS draws and occupies every train as two elements whatever their
+ * length in metres. Track length sets how long a cell takes to cross, not how
+ * many cells the train covers, so a train does not stretch over short track.
+ */
+export const TRAIN_CELLS = 2;
 /** why: power can ask for more, but adhesion will not give it. */
 const MAX_ACCEL = 1.0;
 const G = 9.81;
@@ -446,21 +452,28 @@ function advanceFront(
 	}
 }
 
+/** why: a zero-length cell is crossed at once, so the front counts as through it. */
+export function cellsInto(graph: RailGraph, seg: Seg, metres: number): number {
+	const len = segLength(graph, seg);
+	return len > 0 ? metres / len : 1;
+}
+
+/** why: past an exit's outer edge the front keeps counting, so the train runs off the map whole. */
+function cellsBehindFront(graph: RailGraph, train: Train): number {
+	return cellsInto(graph, front(train), train.frontM) + train.segs.length - 1;
+}
+
 function dropRear(graph: RailGraph, train: Train, events: MoveEvent[]): void {
-	let behindFront = train.frontM;
-	for (const seg of train.segs.slice(0, -1)) {
-		behindFront += segLength(graph, seg);
-	}
+	let behindFront = cellsBehindFront(graph, train);
 	for (let rear = train.segs[0]; rear; rear = train.segs[0]) {
-		const rearLen = segLength(graph, rear);
-		if (behindFront - rearLen < train.lengthM) return;
+		if (behindFront - 1 < TRAIN_CELLS) return;
 		if (train.segs.length === 1) {
 			events.push({ type: "left", train, seg: rear });
 			train.segs = [];
 			return;
 		}
 		train.segs.shift();
-		behindFront -= rearLen;
+		behindFront -= 1;
 		events.push({ type: "cleared", train, seg: rear });
 	}
 }
@@ -512,20 +525,15 @@ export function trainSpans(
 	const last = train.segs.length - 1;
 	const lead = train.segs[last];
 	if (!lead) return spans;
-	const frontLen = segLength(graph, lead);
-	// why: length past an exit's outer edge is already off the map, so it must not be drawn.
-	let remaining = train.lengthM - Math.max(0, train.frontM - frontLen);
+	const frontAt = cellsInto(graph, lead, train.frontM);
+	// why: cells past an exit's outer edge are already off the map, so they must not be drawn.
+	let remaining = TRAIN_CELLS - Math.max(0, frontAt - 1);
 	for (let i = last; i >= 0 && remaining > 0; i--) {
 		const seg = train.segs[i];
 		if (!seg) continue;
-		const len = segLength(graph, seg) || 1;
-		const frontHere = i === last ? Math.min(train.frontM, len) : len;
+		const frontHere = i === last ? Math.min(frontAt, 1) : 1;
 		const covered = Math.min(frontHere, remaining);
-		spans.unshift({
-			seg,
-			from: (frontHere - covered) / len,
-			to: frontHere / len,
-		});
+		spans.unshift({ seg, from: frontHere - covered, to: frontHere });
 		remaining -= covered;
 	}
 	return spans;
