@@ -1,4 +1,4 @@
-import type { SimView } from "@rail-op-sim/shared";
+import type { Cell, SimView } from "@rail-op-sim/shared";
 import type { Container } from "pixi.js";
 import { crossingArt, crossingsChanging, operateArt } from "#/lib/operateArt";
 import { every } from "#/lib/timers";
@@ -15,6 +15,8 @@ export interface OperateLayersSource {
 	getView(): SimView | null;
 	subscribeMode(onChange: () => void): () => void;
 	subscribeView(onChange: () => void): () => void;
+	getRouteMarks(): readonly Cell[];
+	subscribeRouteMarks(onChange: () => void): () => void;
 }
 
 export function attachOperateLayers(
@@ -33,7 +35,7 @@ export function attachOperateLayers(
 
 	const syncFlashing = (): void => {
 		const view = currentView();
-		routes.sync(view, flashOn);
+		routes.sync(view, flashOn, view ? source.getRouteMarks() : []);
 		elements.setLevelCrossingArt(crossingArt(view, flashOn));
 	};
 	const sync = (): void => {
@@ -45,6 +47,7 @@ export function attachOperateLayers(
 
 	const unsubView = source.subscribeView(sync);
 	const unsubMode = source.subscribeMode(sync);
+	const unsubMarks = source.subscribeRouteMarks(syncFlashing);
 	const stopFlashing = every(FLASH_MS, () => {
 		const view = source.getView();
 		if (!view?.pendingRoute && !crossingsChanging(view)) return;
@@ -55,6 +58,7 @@ export function attachOperateLayers(
 	return () => {
 		unsubView();
 		unsubMode();
+		unsubMarks();
 		stopFlashing();
 		track.setOverrides(new Map());
 		elements.setLevelCrossingArt(new Map());
