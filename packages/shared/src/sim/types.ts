@@ -118,7 +118,7 @@ export interface Train {
 	lengthM: number;
 	/** why: occupied segments, rear first. The front is the last one. */
 	segs: Seg[];
-	/** why: metres the front has run into the last segment, so the rear can be placed `lengthM` behind it. */
+	/** why: metres the front has run into the last segment, so the rear can be placed `TRAIN_CELLS` behind it. */
 	frontM: number;
 	/** why: metres per second. The view converts this to km/h. */
 	speed: number;

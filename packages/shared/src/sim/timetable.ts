@@ -25,9 +25,11 @@ import type { PerformanceLog } from "./log";
 import { liesAgainst, nextSeg, sameSeg } from "./occupancy";
 import { releaseBehind } from "./routes";
 import {
+	cellsInto,
 	safeEntrySpeed,
 	segsOccupied,
 	startPosition,
+	TRAIN_CELLS,
 	trainFromSpec,
 } from "./trains";
 import type {
@@ -633,14 +635,15 @@ export function becomeService(
 
 /** why: the old rear becomes the front, so the train leaves back the way it came without changing cells. */
 export function reverse(graph: RailGraph, train: Train): void {
-	const lengths = train.segs.map((s) => segLengthOf(graph, s));
-	const behind =
-		lengths.slice(0, -1).reduce((sum, len) => sum + len, 0) + train.frontM;
-	const rearInto = Math.max(0, behind - train.lengthM);
+	const lead = train.segs.at(-1);
+	const rear = train.segs[0];
+	if (!lead || !rear) return;
+	const behind = cellsInto(graph, lead, train.frontM) + train.segs.length - 1;
+	const rearInto = Math.max(0, behind - TRAIN_CELLS);
 	train.segs = train.segs
 		.map((s) => ({ node: s.node, entry: s.exit, exit: s.entry }))
 		.reverse();
-	train.frontM = (lengths[0] ?? 0) - rearInto;
+	train.frontM = (1 - rearInto) * segLengthOf(graph, rear);
 }
 
 export function segLengthOf(graph: RailGraph, seg: Seg): number {
