@@ -25,6 +25,7 @@ describe("setting routes", () => {
 		const engine = engineFor(twoSignals());
 		const result = engine.handle({
 			type: "setRoute",
+			via: [],
 			from: cell(2),
 			to: cell(5),
 			kind: "preferred",
@@ -37,6 +38,7 @@ describe("setting routes", () => {
 		const engine = engineFor(twoSignals());
 		engine.handle({
 			type: "setRoute",
+			via: [],
 			from: cell(5),
 			to: cell(7),
 			kind: "auto",
@@ -48,6 +50,7 @@ describe("setting routes", () => {
 		const engine = engineFor(twoSignals());
 		engine.handle({
 			type: "setRoute",
+			via: [],
 			from: cell(0),
 			to: cell(2),
 			kind: "preferred",
@@ -69,6 +72,7 @@ describe("setting routes", () => {
 		const engine = engineFor(twoSignals());
 		const result = engine.handle({
 			type: "setRoute",
+			via: [],
 			from: cell(2),
 			to: cell(7),
 			kind: "preferred",
@@ -81,6 +85,7 @@ describe("setting routes", () => {
 		const engine = engineFor(twoSignals());
 		const result = engine.handle({
 			type: "setRoute",
+			via: [],
 			from: cell(5),
 			to: cell(0),
 			kind: "preferred",
@@ -92,6 +97,7 @@ describe("setting routes", () => {
 		const engine = engineFor(twoSignals());
 		engine.handle({
 			type: "setRoute",
+			via: [],
 			from: cell(6),
 			to: cell(1),
 			kind: "unrestricted",
@@ -103,12 +109,14 @@ describe("setting routes", () => {
 		const engine = engineFor(twoSignals());
 		engine.handle({
 			type: "setRoute",
+			via: [],
 			from: cell(1),
 			to: cell(4),
 			kind: "unrestricted",
 		});
 		const result = engine.handle({
 			type: "setRoute",
+			via: [],
 			from: cell(6),
 			to: cell(3),
 			kind: "unrestricted",
@@ -120,6 +128,7 @@ describe("setting routes", () => {
 		const engine = engineFor(line("X->-]"));
 		const auto = engine.handle({
 			type: "setRoute",
+			via: [],
 			from: cell(2),
 			to: cell(4),
 			kind: "auto",
@@ -127,6 +136,7 @@ describe("setting routes", () => {
 		expect(auto.ok).toBe(false);
 		const preferred = engine.handle({
 			type: "setRoute",
+			via: [],
 			from: cell(2),
 			to: cell(4),
 			kind: "preferred",
@@ -142,6 +152,7 @@ describe("points", () => {
 		const main = engine.state.lies[sw];
 		engine.handle({
 			type: "setRoute",
+			via: [],
 			from: cell(1),
 			to: cell(4, 1),
 			kind: "unrestricted",
@@ -165,12 +176,14 @@ describe("points", () => {
 		const engine = engineFor(passingLoop());
 		engine.handle({
 			type: "setRoute",
+			via: [],
 			from: cell(3),
 			to: cell(4),
 			kind: "unrestricted",
 		});
 		const result = engine.handle({
 			type: "setRoute",
+			via: [],
 			from: cell(0),
 			to: cell(7),
 			kind: "preferred",
@@ -195,7 +208,9 @@ describe("points", () => {
 			[cell(6), cell(1), "unrestricted"],
 		] as const) {
 			const engine = engineFor(passingLoop());
-			expect(engine.handle({ type: "setRoute", from, to, kind })).toEqual({
+			expect(
+				engine.handle({ type: "setRoute", from, to, kind, via: [] }),
+			).toEqual({
 				ok: true,
 			});
 			expect(routeCells(engine).every((c) => c.gy === 0)).toBe(true);
@@ -210,6 +225,7 @@ describe("points", () => {
 		const engine = engineFor(map);
 		engine.handle({
 			type: "setRoute",
+			via: [],
 			from: cell(0),
 			to: cell(7),
 			kind: "preferred",
@@ -224,6 +240,7 @@ describe("points", () => {
 		engine.handle({ type: "togglePoints", at: cell(2) });
 		engine.handle({
 			type: "setRoute",
+			via: [],
 			from: cell(0),
 			to: cell(7),
 			kind: "preferred",
@@ -242,6 +259,7 @@ describe("points", () => {
 			const sw = defined(nodeAt(engine.graph, cell(2)), "switch");
 			const result = engine.handle({
 				type: "setRoute",
+				via: [],
 				from: cell(1),
 				to,
 				kind: "unrestricted",
@@ -260,6 +278,7 @@ describe("points", () => {
 			const fresh = engineFor(passingLoop());
 			fresh.handle({
 				type: "setRoute",
+				via: [],
 				from: cell(1),
 				to,
 				kind: "unrestricted",
@@ -272,6 +291,7 @@ describe("points", () => {
 			expect(engine.state.lies[sw]).not.toBe(wanted);
 			const result = engine.handle({
 				type: "setRoute",
+				via: [],
 				from: cell(1),
 				to,
 				kind: "unrestricted",
@@ -292,6 +312,7 @@ describe("points", () => {
 				const sw = defined(nodeAt(engine.graph, cell(2)), "switch");
 				const result = engine.handle({
 					type: "setRoute",
+					via: [],
 					from: cell(1),
 					to,
 					kind,
@@ -312,6 +333,7 @@ describe("points", () => {
 		expect(
 			preferred.handle({
 				type: "setRoute",
+				via: [],
 				from: cell(1),
 				to,
 				kind: "preferred",
@@ -321,6 +343,7 @@ describe("points", () => {
 		expect(
 			free.handle({
 				type: "setRoute",
+				via: [],
 				from: cell(1),
 				to,
 				kind: "unrestricted",
@@ -335,6 +358,7 @@ describe("route timing and cancelling", () => {
 		engine.handle({ type: "run" });
 		engine.handle({
 			type: "setRoute",
+			via: [],
 			from: cell(1),
 			to: cell(4, 1),
 			kind: "unrestricted",
@@ -352,6 +376,7 @@ describe("route timing and cancelling", () => {
 		const engine = engineFor(twoSignals());
 		engine.handle({
 			type: "setRoute",
+			via: [],
 			from: cell(2),
 			to: cell(5),
 			kind: "preferred",
@@ -369,6 +394,7 @@ describe("route timing and cancelling", () => {
 		engine.handle({ type: "pause" });
 		const result = engine.handle({
 			type: "setRoute",
+			via: [],
 			from: cell(2),
 			to: cell(5),
 			kind: "preferred",
@@ -433,6 +459,7 @@ describe("setting every automatic route", () => {
 		const engine = engineFor(line("X->-->-X", {}, { oneWay: true }));
 		engine.handle({
 			type: "setRoute",
+			via: [],
 			from: cell(2),
 			to: cell(5),
 			kind: "preferred",
@@ -505,6 +532,7 @@ describe("routes through intermediate signals", () => {
 			const engine = engineFor(fourSignals());
 			const result = engine.handle({
 				type: "setRoute",
+				via: [],
 				from: cell(2),
 				to: cell(6),
 				kind,
@@ -519,6 +547,7 @@ describe("routes through intermediate signals", () => {
 		addTrain(engine, cell(4), cell(5));
 		const result = engine.handle({
 			type: "setRoute",
+			via: [],
 			from: cell(2),
 			to: cell(6),
 			kind: "preferred",
@@ -530,12 +559,14 @@ describe("routes through intermediate signals", () => {
 		const engine = engineFor(fourSignals());
 		engine.handle({
 			type: "setRoute",
+			via: [],
 			from: cell(4),
 			to: cell(6),
 			kind: "preferred",
 		});
 		const result = engine.handle({
 			type: "setRoute",
+			via: [],
 			from: cell(2),
 			to: cell(6),
 			kind: "preferred",
@@ -551,6 +582,7 @@ describe("routes through intermediate signals", () => {
 		] as const) {
 			const result = engine.handle({
 				type: "setRoute",
+				via: [],
 				from: cell(from),
 				to: cell(to),
 				kind: "preferred",
@@ -559,5 +591,101 @@ describe("routes through intermediate signals", () => {
 		}
 		expect(segNodes(engine, 0)).toEqual([2, 3]);
 		expect(segNodes(engine, 1)).toEqual([4, 5]);
+	});
+});
+
+describe("via points", () => {
+	const cellsOf = (engine: ReturnType<typeof engineFor>) =>
+		defined(engine.state.routes[0], "routes[0]").segs.map(
+			(s) => nodeOf(engine.graph, s.node).cell,
+		);
+	const route = (
+		engine: ReturnType<typeof engineFor>,
+		via: { gx: number; gy: number }[],
+		kind: "preferred" | "unrestricted" = "preferred",
+	) =>
+		engine.handle({
+			type: "setRoute",
+			from: cell(0),
+			to: cell(7),
+			kind,
+			via,
+		});
+
+	it("keeps to the main line without one", () => {
+		const engine = engineFor(passingLoop());
+		expect(route(engine, [])).toEqual({ ok: true });
+		expect(cellsOf(engine)).not.toContainEqual({ gx: 3, gy: 1 });
+	});
+
+	it("steers a route round the loop through a via point", () => {
+		const engine = engineFor(passingLoop());
+		expect(route(engine, [cell(3, 1)])).toEqual({ ok: true });
+		expect(cellsOf(engine)).toEqual([
+			cell(0),
+			cell(1),
+			cell(2),
+			cell(3, 1),
+			cell(4, 1),
+			cell(5),
+			cell(6),
+			cell(7),
+		]);
+	});
+
+	it("passes several via points in the order given", () => {
+		const engine = engineFor(passingLoop());
+		expect(route(engine, [cell(3, 1), cell(4, 1)])).toEqual({ ok: true });
+		expect(cellsOf(engine)).toContainEqual(cell(4, 1));
+	});
+
+	it("refuses via points that cannot be passed in that order", () => {
+		const engine = engineFor(passingLoop());
+		const result = route(engine, [cell(4, 1), cell(3, 1)]);
+		expect(result).toEqual({
+			ok: false,
+			message:
+				"No route through those via points: it must follow preferred directions through each in turn.",
+		});
+		expect(engine.state.routes).toHaveLength(0);
+	});
+
+	it("refuses via points that would need the train to turn back", () => {
+		const engine = engineFor(passingLoop());
+		const result = route(engine, [cell(4, 1), cell(1)], "unrestricted");
+		expect(result.ok).toBe(false);
+		expect(engine.state.routes).toHaveLength(0);
+	});
+
+	it.each([
+		["the start", cell(0)],
+		["the end", cell(7)],
+	])("refuses a via point on %s", (_, at) => {
+		const engine = engineFor(passingLoop());
+		expect(route(engine, [at])).toEqual({
+			ok: false,
+			message:
+				"Each via point must be a different track from the start, the end and each other.",
+		});
+	});
+
+	it("refuses a via point with no track", () => {
+		const engine = engineFor(passingLoop());
+		expect(route(engine, [cell(3, 3)])).toEqual({
+			ok: false,
+			message: "There is no track at that via point.",
+		});
+	});
+
+	it("refuses a via point behind the start", () => {
+		const engine = engineFor(twoSignals());
+		const result = engine.handle({
+			type: "setRoute",
+			from: cell(2),
+			to: cell(5),
+			kind: "preferred",
+			via: [cell(1)],
+		});
+		expect(result.ok).toBe(false);
 	});
 });

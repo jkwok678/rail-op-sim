@@ -27,7 +27,14 @@ const setRoute = (
 	from: number,
 	to: number,
 	kind: "auto" | "preferred" | "unrestricted" = "preferred",
-) => engine.handle({ type: "setRoute", from: cell(from), to: cell(to), kind });
+) =>
+	engine.handle({
+		type: "setRoute",
+		from: cell(from),
+		to: cell(to),
+		kind,
+		via: [],
+	});
 
 describe("level crossing graph", () => {
 	it("joins crossings on parallel tracks side by side into one", () => {

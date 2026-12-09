@@ -278,6 +278,7 @@ describe("signaller train control", () => {
 		expect(
 			engine.handle({
 				type: "setRoute",
+				via: [],
 				from: cell(3),
 				to: cell(6),
 				kind: "preferred",

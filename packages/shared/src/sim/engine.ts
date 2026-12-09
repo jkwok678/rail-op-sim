@@ -289,7 +289,7 @@ function routeSimCommand(ctx: RunnerContext, cmd: SimCommand): CommandResult {
 		case "checkRouteStart":
 			return checkRouteStart(graph, state, cmd.at, cmd.kind);
 		case "setRoute":
-			return setRoute(graph, state, cmd.from, cmd.to, cmd.kind);
+			return setRoute(graph, state, cmd.from, cmd.to, cmd.kind, cmd.via);
 		case "setAllAutoRoutes":
 			return setAllAutoRoutes(graph, state);
 		case "callOn":

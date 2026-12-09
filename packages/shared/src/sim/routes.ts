@@ -131,6 +131,8 @@ function blockedReason(
 interface SearchNode {
 	seg: Seg;
 	parent: SearchNode | null;
+	/** why: how many via points the route has passed, so it must reach them in order. */
+	leg: number;
 }
 
 function arrival(
@@ -164,6 +166,7 @@ function findRoute(
 	state: SimState,
 	from: Cell,
 	to: Cell,
+	via: readonly Cell[],
 	kind: RouteKind,
 ): RouteFound {
 	const startId = nodeAt(graph, from);
@@ -173,6 +176,8 @@ function findRoute(
 	if (startId === endId) return failed("A route must end somewhere else.");
 	if (nodeOf(graph, endId).crossing !== null)
 		return failed("A route cannot end on a level crossing.");
+	const vias = viaNodes(graph, via, startId, endId);
+	if (typeof vias === "string") return failed(vias);
 	const starts = startSegs(nodeOf(graph, startId), kind);
 	if (typeof starts === "string") return failed(starts);
 
@@ -187,14 +192,22 @@ function findRoute(
 	if (open.length === 0) {
 		return failed(blockedReason(graph, state, starts[0]) ?? "");
 	}
-	const segs = search(graph, state.lies, kind, open, endId, free);
+	const goal = { end: endId, vias };
+	const segs = search(graph, state.lies, kind, open, goal, free);
 	if (segs) return withLies(graph, state, segs);
 	if (
 		kind === "auto" &&
-		search(graph, state.lies, kind, open, endId, free, true)
+		search(graph, state.lies, kind, open, goal, free, true)
 	) {
 		return failed(
 			"An automatic signals route cannot pass over a level crossing.",
+		);
+	}
+	if (vias.length > 0) {
+		return failed(
+			followsPreferred(kind)
+				? "No route through those via points: it must follow preferred directions through each in turn."
+				: "No route through those via points without running over the same track twice.",
 		);
 	}
 	return failed(
@@ -202,6 +215,31 @@ function findRoute(
 			? "No route that way: it must follow preferred directions to a signal, buffers or an exit."
 			: "No route between those two places.",
 	);
+}
+
+/** why: a string result is the reason the via points cannot steer a route. */
+function viaNodes(
+	graph: RailGraph,
+	via: readonly Cell[],
+	start: NodeId,
+	end: NodeId,
+): NodeId[] | string {
+	const ids: NodeId[] = [];
+	for (const cell of via) {
+		const id = nodeAt(graph, cell);
+		if (id === null) return "There is no track at that via point.";
+		if (id === start || id === end || ids.includes(id)) {
+			return "Each via point must be a different track from the start, the end and each other.";
+		}
+		ids.push(id);
+	}
+	return ids;
+}
+
+/** why: the route must pass every via point, in order, before it may reach the end. */
+interface Goal {
+	end: NodeId;
+	vias: readonly NodeId[];
 }
 
 /**
@@ -246,19 +284,22 @@ function search(
 	lies: readonly number[],
 	kind: RouteKind,
 	starts: Seg[],
-	end: NodeId,
+	goal: Goal,
 	free: (seg: Seg) => boolean,
 	overCrossings = false,
 ): Seg[] | null {
-	// why: the exit is part of the key. Facing points have two legs from one node and entry.
-	const key = (seg: Seg): number =>
-		(seg.node * LINKS_PER_NODE + seg.entry) * LINKS_PER_NODE + seg.exit;
+	// why: the exit is part of the key. Facing points have two legs from one node and entry. The leg is too, so a route may pass a cell again only on a later leg.
+	const key = (at: SearchNode): number =>
+		((at.seg.node * LINKS_PER_NODE + at.seg.entry) * LINKS_PER_NODE +
+			at.seg.exit) *
+			(goal.vias.length + 1) +
+		at.leg;
 	const queue = new MinHeap<Candidate>((a, b) => cheaper(a.cost, b.cost));
 	const best = new Map<number, Cost>();
 	const settled = new Set<number>();
 	const offer = (at: SearchNode, cost: Cost, done = false): void => {
 		if (!done) {
-			const k = key(at.seg);
+			const k = key(at);
 			const known = best.get(k);
 			if (settled.has(k) || (known && !cheaper(cost, known))) return;
 			best.set(k, cost);
@@ -266,7 +307,7 @@ function search(
 		queue.push({ at, cost, done });
 	};
 	for (const seg of starts)
-		offer({ seg, parent: null }, segCost(graph, lies, seg));
+		offer({ seg, parent: null, leg: 0 }, segCost(graph, lies, seg));
 
 	let looked = 0;
 	for (
@@ -276,10 +317,10 @@ function search(
 	) {
 		looked += 1;
 		if (next.done) return unwind(next.at);
-		const k = key(next.at.seg);
+		const k = key(next.at);
 		if (settled.has(k)) continue;
 		settled.add(k);
-		expand(graph, lies, kind, next, end, free, offer, overCrossings);
+		expand(graph, lies, kind, next, goal, free, offer, overCrossings);
 	}
 	return null;
 }
@@ -289,7 +330,7 @@ function expand(
 	lies: readonly number[],
 	kind: RouteKind,
 	current: Candidate,
-	end: NodeId,
+	goal: Goal,
 	free: (seg: Seg) => boolean,
 	offer: (at: SearchNode, cost: Cost, done?: boolean) => void,
 	overCrossings: boolean,
@@ -298,18 +339,45 @@ function expand(
 	if (!step) return;
 	for (const path of pathsFrom(graph, step.node, step.entry)) {
 		const seg = { node: step.node, entry: path.entry, exit: path.exit };
-		const reached = arrival(graph, kind, seg, end);
+		const passed = legAfter(graph, goal, current.at, seg);
+		if (passed === null) continue;
+		const reached = arrival(graph, kind, seg, goal.end);
 		if (reached === "before") {
 			offer(current.at, current.cost, true);
 			continue;
 		}
 		const cost = plus(current.cost, segCost(graph, lies, seg));
-		const at = { seg, parent: current.at };
+		const at = { seg, parent: current.at, leg: passed };
 		if (reached === "include" && free(seg)) offer(at, cost, true);
 		else if (canExtend(graph, kind, seg, overCrossings) && free(seg)) {
 			offer(at, cost);
 		}
 	}
+}
+
+/**
+ * why: null when the step may not be taken: it reaches the end before every
+ * via point is passed, or runs over a rail the route already holds.
+ */
+function legAfter(
+	graph: RailGraph,
+	goal: Goal,
+	from: SearchNode,
+	seg: Seg,
+): number | null {
+	if (goal.vias.length === 0) return 0;
+	const passed = seg.node === goal.vias[from.leg] ? from.leg + 1 : from.leg;
+	if (passed < goal.vias.length && seg.node === goal.end) return null;
+	return runsOver(graph, from, seg) ? null : passed;
+}
+
+/** why: legs between via points may cross, but one route cannot lock the same rail twice. */
+function runsOver(graph: RailGraph, from: SearchNode, seg: Seg): boolean {
+	const key = occKeyOf(graph, seg);
+	for (let n: SearchNode | null = from; n; n = n.parent) {
+		if (occKeyOf(graph, n.seg) === key) return true;
+	}
+	return false;
 }
 
 function canExtend(
@@ -347,12 +415,13 @@ export function setRoute(
 	from: Cell,
 	to: Cell,
 	kind: RouteKind,
+	via: readonly Cell[] = [],
 ): CommandResult {
 	if (state.run === "paused")
 		return failed("Routes cannot be set while paused.");
 	if (state.pending)
 		return failed("Wait for the last route to finish setting.");
-	const found = findRoute(graph, state, from, to, kind);
+	const found = findRoute(graph, state, from, to, via, kind);
 	if (!found.ok) return found;
 	const route: Route = {
 		id: `R${state.nextRouteId++}`,

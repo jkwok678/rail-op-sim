@@ -73,6 +73,7 @@ export async function applyOperateIntent(intent: OperateIntent): Promise<void> {
 				from: intent.from,
 				to: intent.to,
 				kind: intent.kind,
+				via: [],
 			});
 			// why: a refused end leaves the start in place, so another end can be tried.
 			if (result.ok) useOperateStore.getState().setRouteStart(null);

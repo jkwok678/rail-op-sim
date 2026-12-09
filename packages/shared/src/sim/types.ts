@@ -214,7 +214,14 @@ export type SimCommand =
 	| { type: "pause" }
 	| { type: "setSpeed"; speed: number }
 	| { type: "checkRouteStart"; at: Cell; kind: RouteKind }
-	| { type: "setRoute"; from: Cell; to: Cell; kind: RouteKind }
+	| {
+			type: "setRoute";
+			from: Cell;
+			to: Cell;
+			kind: RouteKind;
+			/** why: tracks the signaller pinned, in order, so the search goes the way they mean. */
+			via: Cell[];
+	  }
 	| { type: "setAllAutoRoutes" }
 	| { type: "callOn"; at: Cell }
 	| { type: "cancelRoute"; at: Cell }
