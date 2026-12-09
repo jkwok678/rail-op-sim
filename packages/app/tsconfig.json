@@ -6,7 +6,8 @@
     "paths": {
       "#/*": ["./src/*"],
       "@/*": ["./src/*"],
-      "@rail-op-sim/shared": ["../shared/src"]
+      "@rail-op-sim/shared": ["../shared/src"],
+      "@rail-op-sim/shared/testing": ["../shared/src/testing"]
     },
     "types": ["vite/client"]
   }
