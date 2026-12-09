@@ -17,6 +17,7 @@ import { createEngine, type Engine } from "../engine";
 import { nodeOf } from "../graph";
 import { startPosition, trainFromSpec } from "../trains";
 import type { Train } from "../types";
+import { checkEveryCall } from "./invariants";
 
 /**
  * Fixture railways for the engine tests, built on a default-scale map (cell ×
@@ -291,6 +292,41 @@ export function signalledLoop({ loopPreferred = true } = {}): Map_ {
 	return map;
 }
 
+/**
+ * A one-way line running right crossed by a one-way line running down, on a
+ * level crossover or, `flyover`, a grade-separated flyover:
+ *
+ * ```
+ *  col 4:                 X(4,0) ▼(4,1)
+ *  row 2:  X(0) -(1) >(2) -(3) +(4) -(5) X(6)
+ *  col 4:                 -(4,3) X(4,4)
+ * ```
+ */
+export function crossingLines({ flyover = false } = {}): Map_ {
+	const map = new Map_();
+	place(map, 0, 2, "exit", "EXITLEFT");
+	place(map, 1, 2, "straight", "STRAIGHTH");
+	place(map, 2, 2, "signal", "SIGNALRIGHT");
+	place(map, 3, 2, "straight", "STRAIGHTH");
+	if (flyover) place(map, 4, 2, "flyover", "FLYOVER1");
+	else place(map, 4, 2, "crossover", "CROSSOVER1");
+	place(map, 5, 2, "straight", "STRAIGHTH");
+	place(map, 6, 2, "exit", "EXITRIGHT");
+	place(map, 4, 0, "exit", "EXITDOWN");
+	place(map, 4, 1, "signal", "SIGNALUP");
+	place(map, 4, 3, "straight", "STRAIGHTV");
+	place(map, 4, 4, "exit", "EXITUP");
+	map.makeTrackList();
+	const at = (gx: number, gy: number) => {
+		const track = map.getTrackAt(gx * CELL, gy * CELL);
+		if (!track) throw new Error(`no track at (${gx}, ${gy})`);
+		return track;
+	};
+	setPreferredDirectionsAlongPath(map, at(0, 2), at(6, 2));
+	setPreferredDirectionsAlongPath(map, at(4, 0), at(4, 4));
+	return map;
+}
+
 export function timetable(
 	services: Service[],
 	startTime = t("06:00"),
@@ -307,7 +343,7 @@ export function service(
 }
 
 export function engineFor(map: Map_, tt: Timetable = timetable([])): Engine {
-	return createEngine({ map, timetable: tt });
+	return checkEveryCall(createEngine({ map, timetable: tt }));
 }
 
 /** Run `engine` for `seconds` of timetable time. */

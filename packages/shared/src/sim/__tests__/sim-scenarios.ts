@@ -16,6 +16,7 @@ import { nextSeg, trainKeys } from "../occupancy";
 import { startPosition, trainFromSpec } from "../trains";
 import type { RouteKind, SimCommand, SimState } from "../types";
 import {
+	crossingLines,
 	line,
 	linkedLine,
 	passingLoop,
@@ -40,6 +41,8 @@ export const FIXTURES: Fixture[] = [
 	{ name: "passing loop", make: passingLoop },
 	{ name: "signalled loop", make: signalledLoop },
 	{ name: "linked line", make: linkedLine },
+	{ name: "crossover", make: () => crossingLines() },
+	{ name: "flyover", make: () => crossingLines({ flyover: true }) },
 ];
 
 interface Entry {
@@ -51,6 +54,9 @@ interface MapInfo {
 	cells: Cell[];
 	/** why: signals, exits and buffers, where a preferred or automatic route can start or end. */
 	endpoints: Cell[];
+	/** why: points and signals, so `togglePoints` and `callOn` mostly name something they can act on. */
+	switches: Cell[];
+	signals: Cell[];
 	entries: Entry[];
 	exits: Cell[];
 	placements: Entry[];
@@ -61,6 +67,8 @@ function mapInfo(map: Map_): MapInfo {
 	const info: MapInfo = {
 		cells: [],
 		endpoints: [],
+		switches: [],
+		signals: [],
 		entries: [],
 		exits: [],
 		placements: [],
@@ -70,6 +78,8 @@ function mapInfo(map: Map_): MapInfo {
 		if (node.signalExit !== null || node.deadEnd !== null) {
 			info.endpoints.push(node.cell);
 		}
+		if (node.kind === "switch") info.switches.push(node.cell);
+		if (node.signalExit !== null) info.signals.push(node.cell);
 		for (const path of node.paths) {
 			const step = stepFrom(graph, node.id, path.exit);
 			if (step) {
@@ -143,19 +153,18 @@ function cellArb(info: MapInfo): fc.Arbitrary<Cell> {
 	);
 }
 
-const sameCell = (a: Cell, b: Cell): boolean => a.gx === b.gx && a.gy === b.gy;
-
-function opArb(
-	info: MapInfo,
-	safe: boolean,
-	noRouteInto: readonly Cell[],
-): fc.Arbitrary<Op> {
-	const at = cellArb(info);
-	const endpoint = fc.oneof(
-		{ weight: 6, arbitrary: fc.constantFrom(...info.endpoints) },
-		{ weight: 1, arbitrary: at },
+/** why: mostly the cells a command is meant for, with the odd other cell so its refusals run too. */
+function biasedTo(cells: readonly Cell[], fallback: fc.Arbitrary<Cell>) {
+	if (cells.length === 0) return fallback;
+	return fc.oneof(
+		{ weight: 6, arbitrary: fc.constantFrom(...cells) },
+		{ weight: 1, arbitrary: fallback },
 	);
-	const to = endpoint.filter((c) => !noRouteInto.some((n) => sameCell(n, c)));
+}
+
+function opArb(info: MapInfo, safe: boolean): fc.Arbitrary<Op> {
+	const at = cellArb(info);
+	const endpoint = biasedTo(info.endpoints, at);
 	const kind = fc.constantFrom(...KINDS);
 	const trainOps: readonly TrainOp[] = safe
 		? SAFE_TRAIN_OPS
@@ -183,7 +192,7 @@ function opArb(
 			arbitrary: fc.record({
 				op: fc.constant("setRoute" as const),
 				from: endpoint,
-				to,
+				to: endpoint,
 				kind,
 				via: fc.array(fc.constantFrom(...info.cells), { maxLength: 1 }),
 			}),
@@ -194,7 +203,10 @@ function opArb(
 		},
 		{
 			weight: 1,
-			arbitrary: fc.record({ op: fc.constant("callOn" as const), at }),
+			arbitrary: fc.record({
+				op: fc.constant("callOn" as const),
+				at: biasedTo(info.signals, at),
+			}),
 		},
 		{
 			weight: 3,
@@ -202,7 +214,10 @@ function opArb(
 		},
 		{
 			weight: 3,
-			arbitrary: fc.record({ op: fc.constant("togglePoints" as const), at }),
+			arbitrary: fc.record({
+				op: fc.constant("togglePoints" as const),
+				at: biasedTo(info.switches, at),
+			}),
 		},
 		{
 			weight: 8,
@@ -348,12 +363,7 @@ export interface Scenario {
 	ops: Iterable<fc.Command<object, Harness>>;
 }
 
-/**
- * why: the map comes first so every generated cell, entry and exit belongs to
- * it. In the safe property no route is set into an exit a service enters by:
- * the entering train lands on that route and drops its signals in front of the
- * train cleared along it. See the known-gap test.
- */
+/** why: the map comes first so every generated cell, entry and exit belongs to it. */
 export function scenarioArb(safe: boolean): fc.Arbitrary<Scenario> {
 	return fc.constantFrom(...FIXTURES).chain((fixture) => {
 		const info = mapInfo(fixture.make());
@@ -367,30 +377,22 @@ export function scenarioArb(safe: boolean): fc.Arbitrary<Scenario> {
 								...Array.from({ length: n }, (_, i) => serviceArb(info, i)),
 							),
 						);
-		return services.chain((chosen) => {
-			const entryExits = safe ? chosen.flatMap(entryCell) : [];
-			return fc.record({
-				fixture: fc.constant(fixture.name),
-				services: fc.constant(chosen),
-				placed: fc.array(fc.constantFrom(...info.placements), {
-					maxLength: 3,
-				}),
-				running: fc.oneof(
-					{ weight: 4, arbitrary: fc.constant(true) },
-					{ weight: 1, arbitrary: fc.constant(false) },
-				),
-				ops: fc.commands(
-					[opArb(info, safe, entryExits).map((op) => new SimOp(op))],
-					{ maxCommands: 60, size: "max" },
-				),
-			});
+		return fc.record({
+			fixture: fc.constant(fixture.name),
+			services,
+			placed: fc.array(fc.constantFrom(...info.placements), {
+				maxLength: 3,
+			}),
+			running: fc.oneof(
+				{ weight: 4, arbitrary: fc.constant(true) },
+				{ weight: 1, arbitrary: fc.constant(false) },
+			),
+			ops: fc.commands([opArb(info, safe).map((op) => new SimOp(op))], {
+				maxCommands: 60,
+				size: "max",
+			}),
 		});
 	});
-}
-
-function entryCell(s: Service): Cell[] {
-	const start = s.actions[0];
-	return start?.kind === "startNew" ? [start.rear] : [];
 }
 
 /**

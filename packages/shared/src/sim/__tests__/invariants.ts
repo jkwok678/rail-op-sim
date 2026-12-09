@@ -2,6 +2,7 @@ import type { Engine } from "../engine";
 import {
 	isFacingSignal,
 	type NodeId,
+	nodeAt,
 	nodeOf,
 	occKeyOf,
 	type RailGraph,
@@ -198,15 +199,43 @@ function checkAspects(graph: RailGraph, state: SimState, out: string[]) {
 			);
 		}
 		if (aspect === 0) continue;
-		const cleared = state.routes.some((r) =>
-			r.segs.some((s) => s.node === node.id && isFacingSignal(graph, s)),
-		);
-		if (!cleared) {
+		if (!clearAhead(graph, state, occupied, node.id)) {
 			out.push(
-				`I4: signal ${node.id} shows ${aspect} with no route through it`,
+				`I4: signal ${node.id} shows ${aspect} with no clear route ahead of it`,
 			);
 		}
 	}
+}
+
+/**
+ * why: worked out from the state alone, not with `computeAspects`, so a bug
+ * there that clears a signal into a train or an open crossing is still caught.
+ * Only the section up to the next signal on the route must be clear; beyond
+ * it, that signal's own red protects the train.
+ */
+function clearAhead(
+	graph: RailGraph,
+	state: SimState,
+	occupied: ReadonlyMap<number, number>,
+	signal: NodeId,
+): boolean {
+	return state.routes.some((route) => {
+		const from = route.segs.findIndex(
+			(s) => s.node === signal && isFacingSignal(graph, s),
+		);
+		if (from < 0) return false;
+		const next = route.segs.findIndex(
+			(s, i) => i > from && isFacingSignal(graph, s),
+		);
+		const section = route.segs.slice(from, next < 0 ? undefined : next);
+		return section.every((seg) => {
+			if (occupied.has(occKeyOf(graph, seg))) return false;
+			const crossing = nodeOf(graph, seg.node).crossing;
+			return (
+				crossing === null || state.crossings[crossing]?.barriers === "down"
+			);
+		});
+	});
 }
 
 /** why: every violation is listed, so one failing case shows every invariant it broke. */
@@ -231,4 +260,36 @@ export function checkInvariants(
 		);
 	}
 	return out;
+}
+
+/**
+ * why: the scenario tests build engines through this, so every command and
+ * every `advance` they make is checked too. Switch moves are only checked per
+ * command: across a long `advance` a route can commit, release and another
+ * commit, which the per-step property checks instead.
+ */
+export function checkEveryCall(engine: Engine): Engine {
+	const handle = engine.handle.bind(engine);
+	const advance = engine.advance.bind(engine);
+	const assertClean = (prev: SimState | null, toggledNode: NodeId | null) => {
+		const broken = checkInvariants(engine, prev, { safe: false, toggledNode });
+		if (broken.length > 0) {
+			throw new Error(
+				`interlocking invariants broken:\n  ${broken.join("\n  ")}`,
+			);
+		}
+	};
+	engine.handle = (cmd) => {
+		const prev = structuredClone(engine.state);
+		const result = handle(cmd);
+		const toggled =
+			cmd.type === "togglePoints" ? nodeAt(engine.graph, cmd.at) : null;
+		assertClean(prev, toggled);
+		return result;
+	};
+	engine.advance = (seconds) => {
+		advance(seconds);
+		assertClean(null, null);
+	};
+	return engine;
 }
