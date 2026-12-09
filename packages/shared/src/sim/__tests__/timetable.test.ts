@@ -238,6 +238,56 @@ describe("repeats and blocked entries", () => {
 		expect(engine.state.trains).toHaveLength(1);
 	});
 
+	describe("a route at the entry", () => {
+		const entering = () =>
+			engineFor(
+				line("X->--<-X"),
+				timetable([
+					service("1A01", [
+						enter("06:00"),
+						{ kind: "finishExit", time: t("06:05"), exits: [cell(7)] },
+					]),
+				]),
+			);
+		const setRoute = (
+			engine: ReturnType<typeof entering>,
+			from: number,
+			to: number,
+		) =>
+			engine.handle({
+				type: "setRoute",
+				from: cell(from),
+				to: cell(to),
+				kind: "preferred",
+				via: [],
+			});
+
+		it("holds the train while the route is set toward its exit", () => {
+			const engine = entering();
+			engine.handle({ type: "run" });
+			expect(setRoute(engine, 5, 0)).toEqual({ ok: true });
+			engine.advance(30);
+			expect(engine.state.trains).toHaveLength(0);
+			expect(
+				engine.drainLog().filter((l) => l.text.includes("unable to start")),
+			).toHaveLength(1);
+
+			expect(engine.handle({ type: "cancelRoute", at: cell(5) })).toEqual({
+				ok: true,
+			});
+			engine.advance(1);
+			expect(engine.state.trains).toHaveLength(1);
+		});
+
+		it("admits the train onto a route set from its exit", () => {
+			const engine = entering();
+			engine.handle({ type: "run" });
+			expect(setRoute(engine, 0, 2)).toEqual({ ok: true });
+			engine.advance(1);
+			expect(engine.state.trains).toHaveLength(1);
+		});
+	});
+
 	it("advances a headcode's last two digits", () => {
 		const svc = service("2C98", [], {
 			repeat: { intervalMinutes: 5, headcodeIncrement: 1, count: 3 },

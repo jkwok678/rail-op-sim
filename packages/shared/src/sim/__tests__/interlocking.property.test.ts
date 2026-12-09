@@ -3,9 +3,23 @@ import { describe, expect, it } from "vitest";
 import { cell, engineFor, line, service, t, timetable } from "./fixtures";
 import { runScenario, scenarioArb } from "./sim-scenarios";
 
-const RUNS = 100;
-/** why: a failing case shrinks for many seconds, past vitest's default timeout. */
-const TIMEOUT_MS = 120_000;
+/**
+ * why: `FUZZ_RUNS=5000 pnpm test` searches longer without editing this file.
+ * Shared builds without Node's types, so the environment is read by narrowing.
+ */
+function fuzzRuns(fallback: number): number {
+	const proc: unknown = Reflect.get(globalThis, "process");
+	if (typeof proc !== "object" || proc === null) return fallback;
+	const env: unknown = Reflect.get(proc, "env");
+	if (typeof env !== "object" || env === null) return fallback;
+	const raw: unknown = Reflect.get(env, "FUZZ_RUNS");
+	const runs = typeof raw === "string" ? Number.parseInt(raw, 10) : Number.NaN;
+	return Number.isInteger(runs) && runs > 0 ? runs : fallback;
+}
+
+const RUNS = fuzzRuns(100);
+/** why: a run takes up to ~50 ms and a failing case then shrinks for a while, both past vitest's default timeout. */
+const TIMEOUT_MS = 60_000 + RUNS * 100;
 
 describe("interlocking and safety invariants", () => {
 	it(
@@ -35,15 +49,9 @@ describe("interlocking and safety invariants", () => {
 	);
 });
 
-describe("known interlocking gaps", () => {
-	/**
-	 * why: found by the safe property. A service enters at an exit onto the end
-	 * of a route set toward that exit, because entry only checks for trains.
-	 * The route's signals drop in front of the train already cleared along it.
-	 * When entry is fixed this starts passing; drop `fails` and the generator's
-	 * `noRouteInto` exclusion in `sim-scenarios.ts`.
-	 */
-	it.fails("a train entering onto a route set toward its exit causes no SPAD", () => {
+describe("cases the properties found", () => {
+	/** why: entry used to check only for trains, so this service landed on the route and dropped signal 4 in front of 1A01. */
+	it("a train due to enter is held while a route is set toward its exit", () => {
 		const run = (ref: string, time: string, rear: number, front: number) =>
 			service(ref, [
 				{
@@ -68,5 +76,8 @@ describe("known interlocking gaps", () => {
 		});
 		engine.advance(70);
 		expect(engine.state.counters.spads).toBe(0);
+		expect(engine.state.trains.map((train) => train.headcode)).toEqual([
+			"1A01",
+		]);
 	});
 });

@@ -19,6 +19,7 @@ import {
 	type GraphNode,
 	nodeAt,
 	nodeOf,
+	occKeyOf,
 	type RailGraph,
 	type Seg,
 } from "./graph";
@@ -157,6 +158,41 @@ export function nextExitArrivals(ctx: RunnerContext): ExitArrivalView[] {
 	return [...next.values()];
 }
 
+/**
+ * why: a train entering onto a route set toward its start would hold that
+ * route's rails from the wrong end, so the signals along it drop in front of
+ * the train it was set for. A route set from the start the way the train
+ * enters is the signaller admitting it.
+ */
+function startHeldByRoute(
+	graph: RailGraph,
+	state: SimState,
+	segs: readonly Seg[],
+): boolean {
+	const routes = state.pending
+		? [...state.routes, state.pending.route]
+		: state.routes;
+	return segs.some((seg) => {
+		const key = occKeyOf(graph, seg);
+		return routes.some((route) =>
+			route.segs.some(
+				(held) => occKeyOf(graph, held) === key && !sameSeg(held, seg),
+			),
+		);
+	});
+}
+
+function reportBlocked(
+	ctx: RunnerContext,
+	run: ServiceRun,
+	headcode: string,
+	why: string,
+): void {
+	if (run.blockedReported) return;
+	ctx.log.warning(ctx.state.time, `${headcode} is unable to start: ${why}.`);
+	run.blockedReported = true;
+}
+
 function dispatch(
 	ctx: RunnerContext,
 	run: ServiceRun,
@@ -175,13 +211,11 @@ function dispatch(
 		return;
 	}
 	if (segsOccupied(graph, state.trains, position.segs)) {
-		if (!run.blockedReported) {
-			log.warning(
-				state.time,
-				`${headcode} is unable to start: its start position is occupied.`,
-			);
-			run.blockedReported = true;
-		}
+		reportBlocked(ctx, run, headcode, "its start position is occupied");
+		return;
+	}
+	if (startHeldByRoute(graph, state, position.segs)) {
+		reportBlocked(ctx, run, headcode, "a route is set against its start");
 		return;
 	}
 	const train = trainFromSpec(
