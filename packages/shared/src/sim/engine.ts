@@ -129,6 +129,7 @@ export function emptyCounters(): Counters {
 function initialState(graph: RailGraph, timetable: Timetable): SimState {
 	return {
 		time: timetable.startTime,
+		carry: 0,
 		run: "prestart",
 		speed: 1,
 		lies: graph.nodes.map((n) => n.defaultLie),
@@ -463,7 +464,6 @@ export function createEngine({
 	if (snapshot) log.lines.push(...snapshot.log);
 	const ctx: RunnerContext = { graph, state, timetable, log };
 	let drained = 0;
-	let carry = 0;
 	let version = 0;
 	/** why: keyed by train id, so a working whose rows have not changed is not sent again. */
 	const sentWorking = new Map<number, string>();
@@ -481,9 +481,9 @@ export function createEngine({
 		},
 		advance(seconds) {
 			if (state.run !== "running") return;
-			carry += seconds;
-			while (carry >= SIM_DT - 1e-9) {
-				carry -= SIM_DT;
+			state.carry += seconds;
+			while (state.carry >= SIM_DT - 1e-9) {
+				state.carry -= SIM_DT;
 				version++;
 				stepEngine(ctx);
 			}
