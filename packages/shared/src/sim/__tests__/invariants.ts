@@ -1,0 +1,295 @@
+import type { Engine } from "../engine";
+import {
+	isFacingSignal,
+	type NodeId,
+	nodeAt,
+	nodeOf,
+	occKeyOf,
+	type RailGraph,
+	stepFrom,
+} from "../graph";
+import { liesAgainst, sameSeg, trainKeys } from "../occupancy";
+import { computeAspects } from "../signalling";
+import type { Route, SimState } from "../types";
+
+export interface InvariantOptions {
+	/** why: the safe property forbids any SPAD or crash; the any-operation one lets the signaller cause them. */
+	safe: boolean;
+	/** why: a lie change is only legitimate from `togglePoints` on that node, or from a route committing. */
+	toggledNode?: NodeId | null;
+}
+
+/** why: built by hand, not with `trainKeys`, whose `Map.set` keeps only the last train on a shared key. */
+function occupantsByKey(
+	graph: RailGraph,
+	state: SimState,
+): Map<number, Set<number>> {
+	const byKey = new Map<number, Set<number>>();
+	for (const train of state.trains) {
+		for (const seg of train.segs) {
+			const key = occKeyOf(graph, seg);
+			const ids = byKey.get(key) ?? new Set<number>();
+			ids.add(train.id);
+			byKey.set(key, ids);
+		}
+	}
+	return byKey;
+}
+
+function checkOccupancy(graph: RailGraph, state: SimState, out: string[]) {
+	const crashed = new Set(
+		state.trains.filter((t) => t.status === "crashed").map((t) => t.id),
+	);
+	for (const [key, ids] of occupantsByKey(graph, state)) {
+		if (ids.size < 2) continue;
+		if ([...ids].every((id) => crashed.has(id))) continue;
+		out.push(`I1: trains ${[...ids].join(", ")} share occupancy key ${key}`);
+	}
+}
+
+const routesOf = (state: SimState): Route[] =>
+	state.pending ? [...state.routes, state.pending.route] : state.routes;
+
+const covers = (route: Route, node: NodeId): boolean =>
+	route.segs.some((s) => s.node === node);
+
+function checkSwitchMoves(
+	graph: RailGraph,
+	prev: SimState,
+	state: SimState,
+	toggledNode: NodeId | null,
+	out: string[],
+) {
+	const prevOccupied = trainKeys(graph, prev.trains);
+	const prevRouteIds = new Set(prev.routes.map((r) => r.id));
+	for (const node of graph.nodes) {
+		if (node.kind !== "switch") continue;
+		const before = prev.lies[node.id];
+		const after = state.lies[node.id];
+		if (before === after) continue;
+		const where = `switch ${node.cell.gx},${node.cell.gy} (${before}→${after})`;
+		if (node.occKeys.some((k) => prevOccupied.has(k))) {
+			out.push(`I2: ${where} moved while a train was on it`);
+		}
+		if (prev.routes.some((r) => covers(r, node.id))) {
+			out.push(`I2: ${where} moved while locked by a set route`);
+		}
+		// why: in prestart a route commits in the same command, so it was never pending.
+		const committedAtOnce = state.routes.some(
+			(r) =>
+				!prevRouteIds.has(r.id) &&
+				r.segs.some(
+					(s) =>
+						s.node === node.id &&
+						node.paths.some(
+							(p) =>
+								p.entry === s.entry && p.exit === s.exit && p.rail === after,
+						),
+				),
+		);
+		// why: a route that commits can be released or cancelled later in the same step, so only the pending lies are evidence.
+		const pendingCommitted =
+			prev.pending !== null &&
+			state.pending?.route.id !== prev.pending.route.id &&
+			prev.pending.lies.some(([n, rail]) => n === node.id && rail === after);
+		const toggledFree =
+			toggledNode === node.id &&
+			!(prev.pending && covers(prev.pending.route, node.id));
+		if (!committedAtOnce && !pendingCommitted && !toggledFree) {
+			out.push(`I2: ${where} moved with no route committing and no toggle`);
+		}
+	}
+}
+
+function checkRoutesLocked(graph: RailGraph, state: SimState, out: string[]) {
+	for (const route of state.routes) {
+		for (const seg of route.segs) {
+			if (liesAgainst(graph, state.lies, seg)) {
+				const { gx, gy } = nodeOf(graph, seg.node).cell;
+				out.push(
+					`I2: route ${route.id} needs points ${gx},${gy} the other way`,
+				);
+			}
+		}
+	}
+}
+
+function checkRouteConflicts(graph: RailGraph, state: SimState, out: string[]) {
+	const holder = new Map<number, string>();
+	for (const route of routesOf(state)) {
+		for (const seg of route.segs) {
+			const key = occKeyOf(graph, seg);
+			const other = holder.get(key);
+			if (other !== undefined) {
+				out.push(`I3: routes ${other} and ${route.id} both hold key ${key}`);
+			}
+			holder.set(key, route.id);
+		}
+	}
+}
+
+function checkTrainShape(graph: RailGraph, state: SimState, out: string[]) {
+	for (const train of state.trains) {
+		if (train.segs.length === 0) {
+			out.push(`I4: train ${train.id} covers no segments`);
+		}
+		for (let i = 1; i < train.segs.length; i++) {
+			const a = train.segs[i - 1];
+			const b = train.segs[i];
+			if (!a || !b) continue;
+			const step = stepFrom(graph, a.node, a.exit);
+			if (step?.node !== b.node || step.entry !== b.entry) {
+				out.push(`I4: train ${train.id} segments ${i - 1}→${i} do not join`);
+			}
+		}
+	}
+}
+
+/** why: `releaseBehind` drops a non-auto route's segments as the train clears them, so none may lie behind its rear. */
+function checkNoLockBehind(state: SimState, out: string[]) {
+	for (const route of state.routes) {
+		if (route.kind === "auto") continue;
+		for (const train of state.trains) {
+			const rear = train.segs[0];
+			if (!rear) continue;
+			const at = route.segs.findIndex((s) => sameSeg(s, rear));
+			if (at > 0) {
+				out.push(
+					`I4: route ${route.id} still holds ${at} segments behind train ${train.id}`,
+				);
+			}
+		}
+	}
+}
+
+function checkReferences(state: SimState, out: string[]) {
+	const live = new Set(state.trains.map((t) => t.id));
+	const callOnHolders = new Set(
+		state.trains.flatMap((t) =>
+			t.allowedCallOnNode === null ? [] : [t.allowedCallOnNode],
+		),
+	);
+	for (const node of state.callingOnSignals) {
+		if (!callOnHolders.has(node)) {
+			out.push(`I4: signal node ${node} shows calling-on for no train`);
+		}
+	}
+	for (const run of state.runs) {
+		if (run.status === "running" && run.trainId !== null) {
+			if (!live.has(run.trainId)) {
+				out.push(
+					`I4: run ${run.ref}#${run.repeat} points at gone train ${run.trainId}`,
+				);
+			}
+		}
+	}
+}
+
+function checkAspects(graph: RailGraph, state: SimState, out: string[]) {
+	const occupied = trainKeys(graph, state.trains);
+	const fresh = computeAspects(graph, state, (route, i) => {
+		const seg = route.segs[i];
+		return seg !== undefined && occupied.has(occKeyOf(graph, seg));
+	});
+	for (const node of graph.nodes) {
+		const aspect = state.aspects[node.id] ?? 0;
+		if (aspect !== (fresh[node.id] ?? 0)) {
+			out.push(
+				`I4: signal ${node.id} shows ${aspect}, recomputed ${fresh[node.id]}`,
+			);
+		}
+		if (aspect === 0) continue;
+		if (!clearAhead(graph, state, occupied, node.id)) {
+			out.push(
+				`I4: signal ${node.id} shows ${aspect} with no clear route ahead of it`,
+			);
+		}
+	}
+}
+
+/**
+ * why: worked out from the state alone, not with `computeAspects`, so a bug
+ * there that clears a signal into a train or an open crossing is still caught.
+ * Only the section up to the next signal on the route must be clear; beyond
+ * it, that signal's own red protects the train.
+ */
+function clearAhead(
+	graph: RailGraph,
+	state: SimState,
+	occupied: ReadonlyMap<number, number>,
+	signal: NodeId,
+): boolean {
+	return state.routes.some((route) => {
+		const from = route.segs.findIndex(
+			(s) => s.node === signal && isFacingSignal(graph, s),
+		);
+		if (from < 0) return false;
+		const next = route.segs.findIndex(
+			(s, i) => i > from && isFacingSignal(graph, s),
+		);
+		const section = route.segs.slice(from, next < 0 ? undefined : next);
+		return section.every((seg) => {
+			if (occupied.has(occKeyOf(graph, seg))) return false;
+			const crossing = nodeOf(graph, seg.node).crossing;
+			return (
+				crossing === null || state.crossings[crossing]?.barriers === "down"
+			);
+		});
+	});
+}
+
+/** why: every violation is listed, so one failing case shows every invariant it broke. */
+export function checkInvariants(
+	engine: Engine,
+	prev: SimState | null,
+	{ safe, toggledNode = null }: InvariantOptions,
+): string[] {
+	const { graph, state } = engine;
+	const out: string[] = [];
+	checkOccupancy(graph, state, out);
+	if (prev) checkSwitchMoves(graph, prev, state, toggledNode, out);
+	checkRoutesLocked(graph, state, out);
+	checkRouteConflicts(graph, state, out);
+	checkTrainShape(graph, state, out);
+	checkNoLockBehind(state, out);
+	checkReferences(state, out);
+	checkAspects(graph, state, out);
+	if (safe && (state.counters.spads > 0 || state.counters.crashedTrains > 0)) {
+		out.push(
+			`safe: ${state.counters.spads} SPADs and ${state.counters.crashedTrains} crashed trains`,
+		);
+	}
+	return out;
+}
+
+/**
+ * why: the scenario tests build engines through this, so every command and
+ * every `advance` they make is checked too. Switch moves are only checked per
+ * command: across a long `advance` a route can commit, release and another
+ * commit, which the per-step property checks instead.
+ */
+export function checkEveryCall(engine: Engine): Engine {
+	const handle = engine.handle.bind(engine);
+	const advance = engine.advance.bind(engine);
+	const assertClean = (prev: SimState | null, toggledNode: NodeId | null) => {
+		const broken = checkInvariants(engine, prev, { safe: false, toggledNode });
+		if (broken.length > 0) {
+			throw new Error(
+				`interlocking invariants broken:\n  ${broken.join("\n  ")}`,
+			);
+		}
+	};
+	engine.handle = (cmd) => {
+		const prev = structuredClone(engine.state);
+		const result = handle(cmd);
+		const toggled =
+			cmd.type === "togglePoints" ? nodeAt(engine.graph, cmd.at) : null;
+		assertClean(prev, toggled);
+		return result;
+	};
+	engine.advance = (seconds) => {
+		advance(seconds);
+		assertClean(null, null);
+	};
+	return engine;
+}

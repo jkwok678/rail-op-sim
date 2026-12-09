@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createEngine } from "../engine";
 import { cell, line, nameCells, service, t, timetable } from "./fixtures";
+import { checkEveryCall } from "./invariants";
 
 /**
  * Signal at cell 2 protecting a 4-cell platform named Bay (cells 4..7) ending
@@ -29,7 +30,7 @@ describe("calling on (§5.13)", () => {
 			]),
 		]);
 
-		const engine = createEngine({ map, timetable: tt });
+		const engine = checkEveryCall(createEngine({ map, timetable: tt }));
 		engine.handle({ type: "run" });
 		engine.advance(60);
 
@@ -76,7 +77,7 @@ describe("calling on (§5.13)", () => {
 				{ kind: "finishRemainHere" },
 			]),
 		]);
-		const engine = createEngine({ map, timetable: tt });
+		const engine = checkEveryCall(createEngine({ map, timetable: tt }));
 		engine.handle({ type: "run" });
 		engine.advance(60);
 
@@ -105,7 +106,7 @@ describe("calling on (§5.13)", () => {
 				{ kind: "finishRemainHere" },
 			]),
 		]);
-		const engine = createEngine({ map, timetable: tt });
+		const engine = checkEveryCall(createEngine({ map, timetable: tt }));
 		engine.handle({ type: "run" });
 		engine.advance(60);
 
@@ -129,7 +130,7 @@ describe("calling on (§5.13)", () => {
 				{ kind: "finishRemainHere" },
 			]),
 		]);
-		const engine = createEngine({ map, timetable: tt });
+		const engine = checkEveryCall(createEngine({ map, timetable: tt }));
 		engine.handle({ type: "run" });
 		engine.advance(60);
 

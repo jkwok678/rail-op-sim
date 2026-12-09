@@ -6,6 +6,7 @@ import {
 	timetableEntries,
 	timetableStepState,
 } from "../timetable";
+import type { RouteKind } from "../types";
 import {
 	CELL,
 	cell,
@@ -236,6 +237,73 @@ describe("repeats and blocked entries", () => {
 		);
 		expect(log.filter((l) => l.includes("unable to start"))).toHaveLength(1);
 		expect(engine.state.trains).toHaveLength(1);
+	});
+
+	describe("a route at the entry", () => {
+		const entering = (rear = 0, front = 1) =>
+			engineFor(
+				line("X->--<-X"),
+				timetable([
+					service("1A01", [
+						enter("06:00", rear, front),
+						{ kind: "finishExit", time: t("06:05"), exits: [cell(7)] },
+					]),
+				]),
+			);
+		const setRoute = (
+			engine: ReturnType<typeof entering>,
+			from: number,
+			to: number,
+			kind: RouteKind = "preferred",
+		) =>
+			engine.handle({
+				type: "setRoute",
+				from: cell(from),
+				to: cell(to),
+				kind,
+				via: [],
+			});
+
+		it("holds the train while the route is set toward its exit", () => {
+			const engine = entering();
+			engine.handle({ type: "run" });
+			expect(setRoute(engine, 5, 0)).toEqual({ ok: true });
+			engine.advance(30);
+			expect(engine.state.trains).toHaveLength(0);
+			expect(
+				engine.drainLog().filter((l) => l.text.includes("unable to start")),
+			).toHaveLength(1);
+
+			expect(engine.handle({ type: "cancelRoute", at: cell(5) })).toEqual({
+				ok: true,
+			});
+			engine.advance(1);
+			expect(engine.state.trains).toHaveLength(1);
+		});
+
+		it("admits the train onto a route set from its exit", () => {
+			const engine = entering();
+			engine.handle({ type: "run" });
+			expect(setRoute(engine, 0, 2)).toEqual({ ok: true });
+			engine.advance(1);
+			expect(engine.state.trains).toHaveLength(1);
+		});
+
+		it("holds a train starting part way along a route set through it", () => {
+			const engine = entering(3, 4);
+			engine.handle({ type: "run" });
+			expect(setRoute(engine, 2, 7)).toEqual({ ok: true });
+			engine.advance(30);
+			expect(engine.state.trains).toHaveLength(0);
+		});
+
+		it("admits a train starting where a route set its way begins", () => {
+			const engine = entering(3, 4);
+			engine.handle({ type: "run" });
+			expect(setRoute(engine, 3, 7, "unrestricted")).toEqual({ ok: true });
+			engine.advance(1);
+			expect(engine.state.trains).toHaveLength(1);
+		});
 	});
 
 	it("advances a headcode's last two digits", () => {

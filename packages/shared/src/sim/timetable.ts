@@ -19,6 +19,7 @@ import {
 	type GraphNode,
 	nodeAt,
 	nodeOf,
+	occKeyOf,
 	type RailGraph,
 	type Seg,
 } from "./graph";
@@ -35,6 +36,7 @@ import {
 } from "./trains";
 import type {
 	ExitArrivalView,
+	Route,
 	ServiceRun,
 	SimState,
 	Train,
@@ -157,6 +159,48 @@ export function nextExitArrivals(ctx: RunnerContext): ExitArrivalView[] {
 	return [...next.values()];
 }
 
+/**
+ * why: a route admits a train only where the cells they share are the route's
+ * own start, in order, as when it is set from the exit the train enters by.
+ * Anywhere else the train would hold that route's rails from the middle or
+ * the wrong end, so the signals along it drop in front of the train it was
+ * set for, and the rails behind the new train stay locked.
+ */
+function routeAdmits(
+	graph: RailGraph,
+	route: Route,
+	segs: readonly Seg[],
+): boolean {
+	const held = new Set(route.segs.map((seg) => occKeyOf(graph, seg)));
+	const shared = segs.filter((seg) => held.has(occKeyOf(graph, seg)));
+	return shared.every((seg, i) => {
+		const own = route.segs[i];
+		return own !== undefined && sameSeg(own, seg);
+	});
+}
+
+function startHeldByRoute(
+	graph: RailGraph,
+	state: SimState,
+	segs: readonly Seg[],
+): boolean {
+	const routes = state.pending
+		? [...state.routes, state.pending.route]
+		: state.routes;
+	return routes.some((route) => !routeAdmits(graph, route, segs));
+}
+
+function reportBlocked(
+	ctx: RunnerContext,
+	run: ServiceRun,
+	headcode: string,
+	why: string,
+): void {
+	if (run.blockedReported) return;
+	ctx.log.warning(ctx.state.time, `${headcode} is unable to start: ${why}.`);
+	run.blockedReported = true;
+}
+
 function dispatch(
 	ctx: RunnerContext,
 	run: ServiceRun,
@@ -175,13 +219,11 @@ function dispatch(
 		return;
 	}
 	if (segsOccupied(graph, state.trains, position.segs)) {
-		if (!run.blockedReported) {
-			log.warning(
-				state.time,
-				`${headcode} is unable to start: its start position is occupied.`,
-			);
-			run.blockedReported = true;
-		}
+		reportBlocked(ctx, run, headcode, "its start position is occupied");
+		return;
+	}
+	if (startHeldByRoute(graph, state, position.segs)) {
+		reportBlocked(ctx, run, headcode, "a route is set against its start");
 		return;
 	}
 	const train = trainFromSpec(
