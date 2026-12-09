@@ -213,4 +213,15 @@ describe("showTrainInfo and showTrainTimetable", () => {
 		expect(useEditorStore.getState().showTrainTimetable).toBe(false);
 		expect(useEditorStore.getState().hoveredTrainInfo).toBeNull();
 	});
+
+	it("turning train info off clears the exit tooltip", () => {
+		useEditorStore.setState({ showTrainInfo: true });
+		useEditorStore.getState().setHoveredExitInfo({
+			next: null,
+			screenX: 10,
+			screenY: 20,
+		});
+		useEditorStore.getState().toggleShowTrainInfo();
+		expect(useEditorStore.getState().hoveredExitInfo).toBeNull();
+	});
 });

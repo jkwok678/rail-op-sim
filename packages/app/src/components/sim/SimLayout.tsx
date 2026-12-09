@@ -7,6 +7,7 @@ import { type AppMode, useModeStore } from "#/store/mode-store";
 import { useTimetableStore } from "#/store/timetable-store";
 import { AddPalette } from "./AddPalette";
 import { CanvasCrash } from "./CanvasCrash";
+import { ExitInfoTooltip } from "./ExitInfoTooltip";
 import { ModeGateNotice } from "./ModeGateNotice";
 import { ModeSwitcher } from "./ModeSwitcher";
 import { NameElementDialog } from "./NameElementDialog";
@@ -170,6 +171,7 @@ export function SimLayout() {
 						<WelcomeDialog />
 						<TrackInfoTooltip />
 						<TrainInfoTooltip />
+						<ExitInfoTooltip />
 					</ErrorBoundary>
 				</div>
 				<ModeSidePanel mode={mode} />
