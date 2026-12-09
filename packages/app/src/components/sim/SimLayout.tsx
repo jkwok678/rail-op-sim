@@ -8,6 +8,7 @@ import { useTimetableStore } from "#/store/timetable-store";
 import { AddPalette } from "./AddPalette";
 import { CanvasCrash } from "./CanvasCrash";
 import { ExitInfoTooltip } from "./ExitInfoTooltip";
+import { ImportWarningsNotice } from "./ImportWarningsNotice";
 import { ModeGateNotice } from "./ModeGateNotice";
 import { ModeSwitcher } from "./ModeSwitcher";
 import { NameElementDialog } from "./NameElementDialog";
@@ -148,9 +149,14 @@ export function SimLayout() {
 					>
 						<ModeSwitcher />
 					</ErrorBoundary>
-					<ErrorBoundary name="The mode notice" fallback={() => null}>
-						<ModeGateNotice />
-					</ErrorBoundary>
+					<div className="pointer-events-none absolute left-1/2 top-16 z-10 flex w-full max-w-md -translate-x-1/2 flex-col items-center gap-2 px-4">
+						<ErrorBoundary name="The mode notice" fallback={() => null}>
+							<ModeGateNotice />
+						</ErrorBoundary>
+						<ErrorBoundary name="The import notice" fallback={() => null}>
+							<ImportWarningsNotice />
+						</ErrorBoundary>
+					</div>
 					{mode === "railway" ? (
 						<RailwayOverlays loadError={loadError} />
 					) : null}

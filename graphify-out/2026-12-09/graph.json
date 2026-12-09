@@ -1031,30 +1031,121 @@
       "norm_label": "faultcount"
     },
     {
-      "label": "ColorMap",
+      "label": "PlacementControllerOptions",
       "file_type": "code",
-      "source_file": "packages/app/src/lib/svgColors.ts",
-      "source_location": "L6",
+      "source_file": "packages/app/src/editor/PlacementController.ts",
+      "source_location": "L89",
       "_callable": true,
       "_callable_class": true,
       "_origin": "ast",
-      "id": "packages_app_src_lib_svgcolors_colormap",
+      "id": "packages_app_src_editor_placementcontroller_placementcontrolleroptions",
       "community": 225,
-      "community_name": "textureCache.ts",
-      "norm_label": "colormap"
+      "community_name": "TrackLayer",
+      "norm_label": "placementcontrolleroptions"
     },
     {
-      "label": "TextureCache",
+      "label": "ToolLayers",
       "file_type": "code",
-      "source_file": "packages/app/src/renderer/textureCache.ts",
-      "source_location": "L25",
+      "source_file": "packages/app/src/editor/tools/Tool.ts",
+      "source_location": "L64",
       "_callable": true,
       "_callable_class": true,
       "_origin": "ast",
-      "id": "packages_app_src_renderer_texturecache_texturecache",
+      "id": "packages_app_src_editor_tools_tool_toollayers",
       "community": 225,
-      "community_name": "textureCache.ts",
-      "norm_label": "texturecache"
+      "community_name": "TrackLayer",
+      "norm_label": "toollayers"
+    },
+    {
+      "label": "ToolTextures",
+      "file_type": "code",
+      "source_file": "packages/app/src/editor/tools/Tool.ts",
+      "source_location": "L60",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "packages_app_src_editor_tools_tool_tooltextures",
+      "community": 225,
+      "community_name": "TrackLayer",
+      "norm_label": "tooltextures"
+    },
+    {
+      "label": "Coord",
+      "file_type": "code",
+      "source_file": "packages/app/src/renderer/gestureOverlay.ts",
+      "source_location": "L39",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "packages_app_src_renderer_gestureoverlay_coord",
+      "community": 225,
+      "community_name": "TrackLayer",
+      "norm_label": "coord"
+    },
+    {
+      "label": "DirectionLayer",
+      "file_type": "code",
+      "source_file": "packages/app/src/renderer/layers/DirectionLayer.ts",
+      "source_location": "L32",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "packages_app_src_renderer_layers_directionlayer_directionlayer",
+      "community": 225,
+      "community_name": "TrackLayer",
+      "norm_label": "directionlayer"
+    },
+    {
+      "label": "LinkHighlightLayer",
+      "file_type": "code",
+      "source_file": "packages/app/src/renderer/layers/LinkHighlightLayer.ts",
+      "source_location": "L27",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "packages_app_src_renderer_layers_linkhighlightlayer_linkhighlightlayer",
+      "community": 225,
+      "community_name": "TrackLayer",
+      "norm_label": "linkhighlightlayer"
+    },
+    {
+      "label": "TextLayer",
+      "file_type": "code",
+      "source_file": "packages/app/src/renderer/layers/TextLayer.ts",
+      "source_location": "L9",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "packages_app_src_renderer_layers_textlayer_textlayer",
+      "community": 225,
+      "community_name": "TrackLayer",
+      "norm_label": "textlayer"
+    },
+    {
+      "label": "TrackColorLayer",
+      "file_type": "code",
+      "source_file": "packages/app/src/renderer/layers/TrackColorLayer.ts",
+      "source_location": "L9",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "packages_app_src_renderer_layers_trackcolorlayer_trackcolorlayer",
+      "community": 225,
+      "community_name": "TrackLayer",
+      "norm_label": "trackcolorlayer"
+    },
+    {
+      "label": "TrackLayer",
+      "file_type": "code",
+      "source_file": "packages/app/src/renderer/layers/TrackLayer.ts",
+      "source_location": "L44",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "packages_app_src_renderer_layers_tracklayer_tracklayer",
+      "community": 225,
+      "community_name": "TrackLayer",
+      "norm_label": "tracklayer"
     },
     {
       "label": "InvalidRailosFileError",
@@ -1382,19 +1473,6 @@
       "norm_label": "zerotrackerror"
     },
     {
-      "label": "OperateInputState",
-      "file_type": "code",
-      "source_file": "packages/app/src/lib/operateInput.ts",
-      "source_location": "L5",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "packages_app_src_lib_operateinput_operateinputstate",
-      "community": 246,
-      "community_name": "engine.ts",
-      "norm_label": "operateinputstate"
-    },
-    {
       "label": "OperateState",
       "file_type": "code",
       "source_file": "packages/app/src/store/operate-store.ts",
@@ -1419,32 +1497,6 @@
       "community": 246,
       "community_name": "engine.ts",
       "norm_label": "simtime"
-    },
-    {
-      "label": "Cell",
-      "file_type": "code",
-      "source_file": "packages/shared/src/railway/timetable/types.ts",
-      "source_location": "L14",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "packages_shared_src_railway_timetable_types_cell",
-      "community": 246,
-      "community_name": "engine.ts",
-      "norm_label": "cell"
-    },
-    {
-      "label": "CallingOnMatch",
-      "file_type": "code",
-      "source_file": "packages/shared/src/sim/callingOn.ts",
-      "source_location": "L42",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "packages_shared_src_sim_callingon_callingonmatch",
-      "community": 246,
-      "community_name": "engine.ts",
-      "norm_label": "callingonmatch"
     },
     {
       "label": "Engine",
@@ -1473,19 +1525,6 @@
       "norm_label": "engineoptions"
     },
     {
-      "label": "GraphPath",
-      "file_type": "code",
-      "source_file": "packages/shared/src/sim/graph.ts",
-      "source_location": "L41",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "packages_shared_src_sim_graph_graphpath",
-      "community": 246,
-      "community_name": "engine.ts",
-      "norm_label": "graphpath"
-    },
-    {
       "label": "NodeId",
       "file_type": "code",
       "source_file": "packages/shared/src/sim/graph.ts",
@@ -1512,19 +1551,6 @@
       "norm_label": "railgraph"
     },
     {
-      "label": "Seg",
-      "file_type": "code",
-      "source_file": "packages/shared/src/sim/graph.ts",
-      "source_location": "L30",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "packages_shared_src_sim_graph_seg",
-      "community": 246,
-      "community_name": "engine.ts",
-      "norm_label": "seg"
-    },
-    {
       "label": "Goal",
       "file_type": "code",
       "source_file": "packages/shared/src/sim/routes.ts",
@@ -1536,19 +1562,6 @@
       "community": 246,
       "community_name": "engine.ts",
       "norm_label": "goal"
-    },
-    {
-      "label": "SearchNode",
-      "file_type": "code",
-      "source_file": "packages/shared/src/sim/routes.ts",
-      "source_location": "L131",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "packages_shared_src_sim_routes_searchnode",
-      "community": 246,
-      "community_name": "engine.ts",
-      "norm_label": "searchnode"
     },
     {
       "label": "EngineSnapshot",
@@ -1590,32 +1603,6 @@
       "norm_label": "runnercontext"
     },
     {
-      "label": "SplitWalks",
-      "file_type": "code",
-      "source_file": "packages/shared/src/sim/timetable.ts",
-      "source_location": "L766",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "packages_shared_src_sim_timetable_splitwalks",
-      "community": 246,
-      "community_name": "engine.ts",
-      "norm_label": "splitwalks"
-    },
-    {
-      "label": "Walked",
-      "file_type": "code",
-      "source_file": "packages/shared/src/sim/timetable.ts",
-      "source_location": "L689",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "packages_shared_src_sim_timetable_walked",
-      "community": 246,
-      "community_name": "engine.ts",
-      "norm_label": "walked"
-    },
-    {
       "label": "MoveEvent",
       "file_type": "code",
       "source_file": "packages/shared/src/sim/trains.ts",
@@ -1640,6 +1627,19 @@
       "community": 246,
       "community_name": "engine.ts",
       "norm_label": "commandresult"
+    },
+    {
+      "label": "Counters",
+      "file_type": "code",
+      "source_file": "packages/shared/src/sim/types.ts",
+      "source_location": "L147",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "packages_shared_src_sim_types_counters",
+      "community": 246,
+      "community_name": "engine.ts",
+      "norm_label": "counters"
     },
     {
       "label": "CrossingState",
@@ -1668,6 +1668,19 @@
       "norm_label": "exitarrivalview"
     },
     {
+      "label": "LogLevel",
+      "file_type": "code",
+      "source_file": "packages/shared/src/sim/types.ts",
+      "source_location": "L138",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "packages_shared_src_sim_types_loglevel",
+      "community": 246,
+      "community_name": "engine.ts",
+      "norm_label": "loglevel"
+    },
+    {
       "label": "LogLine",
       "file_type": "code",
       "source_file": "packages/shared/src/sim/types.ts",
@@ -1692,19 +1705,6 @@
       "community": 246,
       "community_name": "engine.ts",
       "norm_label": "pendingroute"
-    },
-    {
-      "label": "Route",
-      "file_type": "code",
-      "source_file": "packages/shared/src/sim/types.ts",
-      "source_location": "L20",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "packages_shared_src_sim_types_route",
-      "community": 246,
-      "community_name": "engine.ts",
-      "norm_label": "route"
     },
     {
       "label": "RouteKind",
@@ -1811,19 +1811,6 @@
       "norm_label": "simview"
     },
     {
-      "label": "Train",
-      "file_type": "code",
-      "source_file": "packages/shared/src/sim/types.ts",
-      "source_location": "L107",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "packages_shared_src_sim_types_train",
-      "community": 246,
-      "community_name": "engine.ts",
-      "norm_label": "train"
-    },
-    {
       "label": "TrainControl",
       "file_type": "code",
       "source_file": "packages/shared/src/sim/types.ts",
@@ -1915,6 +1902,19 @@
       "norm_label": "viewseg"
     },
     {
+      "label": "ElementLayer",
+      "file_type": "code",
+      "source_file": "packages/app/src/renderer/layers/ElementLayer.ts",
+      "source_location": "L76",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "packages_app_src_renderer_layers_elementlayer_elementlayer",
+      "community": 247,
+      "community_name": "TrackLayer.ts",
+      "norm_label": "elementlayer"
+    },
+    {
       "label": "PlatformSideMapping",
       "file_type": "code",
       "source_file": "packages/app/src/renderer/layers/ElementLayer.ts",
@@ -1952,19 +1952,6 @@
       "community": 247,
       "community_name": "TrackLayer.ts",
       "norm_label": "entry"
-    },
-    {
-      "label": "TrackLayer",
-      "file_type": "code",
-      "source_file": "packages/app/src/renderer/layers/TrackLayer.ts",
-      "source_location": "L44",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "packages_app_src_renderer_layers_tracklayer_tracklayer",
-      "community": 247,
-      "community_name": "TrackLayer.ts",
-      "norm_label": "tracklayer"
     },
     {
       "label": "LinkRow",
@@ -2240,19 +2227,6 @@
       "norm_label": "clicktarget"
     },
     {
-      "label": "PlacementControllerOptions",
-      "file_type": "code",
-      "source_file": "packages/app/src/editor/PlacementController.ts",
-      "source_location": "L89",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "packages_app_src_editor_placementcontroller_placementcontrolleroptions",
-      "community": 26,
-      "community_name": "PlacementController.ts",
-      "norm_label": "placementcontrolleroptions"
-    },
-    {
       "label": "PlacementStores",
       "file_type": "code",
       "source_file": "packages/app/src/editor/PlacementController.ts",
@@ -2279,6 +2253,32 @@
       "norm_label": "placementsurface"
     },
     {
+      "label": "LinkTool",
+      "file_type": "code",
+      "source_file": "packages/app/src/editor/tools/LinkTool.ts",
+      "source_location": "L4",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "packages_app_src_editor_tools_linktool_linktool",
+      "community": 26,
+      "community_name": "PlacementController.ts",
+      "norm_label": "linktool"
+    },
+    {
+      "label": "SectionEdit",
+      "file_type": "code",
+      "source_file": "packages/app/src/editor/tools/SectionTool.ts",
+      "source_location": "L5",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "packages_app_src_editor_tools_sectiontool_sectionedit",
+      "community": 26,
+      "community_name": "PlacementController.ts",
+      "norm_label": "sectionedit"
+    },
+    {
       "label": "SelectTool",
       "file_type": "code",
       "source_file": "packages/app/src/editor/tools/SelectTool.ts",
@@ -2290,6 +2290,19 @@
       "community": 26,
       "community_name": "PlacementController.ts",
       "norm_label": "selecttool"
+    },
+    {
+      "label": "EditorTool",
+      "file_type": "code",
+      "source_file": "packages/app/src/editor/tools/Tool.ts",
+      "source_location": "L100",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "packages_app_src_editor_tools_tool_editortool",
+      "community": 26,
+      "community_name": "PlacementController.ts",
+      "norm_label": "editortool"
     },
     {
       "label": "GridCell",
@@ -2318,19 +2331,6 @@
       "norm_label": "storereader"
     },
     {
-      "label": "ToolLayers",
-      "file_type": "code",
-      "source_file": "packages/app/src/editor/tools/Tool.ts",
-      "source_location": "L64",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "packages_app_src_editor_tools_tool_toollayers",
-      "community": 26,
-      "community_name": "PlacementController.ts",
-      "norm_label": "toollayers"
-    },
-    {
       "label": "ToolStores",
       "file_type": "code",
       "source_file": "packages/app/src/editor/tools/Tool.ts",
@@ -2344,95 +2344,17 @@
       "norm_label": "toolstores"
     },
     {
-      "label": "ToolTextures",
+      "label": "Subsystem",
       "file_type": "code",
-      "source_file": "packages/app/src/editor/tools/Tool.ts",
-      "source_location": "L60",
+      "source_file": "packages/app/src/lib/debugLogger.ts",
+      "source_location": "L6",
       "_callable": true,
       "_callable_class": true,
       "_origin": "ast",
-      "id": "packages_app_src_editor_tools_tool_tooltextures",
+      "id": "packages_app_src_lib_debuglogger_subsystem",
       "community": 26,
       "community_name": "PlacementController.ts",
-      "norm_label": "tooltextures"
-    },
-    {
-      "label": "Coord",
-      "file_type": "code",
-      "source_file": "packages/app/src/renderer/gestureOverlay.ts",
-      "source_location": "L39",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "packages_app_src_renderer_gestureoverlay_coord",
-      "community": 26,
-      "community_name": "PlacementController.ts",
-      "norm_label": "coord"
-    },
-    {
-      "label": "DirectionLayer",
-      "file_type": "code",
-      "source_file": "packages/app/src/renderer/layers/DirectionLayer.ts",
-      "source_location": "L32",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "packages_app_src_renderer_layers_directionlayer_directionlayer",
-      "community": 26,
-      "community_name": "PlacementController.ts",
-      "norm_label": "directionlayer"
-    },
-    {
-      "label": "ElementLayer",
-      "file_type": "code",
-      "source_file": "packages/app/src/renderer/layers/ElementLayer.ts",
-      "source_location": "L76",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "packages_app_src_renderer_layers_elementlayer_elementlayer",
-      "community": 26,
-      "community_name": "PlacementController.ts",
-      "norm_label": "elementlayer"
-    },
-    {
-      "label": "LinkHighlightLayer",
-      "file_type": "code",
-      "source_file": "packages/app/src/renderer/layers/LinkHighlightLayer.ts",
-      "source_location": "L27",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "packages_app_src_renderer_layers_linkhighlightlayer_linkhighlightlayer",
-      "community": 26,
-      "community_name": "PlacementController.ts",
-      "norm_label": "linkhighlightlayer"
-    },
-    {
-      "label": "TextLayer",
-      "file_type": "code",
-      "source_file": "packages/app/src/renderer/layers/TextLayer.ts",
-      "source_location": "L9",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "packages_app_src_renderer_layers_textlayer_textlayer",
-      "community": 26,
-      "community_name": "PlacementController.ts",
-      "norm_label": "textlayer"
-    },
-    {
-      "label": "TrackColorLayer",
-      "file_type": "code",
-      "source_file": "packages/app/src/renderer/layers/TrackColorLayer.ts",
-      "source_location": "L9",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "packages_app_src_renderer_layers_trackcolorlayer_trackcolorlayer",
-      "community": 26,
-      "community_name": "PlacementController.ts",
-      "norm_label": "trackcolorlayer"
+      "norm_label": "subsystem"
     },
     {
       "label": "EditorState",
@@ -2513,19 +2435,6 @@
       "norm_label": "usepixiappreturn"
     },
     {
-      "label": "TrackColorState",
-      "file_type": "code",
-      "source_file": "packages/shared/src/railway/track/track-color.ts",
-      "source_location": "L18",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "packages_shared_src_railway_track_track_color_trackcolorstate",
-      "community": 262,
-      "community_name": "track-data.ts",
-      "norm_label": "trackcolorstate"
-    },
-    {
       "label": "SubtypeKey",
       "file_type": "code",
       "source_file": "packages/shared/src/railway/track/track-data.ts",
@@ -2563,58 +2472,6 @@
       "community": 262,
       "community_name": "track-data.ts",
       "norm_label": "tracksubtypename"
-    },
-    {
-      "label": "CreateTrackDataOptions",
-      "file_type": "code",
-      "source_file": "packages/shared/src/railway/track/track-factory.ts",
-      "source_location": "L6",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "packages_shared_src_railway_track_track_factory_createtrackdataoptions",
-      "community": 262,
-      "community_name": "track-data.ts",
-      "norm_label": "createtrackdataoptions"
-    },
-    {
-      "label": "TrackKindLabels",
-      "file_type": "code",
-      "source_file": "packages/shared/src/railway/track/track-labels.ts",
-      "source_location": "L7",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "packages_shared_src_railway_track_track_labels_trackkindlabels",
-      "community": 262,
-      "community_name": "track-data.ts",
-      "norm_label": "trackkindlabels"
-    },
-    {
-      "label": "PreferredDirection",
-      "file_type": "code",
-      "source_file": "packages/shared/src/railway/track/track.ts",
-      "source_location": "L23",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "packages_shared_src_railway_track_track_preferreddirection",
-      "community": 262,
-      "community_name": "track-data.ts",
-      "norm_label": "preferreddirection"
-    },
-    {
-      "label": "TrackDirectionality",
-      "file_type": "code",
-      "source_file": "packages/shared/src/railway/track/track.ts",
-      "source_location": "L29",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "packages_shared_src_railway_track_track_trackdirectionality",
-      "community": 262,
-      "community_name": "track-data.ts",
-      "norm_label": "trackdirectionality"
     },
     {
       "label": "DirectPlacementKind",
@@ -2938,8 +2795,60 @@
       "_origin": "ast",
       "id": "packages_shared_src_railway_railos_railway_railwaybuilder",
       "community": 271,
-      "community_name": "RailwayBuilder",
+      "community_name": "railos.test.ts",
       "norm_label": "railwaybuilder"
+    },
+    {
+      "label": "ActiveInput",
+      "file_type": "code",
+      "source_file": "packages/shared/src/railway/railos/__tests__/railos.test.ts",
+      "source_location": "L17",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "packages_shared_src_railway_railos_tests_railos_test_activeinput",
+      "community": 271,
+      "community_name": "railos.test.ts",
+      "norm_label": "activeinput"
+    },
+    {
+      "label": "InactiveInput",
+      "file_type": "code",
+      "source_file": "packages/shared/src/railway/railos/__tests__/railos.test.ts",
+      "source_location": "L30",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "packages_shared_src_railway_railos_tests_railos_test_inactiveinput",
+      "community": 271,
+      "community_name": "railos.test.ts",
+      "norm_label": "inactiveinput"
+    },
+    {
+      "label": "PrefDirInput",
+      "file_type": "code",
+      "source_file": "packages/shared/src/railway/railos/__tests__/railos.test.ts",
+      "source_location": "L45",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "packages_shared_src_railway_railos_tests_railos_test_prefdirinput",
+      "community": 271,
+      "community_name": "railos.test.ts",
+      "norm_label": "prefdirinput"
+    },
+    {
+      "label": "TextInput",
+      "file_type": "code",
+      "source_file": "packages/shared/src/railway/railos/__tests__/railos.test.ts",
+      "source_location": "L37",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "packages_shared_src_railway_railos_tests_railos_test_textinput",
+      "community": 271,
+      "community_name": "railos.test.ts",
+      "norm_label": "textinput"
     },
     {
       "label": "InvalidTimeError",
@@ -3215,6 +3124,97 @@
       "norm_label": "performancesummary"
     },
     {
+      "label": "CallingOnMatch",
+      "file_type": "code",
+      "source_file": "packages/shared/src/sim/callingOn.ts",
+      "source_location": "L42",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "packages_shared_src_sim_callingon_callingonmatch",
+      "community": 278,
+      "community_name": "callingOn.ts",
+      "norm_label": "callingonmatch"
+    },
+    {
+      "label": "Seg",
+      "file_type": "code",
+      "source_file": "packages/shared/src/sim/graph.ts",
+      "source_location": "L30",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "packages_shared_src_sim_graph_seg",
+      "community": 278,
+      "community_name": "callingOn.ts",
+      "norm_label": "seg"
+    },
+    {
+      "label": "SearchNode",
+      "file_type": "code",
+      "source_file": "packages/shared/src/sim/routes.ts",
+      "source_location": "L131",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "packages_shared_src_sim_routes_searchnode",
+      "community": 278,
+      "community_name": "callingOn.ts",
+      "norm_label": "searchnode"
+    },
+    {
+      "label": "SplitWalks",
+      "file_type": "code",
+      "source_file": "packages/shared/src/sim/timetable.ts",
+      "source_location": "L766",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "packages_shared_src_sim_timetable_splitwalks",
+      "community": 278,
+      "community_name": "callingOn.ts",
+      "norm_label": "splitwalks"
+    },
+    {
+      "label": "Walked",
+      "file_type": "code",
+      "source_file": "packages/shared/src/sim/timetable.ts",
+      "source_location": "L689",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "packages_shared_src_sim_timetable_walked",
+      "community": 278,
+      "community_name": "callingOn.ts",
+      "norm_label": "walked"
+    },
+    {
+      "label": "Route",
+      "file_type": "code",
+      "source_file": "packages/shared/src/sim/types.ts",
+      "source_location": "L20",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "packages_shared_src_sim_types_route",
+      "community": 278,
+      "community_name": "callingOn.ts",
+      "norm_label": "route"
+    },
+    {
+      "label": "Train",
+      "file_type": "code",
+      "source_file": "packages/shared/src/sim/types.ts",
+      "source_location": "L107",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "packages_shared_src_sim_types_train",
+      "community": 278,
+      "community_name": "callingOn.ts",
+      "norm_label": "train"
+    },
+    {
       "label": "Shortcut",
       "file_type": "code",
       "source_file": "packages/app/src/lib/shortcuts.ts",
@@ -3280,82 +3280,69 @@
       "norm_label": "trainview"
     },
     {
-      "label": "CellPickTool",
+      "label": "TrackColorState",
       "file_type": "code",
-      "source_file": "packages/app/src/editor/tools/CellPickTool.ts",
-      "source_location": "L9",
+      "source_file": "packages/shared/src/railway/track/track-color.ts",
+      "source_location": "L18",
       "_callable": true,
       "_callable_class": true,
       "_origin": "ast",
-      "id": "packages_app_src_editor_tools_cellpicktool_cellpicktool",
+      "id": "packages_shared_src_railway_track_track_color_trackcolorstate",
       "community": 282,
-      "community_name": "EditorTool",
-      "norm_label": "cellpicktool"
+      "community_name": "track/index.ts",
+      "norm_label": "trackcolorstate"
     },
     {
-      "label": "LinkTool",
+      "label": "CreateTrackDataOptions",
       "file_type": "code",
-      "source_file": "packages/app/src/editor/tools/LinkTool.ts",
-      "source_location": "L4",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "packages_app_src_editor_tools_linktool_linktool",
-      "community": 282,
-      "community_name": "EditorTool",
-      "norm_label": "linktool"
-    },
-    {
-      "label": "SectionEdit",
-      "file_type": "code",
-      "source_file": "packages/app/src/editor/tools/SectionTool.ts",
-      "source_location": "L5",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "packages_app_src_editor_tools_sectiontool_sectionedit",
-      "community": 282,
-      "community_name": "EditorTool",
-      "norm_label": "sectionedit"
-    },
-    {
-      "label": "EditorTool",
-      "file_type": "code",
-      "source_file": "packages/app/src/editor/tools/Tool.ts",
-      "source_location": "L100",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "packages_app_src_editor_tools_tool_editortool",
-      "community": 282,
-      "community_name": "EditorTool",
-      "norm_label": "editortool"
-    },
-    {
-      "label": "ToolContext",
-      "file_type": "code",
-      "source_file": "packages/app/src/editor/tools/Tool.ts",
-      "source_location": "L77",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "packages_app_src_editor_tools_tool_toolcontext",
-      "community": 282,
-      "community_name": "EditorTool",
-      "norm_label": "toolcontext"
-    },
-    {
-      "label": "Subsystem",
-      "file_type": "code",
-      "source_file": "packages/app/src/lib/debugLogger.ts",
+      "source_file": "packages/shared/src/railway/track/track-factory.ts",
       "source_location": "L6",
       "_callable": true,
       "_callable_class": true,
       "_origin": "ast",
-      "id": "packages_app_src_lib_debuglogger_subsystem",
+      "id": "packages_shared_src_railway_track_track_factory_createtrackdataoptions",
       "community": 282,
-      "community_name": "EditorTool",
-      "norm_label": "subsystem"
+      "community_name": "track/index.ts",
+      "norm_label": "createtrackdataoptions"
+    },
+    {
+      "label": "TrackKindLabels",
+      "file_type": "code",
+      "source_file": "packages/shared/src/railway/track/track-labels.ts",
+      "source_location": "L7",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "packages_shared_src_railway_track_track_labels_trackkindlabels",
+      "community": 282,
+      "community_name": "track/index.ts",
+      "norm_label": "trackkindlabels"
+    },
+    {
+      "label": "PreferredDirection",
+      "file_type": "code",
+      "source_file": "packages/shared/src/railway/track/track.ts",
+      "source_location": "L23",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "packages_shared_src_railway_track_track_preferreddirection",
+      "community": 282,
+      "community_name": "track/index.ts",
+      "norm_label": "preferreddirection"
+    },
+    {
+      "label": "TrackDirectionality",
+      "file_type": "code",
+      "source_file": "packages/shared/src/railway/track/track.ts",
+      "source_location": "L29",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "packages_shared_src_railway_track_track_trackdirectionality",
+      "community": 282,
+      "community_name": "track/index.ts",
+      "norm_label": "trackdirectionality"
     },
     {
       "label": "GuardableTicker",
@@ -3410,17 +3397,30 @@
       "norm_label": "texturecache"
     },
     {
-      "label": "TrackColorSource",
+      "label": "ColorMap",
       "file_type": "code",
-      "source_file": "packages/app/src/renderer/layers/TrackColorLayer.ts",
-      "source_location": "L5",
+      "source_file": "packages/app/src/lib/svgColors.ts",
+      "source_location": "L6",
       "_callable": true,
       "_callable_class": true,
       "_origin": "ast",
-      "id": "packages_app_src_renderer_layers_trackcolorlayer_trackcolorsource",
+      "id": "packages_app_src_lib_svgcolors_colormap",
       "community": 283,
       "community_name": "usePixiApp.ts",
-      "norm_label": "trackcolorsource"
+      "norm_label": "colormap"
+    },
+    {
+      "label": "TextureCache",
+      "file_type": "code",
+      "source_file": "packages/app/src/renderer/textureCache.ts",
+      "source_location": "L25",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "packages_app_src_renderer_texturecache_texturecache",
+      "community": 283,
+      "community_name": "usePixiApp.ts",
+      "norm_label": "texturecache"
     },
     {
       "label": "RouteLayer",
@@ -3579,32 +3579,6 @@
       "norm_label": "timedkind"
     },
     {
-      "label": "Counters",
-      "file_type": "code",
-      "source_file": "packages/shared/src/sim/types.ts",
-      "source_location": "L147",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "packages_shared_src_sim_types_counters",
-      "community": 288,
-      "community_name": "log.ts",
-      "norm_label": "counters"
-    },
-    {
-      "label": "LogLevel",
-      "file_type": "code",
-      "source_file": "packages/shared/src/sim/types.ts",
-      "source_location": "L138",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "packages_shared_src_sim_types_loglevel",
-      "community": 288,
-      "community_name": "log.ts",
-      "norm_label": "loglevel"
-    },
-    {
       "label": "Scenario",
       "file_type": "code",
       "source_file": "packages/app/src/scenarios/index.ts",
@@ -3670,56 +3644,17 @@
       "norm_label": "groundlayeroptions"
     },
     {
-      "label": "ActiveInput",
+      "label": "TrackColorSource",
       "file_type": "code",
-      "source_file": "packages/shared/src/railway/railos/__tests__/railos.test.ts",
-      "source_location": "L17",
+      "source_file": "packages/app/src/renderer/layers/TrackColorLayer.ts",
+      "source_location": "L5",
       "_callable": true,
       "_callable_class": true,
       "_origin": "ast",
-      "id": "packages_shared_src_railway_railos_tests_railos_test_activeinput",
+      "id": "packages_app_src_renderer_layers_trackcolorlayer_trackcolorsource",
       "community": 292,
-      "community_name": "railos.test.ts",
-      "norm_label": "activeinput"
-    },
-    {
-      "label": "InactiveInput",
-      "file_type": "code",
-      "source_file": "packages/shared/src/railway/railos/__tests__/railos.test.ts",
-      "source_location": "L30",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "packages_shared_src_railway_railos_tests_railos_test_inactiveinput",
-      "community": 292,
-      "community_name": "railos.test.ts",
-      "norm_label": "inactiveinput"
-    },
-    {
-      "label": "PrefDirInput",
-      "file_type": "code",
-      "source_file": "packages/shared/src/railway/railos/__tests__/railos.test.ts",
-      "source_location": "L45",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "packages_shared_src_railway_railos_tests_railos_test_prefdirinput",
-      "community": 292,
-      "community_name": "railos.test.ts",
-      "norm_label": "prefdirinput"
-    },
-    {
-      "label": "TextInput",
-      "file_type": "code",
-      "source_file": "packages/shared/src/railway/railos/__tests__/railos.test.ts",
-      "source_location": "L37",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "packages_shared_src_railway_railos_tests_railos_test_textinput",
-      "community": 292,
-      "community_name": "railos.test.ts",
-      "norm_label": "textinput"
+      "community_name": "createTrackColorLayer",
+      "norm_label": "trackcolorsource"
     },
     {
       "label": "ShortcutGateState",
@@ -3917,6 +3852,32 @@
       "norm_label": "trainlayer"
     },
     {
+      "label": "OperateInputState",
+      "file_type": "code",
+      "source_file": "packages/app/src/lib/operateInput.ts",
+      "source_location": "L5",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "packages_app_src_lib_operateinput_operateinputstate",
+      "community": 34,
+      "community_name": "graph.ts",
+      "norm_label": "operateinputstate"
+    },
+    {
+      "label": "Cell",
+      "file_type": "code",
+      "source_file": "packages/shared/src/railway/timetable/types.ts",
+      "source_location": "L14",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "packages_shared_src_railway_timetable_types_cell",
+      "community": 34,
+      "community_name": "graph.ts",
+      "norm_label": "cell"
+    },
+    {
       "label": "Rail",
       "file_type": "code",
       "source_file": "packages/shared/src/railway/track/track-data.ts",
@@ -3941,6 +3902,19 @@
       "community": 34,
       "community_name": "graph.ts",
       "norm_label": "graphnode"
+    },
+    {
+      "label": "GraphPath",
+      "file_type": "code",
+      "source_file": "packages/shared/src/sim/graph.ts",
+      "source_location": "L41",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "packages_shared_src_sim_graph_graphpath",
+      "community": 34,
+      "community_name": "graph.ts",
+      "norm_label": "graphpath"
     },
     {
       "label": "LevelCrossing",
@@ -4554,6 +4528,19 @@
       "norm_label": "fontinfo"
     },
     {
+      "label": "CellPickTool",
+      "file_type": "code",
+      "source_file": "packages/app/src/editor/tools/CellPickTool.ts",
+      "source_location": "L9",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "packages_app_src_editor_tools_cellpicktool_cellpicktool",
+      "community": 9,
+      "community_name": "ToolPointer",
+      "norm_label": "cellpicktool"
+    },
+    {
       "label": "OperateTool",
       "file_type": "code",
       "source_file": "packages/app/src/editor/tools/OperateTool.ts",
@@ -4591,6 +4578,19 @@
       "community": 9,
       "community_name": "ToolPointer",
       "norm_label": "releasekind"
+    },
+    {
+      "label": "ToolContext",
+      "file_type": "code",
+      "source_file": "packages/app/src/editor/tools/Tool.ts",
+      "source_location": "L77",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "packages_app_src_editor_tools_tool_toolcontext",
+      "community": 9,
+      "community_name": "ToolPointer",
+      "norm_label": "toolcontext"
     },
     {
       "label": "ToolPointer",
@@ -7571,30 +7571,6 @@
       "norm_label": "buildhoveredtrackinfo()"
     },
     {
-      "label": "revalidatePreferredDirections()",
-      "file_type": "code",
-      "source_file": "packages/shared/src/railway/map/map-connectivity.ts",
-      "source_location": "L696",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_shared_src_railway_map_map_connectivity_revalidatepreferreddirections",
-      "community": 2,
-      "community_name": "Track",
-      "norm_label": "revalidatepreferreddirections()"
-    },
-    {
-      "label": ".deferPreferredDirectionRevalidation()",
-      "file_type": "code",
-      "source_file": "packages/shared/src/railway/map/map.ts",
-      "source_location": "L302",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_shared_src_railway_map_map_map_deferpreferreddirectionrevalidation",
-      "community": 2,
-      "community_name": "Track",
-      "norm_label": ".deferpreferreddirectionrevalidation()"
-    },
-    {
       "label": ".forEachTrack()",
       "file_type": "code",
       "source_file": "packages/shared/src/railway/map/map.ts",
@@ -7679,18 +7655,6 @@
       "norm_label": "gettrackcolorstate()"
     },
     {
-      "label": "signalFacingExit()",
-      "file_type": "code",
-      "source_file": "packages/shared/src/railway/track/track-data.ts",
-      "source_location": "L608",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_shared_src_railway_track_track_data_signalfacingexit",
-      "community": 2,
-      "community_name": "Track",
-      "norm_label": "signalfacingexit()"
-    },
-    {
       "label": ".addLevelCrossing()",
       "file_type": "code",
       "source_file": "packages/shared/src/railway/track/track.ts",
@@ -7737,18 +7701,6 @@
       "community": 2,
       "community_name": "Track",
       "norm_label": ".escapecsv()"
-    },
-    {
-      "label": ".getAspect()",
-      "file_type": "code",
-      "source_file": "packages/shared/src/railway/track/track.ts",
-      "source_location": "L353",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_shared_src_railway_track_track_track_getaspect",
-      "community": 2,
-      "community_name": "Track",
-      "norm_label": ".getaspect()"
     },
     {
       "label": ".getDirectionality()",
@@ -7809,18 +7761,6 @@
       "community": 2,
       "community_name": "Track",
       "norm_label": ".getplatform2()"
-    },
-    {
-      "label": ".getPreferredDirections()",
-      "file_type": "code",
-      "source_file": "packages/shared/src/railway/track/track.ts",
-      "source_location": "L143",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_shared_src_railway_track_track_track_getpreferreddirections",
-      "community": 2,
-      "community_name": "Track",
-      "norm_label": ".getpreferreddirections()"
     },
     {
       "label": ".getTrackMainLength()",
@@ -8181,30 +8121,6 @@
       "community": 2,
       "community_name": "Track",
       "norm_label": ".tostring()"
-    },
-    {
-      "label": "buildNode()",
-      "file_type": "code",
-      "source_file": "packages/shared/src/sim/graph.ts",
-      "source_location": "L257",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_shared_src_sim_graph_buildnode",
-      "community": 2,
-      "community_name": "Track",
-      "norm_label": "buildnode()"
-    },
-    {
-      "label": "deadEndOf()",
-      "file_type": "code",
-      "source_file": "packages/shared/src/sim/graph.ts",
-      "source_location": "L283",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_shared_src_sim_graph_deadendof",
-      "community": 2,
-      "community_name": "Track",
-      "norm_label": "deadendof()"
     },
     {
       "label": "locationOf()",
@@ -9983,76 +9899,136 @@
       "norm_label": "status()"
     },
     {
-      "label": "escapeRegExp()",
+      "label": ".get()",
       "file_type": "code",
-      "source_file": "packages/app/src/lib/svgColors.ts",
-      "source_location": "L25",
+      "source_file": "packages/app/src/editor/tools/Tool.ts",
+      "source_location": "L61",
       "_callable": true,
       "_origin": "ast",
-      "id": "packages_app_src_lib_svgcolors_escaperegexp",
+      "id": "packages_app_src_editor_tools_tool_tooltextures_get",
       "community": 225,
-      "community_name": "textureCache.ts",
-      "norm_label": "escaperegexp()"
+      "community_name": "TrackLayer",
+      "norm_label": ".get()"
     },
     {
-      "label": "normalizeCssColor()",
+      "label": ".destroy()",
       "file_type": "code",
-      "source_file": "packages/app/src/lib/svgColors.ts",
+      "source_file": "packages/app/src/renderer/layers/DirectionLayer.ts",
+      "source_location": "L42",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_app_src_renderer_layers_directionlayer_directionlayer_destroy",
+      "community": 225,
+      "community_name": "TrackLayer",
+      "norm_label": ".destroy()"
+    },
+    {
+      "label": ".setRoutePreview()",
+      "file_type": "code",
+      "source_file": "packages/app/src/renderer/layers/DirectionLayer.ts",
+      "source_location": "L41",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_app_src_renderer_layers_directionlayer_directionlayer_setroutepreview",
+      "community": 225,
+      "community_name": "TrackLayer",
+      "norm_label": ".setroutepreview()"
+    },
+    {
+      "label": ".setSelection()",
+      "file_type": "code",
+      "source_file": "packages/app/src/renderer/layers/DirectionLayer.ts",
       "source_location": "L36",
       "_callable": true,
       "_origin": "ast",
-      "id": "packages_app_src_lib_svgcolors_normalizecsscolor",
+      "id": "packages_app_src_renderer_layers_directionlayer_directionlayer_setselection",
       "community": 225,
-      "community_name": "textureCache.ts",
-      "norm_label": "normalizecsscolor()"
+      "community_name": "TrackLayer",
+      "norm_label": ".setselection()"
     },
     {
-      "label": "recolorSvg()",
+      "label": ".clearSectionHighlight()",
       "file_type": "code",
-      "source_file": "packages/app/src/lib/svgColors.ts",
-      "source_location": "L16",
+      "source_file": "packages/app/src/renderer/layers/LinkHighlightLayer.ts",
+      "source_location": "L52",
       "_callable": true,
       "_origin": "ast",
-      "id": "packages_app_src_lib_svgcolors_recolorsvg",
+      "id": "packages_app_src_renderer_layers_linkhighlightlayer_linkhighlightlayer_clearsectionhighlight",
       "community": 225,
-      "community_name": "textureCache.ts",
-      "norm_label": "recolorsvg()"
+      "community_name": "TrackLayer",
+      "norm_label": ".clearsectionhighlight()"
     },
     {
-      "label": "rgbToHex()",
+      "label": ".highlightSection()",
       "file_type": "code",
-      "source_file": "packages/app/src/lib/svgColors.ts",
-      "source_location": "L74",
+      "source_file": "packages/app/src/renderer/layers/LinkHighlightLayer.ts",
+      "source_location": "L36",
       "_callable": true,
       "_origin": "ast",
-      "id": "packages_app_src_lib_svgcolors_rgbtohex",
+      "id": "packages_app_src_renderer_layers_linkhighlightlayer_linkhighlightlayer_highlightsection",
       "community": 225,
-      "community_name": "textureCache.ts",
-      "norm_label": "rgbtohex()"
+      "community_name": "TrackLayer",
+      "norm_label": ".highlightsection()"
     },
     {
-      "label": "svgToCanvas()",
+      "label": ".setLinkPreview()",
       "file_type": "code",
-      "source_file": "packages/app/src/lib/svgToCanvas.ts",
-      "source_location": "L9",
+      "source_file": "packages/app/src/renderer/layers/LinkHighlightLayer.ts",
+      "source_location": "L31",
       "_callable": true,
       "_origin": "ast",
-      "id": "packages_app_src_lib_svgtocanvas_svgtocanvas",
+      "id": "packages_app_src_renderer_layers_linkhighlightlayer_linkhighlightlayer_setlinkpreview",
       "community": 225,
-      "community_name": "textureCache.ts",
-      "norm_label": "svgtocanvas()"
+      "community_name": "TrackLayer",
+      "norm_label": ".setlinkpreview()"
     },
     {
-      "label": "covers()",
+      "label": ".setSectionPreview()",
       "file_type": "code",
-      "source_file": "packages/app/src/renderer/layers/TextLayer.ts",
-      "source_location": "L26",
+      "source_file": "packages/app/src/renderer/layers/LinkHighlightLayer.ts",
+      "source_location": "L46",
       "_callable": true,
       "_origin": "ast",
-      "id": "packages_app_src_renderer_layers_textlayer_covers",
+      "id": "packages_app_src_renderer_layers_linkhighlightlayer_linkhighlightlayer_setsectionpreview",
       "community": 225,
-      "community_name": "textureCache.ts",
-      "norm_label": "covers()"
+      "community_name": "TrackLayer",
+      "norm_label": ".setsectionpreview()"
+    },
+    {
+      "label": ".setSectionRouteVisible()",
+      "file_type": "code",
+      "source_file": "packages/app/src/renderer/layers/LinkHighlightLayer.ts",
+      "source_location": "L51",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_app_src_renderer_layers_linkhighlightlayer_linkhighlightlayer_setsectionroutevisible",
+      "community": 225,
+      "community_name": "TrackLayer",
+      "norm_label": ".setsectionroutevisible()"
+    },
+    {
+      "label": ".sync()",
+      "file_type": "code",
+      "source_file": "packages/app/src/renderer/layers/LinkHighlightLayer.ts",
+      "source_location": "L29",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_app_src_renderer_layers_linkhighlightlayer_linkhighlightlayer_sync",
+      "community": 225,
+      "community_name": "TrackLayer",
+      "norm_label": ".sync()"
+    },
+    {
+      "label": ".syncSelection()",
+      "file_type": "code",
+      "source_file": "packages/app/src/renderer/layers/LinkHighlightLayer.ts",
+      "source_location": "L30",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_app_src_renderer_layers_linkhighlightlayer_linkhighlightlayer_syncselection",
+      "community": 225,
+      "community_name": "TrackLayer",
+      "norm_label": ".syncselection()"
     },
     {
       "label": "createTextLayer()",
@@ -10063,7 +10039,7 @@
       "_origin": "ast",
       "id": "packages_app_src_renderer_layers_textlayer_createtextlayer",
       "community": 225,
-      "community_name": "textureCache.ts",
+      "community_name": "TrackLayer",
       "norm_label": "createtextlayer()"
     },
     {
@@ -10075,8 +10051,20 @@
       "_origin": "ast",
       "id": "packages_app_src_renderer_layers_textlayer_createtextlayer_removeall",
       "community": 225,
-      "community_name": "textureCache.ts",
+      "community_name": "TrackLayer",
       "norm_label": "removeall()"
+    },
+    {
+      "label": ".clear()",
+      "file_type": "code",
+      "source_file": "packages/app/src/renderer/layers/TextLayer.ts",
+      "source_location": "L16",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_app_src_renderer_layers_textlayer_textlayer_clear",
+      "community": 225,
+      "community_name": "TrackLayer",
+      "norm_label": ".clear()"
     },
     {
       "label": ".destroy()",
@@ -10087,116 +10075,116 @@
       "_origin": "ast",
       "id": "packages_app_src_renderer_layers_textlayer_textlayer_destroy",
       "community": 225,
-      "community_name": "textureCache.ts",
+      "community_name": "TrackLayer",
       "norm_label": ".destroy()"
-    },
-    {
-      "label": "createTextureCache()",
-      "file_type": "code",
-      "source_file": "packages/app/src/renderer/textureCache.ts",
-      "source_location": "L36",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_app_src_renderer_texturecache_createtexturecache",
-      "community": 225,
-      "community_name": "textureCache.ts",
-      "norm_label": "createtexturecache()"
-    },
-    {
-      "label": "flatColorMap()",
-      "file_type": "code",
-      "source_file": "packages/app/src/renderer/textureCache.ts",
-      "source_location": "L17",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_app_src_renderer_texturecache_flatcolormap",
-      "community": 225,
-      "community_name": "textureCache.ts",
-      "norm_label": "flatcolormap()"
     },
     {
       "label": ".destroy()",
       "file_type": "code",
-      "source_file": "packages/app/src/renderer/textureCache.ts",
-      "source_location": "L33",
+      "source_file": "packages/app/src/renderer/layers/TrackColorLayer.ts",
+      "source_location": "L14",
       "_callable": true,
       "_origin": "ast",
-      "id": "packages_app_src_renderer_texturecache_texturecache_destroy",
+      "id": "packages_app_src_renderer_layers_trackcolorlayer_trackcolorlayer_destroy",
       "community": 225,
-      "community_name": "textureCache.ts",
+      "community_name": "TrackLayer",
       "norm_label": ".destroy()"
     },
     {
-      "label": ".get()",
+      "label": ".hide()",
       "file_type": "code",
-      "source_file": "packages/app/src/renderer/textureCache.ts",
-      "source_location": "L28",
+      "source_file": "packages/app/src/renderer/layers/TrackColorLayer.ts",
+      "source_location": "L13",
       "_callable": true,
       "_origin": "ast",
-      "id": "packages_app_src_renderer_texturecache_texturecache_get",
+      "id": "packages_app_src_renderer_layers_trackcolorlayer_trackcolorlayer_hide",
       "community": 225,
-      "community_name": "textureCache.ts",
-      "norm_label": ".get()"
+      "community_name": "TrackLayer",
+      "norm_label": ".hide()"
     },
     {
-      "label": ".getColored()",
+      "label": ".clear()",
       "file_type": "code",
-      "source_file": "packages/app/src/renderer/textureCache.ts",
-      "source_location": "L29",
+      "source_file": "packages/app/src/renderer/layers/TrackLayer.ts",
+      "source_location": "L49",
       "_callable": true,
       "_origin": "ast",
-      "id": "packages_app_src_renderer_texturecache_texturecache_getcolored",
+      "id": "packages_app_src_renderer_layers_tracklayer_tracklayer_clear",
       "community": 225,
-      "community_name": "textureCache.ts",
-      "norm_label": ".getcolored()"
+      "community_name": "TrackLayer",
+      "norm_label": ".clear()"
     },
     {
-      "label": ".getFile()",
+      "label": ".destroy()",
       "file_type": "code",
-      "source_file": "packages/app/src/renderer/textureCache.ts",
-      "source_location": "L31",
+      "source_file": "packages/app/src/renderer/layers/TrackLayer.ts",
+      "source_location": "L56",
       "_callable": true,
       "_origin": "ast",
-      "id": "packages_app_src_renderer_texturecache_texturecache_getfile",
+      "id": "packages_app_src_renderer_layers_tracklayer_tracklayer_destroy",
       "community": 225,
-      "community_name": "textureCache.ts",
-      "norm_label": ".getfile()"
+      "community_name": "TrackLayer",
+      "norm_label": ".destroy()"
     },
     {
-      "label": ".preload()",
+      "label": ".removeCell()",
       "file_type": "code",
-      "source_file": "packages/app/src/renderer/textureCache.ts",
-      "source_location": "L27",
+      "source_file": "packages/app/src/renderer/layers/TrackLayer.ts",
+      "source_location": "L48",
       "_callable": true,
       "_origin": "ast",
-      "id": "packages_app_src_renderer_texturecache_texturecache_preload",
+      "id": "packages_app_src_renderer_layers_tracklayer_tracklayer_removecell",
       "community": 225,
-      "community_name": "textureCache.ts",
-      "norm_label": ".preload()"
+      "community_name": "TrackLayer",
+      "norm_label": ".removecell()"
     },
     {
-      "label": ".preloadFiles()",
+      "label": ".setOverrides()",
       "file_type": "code",
-      "source_file": "packages/app/src/renderer/textureCache.ts",
-      "source_location": "L30",
+      "source_file": "packages/app/src/renderer/layers/TrackLayer.ts",
+      "source_location": "L55",
       "_callable": true,
       "_origin": "ast",
-      "id": "packages_app_src_renderer_texturecache_texturecache_preloadfiles",
+      "id": "packages_app_src_renderer_layers_tracklayer_tracklayer_setoverrides",
       "community": 225,
-      "community_name": "textureCache.ts",
-      "norm_label": ".preloadfiles()"
+      "community_name": "TrackLayer",
+      "norm_label": ".setoverrides()"
     },
     {
-      "label": ".setTheme()",
+      "label": ".sync()",
       "file_type": "code",
-      "source_file": "packages/app/src/renderer/textureCache.ts",
-      "source_location": "L32",
+      "source_file": "packages/app/src/renderer/layers/TrackLayer.ts",
+      "source_location": "L46",
       "_callable": true,
       "_origin": "ast",
-      "id": "packages_app_src_renderer_texturecache_texturecache_settheme",
+      "id": "packages_app_src_renderer_layers_tracklayer_tracklayer_sync",
       "community": 225,
-      "community_name": "textureCache.ts",
-      "norm_label": ".settheme()"
+      "community_name": "TrackLayer",
+      "norm_label": ".sync()"
+    },
+    {
+      "label": ".syncColors()",
+      "file_type": "code",
+      "source_file": "packages/app/src/renderer/layers/TrackLayer.ts",
+      "source_location": "L50",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_app_src_renderer_layers_tracklayer_tracklayer_synccolors",
+      "community": 225,
+      "community_name": "TrackLayer",
+      "norm_label": ".synccolors()"
+    },
+    {
+      "label": ".upsertCell()",
+      "file_type": "code",
+      "source_file": "packages/app/src/renderer/layers/TrackLayer.ts",
+      "source_location": "L47",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_app_src_renderer_layers_tracklayer_tracklayer_upsertcell",
+      "community": 225,
+      "community_name": "TrackLayer",
+      "norm_label": ".upsertcell()"
     },
     {
       "label": "at()",
@@ -12311,6 +12299,18 @@
       "norm_label": "endsatbuffers()"
     },
     {
+      "label": "isFacingSignal()",
+      "file_type": "code",
+      "source_file": "packages/shared/src/sim/graph.ts",
+      "source_location": "L131",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_shared_src_sim_graph_isfacingsignal",
+      "community": 243,
+      "community_name": "routes.ts",
+      "norm_label": "isfacingsignal()"
+    },
+    {
       "label": "leavesMap()",
       "file_type": "code",
       "source_file": "packages/shared/src/sim/graph.ts",
@@ -13655,18 +13655,6 @@
       "norm_label": ".constructor()"
     },
     {
-      "label": ".sync()",
-      "file_type": "code",
-      "source_file": "packages/app/src/renderer/layers/RouteLayer.ts",
-      "source_location": "L21",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_app_src_renderer_layers_routelayer_routelayer_sync",
-      "community": 246,
-      "community_name": "engine.ts",
-      "norm_label": ".sync()"
-    },
-    {
       "label": ".command()",
       "file_type": "code",
       "source_file": "packages/app/src/store/sim-bridge.ts",
@@ -13967,6 +13955,18 @@
       "norm_label": "createelementlayer()"
     },
     {
+      "label": ".clear()",
+      "file_type": "code",
+      "source_file": "packages/app/src/renderer/layers/ElementLayer.ts",
+      "source_location": "L91",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_app_src_renderer_layers_elementlayer_elementlayer_clear",
+      "community": 247,
+      "community_name": "TrackLayer.ts",
+      "norm_label": ".clear()"
+    },
+    {
       "label": ".destroy()",
       "file_type": "code",
       "source_file": "packages/app/src/renderer/layers/ElementLayer.ts",
@@ -13977,6 +13977,54 @@
       "community": 247,
       "community_name": "TrackLayer.ts",
       "norm_label": ".destroy()"
+    },
+    {
+      "label": ".removeCell()",
+      "file_type": "code",
+      "source_file": "packages/app/src/renderer/layers/ElementLayer.ts",
+      "source_location": "L85",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_app_src_renderer_layers_elementlayer_elementlayer_removecell",
+      "community": 247,
+      "community_name": "TrackLayer.ts",
+      "norm_label": ".removecell()"
+    },
+    {
+      "label": ".setLevelCrossingArt()",
+      "file_type": "code",
+      "source_file": "packages/app/src/renderer/layers/ElementLayer.ts",
+      "source_location": "L90",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_app_src_renderer_layers_elementlayer_elementlayer_setlevelcrossingart",
+      "community": 247,
+      "community_name": "TrackLayer.ts",
+      "norm_label": ".setlevelcrossingart()"
+    },
+    {
+      "label": ".sync()",
+      "file_type": "code",
+      "source_file": "packages/app/src/renderer/layers/ElementLayer.ts",
+      "source_location": "L83",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_app_src_renderer_layers_elementlayer_elementlayer_sync",
+      "community": 247,
+      "community_name": "TrackLayer.ts",
+      "norm_label": ".sync()"
+    },
+    {
+      "label": ".upsertElement()",
+      "file_type": "code",
+      "source_file": "packages/app/src/renderer/layers/ElementLayer.ts",
+      "source_location": "L84",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_app_src_renderer_layers_elementlayer_elementlayer_upsertelement",
+      "community": 247,
+      "community_name": "TrackLayer.ts",
+      "norm_label": ".upsertelement()"
     },
     {
       "label": "platformSvgKey()",
@@ -14037,90 +14085,6 @@
       "community": 247,
       "community_name": "TrackLayer.ts",
       "norm_label": "maketracksprite()"
-    },
-    {
-      "label": ".clear()",
-      "file_type": "code",
-      "source_file": "packages/app/src/renderer/layers/TrackLayer.ts",
-      "source_location": "L49",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_app_src_renderer_layers_tracklayer_tracklayer_clear",
-      "community": 247,
-      "community_name": "TrackLayer.ts",
-      "norm_label": ".clear()"
-    },
-    {
-      "label": ".destroy()",
-      "file_type": "code",
-      "source_file": "packages/app/src/renderer/layers/TrackLayer.ts",
-      "source_location": "L56",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_app_src_renderer_layers_tracklayer_tracklayer_destroy",
-      "community": 247,
-      "community_name": "TrackLayer.ts",
-      "norm_label": ".destroy()"
-    },
-    {
-      "label": ".removeCell()",
-      "file_type": "code",
-      "source_file": "packages/app/src/renderer/layers/TrackLayer.ts",
-      "source_location": "L48",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_app_src_renderer_layers_tracklayer_tracklayer_removecell",
-      "community": 247,
-      "community_name": "TrackLayer.ts",
-      "norm_label": ".removecell()"
-    },
-    {
-      "label": ".setOverrides()",
-      "file_type": "code",
-      "source_file": "packages/app/src/renderer/layers/TrackLayer.ts",
-      "source_location": "L55",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_app_src_renderer_layers_tracklayer_tracklayer_setoverrides",
-      "community": 247,
-      "community_name": "TrackLayer.ts",
-      "norm_label": ".setoverrides()"
-    },
-    {
-      "label": ".sync()",
-      "file_type": "code",
-      "source_file": "packages/app/src/renderer/layers/TrackLayer.ts",
-      "source_location": "L46",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_app_src_renderer_layers_tracklayer_tracklayer_sync",
-      "community": 247,
-      "community_name": "TrackLayer.ts",
-      "norm_label": ".sync()"
-    },
-    {
-      "label": ".syncColors()",
-      "file_type": "code",
-      "source_file": "packages/app/src/renderer/layers/TrackLayer.ts",
-      "source_location": "L50",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_app_src_renderer_layers_tracklayer_tracklayer_synccolors",
-      "community": 247,
-      "community_name": "TrackLayer.ts",
-      "norm_label": ".synccolors()"
-    },
-    {
-      "label": ".upsertCell()",
-      "file_type": "code",
-      "source_file": "packages/app/src/renderer/layers/TrackLayer.ts",
-      "source_location": "L47",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_app_src_renderer_layers_tracklayer_tracklayer_upsertcell",
-      "community": 247,
-      "community_name": "TrackLayer.ts",
-      "norm_label": ".upsertcell()"
     },
     {
       "label": "linkOf()",
@@ -15287,6 +15251,90 @@
       "norm_label": ".editorchanged()"
     },
     {
+      "label": ".activate()",
+      "file_type": "code",
+      "source_file": "packages/app/src/editor/tools/LinkTool.ts",
+      "source_location": "L14",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_app_src_editor_tools_linktool_linktool_activate",
+      "community": 26,
+      "community_name": "PlacementController.ts",
+      "norm_label": ".activate()"
+    },
+    {
+      "label": ".clear()",
+      "file_type": "code",
+      "source_file": "packages/app/src/editor/tools/LinkTool.ts",
+      "source_location": "L66",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_app_src_editor_tools_linktool_linktool_clear",
+      "community": 26,
+      "community_name": "PlacementController.ts",
+      "norm_label": ".clear()"
+    },
+    {
+      "label": ".constructor()",
+      "file_type": "code",
+      "source_file": "packages/app/src/editor/tools/LinkTool.ts",
+      "source_location": "L8",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_app_src_editor_tools_linktool_linktool_constructor",
+      "community": 26,
+      "community_name": "PlacementController.ts",
+      "norm_label": ".constructor()"
+    },
+    {
+      "label": ".cursor()",
+      "file_type": "code",
+      "source_file": "packages/app/src/editor/tools/LinkTool.ts",
+      "source_location": "L10",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_app_src_editor_tools_linktool_linktool_cursor",
+      "community": 26,
+      "community_name": "PlacementController.ts",
+      "norm_label": ".cursor()"
+    },
+    {
+      "label": ".deactivate()",
+      "file_type": "code",
+      "source_file": "packages/app/src/editor/tools/LinkTool.ts",
+      "source_location": "L21",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_app_src_editor_tools_linktool_linktool_deactivate",
+      "community": 26,
+      "community_name": "PlacementController.ts",
+      "norm_label": ".deactivate()"
+    },
+    {
+      "label": ".preview()",
+      "file_type": "code",
+      "source_file": "packages/app/src/editor/tools/LinkTool.ts",
+      "source_location": "L54",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_app_src_editor_tools_linktool_linktool_preview",
+      "community": 26,
+      "community_name": "PlacementController.ts",
+      "norm_label": ".preview()"
+    },
+    {
+      "label": ".reset()",
+      "file_type": "code",
+      "source_file": "packages/app/src/editor/tools/LinkTool.ts",
+      "source_location": "L76",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_app_src_editor_tools_linktool_linktool_reset",
+      "community": 26,
+      "community_name": "PlacementController.ts",
+      "norm_label": ".reset()"
+    },
+    {
       "label": ".clear()",
       "file_type": "code",
       "source_file": "packages/app/src/editor/tools/SelectTool.ts",
@@ -15311,6 +15359,66 @@
       "norm_label": ".cursor()"
     },
     {
+      "label": ".activate()",
+      "file_type": "code",
+      "source_file": "packages/app/src/editor/tools/Tool.ts",
+      "source_location": "L108",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_app_src_editor_tools_tool_editortool_activate",
+      "community": 26,
+      "community_name": "PlacementController.ts",
+      "norm_label": ".activate()"
+    },
+    {
+      "label": ".clear()",
+      "file_type": "code",
+      "source_file": "packages/app/src/editor/tools/Tool.ts",
+      "source_location": "L138",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_app_src_editor_tools_tool_editortool_clear",
+      "community": 26,
+      "community_name": "PlacementController.ts",
+      "norm_label": ".clear()"
+    },
+    {
+      "label": ".click()",
+      "file_type": "code",
+      "source_file": "packages/app/src/editor/tools/Tool.ts",
+      "source_location": "L126",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_app_src_editor_tools_tool_editortool_click",
+      "community": 26,
+      "community_name": "PlacementController.ts",
+      "norm_label": ".click()"
+    },
+    {
+      "label": ".cursor()",
+      "file_type": "code",
+      "source_file": "packages/app/src/editor/tools/Tool.ts",
+      "source_location": "L106",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_app_src_editor_tools_tool_editortool_cursor",
+      "community": 26,
+      "community_name": "PlacementController.ts",
+      "norm_label": ".cursor()"
+    },
+    {
+      "label": ".deactivate()",
+      "file_type": "code",
+      "source_file": "packages/app/src/editor/tools/Tool.ts",
+      "source_location": "L113",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_app_src_editor_tools_tool_editortool_deactivate",
+      "community": 26,
+      "community_name": "PlacementController.ts",
+      "norm_label": ".deactivate()"
+    },
+    {
       "label": ".editorChanged()",
       "file_type": "code",
       "source_file": "packages/app/src/editor/tools/Tool.ts",
@@ -15323,6 +15431,90 @@
       "norm_label": ".editorchanged()"
     },
     {
+      "label": ".pointerDown()",
+      "file_type": "code",
+      "source_file": "packages/app/src/editor/tools/Tool.ts",
+      "source_location": "L115",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_app_src_editor_tools_tool_editortool_pointerdown",
+      "community": 26,
+      "community_name": "PlacementController.ts",
+      "norm_label": ".pointerdown()"
+    },
+    {
+      "label": ".pointerMove()",
+      "file_type": "code",
+      "source_file": "packages/app/src/editor/tools/Tool.ts",
+      "source_location": "L120",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_app_src_editor_tools_tool_editortool_pointermove",
+      "community": 26,
+      "community_name": "PlacementController.ts",
+      "norm_label": ".pointermove()"
+    },
+    {
+      "label": ".preview()",
+      "file_type": "code",
+      "source_file": "packages/app/src/editor/tools/Tool.ts",
+      "source_location": "L129",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_app_src_editor_tools_tool_editortool_preview",
+      "community": 26,
+      "community_name": "PlacementController.ts",
+      "norm_label": ".preview()"
+    },
+    {
+      "label": ".refresh()",
+      "file_type": "code",
+      "source_file": "packages/app/src/editor/tools/Tool.ts",
+      "source_location": "L131",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_app_src_editor_tools_tool_editortool_refresh",
+      "community": 26,
+      "community_name": "PlacementController.ts",
+      "norm_label": ".refresh()"
+    },
+    {
+      "label": ".release()",
+      "file_type": "code",
+      "source_file": "packages/app/src/editor/tools/Tool.ts",
+      "source_location": "L125",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_app_src_editor_tools_tool_editortool_release",
+      "community": 26,
+      "community_name": "PlacementController.ts",
+      "norm_label": ".release()"
+    },
+    {
+      "label": ".reset()",
+      "file_type": "code",
+      "source_file": "packages/app/src/editor/tools/Tool.ts",
+      "source_location": "L143",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_app_src_editor_tools_tool_editortool_reset",
+      "community": 26,
+      "community_name": "PlacementController.ts",
+      "norm_label": ".reset()"
+    },
+    {
+      "label": ".rightClick()",
+      "file_type": "code",
+      "source_file": "packages/app/src/editor/tools/Tool.ts",
+      "source_location": "L128",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_app_src_editor_tools_tool_editortool_rightclick",
+      "community": 26,
+      "community_name": "PlacementController.ts",
+      "norm_label": ".rightclick()"
+    },
+    {
       "label": ".getState()",
       "file_type": "code",
       "source_file": "packages/app/src/editor/tools/Tool.ts",
@@ -15333,234 +15525,6 @@
       "community": 26,
       "community_name": "PlacementController.ts",
       "norm_label": ".getstate()"
-    },
-    {
-      "label": ".get()",
-      "file_type": "code",
-      "source_file": "packages/app/src/editor/tools/Tool.ts",
-      "source_location": "L61",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_app_src_editor_tools_tool_tooltextures_get",
-      "community": 26,
-      "community_name": "PlacementController.ts",
-      "norm_label": ".get()"
-    },
-    {
-      "label": ".destroy()",
-      "file_type": "code",
-      "source_file": "packages/app/src/renderer/layers/DirectionLayer.ts",
-      "source_location": "L42",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_app_src_renderer_layers_directionlayer_directionlayer_destroy",
-      "community": 26,
-      "community_name": "PlacementController.ts",
-      "norm_label": ".destroy()"
-    },
-    {
-      "label": ".setRoutePreview()",
-      "file_type": "code",
-      "source_file": "packages/app/src/renderer/layers/DirectionLayer.ts",
-      "source_location": "L41",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_app_src_renderer_layers_directionlayer_directionlayer_setroutepreview",
-      "community": 26,
-      "community_name": "PlacementController.ts",
-      "norm_label": ".setroutepreview()"
-    },
-    {
-      "label": ".setSelection()",
-      "file_type": "code",
-      "source_file": "packages/app/src/renderer/layers/DirectionLayer.ts",
-      "source_location": "L36",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_app_src_renderer_layers_directionlayer_directionlayer_setselection",
-      "community": 26,
-      "community_name": "PlacementController.ts",
-      "norm_label": ".setselection()"
-    },
-    {
-      "label": ".clear()",
-      "file_type": "code",
-      "source_file": "packages/app/src/renderer/layers/ElementLayer.ts",
-      "source_location": "L91",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_app_src_renderer_layers_elementlayer_elementlayer_clear",
-      "community": 26,
-      "community_name": "PlacementController.ts",
-      "norm_label": ".clear()"
-    },
-    {
-      "label": ".removeCell()",
-      "file_type": "code",
-      "source_file": "packages/app/src/renderer/layers/ElementLayer.ts",
-      "source_location": "L85",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_app_src_renderer_layers_elementlayer_elementlayer_removecell",
-      "community": 26,
-      "community_name": "PlacementController.ts",
-      "norm_label": ".removecell()"
-    },
-    {
-      "label": ".setLevelCrossingArt()",
-      "file_type": "code",
-      "source_file": "packages/app/src/renderer/layers/ElementLayer.ts",
-      "source_location": "L90",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_app_src_renderer_layers_elementlayer_elementlayer_setlevelcrossingart",
-      "community": 26,
-      "community_name": "PlacementController.ts",
-      "norm_label": ".setlevelcrossingart()"
-    },
-    {
-      "label": ".sync()",
-      "file_type": "code",
-      "source_file": "packages/app/src/renderer/layers/ElementLayer.ts",
-      "source_location": "L83",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_app_src_renderer_layers_elementlayer_elementlayer_sync",
-      "community": 26,
-      "community_name": "PlacementController.ts",
-      "norm_label": ".sync()"
-    },
-    {
-      "label": ".upsertElement()",
-      "file_type": "code",
-      "source_file": "packages/app/src/renderer/layers/ElementLayer.ts",
-      "source_location": "L84",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_app_src_renderer_layers_elementlayer_elementlayer_upsertelement",
-      "community": 26,
-      "community_name": "PlacementController.ts",
-      "norm_label": ".upsertelement()"
-    },
-    {
-      "label": ".clearSectionHighlight()",
-      "file_type": "code",
-      "source_file": "packages/app/src/renderer/layers/LinkHighlightLayer.ts",
-      "source_location": "L52",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_app_src_renderer_layers_linkhighlightlayer_linkhighlightlayer_clearsectionhighlight",
-      "community": 26,
-      "community_name": "PlacementController.ts",
-      "norm_label": ".clearsectionhighlight()"
-    },
-    {
-      "label": ".highlightSection()",
-      "file_type": "code",
-      "source_file": "packages/app/src/renderer/layers/LinkHighlightLayer.ts",
-      "source_location": "L36",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_app_src_renderer_layers_linkhighlightlayer_linkhighlightlayer_highlightsection",
-      "community": 26,
-      "community_name": "PlacementController.ts",
-      "norm_label": ".highlightsection()"
-    },
-    {
-      "label": ".setLinkPreview()",
-      "file_type": "code",
-      "source_file": "packages/app/src/renderer/layers/LinkHighlightLayer.ts",
-      "source_location": "L31",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_app_src_renderer_layers_linkhighlightlayer_linkhighlightlayer_setlinkpreview",
-      "community": 26,
-      "community_name": "PlacementController.ts",
-      "norm_label": ".setlinkpreview()"
-    },
-    {
-      "label": ".setSectionPreview()",
-      "file_type": "code",
-      "source_file": "packages/app/src/renderer/layers/LinkHighlightLayer.ts",
-      "source_location": "L46",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_app_src_renderer_layers_linkhighlightlayer_linkhighlightlayer_setsectionpreview",
-      "community": 26,
-      "community_name": "PlacementController.ts",
-      "norm_label": ".setsectionpreview()"
-    },
-    {
-      "label": ".setSectionRouteVisible()",
-      "file_type": "code",
-      "source_file": "packages/app/src/renderer/layers/LinkHighlightLayer.ts",
-      "source_location": "L51",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_app_src_renderer_layers_linkhighlightlayer_linkhighlightlayer_setsectionroutevisible",
-      "community": 26,
-      "community_name": "PlacementController.ts",
-      "norm_label": ".setsectionroutevisible()"
-    },
-    {
-      "label": ".sync()",
-      "file_type": "code",
-      "source_file": "packages/app/src/renderer/layers/LinkHighlightLayer.ts",
-      "source_location": "L29",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_app_src_renderer_layers_linkhighlightlayer_linkhighlightlayer_sync",
-      "community": 26,
-      "community_name": "PlacementController.ts",
-      "norm_label": ".sync()"
-    },
-    {
-      "label": ".syncSelection()",
-      "file_type": "code",
-      "source_file": "packages/app/src/renderer/layers/LinkHighlightLayer.ts",
-      "source_location": "L30",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_app_src_renderer_layers_linkhighlightlayer_linkhighlightlayer_syncselection",
-      "community": 26,
-      "community_name": "PlacementController.ts",
-      "norm_label": ".syncselection()"
-    },
-    {
-      "label": ".clear()",
-      "file_type": "code",
-      "source_file": "packages/app/src/renderer/layers/TextLayer.ts",
-      "source_location": "L16",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_app_src_renderer_layers_textlayer_textlayer_clear",
-      "community": 26,
-      "community_name": "PlacementController.ts",
-      "norm_label": ".clear()"
-    },
-    {
-      "label": ".destroy()",
-      "file_type": "code",
-      "source_file": "packages/app/src/renderer/layers/TrackColorLayer.ts",
-      "source_location": "L14",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_app_src_renderer_layers_trackcolorlayer_trackcolorlayer_destroy",
-      "community": 26,
-      "community_name": "PlacementController.ts",
-      "norm_label": ".destroy()"
-    },
-    {
-      "label": ".hide()",
-      "file_type": "code",
-      "source_file": "packages/app/src/renderer/layers/TrackColorLayer.ts",
-      "source_location": "L13",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_app_src_renderer_layers_trackcolorlayer_trackcolorlayer_hide",
-      "community": 26,
-      "community_name": "PlacementController.ts",
-      "norm_label": ".hide()"
     },
     {
       "label": ".applyZoom()",
@@ -15923,30 +15887,6 @@
       "norm_label": "exacttrackkinds()"
     },
     {
-      "label": "getLinksForSubtype()",
-      "file_type": "code",
-      "source_file": "packages/shared/src/railway/track/track-data.ts",
-      "source_location": "L369",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_shared_src_railway_track_track_data_getlinksforsubtype",
-      "community": 262,
-      "community_name": "track-data.ts",
-      "norm_label": "getlinksforsubtype()"
-    },
-    {
-      "label": "isTraversableLinkPair()",
-      "file_type": "code",
-      "source_file": "packages/shared/src/railway/track/track-data.ts",
-      "source_location": "L533",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_shared_src_railway_track_track_data_istraversablelinkpair",
-      "community": 262,
-      "community_name": "track-data.ts",
-      "norm_label": "istraversablelinkpair()"
-    },
-    {
       "label": "isValidSubtype()",
       "file_type": "code",
       "source_file": "packages/shared/src/railway/track/track-data.ts",
@@ -15957,90 +15897,6 @@
       "community": 262,
       "community_name": "track-data.ts",
       "norm_label": "isvalidsubtype()"
-    },
-    {
-      "label": "kindToLabel()",
-      "file_type": "code",
-      "source_file": "packages/shared/src/railway/track/track-data.ts",
-      "source_location": "L790",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_shared_src_railway_track_track_data_kindtolabel",
-      "community": 262,
-      "community_name": "track-data.ts",
-      "norm_label": "kindtolabel()"
-    },
-    {
-      "label": "oppositeLink()",
-      "file_type": "code",
-      "source_file": "packages/shared/src/railway/track/track-data.ts",
-      "source_location": "L416",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_shared_src_railway_track_track_data_oppositelink",
-      "community": 262,
-      "community_name": "track-data.ts",
-      "norm_label": "oppositelink()"
-    },
-    {
-      "label": "subtypeToCode()",
-      "file_type": "code",
-      "source_file": "packages/shared/src/railway/track/track-data.ts",
-      "source_location": "L769",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_shared_src_railway_track_track_data_subtypetocode",
-      "community": 262,
-      "community_name": "track-data.ts",
-      "norm_label": "subtypetocode()"
-    },
-    {
-      "label": "supportsLevelCrossing()",
-      "file_type": "code",
-      "source_file": "packages/shared/src/railway/track/track-data.ts",
-      "source_location": "L388",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_shared_src_railway_track_track_data_supportslevelcrossing",
-      "community": 262,
-      "community_name": "track-data.ts",
-      "norm_label": "supportslevelcrossing()"
-    },
-    {
-      "label": "supportsPlatforms()",
-      "file_type": "code",
-      "source_file": "packages/shared/src/railway/track/track-data.ts",
-      "source_location": "L384",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_shared_src_railway_track_track_data_supportsplatforms",
-      "community": 262,
-      "community_name": "track-data.ts",
-      "norm_label": "supportsplatforms()"
-    },
-    {
-      "label": "switchMainRailIndex()",
-      "file_type": "code",
-      "source_file": "packages/shared/src/railway/track/track-data.ts",
-      "source_location": "L584",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_shared_src_railway_track_track_data_switchmainrailindex",
-      "community": 262,
-      "community_name": "track-data.ts",
-      "norm_label": "switchmainrailindex()"
-    },
-    {
-      "label": "kindToShortLabel()",
-      "file_type": "code",
-      "source_file": "packages/shared/src/railway/track/track-labels.ts",
-      "source_location": "L29",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_shared_src_railway_track_track_labels_kindtoshortlabel",
-      "community": 262,
-      "community_name": "track-data.ts",
-      "norm_label": "kindtoshortlabel()"
     },
     {
       "label": "AddPalette()",
@@ -17383,7 +17239,7 @@
       "_origin": "ast",
       "id": "packages_shared_src_railway_railos_pieces_pieceof",
       "community": 271,
-      "community_name": "RailwayBuilder",
+      "community_name": "railos.test.ts",
       "norm_label": "pieceof()"
     },
     {
@@ -17395,7 +17251,7 @@
       "_origin": "ast",
       "id": "packages_shared_src_railway_railos_railway_railoscell",
       "community": 271,
-      "community_name": "RailwayBuilder",
+      "community_name": "railos.test.ts",
       "norm_label": "railoscell()"
     },
     {
@@ -17407,7 +17263,7 @@
       "_origin": "ast",
       "id": "packages_shared_src_railway_railos_railway_railwaybuilder_arrowdata",
       "community": 271,
-      "community_name": "RailwayBuilder",
+      "community_name": "railos.test.ts",
       "norm_label": ".arrowdata()"
     },
     {
@@ -17419,7 +17275,7 @@
       "_origin": "ast",
       "id": "packages_shared_src_railway_railos_railway_railwaybuilder_build",
       "community": 271,
-      "community_name": "RailwayBuilder",
+      "community_name": "railos.test.ts",
       "norm_label": ".build()"
     },
     {
@@ -17431,7 +17287,7 @@
       "_origin": "ast",
       "id": "packages_shared_src_railway_railos_railway_railwaybuilder_constructor",
       "community": 271,
-      "community_name": "RailwayBuilder",
+      "community_name": "railos.test.ts",
       "norm_label": ".constructor()"
     },
     {
@@ -17443,7 +17299,7 @@
       "_origin": "ast",
       "id": "packages_shared_src_railway_railos_railway_railwaybuilder_nameactive",
       "community": 271,
-      "community_name": "RailwayBuilder",
+      "community_name": "railos.test.ts",
       "norm_label": ".nameactive()"
     },
     {
@@ -17455,7 +17311,7 @@
       "_origin": "ast",
       "id": "packages_shared_src_railway_railos_railway_railwaybuilder_nameeverything",
       "community": 271,
-      "community_name": "RailwayBuilder",
+      "community_name": "railos.test.ts",
       "norm_label": ".nameeverything()"
     },
     {
@@ -17467,7 +17323,7 @@
       "_origin": "ast",
       "id": "packages_shared_src_railway_railos_railway_railwaybuilder_nameinactive",
       "community": 271,
-      "community_name": "RailwayBuilder",
+      "community_name": "railos.test.ts",
       "norm_label": ".nameinactive()"
     },
     {
@@ -17479,7 +17335,7 @@
       "_origin": "ast",
       "id": "packages_shared_src_railway_railos_railway_railwaybuilder_pairgaps",
       "community": 271,
-      "community_name": "RailwayBuilder",
+      "community_name": "railos.test.ts",
       "norm_label": ".pairgaps()"
     },
     {
@@ -17491,7 +17347,7 @@
       "_origin": "ast",
       "id": "packages_shared_src_railway_railos_railway_railwaybuilder_placeinactive",
       "community": 271,
-      "community_name": "RailwayBuilder",
+      "community_name": "railos.test.ts",
       "norm_label": ".placeinactive()"
     },
     {
@@ -17503,7 +17359,7 @@
       "_origin": "ast",
       "id": "packages_shared_src_railway_railos_railway_railwaybuilder_placeparapet",
       "community": 271,
-      "community_name": "RailwayBuilder",
+      "community_name": "railos.test.ts",
       "norm_label": ".placeparapet()"
     },
     {
@@ -17515,7 +17371,7 @@
       "_origin": "ast",
       "id": "packages_shared_src_railway_railos_railway_railwaybuilder_placeplatform",
       "community": 271,
-      "community_name": "RailwayBuilder",
+      "community_name": "railos.test.ts",
       "norm_label": ".placeplatform()"
     },
     {
@@ -17527,7 +17383,7 @@
       "_origin": "ast",
       "id": "packages_shared_src_railway_railos_railway_railwaybuilder_trackdatafor",
       "community": 271,
-      "community_name": "RailwayBuilder",
+      "community_name": "railos.test.ts",
       "norm_label": ".trackdatafor()"
     },
     {
@@ -17539,8 +17395,92 @@
       "_origin": "ast",
       "id": "packages_shared_src_railway_railos_railway_where",
       "community": 271,
-      "community_name": "RailwayBuilder",
+      "community_name": "railos.test.ts",
       "norm_label": "where()"
+    },
+    {
+      "label": "activeLines()",
+      "file_type": "code",
+      "source_file": "packages/shared/src/railway/railos/__tests__/railos.test.ts",
+      "source_location": "L59",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_shared_src_railway_railos_tests_railos_test_activelines",
+      "community": 271,
+      "community_name": "railos.test.ts",
+      "norm_label": "activelines()"
+    },
+    {
+      "label": "buildRly()",
+      "file_type": "code",
+      "source_file": "packages/shared/src/railway/railos/__tests__/railos.test.ts",
+      "source_location": "L119",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_shared_src_railway_railos_tests_railos_test_buildrly",
+      "community": 271,
+      "community_name": "railos.test.ts",
+      "norm_label": "buildrly()"
+    },
+    {
+      "label": "extraActiveFields()",
+      "file_type": "code",
+      "source_file": "packages/shared/src/railway/railos/__tests__/railos.test.ts",
+      "source_location": "L51",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_shared_src_railway_railos_tests_railos_test_extraactivefields",
+      "community": 271,
+      "community_name": "railos.test.ts",
+      "norm_label": "extraactivefields()"
+    },
+    {
+      "label": "inactiveLines()",
+      "file_type": "code",
+      "source_file": "packages/shared/src/railway/railos/__tests__/railos.test.ts",
+      "source_location": "L78",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_shared_src_railway_railos_tests_railos_test_inactivelines",
+      "community": 271,
+      "community_name": "railos.test.ts",
+      "norm_label": "inactivelines()"
+    },
+    {
+      "label": "prefDirLines()",
+      "file_type": "code",
+      "source_file": "packages/shared/src/railway/railos/__tests__/railos.test.ts",
+      "source_location": "L102",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_shared_src_railway_railos_tests_railos_test_prefdirlines",
+      "community": 271,
+      "community_name": "railos.test.ts",
+      "norm_label": "prefdirlines()"
+    },
+    {
+      "label": "textLines()",
+      "file_type": "code",
+      "source_file": "packages/shared/src/railway/railos/__tests__/railos.test.ts",
+      "source_location": "L89",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_shared_src_railway_railos_tests_railos_test_textlines",
+      "community": 271,
+      "community_name": "railos.test.ts",
+      "norm_label": "textlines()"
+    },
+    {
+      "label": "ttb()",
+      "file_type": "code",
+      "source_file": "packages/shared/src/railway/railos/__tests__/railos.test.ts",
+      "source_location": "L14",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_shared_src_railway_railos_tests_railos_test_ttb",
+      "community": 271,
+      "community_name": "railos.test.ts",
+      "norm_label": "ttb()"
     },
     {
       "label": "checkAllTracksConnected()",
@@ -18539,18 +18479,6 @@
       "norm_label": "stepdistanceahead()"
     },
     {
-      "label": "isFacingSignal()",
-      "file_type": "code",
-      "source_file": "packages/shared/src/sim/graph.ts",
-      "source_location": "L131",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_shared_src_sim_graph_isfacingsignal",
-      "community": 278,
-      "community_name": "callingOn.ts",
-      "norm_label": "isfacingsignal()"
-    },
-    {
       "label": "liesAgainst()",
       "file_type": "code",
       "source_file": "packages/shared/src/sim/occupancy.ts",
@@ -18573,6 +18501,18 @@
       "community": 278,
       "community_name": "callingOn.ts",
       "norm_label": "nextseg()"
+    },
+    {
+      "label": "sameSeg()",
+      "file_type": "code",
+      "source_file": "packages/shared/src/sim/occupancy.ts",
+      "source_location": "L43",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_shared_src_sim_occupancy_sameseg",
+      "community": 278,
+      "community_name": "callingOn.ts",
+      "norm_label": "sameseg()"
     },
     {
       "label": "walk()",
@@ -18947,316 +18887,100 @@
       "norm_label": "timetablestepstate()"
     },
     {
-      "label": ".constructor()",
+      "label": "getLinksForSubtype()",
       "file_type": "code",
-      "source_file": "packages/app/src/editor/tools/AddTool.ts",
-      "source_location": "L45",
+      "source_file": "packages/shared/src/railway/track/track-data.ts",
+      "source_location": "L369",
       "_callable": true,
       "_origin": "ast",
-      "id": "packages_app_src_editor_tools_addtool_addtool_constructor",
+      "id": "packages_shared_src_railway_track_track_data_getlinksforsubtype",
       "community": 282,
-      "community_name": "EditorTool",
-      "norm_label": ".constructor()"
+      "community_name": "track/index.ts",
+      "norm_label": "getlinksforsubtype()"
     },
     {
-      "label": ".clear()",
+      "label": "hasSecondaryPath()",
       "file_type": "code",
-      "source_file": "packages/app/src/editor/tools/CellPickTool.ts",
-      "source_location": "L26",
+      "source_file": "packages/shared/src/railway/track/track-data.ts",
+      "source_location": "L380",
       "_callable": true,
       "_origin": "ast",
-      "id": "packages_app_src_editor_tools_cellpicktool_cellpicktool_clear",
+      "id": "packages_shared_src_railway_track_track_data_hassecondarypath",
       "community": 282,
-      "community_name": "EditorTool",
-      "norm_label": ".clear()"
+      "community_name": "track/index.ts",
+      "norm_label": "hassecondarypath()"
     },
     {
-      "label": ".click()",
+      "label": "kindToLabel()",
       "file_type": "code",
-      "source_file": "packages/app/src/editor/tools/CellPickTool.ts",
-      "source_location": "L16",
+      "source_file": "packages/shared/src/railway/track/track-data.ts",
+      "source_location": "L790",
       "_callable": true,
       "_origin": "ast",
-      "id": "packages_app_src_editor_tools_cellpicktool_cellpicktool_click",
+      "id": "packages_shared_src_railway_track_track_data_kindtolabel",
       "community": 282,
-      "community_name": "EditorTool",
-      "norm_label": ".click()"
+      "community_name": "track/index.ts",
+      "norm_label": "kindtolabel()"
     },
     {
-      "label": ".constructor()",
+      "label": "subtypeToCode()",
       "file_type": "code",
-      "source_file": "packages/app/src/editor/tools/CellPickTool.ts",
-      "source_location": "L10",
+      "source_file": "packages/shared/src/railway/track/track-data.ts",
+      "source_location": "L769",
       "_callable": true,
       "_origin": "ast",
-      "id": "packages_app_src_editor_tools_cellpicktool_cellpicktool_constructor",
+      "id": "packages_shared_src_railway_track_track_data_subtypetocode",
       "community": 282,
-      "community_name": "EditorTool",
-      "norm_label": ".constructor()"
+      "community_name": "track/index.ts",
+      "norm_label": "subtypetocode()"
     },
     {
-      "label": ".cursor()",
+      "label": "supportsLevelCrossing()",
       "file_type": "code",
-      "source_file": "packages/app/src/editor/tools/CellPickTool.ts",
-      "source_location": "L12",
+      "source_file": "packages/shared/src/railway/track/track-data.ts",
+      "source_location": "L388",
       "_callable": true,
       "_origin": "ast",
-      "id": "packages_app_src_editor_tools_cellpicktool_cellpicktool_cursor",
+      "id": "packages_shared_src_railway_track_track_data_supportslevelcrossing",
       "community": 282,
-      "community_name": "EditorTool",
-      "norm_label": ".cursor()"
+      "community_name": "track/index.ts",
+      "norm_label": "supportslevelcrossing()"
     },
     {
-      "label": ".constructor()",
+      "label": "supportsPlatforms()",
       "file_type": "code",
-      "source_file": "packages/app/src/editor/tools/DirectionTool.ts",
-      "source_location": "L15",
+      "source_file": "packages/shared/src/railway/track/track-data.ts",
+      "source_location": "L384",
       "_callable": true,
       "_origin": "ast",
-      "id": "packages_app_src_editor_tools_directiontool_directiontool_constructor",
+      "id": "packages_shared_src_railway_track_track_data_supportsplatforms",
       "community": 282,
-      "community_name": "EditorTool",
-      "norm_label": ".constructor()"
+      "community_name": "track/index.ts",
+      "norm_label": "supportsplatforms()"
     },
     {
-      "label": ".activate()",
+      "label": "kindToShortLabel()",
       "file_type": "code",
-      "source_file": "packages/app/src/editor/tools/LinkTool.ts",
-      "source_location": "L14",
+      "source_file": "packages/shared/src/railway/track/track-labels.ts",
+      "source_location": "L29",
       "_callable": true,
       "_origin": "ast",
-      "id": "packages_app_src_editor_tools_linktool_linktool_activate",
+      "id": "packages_shared_src_railway_track_track_labels_kindtoshortlabel",
       "community": 282,
-      "community_name": "EditorTool",
-      "norm_label": ".activate()"
-    },
-    {
-      "label": ".clear()",
-      "file_type": "code",
-      "source_file": "packages/app/src/editor/tools/LinkTool.ts",
-      "source_location": "L66",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_app_src_editor_tools_linktool_linktool_clear",
-      "community": 282,
-      "community_name": "EditorTool",
-      "norm_label": ".clear()"
+      "community_name": "track/index.ts",
+      "norm_label": "kindtoshortlabel()"
     },
     {
       "label": ".constructor()",
       "file_type": "code",
-      "source_file": "packages/app/src/editor/tools/LinkTool.ts",
-      "source_location": "L8",
+      "source_file": "packages/shared/src/railway/track/track.ts",
+      "source_location": "L55",
       "_callable": true,
       "_origin": "ast",
-      "id": "packages_app_src_editor_tools_linktool_linktool_constructor",
+      "id": "packages_shared_src_railway_track_track_track_constructor",
       "community": 282,
-      "community_name": "EditorTool",
+      "community_name": "track/index.ts",
       "norm_label": ".constructor()"
-    },
-    {
-      "label": ".cursor()",
-      "file_type": "code",
-      "source_file": "packages/app/src/editor/tools/LinkTool.ts",
-      "source_location": "L10",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_app_src_editor_tools_linktool_linktool_cursor",
-      "community": 282,
-      "community_name": "EditorTool",
-      "norm_label": ".cursor()"
-    },
-    {
-      "label": ".deactivate()",
-      "file_type": "code",
-      "source_file": "packages/app/src/editor/tools/LinkTool.ts",
-      "source_location": "L21",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_app_src_editor_tools_linktool_linktool_deactivate",
-      "community": 282,
-      "community_name": "EditorTool",
-      "norm_label": ".deactivate()"
-    },
-    {
-      "label": ".preview()",
-      "file_type": "code",
-      "source_file": "packages/app/src/editor/tools/LinkTool.ts",
-      "source_location": "L54",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_app_src_editor_tools_linktool_linktool_preview",
-      "community": 282,
-      "community_name": "EditorTool",
-      "norm_label": ".preview()"
-    },
-    {
-      "label": ".reset()",
-      "file_type": "code",
-      "source_file": "packages/app/src/editor/tools/LinkTool.ts",
-      "source_location": "L76",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_app_src_editor_tools_linktool_linktool_reset",
-      "community": 282,
-      "community_name": "EditorTool",
-      "norm_label": ".reset()"
-    },
-    {
-      "label": ".constructor()",
-      "file_type": "code",
-      "source_file": "packages/app/src/editor/tools/TextTool.ts",
-      "source_location": "L21",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_app_src_editor_tools_texttool_texttool_constructor",
-      "community": 282,
-      "community_name": "EditorTool",
-      "norm_label": ".constructor()"
-    },
-    {
-      "label": ".activate()",
-      "file_type": "code",
-      "source_file": "packages/app/src/editor/tools/Tool.ts",
-      "source_location": "L108",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_app_src_editor_tools_tool_editortool_activate",
-      "community": 282,
-      "community_name": "EditorTool",
-      "norm_label": ".activate()"
-    },
-    {
-      "label": ".clear()",
-      "file_type": "code",
-      "source_file": "packages/app/src/editor/tools/Tool.ts",
-      "source_location": "L138",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_app_src_editor_tools_tool_editortool_clear",
-      "community": 282,
-      "community_name": "EditorTool",
-      "norm_label": ".clear()"
-    },
-    {
-      "label": ".click()",
-      "file_type": "code",
-      "source_file": "packages/app/src/editor/tools/Tool.ts",
-      "source_location": "L126",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_app_src_editor_tools_tool_editortool_click",
-      "community": 282,
-      "community_name": "EditorTool",
-      "norm_label": ".click()"
-    },
-    {
-      "label": ".cursor()",
-      "file_type": "code",
-      "source_file": "packages/app/src/editor/tools/Tool.ts",
-      "source_location": "L106",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_app_src_editor_tools_tool_editortool_cursor",
-      "community": 282,
-      "community_name": "EditorTool",
-      "norm_label": ".cursor()"
-    },
-    {
-      "label": ".deactivate()",
-      "file_type": "code",
-      "source_file": "packages/app/src/editor/tools/Tool.ts",
-      "source_location": "L113",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_app_src_editor_tools_tool_editortool_deactivate",
-      "community": 282,
-      "community_name": "EditorTool",
-      "norm_label": ".deactivate()"
-    },
-    {
-      "label": ".pointerDown()",
-      "file_type": "code",
-      "source_file": "packages/app/src/editor/tools/Tool.ts",
-      "source_location": "L115",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_app_src_editor_tools_tool_editortool_pointerdown",
-      "community": 282,
-      "community_name": "EditorTool",
-      "norm_label": ".pointerdown()"
-    },
-    {
-      "label": ".pointerMove()",
-      "file_type": "code",
-      "source_file": "packages/app/src/editor/tools/Tool.ts",
-      "source_location": "L120",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_app_src_editor_tools_tool_editortool_pointermove",
-      "community": 282,
-      "community_name": "EditorTool",
-      "norm_label": ".pointermove()"
-    },
-    {
-      "label": ".preview()",
-      "file_type": "code",
-      "source_file": "packages/app/src/editor/tools/Tool.ts",
-      "source_location": "L129",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_app_src_editor_tools_tool_editortool_preview",
-      "community": 282,
-      "community_name": "EditorTool",
-      "norm_label": ".preview()"
-    },
-    {
-      "label": ".refresh()",
-      "file_type": "code",
-      "source_file": "packages/app/src/editor/tools/Tool.ts",
-      "source_location": "L131",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_app_src_editor_tools_tool_editortool_refresh",
-      "community": 282,
-      "community_name": "EditorTool",
-      "norm_label": ".refresh()"
-    },
-    {
-      "label": ".release()",
-      "file_type": "code",
-      "source_file": "packages/app/src/editor/tools/Tool.ts",
-      "source_location": "L125",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_app_src_editor_tools_tool_editortool_release",
-      "community": 282,
-      "community_name": "EditorTool",
-      "norm_label": ".release()"
-    },
-    {
-      "label": ".reset()",
-      "file_type": "code",
-      "source_file": "packages/app/src/editor/tools/Tool.ts",
-      "source_location": "L143",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_app_src_editor_tools_tool_editortool_reset",
-      "community": 282,
-      "community_name": "EditorTool",
-      "norm_label": ".reset()"
-    },
-    {
-      "label": ".rightClick()",
-      "file_type": "code",
-      "source_file": "packages/app/src/editor/tools/Tool.ts",
-      "source_location": "L128",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_app_src_editor_tools_tool_editortool_rightclick",
-      "community": 282,
-      "community_name": "EditorTool",
-      "norm_label": ".rightclick()"
     },
     {
       "label": ".stop()",
@@ -19451,76 +19175,184 @@
       "norm_label": "buildthemecolormap()"
     },
     {
-      "label": "createTrackColorLayer()",
+      "label": "escapeRegExp()",
       "file_type": "code",
-      "source_file": "packages/app/src/renderer/layers/TrackColorLayer.ts",
-      "source_location": "L22",
+      "source_file": "packages/app/src/lib/svgColors.ts",
+      "source_location": "L25",
       "_callable": true,
       "_origin": "ast",
-      "id": "packages_app_src_renderer_layers_trackcolorlayer_createtrackcolorlayer",
+      "id": "packages_app_src_lib_svgcolors_escaperegexp",
       "community": 283,
       "community_name": "usePixiApp.ts",
-      "norm_label": "createtrackcolorlayer()"
+      "norm_label": "escaperegexp()"
     },
     {
-      "label": "destroy()",
+      "label": "normalizeCssColor()",
       "file_type": "code",
-      "source_file": "packages/app/src/renderer/layers/TrackColorLayer.ts",
-      "source_location": "L47",
+      "source_file": "packages/app/src/lib/svgColors.ts",
+      "source_location": "L36",
       "_callable": true,
       "_origin": "ast",
-      "id": "packages_app_src_renderer_layers_trackcolorlayer_createtrackcolorlayer_destroy",
+      "id": "packages_app_src_lib_svgcolors_normalizecsscolor",
       "community": 283,
       "community_name": "usePixiApp.ts",
-      "norm_label": "destroy()"
+      "norm_label": "normalizecsscolor()"
     },
     {
-      "label": "hide()",
+      "label": "recolorSvg()",
       "file_type": "code",
-      "source_file": "packages/app/src/renderer/layers/TrackColorLayer.ts",
-      "source_location": "L42",
+      "source_file": "packages/app/src/lib/svgColors.ts",
+      "source_location": "L16",
       "_callable": true,
       "_origin": "ast",
-      "id": "packages_app_src_renderer_layers_trackcolorlayer_createtrackcolorlayer_hide",
+      "id": "packages_app_src_lib_svgcolors_recolorsvg",
       "community": 283,
       "community_name": "usePixiApp.ts",
-      "norm_label": "hide()"
+      "norm_label": "recolorsvg()"
     },
     {
-      "label": "show()",
+      "label": "rgbToHex()",
       "file_type": "code",
-      "source_file": "packages/app/src/renderer/layers/TrackColorLayer.ts",
+      "source_file": "packages/app/src/lib/svgColors.ts",
+      "source_location": "L74",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_app_src_lib_svgcolors_rgbtohex",
+      "community": 283,
+      "community_name": "usePixiApp.ts",
+      "norm_label": "rgbtohex()"
+    },
+    {
+      "label": "svgToCanvas()",
+      "file_type": "code",
+      "source_file": "packages/app/src/lib/svgToCanvas.ts",
+      "source_location": "L9",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_app_src_lib_svgtocanvas_svgtocanvas",
+      "community": 283,
+      "community_name": "usePixiApp.ts",
+      "norm_label": "svgtocanvas()"
+    },
+    {
+      "label": "covers()",
+      "file_type": "code",
+      "source_file": "packages/app/src/renderer/layers/TextLayer.ts",
+      "source_location": "L26",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_app_src_renderer_layers_textlayer_covers",
+      "community": 283,
+      "community_name": "usePixiApp.ts",
+      "norm_label": "covers()"
+    },
+    {
+      "label": "createTextureCache()",
+      "file_type": "code",
+      "source_file": "packages/app/src/renderer/textureCache.ts",
+      "source_location": "L36",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_app_src_renderer_texturecache_createtexturecache",
+      "community": 283,
+      "community_name": "usePixiApp.ts",
+      "norm_label": "createtexturecache()"
+    },
+    {
+      "label": "flatColorMap()",
+      "file_type": "code",
+      "source_file": "packages/app/src/renderer/textureCache.ts",
+      "source_location": "L17",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_app_src_renderer_texturecache_flatcolormap",
+      "community": 283,
+      "community_name": "usePixiApp.ts",
+      "norm_label": "flatcolormap()"
+    },
+    {
+      "label": ".destroy()",
+      "file_type": "code",
+      "source_file": "packages/app/src/renderer/textureCache.ts",
+      "source_location": "L33",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_app_src_renderer_texturecache_texturecache_destroy",
+      "community": 283,
+      "community_name": "usePixiApp.ts",
+      "norm_label": ".destroy()"
+    },
+    {
+      "label": ".get()",
+      "file_type": "code",
+      "source_file": "packages/app/src/renderer/textureCache.ts",
+      "source_location": "L28",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_app_src_renderer_texturecache_texturecache_get",
+      "community": 283,
+      "community_name": "usePixiApp.ts",
+      "norm_label": ".get()"
+    },
+    {
+      "label": ".getColored()",
+      "file_type": "code",
+      "source_file": "packages/app/src/renderer/textureCache.ts",
+      "source_location": "L29",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_app_src_renderer_texturecache_texturecache_getcolored",
+      "community": 283,
+      "community_name": "usePixiApp.ts",
+      "norm_label": ".getcolored()"
+    },
+    {
+      "label": ".getFile()",
+      "file_type": "code",
+      "source_file": "packages/app/src/renderer/textureCache.ts",
       "source_location": "L31",
       "_callable": true,
       "_origin": "ast",
-      "id": "packages_app_src_renderer_layers_trackcolorlayer_createtrackcolorlayer_show",
+      "id": "packages_app_src_renderer_texturecache_texturecache_getfile",
       "community": 283,
       "community_name": "usePixiApp.ts",
-      "norm_label": "show()"
+      "norm_label": ".getfile()"
     },
     {
-      "label": "sync()",
+      "label": ".preload()",
       "file_type": "code",
-      "source_file": "packages/app/src/renderer/layers/TrackColorLayer.ts",
-      "source_location": "L37",
+      "source_file": "packages/app/src/renderer/textureCache.ts",
+      "source_location": "L27",
       "_callable": true,
       "_origin": "ast",
-      "id": "packages_app_src_renderer_layers_trackcolorlayer_createtrackcolorlayer_sync",
+      "id": "packages_app_src_renderer_texturecache_texturecache_preload",
       "community": 283,
       "community_name": "usePixiApp.ts",
-      "norm_label": "sync()"
+      "norm_label": ".preload()"
     },
     {
-      "label": ".syncColors()",
+      "label": ".preloadFiles()",
       "file_type": "code",
-      "source_file": "packages/app/src/renderer/layers/TrackColorLayer.ts",
-      "source_location": "L6",
+      "source_file": "packages/app/src/renderer/textureCache.ts",
+      "source_location": "L30",
       "_callable": true,
       "_origin": "ast",
-      "id": "packages_app_src_renderer_layers_trackcolorlayer_trackcolorsource_synccolors",
+      "id": "packages_app_src_renderer_texturecache_texturecache_preloadfiles",
       "community": 283,
       "community_name": "usePixiApp.ts",
-      "norm_label": ".synccolors()"
+      "norm_label": ".preloadfiles()"
+    },
+    {
+      "label": ".setTheme()",
+      "file_type": "code",
+      "source_file": "packages/app/src/renderer/textureCache.ts",
+      "source_location": "L32",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_app_src_renderer_texturecache_texturecache_settheme",
+      "community": 283,
+      "community_name": "usePixiApp.ts",
+      "norm_label": ".settheme()"
     },
     {
       "label": "crossingsChanging()",
@@ -19931,88 +19763,76 @@
       "norm_label": "resolve()"
     },
     {
-      "label": "activeLines()",
+      "label": "createTrackColorLayer()",
       "file_type": "code",
-      "source_file": "packages/shared/src/railway/railos/__tests__/railos.test.ts",
-      "source_location": "L59",
+      "source_file": "packages/app/src/renderer/layers/TrackColorLayer.ts",
+      "source_location": "L22",
       "_callable": true,
       "_origin": "ast",
-      "id": "packages_shared_src_railway_railos_tests_railos_test_activelines",
+      "id": "packages_app_src_renderer_layers_trackcolorlayer_createtrackcolorlayer",
       "community": 292,
-      "community_name": "railos.test.ts",
-      "norm_label": "activelines()"
+      "community_name": "createTrackColorLayer",
+      "norm_label": "createtrackcolorlayer()"
     },
     {
-      "label": "buildRly()",
+      "label": "destroy()",
       "file_type": "code",
-      "source_file": "packages/shared/src/railway/railos/__tests__/railos.test.ts",
-      "source_location": "L119",
+      "source_file": "packages/app/src/renderer/layers/TrackColorLayer.ts",
+      "source_location": "L47",
       "_callable": true,
       "_origin": "ast",
-      "id": "packages_shared_src_railway_railos_tests_railos_test_buildrly",
+      "id": "packages_app_src_renderer_layers_trackcolorlayer_createtrackcolorlayer_destroy",
       "community": 292,
-      "community_name": "railos.test.ts",
-      "norm_label": "buildrly()"
+      "community_name": "createTrackColorLayer",
+      "norm_label": "destroy()"
     },
     {
-      "label": "extraActiveFields()",
+      "label": "hide()",
       "file_type": "code",
-      "source_file": "packages/shared/src/railway/railos/__tests__/railos.test.ts",
-      "source_location": "L51",
+      "source_file": "packages/app/src/renderer/layers/TrackColorLayer.ts",
+      "source_location": "L42",
       "_callable": true,
       "_origin": "ast",
-      "id": "packages_shared_src_railway_railos_tests_railos_test_extraactivefields",
+      "id": "packages_app_src_renderer_layers_trackcolorlayer_createtrackcolorlayer_hide",
       "community": 292,
-      "community_name": "railos.test.ts",
-      "norm_label": "extraactivefields()"
+      "community_name": "createTrackColorLayer",
+      "norm_label": "hide()"
     },
     {
-      "label": "inactiveLines()",
+      "label": "show()",
       "file_type": "code",
-      "source_file": "packages/shared/src/railway/railos/__tests__/railos.test.ts",
-      "source_location": "L78",
+      "source_file": "packages/app/src/renderer/layers/TrackColorLayer.ts",
+      "source_location": "L31",
       "_callable": true,
       "_origin": "ast",
-      "id": "packages_shared_src_railway_railos_tests_railos_test_inactivelines",
+      "id": "packages_app_src_renderer_layers_trackcolorlayer_createtrackcolorlayer_show",
       "community": 292,
-      "community_name": "railos.test.ts",
-      "norm_label": "inactivelines()"
+      "community_name": "createTrackColorLayer",
+      "norm_label": "show()"
     },
     {
-      "label": "prefDirLines()",
+      "label": "sync()",
       "file_type": "code",
-      "source_file": "packages/shared/src/railway/railos/__tests__/railos.test.ts",
-      "source_location": "L102",
+      "source_file": "packages/app/src/renderer/layers/TrackColorLayer.ts",
+      "source_location": "L37",
       "_callable": true,
       "_origin": "ast",
-      "id": "packages_shared_src_railway_railos_tests_railos_test_prefdirlines",
+      "id": "packages_app_src_renderer_layers_trackcolorlayer_createtrackcolorlayer_sync",
       "community": 292,
-      "community_name": "railos.test.ts",
-      "norm_label": "prefdirlines()"
+      "community_name": "createTrackColorLayer",
+      "norm_label": "sync()"
     },
     {
-      "label": "textLines()",
+      "label": ".syncColors()",
       "file_type": "code",
-      "source_file": "packages/shared/src/railway/railos/__tests__/railos.test.ts",
-      "source_location": "L89",
+      "source_file": "packages/app/src/renderer/layers/TrackColorLayer.ts",
+      "source_location": "L6",
       "_callable": true,
       "_origin": "ast",
-      "id": "packages_shared_src_railway_railos_tests_railos_test_textlines",
+      "id": "packages_app_src_renderer_layers_trackcolorlayer_trackcolorsource_synccolors",
       "community": 292,
-      "community_name": "railos.test.ts",
-      "norm_label": "textlines()"
-    },
-    {
-      "label": "ttb()",
-      "file_type": "code",
-      "source_file": "packages/shared/src/railway/railos/__tests__/railos.test.ts",
-      "source_location": "L14",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_shared_src_railway_railos_tests_railos_test_ttb",
-      "community": 292,
-      "community_name": "railos.test.ts",
-      "norm_label": "ttb()"
+      "community_name": "createTrackColorLayer",
+      "norm_label": ".synccolors()"
     },
     {
       "label": "liveShortcuts()",
@@ -20611,7 +20431,7 @@
       "_origin": "ast",
       "id": "packages_app_src_editor_tools_sectiontool_sectiontool_applysectionedit",
       "community": 302,
-      "community_name": "hasSecondaryPath",
+      "community_name": "applyFigures",
       "norm_label": ".applysectionedit()"
     },
     {
@@ -20623,32 +20443,8 @@
       "_origin": "ast",
       "id": "packages_shared_src_railway_railos_railway_applyfigures",
       "community": 302,
-      "community_name": "hasSecondaryPath",
+      "community_name": "applyFigures",
       "norm_label": "applyfigures()"
-    },
-    {
-      "label": "hasSecondaryPath()",
-      "file_type": "code",
-      "source_file": "packages/shared/src/railway/track/track-data.ts",
-      "source_location": "L380",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_shared_src_railway_track_track_data_hassecondarypath",
-      "community": 302,
-      "community_name": "hasSecondaryPath",
-      "norm_label": "hassecondarypath()"
-    },
-    {
-      "label": ".constructor()",
-      "file_type": "code",
-      "source_file": "packages/shared/src/railway/track/track.ts",
-      "source_location": "L55",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_shared_src_railway_track_track_track_constructor",
-      "community": 302,
-      "community_name": "hasSecondaryPath",
-      "norm_label": ".constructor()"
     },
     {
       "label": ".restoreDefaults()",
@@ -20659,7 +20455,7 @@
       "_origin": "ast",
       "id": "packages_shared_src_railway_track_track_track_restoredefaults",
       "community": 302,
-      "community_name": "hasSecondaryPath",
+      "community_name": "applyFigures",
       "norm_label": ".restoredefaults()"
     },
     {
@@ -20671,7 +20467,7 @@
       "_origin": "ast",
       "id": "packages_shared_src_railway_track_track_track_settrackmainlength",
       "community": 302,
-      "community_name": "hasSecondaryPath",
+      "community_name": "applyFigures",
       "norm_label": ".settrackmainlength()"
     },
     {
@@ -20683,7 +20479,7 @@
       "_origin": "ast",
       "id": "packages_shared_src_railway_track_track_track_settrackmainspeed",
       "community": 302,
-      "community_name": "hasSecondaryPath",
+      "community_name": "applyFigures",
       "norm_label": ".settrackmainspeed()"
     },
     {
@@ -20695,7 +20491,7 @@
       "_origin": "ast",
       "id": "packages_shared_src_railway_track_track_track_settracksecondarylength",
       "community": 302,
-      "community_name": "hasSecondaryPath",
+      "community_name": "applyFigures",
       "norm_label": ".settracksecondarylength()"
     },
     {
@@ -20707,7 +20503,7 @@
       "_origin": "ast",
       "id": "packages_shared_src_railway_track_track_track_settracksecondaryspeed",
       "community": 302,
-      "community_name": "hasSecondaryPath",
+      "community_name": "applyFigures",
       "norm_label": ".settracksecondaryspeed()"
     },
     {
@@ -20831,6 +20627,90 @@
       "norm_label": ".reset()"
     },
     {
+      "label": "revalidatePreferredDirections()",
+      "file_type": "code",
+      "source_file": "packages/shared/src/railway/map/map-connectivity.ts",
+      "source_location": "L696",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_shared_src_railway_map_map_connectivity_revalidatepreferreddirections",
+      "community": 304,
+      "community_name": "buildNode",
+      "norm_label": "revalidatepreferreddirections()"
+    },
+    {
+      "label": ".deferPreferredDirectionRevalidation()",
+      "file_type": "code",
+      "source_file": "packages/shared/src/railway/map/map.ts",
+      "source_location": "L302",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_shared_src_railway_map_map_map_deferpreferreddirectionrevalidation",
+      "community": 304,
+      "community_name": "buildNode",
+      "norm_label": ".deferpreferreddirectionrevalidation()"
+    },
+    {
+      "label": "signalFacingExit()",
+      "file_type": "code",
+      "source_file": "packages/shared/src/railway/track/track-data.ts",
+      "source_location": "L608",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_shared_src_railway_track_track_data_signalfacingexit",
+      "community": 304,
+      "community_name": "buildNode",
+      "norm_label": "signalfacingexit()"
+    },
+    {
+      "label": ".getAspect()",
+      "file_type": "code",
+      "source_file": "packages/shared/src/railway/track/track.ts",
+      "source_location": "L353",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_shared_src_railway_track_track_track_getaspect",
+      "community": 304,
+      "community_name": "buildNode",
+      "norm_label": ".getaspect()"
+    },
+    {
+      "label": ".getPreferredDirections()",
+      "file_type": "code",
+      "source_file": "packages/shared/src/railway/track/track.ts",
+      "source_location": "L143",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_shared_src_railway_track_track_track_getpreferreddirections",
+      "community": 304,
+      "community_name": "buildNode",
+      "norm_label": ".getpreferreddirections()"
+    },
+    {
+      "label": "buildNode()",
+      "file_type": "code",
+      "source_file": "packages/shared/src/sim/graph.ts",
+      "source_location": "L257",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_shared_src_sim_graph_buildnode",
+      "community": 304,
+      "community_name": "buildNode",
+      "norm_label": "buildnode()"
+    },
+    {
+      "label": "deadEndOf()",
+      "file_type": "code",
+      "source_file": "packages/shared/src/sim/graph.ts",
+      "source_location": "L283",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_shared_src_sim_graph_deadendof",
+      "community": 304,
+      "community_name": "buildNode",
+      "norm_label": "deadendof()"
+    },
+    {
       "label": ".sync()",
       "file_type": "code",
       "source_file": "packages/app/src/renderer/layers/TrainLayer.ts",
@@ -20889,6 +20769,18 @@
       "community": 33,
       "community_name": "import-railos.ts",
       "norm_label": "validatetimetable()"
+    },
+    {
+      "label": ".sync()",
+      "file_type": "code",
+      "source_file": "packages/app/src/renderer/layers/RouteLayer.ts",
+      "source_location": "L21",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_app_src_renderer_layers_routelayer_routelayer_sync",
+      "community": 34,
+      "community_name": "graph.ts",
+      "norm_label": ".sync()"
     },
     {
       "label": "neighborThroughLink()",
@@ -21887,6 +21779,42 @@
       "norm_label": "getdirectedflow()"
     },
     {
+      "label": "isTraversableLinkPair()",
+      "file_type": "code",
+      "source_file": "packages/shared/src/railway/track/track-data.ts",
+      "source_location": "L533",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_shared_src_railway_track_track_data_istraversablelinkpair",
+      "community": 37,
+      "community_name": "map-connectivity.ts",
+      "norm_label": "istraversablelinkpair()"
+    },
+    {
+      "label": "oppositeLink()",
+      "file_type": "code",
+      "source_file": "packages/shared/src/railway/track/track-data.ts",
+      "source_location": "L416",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_shared_src_railway_track_track_data_oppositelink",
+      "community": 37,
+      "community_name": "map-connectivity.ts",
+      "norm_label": "oppositelink()"
+    },
+    {
+      "label": "switchMainRailIndex()",
+      "file_type": "code",
+      "source_file": "packages/shared/src/railway/track/track-data.ts",
+      "source_location": "L584",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_shared_src_railway_track_track_data_switchmainrailindex",
+      "community": 37,
+      "community_name": "map-connectivity.ts",
+      "norm_label": "switchmainrailindex()"
+    },
+    {
       "label": ".addPreferredDirection()",
       "file_type": "code",
       "source_file": "packages/shared/src/railway/track/track.ts",
@@ -22281,18 +22209,6 @@
       "community": 44,
       "community_name": "control.ts",
       "norm_label": "takecontrol()"
-    },
-    {
-      "label": "sameSeg()",
-      "file_type": "code",
-      "source_file": "packages/shared/src/sim/occupancy.ts",
-      "source_location": "L43",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "packages_shared_src_sim_occupancy_sameseg",
-      "community": 44,
-      "community_name": "control.ts",
-      "norm_label": "sameseg()"
     },
     {
       "label": "releaseBehind()",
@@ -24491,6 +24407,78 @@
       "norm_label": ".nameelementat()"
     },
     {
+      "label": ".constructor()",
+      "file_type": "code",
+      "source_file": "packages/app/src/editor/tools/AddTool.ts",
+      "source_location": "L45",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_app_src_editor_tools_addtool_addtool_constructor",
+      "community": 9,
+      "community_name": "ToolPointer",
+      "norm_label": ".constructor()"
+    },
+    {
+      "label": ".clear()",
+      "file_type": "code",
+      "source_file": "packages/app/src/editor/tools/CellPickTool.ts",
+      "source_location": "L26",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_app_src_editor_tools_cellpicktool_cellpicktool_clear",
+      "community": 9,
+      "community_name": "ToolPointer",
+      "norm_label": ".clear()"
+    },
+    {
+      "label": ".click()",
+      "file_type": "code",
+      "source_file": "packages/app/src/editor/tools/CellPickTool.ts",
+      "source_location": "L16",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_app_src_editor_tools_cellpicktool_cellpicktool_click",
+      "community": 9,
+      "community_name": "ToolPointer",
+      "norm_label": ".click()"
+    },
+    {
+      "label": ".constructor()",
+      "file_type": "code",
+      "source_file": "packages/app/src/editor/tools/CellPickTool.ts",
+      "source_location": "L10",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_app_src_editor_tools_cellpicktool_cellpicktool_constructor",
+      "community": 9,
+      "community_name": "ToolPointer",
+      "norm_label": ".constructor()"
+    },
+    {
+      "label": ".cursor()",
+      "file_type": "code",
+      "source_file": "packages/app/src/editor/tools/CellPickTool.ts",
+      "source_location": "L12",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_app_src_editor_tools_cellpicktool_cellpicktool_cursor",
+      "community": 9,
+      "community_name": "ToolPointer",
+      "norm_label": ".cursor()"
+    },
+    {
+      "label": ".constructor()",
+      "file_type": "code",
+      "source_file": "packages/app/src/editor/tools/DirectionTool.ts",
+      "source_location": "L15",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_app_src_editor_tools_directiontool_directiontool_constructor",
+      "community": 9,
+      "community_name": "ToolPointer",
+      "norm_label": ".constructor()"
+    },
+    {
       "label": ".clear()",
       "file_type": "code",
       "source_file": "packages/app/src/editor/tools/OperateTool.ts",
@@ -24585,6 +24573,18 @@
       "community": 9,
       "community_name": "ToolPointer",
       "norm_label": ".click()"
+    },
+    {
+      "label": ".constructor()",
+      "file_type": "code",
+      "source_file": "packages/app/src/editor/tools/TextTool.ts",
+      "source_location": "L21",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "packages_app_src_editor_tools_texttool_texttool_constructor",
+      "community": 9,
+      "community_name": "ToolPointer",
+      "norm_label": ".constructor()"
     },
     {
       "label": ".cursor()",
@@ -27441,7 +27441,7 @@
       "label": "namedElementsArb",
       "file_type": "code",
       "source_file": "packages/shared/src/testing/arbitraries.ts",
-      "source_location": "L196",
+      "source_location": "L195",
       "_origin": "ast",
       "id": "packages_shared_src_testing_arbitraries_namedelementsarb",
       "community": 220,
@@ -27452,7 +27452,7 @@
       "label": "parapetsArb",
       "file_type": "code",
       "source_file": "packages/shared/src/testing/arbitraries.ts",
-      "source_location": "L207",
+      "source_location": "L206",
       "_origin": "ast",
       "id": "packages_shared_src_testing_arbitraries_parapetsarb",
       "community": 220,
@@ -27755,83 +27755,6 @@
       "community": 224,
       "community_name": "@tailwindcss/vite",
       "norm_label": "@tailwindcss/vite"
-    },
-    {
-      "label": "svgColors.ts",
-      "file_type": "code",
-      "source_file": "packages/app/src/lib/svgColors.ts",
-      "source_location": "L1",
-      "_origin": "ast",
-      "id": "packages_app_src_lib_svgcolors",
-      "community": 225,
-      "community_name": "textureCache.ts",
-      "norm_label": "svgcolors.ts"
-    },
-    {
-      "label": "normalizedCache",
-      "file_type": "code",
-      "source_file": "packages/app/src/lib/svgColors.ts",
-      "source_location": "L29",
-      "_origin": "ast",
-      "id": "packages_app_src_lib_svgcolors_normalizedcache",
-      "community": 225,
-      "community_name": "textureCache.ts",
-      "norm_label": "normalizedcache"
-    },
-    {
-      "label": "SOURCE_FILLS",
-      "file_type": "code",
-      "source_file": "packages/app/src/lib/svgColors.ts",
-      "source_location": "L8",
-      "_origin": "ast",
-      "id": "packages_app_src_lib_svgcolors_source_fills",
-      "community": 225,
-      "community_name": "textureCache.ts",
-      "norm_label": "source_fills"
-    },
-    {
-      "label": "svgToCanvas.ts",
-      "file_type": "code",
-      "source_file": "packages/app/src/lib/svgToCanvas.ts",
-      "source_location": "L1",
-      "_origin": "ast",
-      "id": "packages_app_src_lib_svgtocanvas",
-      "community": 225,
-      "community_name": "textureCache.ts",
-      "norm_label": "svgtocanvas.ts"
-    },
-    {
-      "label": "canvasCache",
-      "file_type": "code",
-      "source_file": "packages/app/src/lib/svgToCanvas.ts",
-      "source_location": "L7",
-      "_origin": "ast",
-      "id": "packages_app_src_lib_svgtocanvas_canvascache",
-      "community": 225,
-      "community_name": "textureCache.ts",
-      "norm_label": "canvascache"
-    },
-    {
-      "label": "TextLayer.ts",
-      "file_type": "code",
-      "source_file": "packages/app/src/renderer/layers/TextLayer.ts",
-      "source_location": "L1",
-      "_origin": "ast",
-      "id": "packages_app_src_renderer_layers_textlayer",
-      "community": 225,
-      "community_name": "textureCache.ts",
-      "norm_label": "textlayer.ts"
-    },
-    {
-      "label": "textureCache.ts",
-      "file_type": "code",
-      "source_file": "packages/app/src/renderer/textureCache.ts",
-      "source_location": "L1",
-      "_origin": "ast",
-      "id": "packages_app_src_renderer_texturecache",
-      "community": 225,
-      "community_name": "textureCache.ts",
-      "norm_label": "texturecache.ts"
     },
     {
       "label": "@phosphor-icons/react",
@@ -29913,7 +29836,7 @@
       "label": "baseBuiltMapArb",
       "file_type": "code",
       "source_file": "packages/shared/src/testing/arbitraries.ts",
-      "source_location": "L172",
+      "source_location": "L173",
       "_origin": "ast",
       "id": "packages_shared_src_testing_arbitraries_basebuiltmaparb",
       "community": 244,
@@ -30007,17 +29930,6 @@
       "community": 246,
       "community_name": "engine.ts",
       "norm_label": "sim/index.ts"
-    },
-    {
-      "label": "occupancy.ts",
-      "file_type": "code",
-      "source_file": "packages/shared/src/sim/occupancy.ts",
-      "source_location": "L1",
-      "_origin": "ast",
-      "id": "packages_shared_src_sim_occupancy",
-      "community": 246,
-      "community_name": "engine.ts",
-      "norm_label": "occupancy.ts"
     },
     {
       "label": "snapshot.ts",
@@ -31199,6 +31111,17 @@
       "norm_label": "directiontool.ts"
     },
     {
+      "label": "LinkTool.ts",
+      "file_type": "code",
+      "source_file": "packages/app/src/editor/tools/LinkTool.ts",
+      "source_location": "L1",
+      "_origin": "ast",
+      "id": "packages_app_src_editor_tools_linktool",
+      "community": 26,
+      "community_name": "PlacementController.ts",
+      "norm_label": "linktool.ts"
+    },
+    {
       "label": "OperateTool.ts",
       "file_type": "code",
       "source_file": "packages/app/src/editor/tools/OperateTool.ts",
@@ -31219,6 +31142,17 @@
       "community": 26,
       "community_name": "PlacementController.ts",
       "norm_label": "route_ends"
+    },
+    {
+      "label": "SectionTool.ts",
+      "file_type": "code",
+      "source_file": "packages/app/src/editor/tools/SectionTool.ts",
+      "source_location": "L1",
+      "_origin": "ast",
+      "id": "packages_app_src_editor_tools_sectiontool",
+      "community": 26,
+      "community_name": "PlacementController.ts",
+      "norm_label": "sectiontool.ts"
     },
     {
       "label": "SelectTool.ts",
@@ -31263,6 +31197,39 @@
       "community": 26,
       "community_name": "PlacementController.ts",
       "norm_label": "secondary_button"
+    },
+    {
+      "label": "debugLogger.ts",
+      "file_type": "code",
+      "source_file": "packages/app/src/lib/debugLogger.ts",
+      "source_location": "L1",
+      "_origin": "ast",
+      "id": "packages_app_src_lib_debuglogger",
+      "community": 26,
+      "community_name": "PlacementController.ts",
+      "norm_label": "debuglogger.ts"
+    },
+    {
+      "label": "allEnabled",
+      "file_type": "code",
+      "source_file": "packages/app/src/lib/debugLogger.ts",
+      "source_location": "L23",
+      "_origin": "ast",
+      "id": "packages_app_src_lib_debuglogger_allenabled",
+      "community": 26,
+      "community_name": "PlacementController.ts",
+      "norm_label": "allenabled"
+    },
+    {
+      "label": "enabled",
+      "file_type": "code",
+      "source_file": "packages/app/src/lib/debugLogger.ts",
+      "source_location": "L17",
+      "_origin": "ast",
+      "id": "packages_app_src_lib_debuglogger_enabled",
+      "community": 26,
+      "community_name": "PlacementController.ts",
+      "norm_label": "enabled"
     },
     {
       "label": "trackInfo.ts",
@@ -31345,7 +31312,7 @@
       "label": "builtMapArb",
       "file_type": "code",
       "source_file": "packages/shared/src/testing/arbitraries.ts",
-      "source_location": "L217",
+      "source_location": "L216",
       "_origin": "ast",
       "id": "packages_shared_src_testing_arbitraries_builtmaparb",
       "community": 261,
@@ -31395,138 +31362,6 @@
       "community": 261,
       "community_name": "serializeMap",
       "norm_label": "num-runs.ts"
-    },
-    {
-      "label": "track-labels.test.ts",
-      "file_type": "code",
-      "source_file": "packages/shared/src/railway/__tests__/track-labels.test.ts",
-      "source_location": "L1",
-      "_origin": "ast",
-      "id": "packages_shared_src_railway_tests_track_labels_test",
-      "community": 262,
-      "community_name": "track-data.ts",
-      "norm_label": "track-labels.test.ts"
-    },
-    {
-      "label": "track/index.ts",
-      "file_type": "code",
-      "source_file": "packages/shared/src/railway/track/index.ts",
-      "source_location": "L1",
-      "_origin": "ast",
-      "id": "packages_shared_src_railway_track_index",
-      "community": 262,
-      "community_name": "track-data.ts",
-      "norm_label": "track/index.ts"
-    },
-    {
-      "label": "track.ts",
-      "file_type": "code",
-      "source_file": "packages/shared/src/railway/track/track.ts",
-      "source_location": "L1",
-      "_origin": "ast",
-      "id": "packages_shared_src_railway_track_track",
-      "community": 262,
-      "community_name": "track-data.ts",
-      "norm_label": "track.ts"
-    },
-    {
-      "label": "track-color.ts",
-      "file_type": "code",
-      "source_file": "packages/shared/src/railway/track/track-color.ts",
-      "source_location": "L1",
-      "_origin": "ast",
-      "id": "packages_shared_src_railway_track_track_color",
-      "community": 262,
-      "community_name": "track-data.ts",
-      "norm_label": "track-color.ts"
-    },
-    {
-      "label": "DEFAULT_MAIN_LENGTH",
-      "file_type": "code",
-      "source_file": "packages/shared/src/railway/track/track-color.ts",
-      "source_location": "L7",
-      "_origin": "ast",
-      "id": "packages_shared_src_railway_track_track_color_default_main_length",
-      "community": 262,
-      "community_name": "track-data.ts",
-      "norm_label": "default_main_length"
-    },
-    {
-      "label": "DEFAULT_MAIN_SPEED",
-      "file_type": "code",
-      "source_file": "packages/shared/src/railway/track/track-color.ts",
-      "source_location": "L5",
-      "_origin": "ast",
-      "id": "packages_shared_src_railway_track_track_color_default_main_speed",
-      "community": 262,
-      "community_name": "track-data.ts",
-      "norm_label": "default_main_speed"
-    },
-    {
-      "label": "DEFAULT_SECONDARY_LENGTH",
-      "file_type": "code",
-      "source_file": "packages/shared/src/railway/track/track-color.ts",
-      "source_location": "L11",
-      "_origin": "ast",
-      "id": "packages_shared_src_railway_track_track_color_default_secondary_length",
-      "community": 262,
-      "community_name": "track-data.ts",
-      "norm_label": "default_secondary_length"
-    },
-    {
-      "label": "DEFAULT_SECONDARY_SPEED",
-      "file_type": "code",
-      "source_file": "packages/shared/src/railway/track/track-color.ts",
-      "source_location": "L9",
-      "_origin": "ast",
-      "id": "packages_shared_src_railway_track_track_color_default_secondary_speed",
-      "community": 262,
-      "community_name": "track-data.ts",
-      "norm_label": "default_secondary_speed"
-    },
-    {
-      "label": "TRACK_COLOR_ALPHA",
-      "file_type": "code",
-      "source_file": "packages/shared/src/railway/track/track-color.ts",
-      "source_location": "L16",
-      "_origin": "ast",
-      "id": "packages_shared_src_railway_track_track_color_track_color_alpha",
-      "community": 262,
-      "community_name": "track-data.ts",
-      "norm_label": "track_color_alpha"
-    },
-    {
-      "label": "TRACK_COLOR_BOTH",
-      "file_type": "code",
-      "source_file": "packages/shared/src/railway/track/track-color.ts",
-      "source_location": "L15",
-      "_origin": "ast",
-      "id": "packages_shared_src_railway_track_track_color_track_color_both",
-      "community": 262,
-      "community_name": "track-data.ts",
-      "norm_label": "track_color_both"
-    },
-    {
-      "label": "TRACK_COLOR_LENGTH",
-      "file_type": "code",
-      "source_file": "packages/shared/src/railway/track/track-color.ts",
-      "source_location": "L14",
-      "_origin": "ast",
-      "id": "packages_shared_src_railway_track_track_color_track_color_length",
-      "community": 262,
-      "community_name": "track-data.ts",
-      "norm_label": "track_color_length"
-    },
-    {
-      "label": "TRACK_COLOR_SPEED",
-      "file_type": "code",
-      "source_file": "packages/shared/src/railway/track/track-color.ts",
-      "source_location": "L13",
-      "_origin": "ast",
-      "id": "packages_shared_src_railway_track_track_color_track_color_speed",
-      "community": 262,
-      "community_name": "track-data.ts",
-      "norm_label": "track_color_speed"
     },
     {
       "label": "track-data.ts",
@@ -31901,61 +31736,6 @@
       "community": 262,
       "community_name": "track-data.ts",
       "norm_label": "switch_pairs"
-    },
-    {
-      "label": "TRACK_KINDS",
-      "file_type": "code",
-      "source_file": "packages/shared/src/railway/track/track-data.ts",
-      "source_location": "L73",
-      "_origin": "ast",
-      "id": "packages_shared_src_railway_track_track_data_track_kinds",
-      "community": 262,
-      "community_name": "track-data.ts",
-      "norm_label": "track_kinds"
-    },
-    {
-      "label": "track-labels.ts",
-      "file_type": "code",
-      "source_file": "packages/shared/src/railway/track/track-labels.ts",
-      "source_location": "L1",
-      "_origin": "ast",
-      "id": "packages_shared_src_railway_track_track_labels",
-      "community": 262,
-      "community_name": "track-data.ts",
-      "norm_label": "track-labels.ts"
-    },
-    {
-      "label": "SIGNAL_ASPECT_LABELS",
-      "file_type": "code",
-      "source_file": "packages/shared/src/railway/track/track-labels.ts",
-      "source_location": "L37",
-      "_origin": "ast",
-      "id": "packages_shared_src_railway_track_track_labels_signal_aspect_labels",
-      "community": 262,
-      "community_name": "track-data.ts",
-      "norm_label": "signal_aspect_labels"
-    },
-    {
-      "label": "SIGNAL_ASPECT_VALUES",
-      "file_type": "code",
-      "source_file": "packages/shared/src/railway/track/track-labels.ts",
-      "source_location": "L44",
-      "_origin": "ast",
-      "id": "packages_shared_src_railway_track_track_labels_signal_aspect_values",
-      "community": 262,
-      "community_name": "track-data.ts",
-      "norm_label": "signal_aspect_values"
-    },
-    {
-      "label": "TRACK_KIND_LABELS",
-      "file_type": "code",
-      "source_file": "packages/shared/src/railway/track/track-labels.ts",
-      "source_location": "L12",
-      "_origin": "ast",
-      "id": "packages_shared_src_railway_track_track_labels_track_kind_labels",
-      "community": 262,
-      "community_name": "track-data.ts",
-      "norm_label": "track_kind_labels"
     },
     {
       "label": "AddPalette.tsx",
@@ -33366,6 +33146,17 @@
       "norm_label": "railosimport.test.ts"
     },
     {
+      "label": "railos.test.ts",
+      "file_type": "code",
+      "source_file": "packages/shared/src/railway/railos/__tests__/railos.test.ts",
+      "source_location": "L1",
+      "_origin": "ast",
+      "id": "packages_shared_src_railway_railos_tests_railos_test",
+      "community": 271,
+      "community_name": "railos.test.ts",
+      "norm_label": "railos.test.ts"
+    },
+    {
       "label": "convert-railos.sh",
       "file_type": "code",
       "source_file": "scripts/convert-railos.sh",
@@ -33818,6 +33609,17 @@
       "norm_label": "allowed_facing_actions"
     },
     {
+      "label": "occupancy.ts",
+      "file_type": "code",
+      "source_file": "packages/shared/src/sim/occupancy.ts",
+      "source_location": "L1",
+      "_origin": "ast",
+      "id": "packages_shared_src_sim_occupancy",
+      "community": 278,
+      "community_name": "callingOn.ts",
+      "norm_label": "occupancy.ts"
+    },
+    {
       "label": "ModeSwitcher.tsx",
       "file_type": "code",
       "source_file": "packages/app/src/components/sim/ModeSwitcher.tsx",
@@ -34148,70 +33950,191 @@
       "norm_label": "@tanstack/router-plugin"
     },
     {
-      "label": "CellPickTool.ts",
+      "label": "track-labels.test.ts",
       "file_type": "code",
-      "source_file": "packages/app/src/editor/tools/CellPickTool.ts",
+      "source_file": "packages/shared/src/railway/__tests__/track-labels.test.ts",
       "source_location": "L1",
       "_origin": "ast",
-      "id": "packages_app_src_editor_tools_cellpicktool",
+      "id": "packages_shared_src_railway_tests_track_labels_test",
       "community": 282,
-      "community_name": "EditorTool",
-      "norm_label": "cellpicktool.ts"
+      "community_name": "track/index.ts",
+      "norm_label": "track-labels.test.ts"
     },
     {
-      "label": "LinkTool.ts",
+      "label": "track/index.ts",
       "file_type": "code",
-      "source_file": "packages/app/src/editor/tools/LinkTool.ts",
+      "source_file": "packages/shared/src/railway/track/index.ts",
       "source_location": "L1",
       "_origin": "ast",
-      "id": "packages_app_src_editor_tools_linktool",
+      "id": "packages_shared_src_railway_track_index",
       "community": 282,
-      "community_name": "EditorTool",
-      "norm_label": "linktool.ts"
+      "community_name": "track/index.ts",
+      "norm_label": "track/index.ts"
     },
     {
-      "label": "SectionTool.ts",
+      "label": "track.ts",
       "file_type": "code",
-      "source_file": "packages/app/src/editor/tools/SectionTool.ts",
+      "source_file": "packages/shared/src/railway/track/track.ts",
       "source_location": "L1",
       "_origin": "ast",
-      "id": "packages_app_src_editor_tools_sectiontool",
+      "id": "packages_shared_src_railway_track_track",
       "community": 282,
-      "community_name": "EditorTool",
-      "norm_label": "sectiontool.ts"
+      "community_name": "track/index.ts",
+      "norm_label": "track.ts"
     },
     {
-      "label": "debugLogger.ts",
+      "label": "track-color.ts",
       "file_type": "code",
-      "source_file": "packages/app/src/lib/debugLogger.ts",
+      "source_file": "packages/shared/src/railway/track/track-color.ts",
       "source_location": "L1",
       "_origin": "ast",
-      "id": "packages_app_src_lib_debuglogger",
+      "id": "packages_shared_src_railway_track_track_color",
       "community": 282,
-      "community_name": "EditorTool",
-      "norm_label": "debuglogger.ts"
+      "community_name": "track/index.ts",
+      "norm_label": "track-color.ts"
     },
     {
-      "label": "allEnabled",
+      "label": "DEFAULT_MAIN_LENGTH",
       "file_type": "code",
-      "source_file": "packages/app/src/lib/debugLogger.ts",
-      "source_location": "L23",
+      "source_file": "packages/shared/src/railway/track/track-color.ts",
+      "source_location": "L7",
       "_origin": "ast",
-      "id": "packages_app_src_lib_debuglogger_allenabled",
+      "id": "packages_shared_src_railway_track_track_color_default_main_length",
       "community": 282,
-      "community_name": "EditorTool",
-      "norm_label": "allenabled"
+      "community_name": "track/index.ts",
+      "norm_label": "default_main_length"
     },
     {
-      "label": "enabled",
+      "label": "DEFAULT_MAIN_SPEED",
       "file_type": "code",
-      "source_file": "packages/app/src/lib/debugLogger.ts",
-      "source_location": "L17",
+      "source_file": "packages/shared/src/railway/track/track-color.ts",
+      "source_location": "L5",
       "_origin": "ast",
-      "id": "packages_app_src_lib_debuglogger_enabled",
+      "id": "packages_shared_src_railway_track_track_color_default_main_speed",
       "community": 282,
-      "community_name": "EditorTool",
-      "norm_label": "enabled"
+      "community_name": "track/index.ts",
+      "norm_label": "default_main_speed"
+    },
+    {
+      "label": "DEFAULT_SECONDARY_LENGTH",
+      "file_type": "code",
+      "source_file": "packages/shared/src/railway/track/track-color.ts",
+      "source_location": "L11",
+      "_origin": "ast",
+      "id": "packages_shared_src_railway_track_track_color_default_secondary_length",
+      "community": 282,
+      "community_name": "track/index.ts",
+      "norm_label": "default_secondary_length"
+    },
+    {
+      "label": "DEFAULT_SECONDARY_SPEED",
+      "file_type": "code",
+      "source_file": "packages/shared/src/railway/track/track-color.ts",
+      "source_location": "L9",
+      "_origin": "ast",
+      "id": "packages_shared_src_railway_track_track_color_default_secondary_speed",
+      "community": 282,
+      "community_name": "track/index.ts",
+      "norm_label": "default_secondary_speed"
+    },
+    {
+      "label": "TRACK_COLOR_ALPHA",
+      "file_type": "code",
+      "source_file": "packages/shared/src/railway/track/track-color.ts",
+      "source_location": "L16",
+      "_origin": "ast",
+      "id": "packages_shared_src_railway_track_track_color_track_color_alpha",
+      "community": 282,
+      "community_name": "track/index.ts",
+      "norm_label": "track_color_alpha"
+    },
+    {
+      "label": "TRACK_COLOR_BOTH",
+      "file_type": "code",
+      "source_file": "packages/shared/src/railway/track/track-color.ts",
+      "source_location": "L15",
+      "_origin": "ast",
+      "id": "packages_shared_src_railway_track_track_color_track_color_both",
+      "community": 282,
+      "community_name": "track/index.ts",
+      "norm_label": "track_color_both"
+    },
+    {
+      "label": "TRACK_COLOR_LENGTH",
+      "file_type": "code",
+      "source_file": "packages/shared/src/railway/track/track-color.ts",
+      "source_location": "L14",
+      "_origin": "ast",
+      "id": "packages_shared_src_railway_track_track_color_track_color_length",
+      "community": 282,
+      "community_name": "track/index.ts",
+      "norm_label": "track_color_length"
+    },
+    {
+      "label": "TRACK_COLOR_SPEED",
+      "file_type": "code",
+      "source_file": "packages/shared/src/railway/track/track-color.ts",
+      "source_location": "L13",
+      "_origin": "ast",
+      "id": "packages_shared_src_railway_track_track_color_track_color_speed",
+      "community": 282,
+      "community_name": "track/index.ts",
+      "norm_label": "track_color_speed"
+    },
+    {
+      "label": "TRACK_KINDS",
+      "file_type": "code",
+      "source_file": "packages/shared/src/railway/track/track-data.ts",
+      "source_location": "L73",
+      "_origin": "ast",
+      "id": "packages_shared_src_railway_track_track_data_track_kinds",
+      "community": 282,
+      "community_name": "track/index.ts",
+      "norm_label": "track_kinds"
+    },
+    {
+      "label": "track-labels.ts",
+      "file_type": "code",
+      "source_file": "packages/shared/src/railway/track/track-labels.ts",
+      "source_location": "L1",
+      "_origin": "ast",
+      "id": "packages_shared_src_railway_track_track_labels",
+      "community": 282,
+      "community_name": "track/index.ts",
+      "norm_label": "track-labels.ts"
+    },
+    {
+      "label": "SIGNAL_ASPECT_LABELS",
+      "file_type": "code",
+      "source_file": "packages/shared/src/railway/track/track-labels.ts",
+      "source_location": "L37",
+      "_origin": "ast",
+      "id": "packages_shared_src_railway_track_track_labels_signal_aspect_labels",
+      "community": 282,
+      "community_name": "track/index.ts",
+      "norm_label": "signal_aspect_labels"
+    },
+    {
+      "label": "SIGNAL_ASPECT_VALUES",
+      "file_type": "code",
+      "source_file": "packages/shared/src/railway/track/track-labels.ts",
+      "source_location": "L44",
+      "_origin": "ast",
+      "id": "packages_shared_src_railway_track_track_labels_signal_aspect_values",
+      "community": 282,
+      "community_name": "track/index.ts",
+      "norm_label": "signal_aspect_values"
+    },
+    {
+      "label": "TRACK_KIND_LABELS",
+      "file_type": "code",
+      "source_file": "packages/shared/src/railway/track/track-labels.ts",
+      "source_location": "L12",
+      "_origin": "ast",
+      "id": "packages_shared_src_railway_track_track_labels_track_kind_labels",
+      "community": 282,
+      "community_name": "track/index.ts",
+      "norm_label": "track_kind_labels"
     },
     {
       "label": "guardTicker.ts",
@@ -34269,6 +34192,72 @@
       "norm_label": "usepixiapp.ts"
     },
     {
+      "label": "svgColors.ts",
+      "file_type": "code",
+      "source_file": "packages/app/src/lib/svgColors.ts",
+      "source_location": "L1",
+      "_origin": "ast",
+      "id": "packages_app_src_lib_svgcolors",
+      "community": 283,
+      "community_name": "usePixiApp.ts",
+      "norm_label": "svgcolors.ts"
+    },
+    {
+      "label": "normalizedCache",
+      "file_type": "code",
+      "source_file": "packages/app/src/lib/svgColors.ts",
+      "source_location": "L29",
+      "_origin": "ast",
+      "id": "packages_app_src_lib_svgcolors_normalizedcache",
+      "community": 283,
+      "community_name": "usePixiApp.ts",
+      "norm_label": "normalizedcache"
+    },
+    {
+      "label": "SOURCE_FILLS",
+      "file_type": "code",
+      "source_file": "packages/app/src/lib/svgColors.ts",
+      "source_location": "L8",
+      "_origin": "ast",
+      "id": "packages_app_src_lib_svgcolors_source_fills",
+      "community": 283,
+      "community_name": "usePixiApp.ts",
+      "norm_label": "source_fills"
+    },
+    {
+      "label": "svgToCanvas.ts",
+      "file_type": "code",
+      "source_file": "packages/app/src/lib/svgToCanvas.ts",
+      "source_location": "L1",
+      "_origin": "ast",
+      "id": "packages_app_src_lib_svgtocanvas",
+      "community": 283,
+      "community_name": "usePixiApp.ts",
+      "norm_label": "svgtocanvas.ts"
+    },
+    {
+      "label": "canvasCache",
+      "file_type": "code",
+      "source_file": "packages/app/src/lib/svgToCanvas.ts",
+      "source_location": "L7",
+      "_origin": "ast",
+      "id": "packages_app_src_lib_svgtocanvas_canvascache",
+      "community": 283,
+      "community_name": "usePixiApp.ts",
+      "norm_label": "canvascache"
+    },
+    {
+      "label": "TextLayer.ts",
+      "file_type": "code",
+      "source_file": "packages/app/src/renderer/layers/TextLayer.ts",
+      "source_location": "L1",
+      "_origin": "ast",
+      "id": "packages_app_src_renderer_layers_textlayer",
+      "community": 283,
+      "community_name": "usePixiApp.ts",
+      "norm_label": "textlayer.ts"
+    },
+    {
       "label": "TrackColorLayer.ts",
       "file_type": "code",
       "source_file": "packages/app/src/renderer/layers/TrackColorLayer.ts",
@@ -34278,6 +34267,17 @@
       "community": 283,
       "community_name": "usePixiApp.ts",
       "norm_label": "trackcolorlayer.ts"
+    },
+    {
+      "label": "textureCache.ts",
+      "file_type": "code",
+      "source_file": "packages/app/src/renderer/textureCache.ts",
+      "source_location": "L1",
+      "_origin": "ast",
+      "id": "packages_app_src_renderer_texturecache",
+      "community": 283,
+      "community_name": "usePixiApp.ts",
+      "norm_label": "texturecache.ts"
     },
     {
       "label": "timers.ts",
@@ -34707,17 +34707,6 @@
       "community": 291,
       "community_name": "GroundLayer.ts",
       "norm_label": "defaults"
-    },
-    {
-      "label": "railos.test.ts",
-      "file_type": "code",
-      "source_file": "packages/shared/src/railway/railos/__tests__/railos.test.ts",
-      "source_location": "L1",
-      "_origin": "ast",
-      "id": "packages_shared_src_railway_railos_tests_railos_test",
-      "community": 292,
-      "community_name": "railos.test.ts",
-      "norm_label": "railos.test.ts"
     },
     {
       "label": "shortcutGates.ts",
@@ -35591,48 +35580,48 @@
       "norm_label": "rowkeys.test.ts"
     },
     {
-      "label": "radix-ui",
+      "label": "pixi.js",
       "file_type": "code",
       "source_file": "packages/app/package.json",
-      "source_location": "L35",
+      "source_location": "L34",
       "_origin": "ast",
-      "id": "packages_app_package_dependencies_radix_ui",
-      "community": 304,
-      "community_name": "radix-ui",
-      "norm_label": "radix-ui"
+      "id": "packages_app_package_dependencies_pixi_js",
+      "community": 306,
+      "community_name": "pixi.js",
+      "norm_label": "pixi.js"
     },
     {
-      "label": "radix-ui",
+      "label": "pixi.js",
       "file_type": "concept",
       "source_file": "packages/app/package.json",
-      "source_location": "L35",
+      "source_location": "L34",
       "_origin": "ast",
-      "id": "radix_ui",
-      "community": 304,
-      "community_name": "radix-ui",
-      "norm_label": "radix-ui"
+      "id": "packages_app_package_json_pixi_js",
+      "community": 306,
+      "community_name": "pixi.js",
+      "norm_label": "pixi.js"
     },
     {
-      "label": "@tanstack/react-hotkeys",
+      "label": "zod",
       "file_type": "code",
       "source_file": "packages/app/package.json",
-      "source_location": "L25",
+      "source_location": "L43",
       "_origin": "ast",
-      "id": "packages_app_package_dependencies_tanstack_react_hotkeys",
-      "community": 306,
-      "community_name": "@tanstack/react-hotkeys",
-      "norm_label": "@tanstack/react-hotkeys"
+      "id": "packages_app_package_dependencies_zod",
+      "community": 307,
+      "community_name": "zod",
+      "norm_label": "zod"
     },
     {
-      "label": "@tanstack/react-hotkeys",
+      "label": "zod",
       "file_type": "concept",
       "source_file": "packages/app/package.json",
-      "source_location": "L25",
+      "source_location": "L43",
       "_origin": "ast",
-      "id": "tanstack_react_hotkeys",
-      "community": 306,
-      "community_name": "@tanstack/react-hotkeys",
-      "norm_label": "@tanstack/react-hotkeys"
+      "id": "packages_app_package_json_zod",
+      "community": 307,
+      "community_name": "zod",
+      "norm_label": "zod"
     },
     {
       "label": "UPDATED_PLAN.md",
@@ -37395,15 +37384,15 @@
       "norm_label": "nitro"
     },
     {
-      "label": "pixi.js",
+      "label": "radix-ui",
       "file_type": "code",
       "source_file": "packages/app/package.json",
-      "source_location": "L34",
+      "source_location": "L35",
       "_origin": "ast",
-      "id": "packages_app_package_dependencies_pixi_js",
+      "id": "packages_app_package_dependencies_radix_ui",
       "community": 5,
       "community_name": "dependencies",
-      "norm_label": "pixi.js"
+      "norm_label": "radix-ui"
     },
     {
       "label": "react-dom",
@@ -37450,6 +37439,17 @@
       "norm_label": "tailwindcss"
     },
     {
+      "label": "@tanstack/react-hotkeys",
+      "file_type": "code",
+      "source_file": "packages/app/package.json",
+      "source_location": "L25",
+      "_origin": "ast",
+      "id": "packages_app_package_dependencies_tanstack_react_hotkeys",
+      "community": 5,
+      "community_name": "dependencies",
+      "norm_label": "@tanstack/react-hotkeys"
+    },
+    {
       "label": "@tanstack/react-router",
       "file_type": "code",
       "source_file": "packages/app/package.json",
@@ -37492,17 +37492,6 @@
       "community": 5,
       "community_name": "dependencies",
       "norm_label": "yaml"
-    },
-    {
-      "label": "zod",
-      "file_type": "code",
-      "source_file": "packages/app/package.json",
-      "source_location": "L43",
-      "_origin": "ast",
-      "id": "packages_app_package_dependencies_zod",
-      "community": 5,
-      "community_name": "dependencies",
-      "norm_label": "zod"
     },
     {
       "label": "class-variance-authority",
@@ -37560,26 +37549,15 @@
       "norm_label": "nitro"
     },
     {
-      "label": "pixi.js",
+      "label": "radix-ui",
       "file_type": "concept",
       "source_file": "packages/app/package.json",
-      "source_location": "L34",
+      "source_location": "L35",
       "_origin": "ast",
-      "id": "packages_app_package_json_pixi_js",
+      "id": "radix_ui",
       "community": 5,
       "community_name": "dependencies",
-      "norm_label": "pixi.js"
-    },
-    {
-      "label": "zod",
-      "file_type": "concept",
-      "source_file": "packages/app/package.json",
-      "source_location": "L43",
-      "_origin": "ast",
-      "id": "packages_app_package_json_zod",
-      "community": 5,
-      "community_name": "dependencies",
-      "norm_label": "zod"
+      "norm_label": "radix-ui"
     },
     {
       "label": "react-dom",
@@ -37624,6 +37602,17 @@
       "community": 5,
       "community_name": "dependencies",
       "norm_label": "tailwindcss"
+    },
+    {
+      "label": "@tanstack/react-hotkeys",
+      "file_type": "concept",
+      "source_file": "packages/app/package.json",
+      "source_location": "L25",
+      "_origin": "ast",
+      "id": "tanstack_react_hotkeys",
+      "community": 5,
+      "community_name": "dependencies",
+      "norm_label": "@tanstack/react-hotkeys"
     },
     {
       "label": "@tanstack/react-router",
@@ -38999,6 +38988,17 @@
       "norm_label": "verification plan",
       "community_name": "Rail Ops Sim \u2014 Architecture & Implementation Plan",
       "id": "plan_verification_plan"
+    },
+    {
+      "label": "CellPickTool.ts",
+      "file_type": "code",
+      "source_file": "packages/app/src/editor/tools/CellPickTool.ts",
+      "source_location": "L1",
+      "_origin": "ast",
+      "id": "packages_app_src_editor_tools_cellpicktool",
+      "community": 9,
+      "community_name": "ToolPointer",
+      "norm_label": "cellpicktool.ts"
     },
     {
       "label": "2-Aspect Railway Signal (Green-Red)",
@@ -67898,7 +67898,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "packages/shared/src/testing/arbitraries.ts",
-      "source_location": "L185",
+      "source_location": "L186",
       "weight": 1.0,
       "_origin": "ast",
       "source": "packages_shared_src_testing_arbitraries_basebuiltmaparb",
@@ -67910,7 +67910,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "packages/shared/src/testing/arbitraries.ts",
-      "source_location": "L187",
+      "source_location": "L188",
       "weight": 1.0,
       "_origin": "ast",
       "source": "packages_shared_src_testing_arbitraries_basebuiltmaparb",
@@ -144486,7 +144486,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "packages/shared/src/testing/arbitraries.ts",
-      "source_location": "L172",
+      "source_location": "L173",
       "weight": 1.0,
       "_origin": "ast",
       "source": "packages_shared_src_testing_arbitraries",
@@ -144497,7 +144497,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "packages/shared/src/testing/arbitraries.ts",
-      "source_location": "L196",
+      "source_location": "L195",
       "weight": 1.0,
       "_origin": "ast",
       "source": "packages_shared_src_testing_arbitraries",
@@ -144508,7 +144508,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "packages/shared/src/testing/arbitraries.ts",
-      "source_location": "L207",
+      "source_location": "L206",
       "weight": 1.0,
       "_origin": "ast",
       "source": "packages_shared_src_testing_arbitraries",
@@ -144519,7 +144519,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "packages/shared/src/testing/arbitraries.ts",
-      "source_location": "L217",
+      "source_location": "L216",
       "weight": 1.0,
       "_origin": "ast",
       "source": "packages_shared_src_testing_arbitraries",
@@ -158299,5 +158299,5 @@
     }
   ],
   "hyperedges": [],
-  "built_at_commit": "cb8f1138a66813f7410e6b4c6adb601a89c32d08"
+  "built_at_commit": "207b73cee4bfe02d9b4c4b881a94a49f93989a17"
 }

@@ -16,6 +16,7 @@ import { parseTimetableText } from "#/lib/timetableFile";
 import { frameCells } from "#/lib/viewportActions";
 import type { Scenario } from "#/scenarios";
 import { useEditorStore } from "#/store/editor-store";
+import { useImportNoticeStore } from "#/store/import-notice-store";
 import { blockedReason, useModeStore } from "#/store/mode-store";
 import { resumeNextSession } from "#/store/sim-bridge";
 
@@ -37,14 +38,19 @@ export const RAILWAY_FILE_ACCEPT =
 export const TIMETABLE_FILE_ACCEPT =
 	".ttb,.json,.yaml,.yml,application/json,application/yaml,text/yaml";
 
+/** why: `warnings` carries what a RailOS conversion skipped, so it can be shown once the file is applied; a saved file has none. */
 export interface LoadedRailway {
+	name: string;
 	map: SerializedMap;
 	format: DocumentFileFormat;
+	warnings: string[];
 }
 
 export interface LoadedTimetable {
+	name: string;
 	timetable: Timetable;
 	format: DocumentFileFormat;
+	warnings: string[];
 }
 
 /** why: replacing the documents under a running session would strand it, so operate is left first, with its own confirm. */
@@ -63,14 +69,24 @@ async function railosBytes(file: File) {
 /** why: a RailOS railway keeps the encoding the user already saves in, since it has none of its own. */
 export async function readRailwayFile(file: File): Promise<LoadedRailway> {
 	if (isRailos(file.name, "rly")) {
-		const { railway } = convertRailosFiles([await railosBytes(file)]);
+		const { railway, warnings } = convertRailosFiles([await railosBytes(file)]);
 		if (!railway) throw new Error(`${file.name} is not a RailOS railway.`);
-		return { map: railway.data, format: useEditorStore.getState().saveFormat };
+		return {
+			name: file.name,
+			map: railway.data,
+			format: useEditorStore.getState().saveFormat,
+			warnings,
+		};
 	}
 	const text = await file.text();
 	const format = inferDocumentFormat(file.name, text);
 	try {
-		return { map: parseMapText(text, format), format };
+		return {
+			name: file.name,
+			map: parseMapText(text, format),
+			format,
+			warnings: [],
+		};
 	} catch (err) {
 		throw new Error(`${file.name}: ${errorText(err)}`);
 	}
@@ -78,17 +94,26 @@ export async function readRailwayFile(file: File): Promise<LoadedRailway> {
 
 export async function readTimetableFile(file: File): Promise<LoadedTimetable> {
 	if (isRailos(file.name, "ttb")) {
-		const { timetable } = convertRailosFiles([await railosBytes(file)]);
+		const { timetable, warnings } = convertRailosFiles([
+			await railosBytes(file),
+		]);
 		if (!timetable) throw new Error(`${file.name} is not a RailOS timetable.`);
 		return {
+			name: file.name,
 			timetable: timetable.data,
 			format: useEditorStore.getState().saveFormat,
+			warnings,
 		};
 	}
 	const text = await file.text();
 	const format = inferDocumentFormat(file.name, text);
 	try {
-		return { timetable: parseTimetableText(text, format), format };
+		return {
+			name: file.name,
+			timetable: parseTimetableText(text, format),
+			format,
+			warnings: [],
+		};
 	} catch (err) {
 		throw new Error(`${file.name}: ${errorText(err)}`);
 	}
@@ -115,6 +140,7 @@ const errorText = (err: unknown) =>
 
 /** why: the operate snapshot is handed over before the mode changes, because entering operate opens the session. */
 export function resumeSession(session: RestoredSession): void {
+	useImportNoticeStore.getState().dismiss();
 	if (session.mode === "operate") resumeNextSession(session.operate);
 	if (!useModeStore.getState().setMode(session.mode)) resumeNextSession(null);
 	frameRailway();
@@ -123,6 +149,7 @@ export function resumeSession(session: RestoredSession): void {
 
 export function startNewRailway(): WelcomeResult {
 	if (!leaveOperate()) return CANCELLED;
+	useImportNoticeStore.getState().dismiss();
 	newRailway();
 	useModeStore.getState().setMode("railway");
 	return OK;
@@ -138,9 +165,19 @@ export function startTimetable(): WelcomeResult {
 	return OK;
 }
 
+/** why: shown after the documents are applied, so a refused mode switch still leaves the user knowing what was left out. */
+function showImportWarnings(loaded: (LoadedRailway | LoadedTimetable)[]): void {
+	const withWarnings = loaded.filter((l) => l.warnings.length > 0);
+	useImportNoticeStore.getState().show(
+		withWarnings.map((l) => l.name),
+		withWarnings.flatMap((l) => l.warnings),
+	);
+}
+
 export function startTimetableOn(railway: LoadedRailway): WelcomeResult {
 	if (!leaveOperate()) return CANCELLED;
 	applyLoadedMap({ data: railway.map, format: railway.format });
+	showImportWarnings([railway]);
 	frameRailway();
 	return startTimetable();
 }
@@ -160,6 +197,7 @@ export function operateWith(
 		data: timetable.timetable,
 		format: timetable.format,
 	});
+	showImportWarnings([railway, timetable]);
 	if (useModeStore.getState().setMode("operate")) return OK;
 	return {
 		ok: false,
@@ -181,10 +219,17 @@ export async function loadScenario(
 		entry.load(),
 	]);
 	return {
-		railway: { map: parseMapText(railwayText.default, "yaml"), format: "yaml" },
+		railway: {
+			name: scenario.name,
+			map: parseMapText(railwayText.default, "yaml"),
+			format: "yaml",
+			warnings: [],
+		},
 		timetable: {
+			name: entry.label,
 			timetable: parseTimetableText(timetableText.default, "yaml"),
 			format: "yaml",
+			warnings: [],
 		},
 	};
 }

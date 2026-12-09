@@ -4,144 +4,11 @@ import {
 	convertRailosTimetable,
 	InvalidRailosFileError,
 } from "..";
-import { pieceOf } from "../pieces";
+import { buildRly, ttb } from "./railos-builders";
 
 // Whole-file conversions of the Lea Valley pair in test-data, compared field
 // for field with the reference YAML, are in the app's fixtures test: this
 // package has neither Node's file APIs nor a YAML parser to read them with.
-
-/** A .ttb is NUL-separated entries: header text, start time, services, end. */
-const ttb = (...entries: string[]) =>
-	["RailOS timetable", "06:00", ...entries, ""].join("\0");
-
-interface ActiveInput {
-	tv: number;
-	tag: number;
-	h: number;
-	v: number;
-	partner?: number;
-	lengths?: [number, number];
-	speeds?: [number, number];
-	locationName?: string;
-	activeName?: string;
-	marker?: string;
-}
-
-interface InactiveInput {
-	tag: number;
-	h: number;
-	v: number;
-	name?: string;
-}
-
-interface TextInput {
-	x: number;
-	y: number;
-	text: string;
-	font?: string;
-	size?: number;
-}
-
-interface PrefDirInput {
-	tv: number;
-	eLink: number;
-	xLink: number;
-}
-
-function extraActiveFields(el: ActiveInput): string[] {
-	const piece = pieceOf(el.tag);
-	if (piece === "gap") return ["0", String(el.partner ?? -1)];
-	if (piece === "signal") return ["0", "0"];
-	if (piece === "points") return ["0"];
-	return [];
-}
-
-function activeLines(el: ActiveInput): string[] {
-	const [l0, l1] = el.lengths ?? [100, 100];
-	const [s0, s1] = el.speeds ?? [100, 100];
-	return [
-		String(el.tv),
-		String(el.tag),
-		String(el.h),
-		String(el.v),
-		...extraActiveFields(el),
-		String(l0),
-		String(l1),
-		String(s0),
-		String(s1),
-		el.locationName ?? "",
-		el.activeName ?? "",
-		el.marker ?? "",
-	];
-}
-
-function inactiveLines(el: InactiveInput, idx: number): string[] {
-	return [
-		String(idx),
-		String(el.tag),
-		String(el.h),
-		String(el.v),
-		el.name ?? "",
-		"",
-	];
-}
-
-function textLines(t: TextInput): string[] {
-	return [
-		String(t.x),
-		String(t.y),
-		t.text,
-		t.font ?? "Arial",
-		String(t.size ?? 10),
-		"0",
-		"0",
-		"0",
-	];
-}
-
-function prefDirLines(p: PrefDirInput, idx: number): string[] {
-	return [
-		String(idx),
-		String(p.tv),
-		String(p.eLink),
-		"0",
-		String(p.xLink),
-		"0",
-		"0",
-		"0",
-		"0",
-		"0",
-		"1",
-		"",
-	];
-}
-
-function buildRly(opts: {
-	active?: ActiveInput[];
-	inactive?: InactiveInput[];
-	texts?: TextInput[];
-	prefDirs?: PrefDirInput[];
-}): string {
-	const active = opts.active ?? [];
-	const inactive = opts.inactive ?? [];
-	const texts = opts.texts ?? [];
-	const prefDirs = opts.prefDirs ?? [];
-	return [
-		"v2.0",
-		"0",
-		"0",
-		String(active.length),
-		"**Active elements**",
-		...active.flatMap(activeLines),
-		String(inactive.length),
-		"**Inactive elements**",
-		...inactive.flatMap(inactiveLines),
-		String(texts.length),
-		...texts.flatMap(textLines),
-		String(prefDirs.length),
-		...prefDirs.flatMap(prefDirLines),
-	].join("\n");
-}
 
 describe("convertRailosTimetable", () => {
 	it("reads the start time and each service's actions", () => {
@@ -388,5 +255,124 @@ describe("convertRailosRailway", () => {
 		expect(
 			warnings.some((w) => w.includes("platform could not be added")),
 		).toBe(true);
+	});
+});
+
+describe("convertRailosRailway with damaged content", () => {
+	const track = { tv: 0, tag: 1, h: 0, v: 0 };
+
+	it("drops a preferred direction with an unknown compass code, with a warning", () => {
+		const { map, warnings } = convertRailosRailway(
+			buildRly({ active: [track], prefDirs: [{ tv: 0, eLink: 99, xLink: 4 }] }),
+		);
+		expect(map.getTrackAt(0, 0)).not.toBeNull();
+		expect(warnings).toEqual([
+			"RailOS (0, 0): preferred direction uses unknown compass codes 99→4; dropped.",
+		]);
+	});
+
+	it("skips a different piece on an occupied cell, with a warning", () => {
+		const { map, warnings } = convertRailosRailway(
+			buildRly({ active: [track, { tv: 1, tag: 2, h: 0, v: 0 }] }),
+		);
+		expect(map.getTrackAt(0, 0)?.data.subtype).toBe(
+			convertRailosRailway(buildRly({ active: [track] })).map.getTrackAt(0, 0)
+				?.data.subtype,
+		);
+		expect(warnings).toEqual([
+			"RailOS (0, 0): RailOS piece 2 is on the same cell as piece 1; skipped.",
+		]);
+	});
+
+	it("ignores an exact repeat of a piece on its cell, as RailOS does", () => {
+		const { warnings } = convertRailosRailway(
+			buildRly({
+				active: [track, { ...track, tv: 1 }],
+				inactive: [
+					{ tag: 76, h: 0, v: 0 },
+					{ tag: 76, h: 0, v: 0 },
+				],
+			}),
+		);
+		expect(warnings).toEqual([]);
+	});
+
+	it("keeps a platform on each side of one track", () => {
+		const { map, warnings } = convertRailosRailway(
+			buildRly({
+				active: [track],
+				inactive: [
+					{ tag: 76, h: 0, v: 0 },
+					{ tag: 77, h: 0, v: 0 },
+				],
+			}),
+		);
+		expect(map.getTrackAt(0, 0)?.platformsToString()).toBe("1,1");
+		expect(warnings).toEqual([]);
+	});
+
+	it("skips a tag outside RailOS's table, with a warning", () => {
+		const { warnings } = convertRailosRailway(
+			buildRly({ active: [track, { tv: 1, tag: 500, h: 1, v: 0 }] }),
+		);
+		expect(warnings).toEqual([
+			"RailOS (1, 0): no equivalent for RailOS piece 500; skipped.",
+		]);
+	});
+
+	it("warns for inactive pieces that cannot go where the file puts them", () => {
+		const { warnings } = convertRailosRailway(
+			buildRly({
+				active: [track],
+				inactive: [
+					{ tag: 96, h: 0, v: 0 },
+					{ tag: 97, h: 0, v: 0 },
+					{ tag: 144, h: 1, v: 0 },
+					{ tag: 1, h: 2, v: 0 },
+				],
+			}),
+		);
+		expect(warnings).toEqual([
+			"RailOS (0, 0): RailOS piece 96 needs an empty cell; skipped.",
+			"RailOS (0, 0): RailOS piece 97 needs an empty cell; skipped.",
+			"RailOS (1, 0): level crossing needs plain straight track with nothing else on it; skipped.",
+			"RailOS (2, 0): no equivalent for RailOS inactive piece 1; skipped.",
+		]);
+	});
+
+	it("leaves a gap whose partner is not a gap unconnected, with a warning", () => {
+		const { map, warnings } = convertRailosRailway(
+			buildRly({ active: [track, { tv: 1, tag: 88, h: 1, v: 0, partner: 0 }] }),
+		);
+		expect(map.getTrackAt(1, 0)?.isLinked()).toBe(false);
+		expect(warnings).toEqual([
+			"RailOS (1, 0): gap names RailOS track 0 as its partner, which is not a free gap; left unconnected.",
+		]);
+	});
+
+	it("refuses a number RailOS would not write", () => {
+		const rly = buildRly({ active: [track] }).replace("\n0\n0\n", "\n1e3\n0\n");
+		expect(() => convertRailosRailway(rly)).toThrow(InvalidRailosFileError);
+	});
+});
+
+describe("convertRailosTimetable with damaged numbers", () => {
+	it("skips an entry whose dwell, speed, train figures or repeat is not a number", () => {
+		const { timetable, warnings } = convertRailosTimetable(
+			ttb(
+				"1A01;Bad dwell,06:10;Snt;1-0 2-0,06:12;Halt;x,Frh",
+				"1A02;Bad speed,06:10;Snt;1-0 2-0,06:12;cms;fast,Frh",
+				"1A03;Bad train;40;abc;200;80;1500,06:10;Snt;1-0 2-0,Frh",
+				"1A04;Bad repeat,06:10;Snt;1-0 2-0,Frh,R;30;;3",
+				"1A05;Good,06:10;Snt;1-0 2-0,Frh",
+			),
+		);
+		expect(timetable.services.map((s) => s.ref)).toEqual(["1A05"]);
+		expect(warnings.map((w) => w.replace(/^.*…": /, ""))).toEqual([
+			'dwell "x" is not a number; skipped.',
+			'max speed "fast" is not a number; skipped.',
+			'train figure "abc" is not a number; skipped.',
+			'repeat increment "" is not a number; skipped.',
+		]);
 	});
 });

@@ -57,10 +57,11 @@ interface RlyText {
 	size: number;
 }
 
+/** why: compass codes stay raw until build, so a code with no direction is a warning there instead of a parse failure. */
 interface RlyPrefDir {
 	tv: number;
-	entry: number;
-	exit: number;
+	entryCompass: number;
+	exitCompass: number;
 }
 
 interface Rly {
@@ -90,10 +91,11 @@ class Lines {
 	str(): string {
 		return (this.lines[this.i++] ?? "").replace(/\r|\0/g, "").trimEnd();
 	}
+	/** why: RailOS writes plain integers; parseInt would read "1e3" as 1 and silently change the value. */
 	int(): number {
 		const s = this.str().trim();
-		const n = Number.parseInt(s, 10);
-		if (Number.isNaN(n)) {
+		const n = /^-?\d+$/.test(s) ? Number(s) : Number.NaN;
+		if (!Number.isSafeInteger(n)) {
 			throw new InvalidRailosFileError(
 				`Not a RailOS railway: line ${this.i} should be a number, not "${s}".`,
 			);
@@ -188,7 +190,7 @@ function readRly(text: string): Rly {
 		lines.skipInts(["XLinkPos", "EXNumber", "CheckCount"]);
 		lines.skipBools(["IsARoute", "AutoSignals", "PrefDirRoute"]);
 		lines.skipStrs(["marker"]);
-		prefDirs.push({ tv, entry: linkOf(eLink), exit: linkOf(xLink) });
+		prefDirs.push({ tv, entryCompass: eLink, exitCompass: xLink });
 	}
 	return { active, inactive, texts, prefDirs };
 }
@@ -196,6 +198,23 @@ function readRly(text: string): Rly {
 /** why: RailOS (H, V) counts screen y downward; our cell counts +Y up. */
 export const railosCell = (h: number, v: number): Cell => ({ gx: h, gy: -v });
 const where = (h: number, v: number): string => `RailOS (${h}, ${v})`;
+const cellKey = (h: number, v: number): string => `${h},${v}`;
+
+/** why: a compass code outside 1–9 (or the unused 5) has no direction, so the caller can warn instead of throwing. */
+function compassLink(compass: number): number | null {
+	return Number.isInteger(compass) &&
+		compass >= 1 &&
+		compass <= 9 &&
+		compass !== 5
+		? linkOf(compass)
+		: null;
+}
+
+/** why: one imported track and the RailOS element it came from, so a later warning can name the element's cell. */
+interface Placed {
+	track: Track;
+	el: ActiveElement;
+}
 
 /** why: the editor uses one element coordinate per cell. */
 const APP_IMAGE_SIZE = 1;
@@ -248,44 +267,23 @@ const PARAPET_TYPE: readonly ParapetType[] = [
 class RailwayBuilder {
 	readonly warnings: string[] = [];
 	readonly map = new Map_();
+	private readonly activeTvs: Set<number>;
 
 	constructor(private readonly rly: Rly) {
 		this.map.setImageSize(APP_IMAGE_SIZE);
+		this.activeTvs = new Set(rly.active.map((el) => el.tv));
 	}
 
 	build(): Map_ {
-		const byTv = new Map<number, Track>();
-		const elementByTv = new Map<number, ActiveElement>();
+		const byTv = new Map<number, Placed>();
 		this.map.deferPreferredDirectionRevalidation(() => {
+			const byCell = new Map<string, ActiveElement>();
 			for (const el of this.rly.active) {
-				const data = this.trackDataFor(el);
-				if (!data) {
-					this.warnings.push(
-						`${where(el.h, el.v)}: no equivalent for RailOS piece ${el.tag}; skipped.`,
-					);
-					continue;
-				}
-				const { x, y } = cellToLocation(this.map, railosCell(el.h, el.v));
-				const track = this.map.addTrack(data, x, y);
-				applyFigures(track, el);
-				byTv.set(el.tv, track);
-				elementByTv.set(el.tv, el);
+				const placed = this.placeActive(el, byCell);
+				if (placed) byTv.set(el.tv, placed);
 			}
-			this.pairGaps(elementByTv);
-			for (const p of this.rly.prefDirs) {
-				const track = byTv.get(p.tv);
-				if (track && !track.addPreferredDirection(p.entry, p.exit)) {
-					const el = elementByTv.get(p.tv);
-					if (el === undefined) {
-						throw new Error(
-							`preferred direction names track ${p.tv}, which was not imported`,
-						);
-					}
-					this.warnings.push(
-						`${where(el.h, el.v)}: preferred direction ${p.entry}→${p.exit} not valid here; dropped.`,
-					);
-				}
-			}
+			this.pairGaps(byTv);
+			for (const p of this.rly.prefDirs) this.applyPrefDir(p, byTv);
 		});
 		this.placeInactive();
 		this.nameEverything();
@@ -293,38 +291,110 @@ class RailwayBuilder {
 		return this.map;
 	}
 
-	/** why: a gap's partner is the element its Conn[0] names, and both mouths must be connected. */
-	private pairGaps(elementByTv: Map<number, ActiveElement>): void {
-		const paired = new Set<number>();
-		for (const el of this.rly.active) {
-			if (el.partner === null || paired.has(el.tv)) continue;
-			const other = elementByTv.get(el.partner);
-			if (!other) continue;
-			for (const mouth of [el, other]) {
-				const { x, y } = cellToLocation(this.map, railosCell(mouth.h, mouth.v));
-				this.map.connectTwoLinkedTracks(x, y);
+	/** why: RailOS keeps one active element per cell and silently ignores an exact repeat, so a repeat is a no-op and any other clash is reported. */
+	private placeActive(
+		el: ActiveElement,
+		byCell: Map<string, ActiveElement>,
+	): Placed | null {
+		const first = byCell.get(cellKey(el.h, el.v));
+		const { x, y } = cellToLocation(this.map, railosCell(el.h, el.v));
+		if (first) {
+			const track = this.map.getTrackAt(x, y);
+			if (first.tag === el.tag && track) return { track, el: first };
+			this.warnings.push(
+				`${where(el.h, el.v)}: RailOS piece ${el.tag} is on the same cell as piece ${first.tag}; skipped.`,
+			);
+			return null;
+		}
+		const data = this.trackDataFor(el);
+		if (!data) {
+			this.warnings.push(
+				`${where(el.h, el.v)}: no equivalent for RailOS piece ${el.tag}; skipped.`,
+			);
+			return null;
+		}
+		const track = this.map.addTrack(data, x, y);
+		applyFigures(track, el);
+		byCell.set(cellKey(el.h, el.v), el);
+		return { track, el };
+	}
+
+	private applyPrefDir(p: RlyPrefDir, byTv: Map<number, Placed>): void {
+		const placed = byTv.get(p.tv);
+		if (!placed) {
+			// why: a preferred direction on a track that was skipped is already covered by that track's warning.
+			if (!this.activeTvs.has(p.tv)) {
+				this.warnings.push(
+					`preferred direction names RailOS track ${p.tv}, which is not in the file; dropped.`,
+				);
 			}
-			paired.add(el.tv).add(other.tv);
+			return;
+		}
+		const { track, el } = placed;
+		const entry = compassLink(p.entryCompass);
+		const exit = compassLink(p.exitCompass);
+		if (entry === null || exit === null) {
+			this.warnings.push(
+				`${where(el.h, el.v)}: preferred direction uses unknown compass codes ${p.entryCompass}→${p.exitCompass}; dropped.`,
+			);
+			return;
+		}
+		if (!track.addPreferredDirection(entry, exit)) {
+			this.warnings.push(
+				`${where(el.h, el.v)}: preferred direction ${entry}→${exit} not valid here; dropped.`,
+			);
+		}
+	}
+
+	/** why: a gap's partner is the element its Conn[0] names, and both mouths must be connected. The map pairs by two clicks, so only two distinct, unpaired gaps are ever handed to it. */
+	private pairGaps(byTv: Map<number, Placed>): void {
+		const paired = new Set<Track>();
+		for (const { track, el } of byTv.values()) {
+			if (el.partner === null || paired.has(track)) continue;
+			const other = byTv.get(el.partner)?.track;
+			if (
+				!other ||
+				other === track ||
+				paired.has(other) ||
+				track.data.kind !== "linked" ||
+				other.data.kind !== "linked"
+			) {
+				this.warnings.push(
+					`${where(el.h, el.v)}: gap names RailOS track ${el.partner} as its partner, which is not a free gap; left unconnected.`,
+				);
+				continue;
+			}
+			this.map.connectTwoLinkedTracks(
+				track.getLocationX(),
+				track.getLocationY(),
+			);
+			this.map.connectTwoLinkedTracks(
+				other.getLocationX(),
+				other.getLocationY(),
+			);
+			paired.add(track).add(other);
 		}
 	}
 
 	private trackDataFor(el: ActiveElement): TrackData | null {
-		const links = linksOf(el.tag);
 		const piece = pieceOf(el.tag);
+		const builder = TRACK_BUILDERS[piece];
+		if (piece !== "arrow" && !builder) return null;
+		const links = linksOf(el.tag);
 		if (piece === "arrow") return this.arrowData(el, links);
-		return TRACK_BUILDERS[piece]?.(el, links) ?? null;
+		return builder?.(el, links) ?? null;
 	}
 
 	/** why: a one-way arrow with a single preferred direction becomes directed track; any other count falls back to straight. */
 	private arrowData(el: ActiveElement, links: number[]): TrackData | null {
 		const pairs = this.rly.prefDirs.filter((p) => p.tv === el.tv);
 		const one = pairs.length === 1 ? pairs[0] : null;
-		const directed = one
-			? SUBTYPES.directed.find((s) => {
-					const flow = getDirectedFlow(s);
-					return flow?.entry === one.entry && flow.exit === one.exit;
-				})
-			: undefined;
+		const entry = one ? compassLink(one.entryCompass) : null;
+		const exit = one ? compassLink(one.exitCompass) : null;
+		const directed = SUBTYPES.directed.find((s) => {
+			const flow = getDirectedFlow(s);
+			return flow?.entry === entry && flow.exit === exit;
+		});
 		if (directed) return createTrackData("directed", directed);
 		this.warnings.push(
 			`${where(el.h, el.v)}: one-way arrow has ${pairs.length} preferred directions; imported as two-way straight track.`,
@@ -335,10 +405,12 @@ class RailwayBuilder {
 
 	private placePlatform(el: InactiveElement, x: number, y: number): void {
 		const side = PLATFORM_SIDE[el.tag];
+		const track = this.map.getTrackAt(x, y);
+		const before = track?.platformsToString();
 		if (side !== undefined) this.map.addPlatform(side, x, y);
-		if (!this.map.getTrackAt(x, y)?.hasPlatform()) {
+		if (!track || track.platformsToString() === before) {
 			this.warnings.push(
-				`${where(el.h, el.v)}: platform could not be added to the track there.`,
+				`${where(el.h, el.v)}: platform could not be added to the track there; skipped.`,
 			);
 		}
 	}
@@ -355,26 +427,64 @@ class RailwayBuilder {
 		this.map.createAddParapet(parapet, x, y);
 	}
 
-	private placeInactive(): void {
-		for (const el of this.rly.inactive) {
-			const { x, y } = cellToLocation(this.map, railosCell(el.h, el.v));
-			const piece = pieceOf(el.tag);
-			if (piece === "platform") {
-				this.placePlatform(el, x, y);
-			} else if (piece === "concourse") {
-				this.map.createAddConcourse(x, y);
-			} else if (piece === "parapet") {
-				this.placeParapet(el, x, y);
-			} else if (piece === "named") {
-				this.map.createAddNamedLocation(x, y);
-				if (!this.map.getNamedLocationAt(x, y)) {
-					this.warnings.push(
-						`${where(el.h, el.v)}: named location could not be placed there.`,
-					);
-				}
-			} else if (piece === "levelCrossing") {
-				this.map.addLevelCrossing(x, y);
+	private placeLevelCrossing(el: InactiveElement, x: number, y: number): void {
+		this.map.addLevelCrossing(x, y);
+		if (!this.map.getTrackAt(x, y)?.hasLevelCrossing()) {
+			this.warnings.push(
+				`${where(el.h, el.v)}: level crossing needs plain straight track with nothing else on it; skipped.`,
+			);
+		}
+	}
+
+	/** why: concourses and parapets fill a whole cell, so anything already there blocks them. */
+	private placeAlone(
+		el: InactiveElement,
+		x: number,
+		y: number,
+		place: () => void,
+	): void {
+		if (this.map.checkElementExists(x, y)) {
+			this.warnings.push(
+				`${where(el.h, el.v)}: RailOS piece ${el.tag} needs an empty cell; skipped.`,
+			);
+			return;
+		}
+		place();
+	}
+
+	private placeOneInactive(el: InactiveElement, x: number, y: number): void {
+		const piece = pieceOf(el.tag);
+		if (piece === "platform") {
+			this.placePlatform(el, x, y);
+		} else if (piece === "concourse") {
+			this.placeAlone(el, x, y, () => this.map.createAddConcourse(x, y));
+		} else if (piece === "parapet") {
+			this.placeAlone(el, x, y, () => this.placeParapet(el, x, y));
+		} else if (piece === "named") {
+			this.map.createAddNamedLocation(x, y);
+			if (!this.map.getNamedLocationAt(x, y)) {
+				this.warnings.push(
+					`${where(el.h, el.v)}: named location could not be placed there; skipped.`,
+				);
 			}
+		} else if (piece === "levelCrossing") {
+			this.placeLevelCrossing(el, x, y);
+		} else {
+			this.warnings.push(
+				`${where(el.h, el.v)}: no equivalent for RailOS inactive piece ${el.tag}; skipped.`,
+			);
+		}
+	}
+
+	/** why: RailOS ignores an exact repeat of an inactive piece on its cell, so the import does too, silently. */
+	private placeInactive(): void {
+		const seen = new Set<string>();
+		for (const el of this.rly.inactive) {
+			const key = `${cellKey(el.h, el.v)}:${el.tag}`;
+			if (seen.has(key)) continue;
+			seen.add(key);
+			const { x, y } = cellToLocation(this.map, railosCell(el.h, el.v));
+			this.placeOneInactive(el, x, y);
 		}
 	}
 

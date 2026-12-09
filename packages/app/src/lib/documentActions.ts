@@ -20,6 +20,7 @@ import {
 	saveTimetable,
 } from "#/lib/timetableActions";
 import { parseTimetableText } from "#/lib/timetableFile";
+import { useImportNoticeStore } from "#/store/import-notice-store";
 import { useModeStore } from "#/store/mode-store";
 import { useTimetableStore } from "#/store/timetable-store";
 
@@ -152,5 +153,6 @@ export function newRailway(): void {
 	if (!controller) return;
 	controller.loadFromData(serializeMap(new Map_()));
 	clearTimetable();
+	useImportNoticeStore.getState().dismiss();
 	debugLog("saveload", "started a new railway");
 }
