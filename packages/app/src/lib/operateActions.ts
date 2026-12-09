@@ -73,12 +73,15 @@ export async function applyOperateIntent(intent: OperateIntent): Promise<void> {
 				from: intent.from,
 				to: intent.to,
 				kind: intent.kind,
-				via: [],
+				via: intent.via,
 			});
 			// why: a refused end leaves the start in place, so another end can be tried.
 			if (result.ok) useOperateStore.getState().setRouteStart(null);
 			return;
 		}
+		case "addVia":
+			store.addRouteVia(intent.at);
+			return;
 		case "cancelRoute":
 			await simCommand({ type: "cancelRoute", at: intent.at });
 			return;

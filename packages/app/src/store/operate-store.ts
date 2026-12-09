@@ -50,6 +50,7 @@ export interface OperateState {
 	/** why: calling-on (§5.13) is a one-click mode, not a route kind. */
 	callOnArmed: boolean;
 	routeStart: Cell | null;
+	routeVia: Cell[];
 	trainMenu: TrainMenuState | null;
 	trainDialog: TrainDialogState | null;
 	/** why: the last refusal stays up until the next action, so a miss is not silent. */
@@ -68,6 +69,7 @@ export interface OperateState {
 	setCancelArmed: (armed: boolean) => void;
 	setCallOnArmed: (armed: boolean) => void;
 	setRouteStart: (cell: Cell | null) => void;
+	addRouteVia: (cell: Cell) => void;
 	openTrainMenu: (trainId: number, screenX: number, screenY: number) => void;
 	closeTrainMenu: () => void;
 	openTrainDialog: (kind: TrainDialogKind, trainId: number) => void;
@@ -96,6 +98,7 @@ const initial: OperateData = {
 	cancelArmed: false,
 	callOnArmed: false,
 	routeStart: null,
+	routeVia: [],
 	trainMenu: null,
 	trainDialog: null,
 	notice: null,
@@ -142,16 +145,30 @@ export const useOperateStore = create<OperateState>((set) => ({
 		set({
 			routeKind,
 			routeStart: null,
+			routeVia: [],
 			cancelArmed: false,
 			callOnArmed: false,
 			trainMenu: null,
 		}),
 	setCancelArmed: (cancelArmed) =>
-		set({ cancelArmed, callOnArmed: false, routeStart: null, trainMenu: null }),
+		set({
+			cancelArmed,
+			callOnArmed: false,
+			routeStart: null,
+			routeVia: [],
+			trainMenu: null,
+		}),
 	setCallOnArmed: (callOnArmed) =>
-		set({ callOnArmed, cancelArmed: false, routeStart: null, trainMenu: null }),
+		set({
+			callOnArmed,
+			cancelArmed: false,
+			routeStart: null,
+			routeVia: [],
+			trainMenu: null,
+		}),
 	setRouteStart: (routeStart) =>
-		set({ routeStart, callOnArmed: false, trainMenu: null }),
+		set({ routeStart, routeVia: [], callOnArmed: false, trainMenu: null }),
+	addRouteVia: (cell) => set((s) => ({ routeVia: [...s.routeVia, cell] })),
 	openTrainMenu: (trainId, screenX, screenY) =>
 		set({ trainMenu: { trainId, screenX, screenY } }),
 	closeTrainMenu: () => set({ trainMenu: null }),
