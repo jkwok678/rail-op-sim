@@ -36,6 +36,7 @@ import {
 } from "./trains";
 import type {
 	ExitArrivalView,
+	Route,
 	ServiceRun,
 	SimState,
 	Train,
@@ -159,11 +160,25 @@ export function nextExitArrivals(ctx: RunnerContext): ExitArrivalView[] {
 }
 
 /**
- * why: a train entering onto a route set toward its start would hold that
- * route's rails from the wrong end, so the signals along it drop in front of
- * the train it was set for. A route set from the start the way the train
- * enters is the signaller admitting it.
+ * why: a route admits a train only where the cells they share are the route's
+ * own start, in order, as when it is set from the exit the train enters by.
+ * Anywhere else the train would hold that route's rails from the middle or
+ * the wrong end, so the signals along it drop in front of the train it was
+ * set for, and the rails behind the new train stay locked.
  */
+function routeAdmits(
+	graph: RailGraph,
+	route: Route,
+	segs: readonly Seg[],
+): boolean {
+	const held = new Set(route.segs.map((seg) => occKeyOf(graph, seg)));
+	const shared = segs.filter((seg) => held.has(occKeyOf(graph, seg)));
+	return shared.every((seg, i) => {
+		const own = route.segs[i];
+		return own !== undefined && sameSeg(own, seg);
+	});
+}
+
 function startHeldByRoute(
 	graph: RailGraph,
 	state: SimState,
@@ -172,14 +187,7 @@ function startHeldByRoute(
 	const routes = state.pending
 		? [...state.routes, state.pending.route]
 		: state.routes;
-	return segs.some((seg) => {
-		const key = occKeyOf(graph, seg);
-		return routes.some((route) =>
-			route.segs.some(
-				(held) => occKeyOf(graph, held) === key && !sameSeg(held, seg),
-			),
-		);
-	});
+	return routes.some((route) => !routeAdmits(graph, route, segs));
 }
 
 function reportBlocked(
