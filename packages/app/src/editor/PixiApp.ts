@@ -1,3 +1,5 @@
+// why: Pixi otherwise compiles shader uploads with `new Function`, which the CSP forbids.
+import "pixi.js/unsafe-eval";
 import type { ApplicationOptions } from "pixi.js";
 import { Application } from "pixi.js";
 
