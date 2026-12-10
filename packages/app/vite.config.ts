@@ -16,7 +16,21 @@ const config = defineConfig({
 		devtools(),
 		tailwindcss(),
 		tanstackStart(),
-		nitro(),
+		nitro({
+			// why: on every response, static assets included. The CSP needs a per-page nonce, so src/start.ts sets it.
+			routeRules: {
+				"/**": {
+					headers: {
+						"X-Content-Type-Options": "nosniff",
+						"X-Frame-Options": "DENY",
+						"Referrer-Policy": "strict-origin-when-cross-origin",
+						"Permissions-Policy":
+							"camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+						"Strict-Transport-Security": "max-age=31536000",
+					},
+				},
+			},
+		}),
 		viteReact(),
 		babel({ presets: [reactCompilerPreset()] }),
 	],
