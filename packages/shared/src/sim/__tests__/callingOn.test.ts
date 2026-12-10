@@ -1,6 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { createEngine } from "../engine";
-import { cell, line, nameCells, service, t, timetable } from "./fixtures";
+import { defined } from "../../railway/__tests__/test-helpers";
+import { Map_ } from "../../railway/map/map";
+import { setPreferredDirectionsAlongPath } from "../../railway/map/map-connectivity";
+import { createEngine, type Engine } from "../engine";
+import {
+	CELL,
+	cell,
+	line,
+	nameCells,
+	place,
+	service,
+	t,
+	timetable,
+} from "./fixtures";
 import { checkEveryCall } from "./invariants";
 
 /**
@@ -12,6 +24,71 @@ function approachMap() {
 	const map = line("--<-PPPP]".replace("<", ">"));
 	nameCells(map, [4, 5, 6, 7], "Bay");
 	return map;
+}
+
+/**
+ * Signal at cell 2, points at cell 5 ahead of a 4-cell platform named Bay
+ * (cells 6..9) ending at buffers (cell 10). The points' diverging leg runs
+ * up-right to an exit at (7,1), so a train sent that way misses Bay:
+ *
+ * ```
+ *  row 1:                              (6,1)╱‾ X(7,1)
+ *  row 0:  X(0) -(1) >(2) -(3) -(4) SW(5) P(6) P(7) P(8) P(9) ](10)
+ * ```
+ */
+function pointsAheadMap() {
+	const map = new Map_();
+	place(map, 0, 0, "exit", "EXITLEFT");
+	place(map, 1, 0, "straight", "STRAIGHTH");
+	place(map, 2, 0, "signal", "SIGNALRIGHT");
+	place(map, 3, 0, "straight", "STRAIGHTH");
+	place(map, 4, 0, "straight", "STRAIGHTH");
+	place(map, 5, 0, "switch", "SWITCH1");
+	for (const gx of [6, 7, 8, 9]) {
+		place(map, gx, 0, "straight", "STRAIGHTH", true);
+	}
+	place(map, 10, 0, "buffer", "BUFFERRIGHT");
+	place(map, 6, 1, "curved", "CURVE1");
+	place(map, 7, 1, "exit", "EXITRIGHT");
+	map.makeTrackList();
+	nameCells(map, [6, 7, 8, 9], "Bay");
+	const at = (gx: number, gy: number) =>
+		defined(map.getTrackAt(gx * CELL, gy * CELL), `track at (${gx}, ${gy})`);
+	setPreferredDirectionsAlongPath(map, at(0, 0), at(10, 0));
+	setPreferredDirectionsAlongPath(map, at(10, 0), at(0, 0));
+	at(5, 0).addPreferredDirection(3, 2);
+	at(6, 1).addPreferredDirection(6, 5);
+	at(7, 1).addPreferredDirection(3, 5);
+	return map;
+}
+
+/** 1A01 stands in Bay; 2B02 comes to a stand at the red signal at cell 2. */
+function waitingAtPointsAhead(): Engine {
+	const tt = timetable([
+		service("1A01", [
+			{ kind: "startNew", time: t("06:00"), rear: cell(8), front: cell(9) },
+			{ kind: "stop", arrive: t("06:00"), location: "Bay" },
+			{ kind: "finishRemainHere" },
+		]),
+		service("2B02", [
+			{ kind: "startNew", time: t("06:00"), rear: cell(0), front: cell(1) },
+			{ kind: "stop", arrive: t("06:05"), location: "Bay" },
+			{ kind: "finishRemainHere" },
+		]),
+	]);
+	const engine = checkEveryCall(
+		createEngine({ map: pointsAheadMap(), timetable: tt }),
+	);
+	engine.handle({ type: "run" });
+	engine.advance(60);
+	return engine;
+}
+
+function expectArrivesAtBay(engine: Engine): void {
+	engine.advance(180);
+	const log = engine.drainLog().map((l) => l.text);
+	expect(log.some((l) => l.includes("2B02 arrived at Bay"))).toBe(true);
+	expect(log.some((l) => l.includes("2B02 missed its stop"))).toBe(false);
 }
 
 describe("calling on (§5.13)", () => {
@@ -137,5 +214,69 @@ describe("calling on (§5.13)", () => {
 		const second = engine.view().trains.find((tr) => tr.headcode === "2B02");
 		expect(second?.wait).toBe("signal");
 		expect(second?.callingOnAllowed).toBe(false);
+	});
+
+	it("locks the free track ahead even when an unrestricted route already covers part of it", () => {
+		const engine = waitingAtPointsAhead();
+		expect(
+			engine.handle({
+				type: "setRoute",
+				via: [],
+				from: cell(3),
+				to: cell(4),
+				kind: "unrestricted",
+			}),
+		).toEqual({ ok: true });
+		engine.advance(10);
+
+		expect(engine.handle({ type: "callOn", at: cell(2) })).toEqual({
+			ok: true,
+		});
+		expect(engine.handle({ type: "togglePoints", at: cell(5) })).toEqual({
+			ok: false,
+			message: "Those points are locked by a route.",
+		});
+		expectArrivesAtBay(engine);
+	});
+
+	it("refuses to cancel the calling-on route before the train has used it", () => {
+		const engine = waitingAtPointsAhead();
+		expect(engine.handle({ type: "callOn", at: cell(2) })).toEqual({
+			ok: true,
+		});
+		expect(engine.handle({ type: "cancelRoute", at: cell(4) })).toEqual({
+			ok: false,
+			message: "A train has been called on over that route.",
+		});
+		expect(engine.handle({ type: "togglePoints", at: cell(5) }).ok).toBe(false);
+		expectArrivesAtBay(engine);
+	});
+
+	it("refuses to cancel an earlier route the called-on train will run over", () => {
+		const engine = waitingAtPointsAhead();
+		engine.handle({
+			type: "setRoute",
+			via: [],
+			from: cell(3),
+			to: cell(4),
+			kind: "unrestricted",
+		});
+		engine.advance(10);
+		expect(engine.handle({ type: "callOn", at: cell(2) })).toEqual({
+			ok: true,
+		});
+		expect(engine.handle({ type: "cancelRoute", at: cell(3) })).toEqual({
+			ok: false,
+			message: "A train has been called on over that route.",
+		});
+		expectArrivesAtBay(engine);
+	});
+
+	it("still allows cancelling once the called-on train has stopped", () => {
+		const engine = waitingAtPointsAhead();
+		engine.handle({ type: "callOn", at: cell(2) });
+		expectArrivesAtBay(engine);
+		const train = engine.state.trains.find((tr) => tr.headcode === "2B02");
+		expect(train?.callingOn).toBe(false);
 	});
 });

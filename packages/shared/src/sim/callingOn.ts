@@ -260,6 +260,62 @@ function callingOnCheck(
 	return routeSegs ? { signalNode: firstAhead.node, routeSegs } : null;
 }
 
+/** why: unbroken stretches of `segs` that `held` does not claim, in path order. */
+function freeRuns(segs: readonly Seg[], held: (seg: Seg) => boolean): Seg[][] {
+	const runs: Seg[][] = [];
+	let run: Seg[] = [];
+	for (const seg of segs) {
+		if (!held(seg)) {
+			run.push(seg);
+			continue;
+		}
+		if (run.length > 0) runs.push(run);
+		run = [];
+	}
+	if (run.length > 0) runs.push(run);
+	return runs;
+}
+
+/**
+ * why: a called-on train passes the red signal whether or not a route is set,
+ * so cancelling a route on its way to the platform would unlock points under it.
+ */
+export function liesAheadOfCalledOnTrain(
+	graph: RailGraph,
+	state: SimState,
+	route: Route,
+): boolean {
+	const keys = new Set(route.segs.map((s) => occKeyOf(graph, s)));
+	return state.trains.some(
+		(train) => train.callingOn && pathAheadHits(graph, state, train, keys),
+	);
+}
+
+function pathAheadHits(
+	graph: RailGraph,
+	state: SimState,
+	train: Train,
+	keys: ReadonlySet<number>,
+): boolean {
+	const lead = train.segs.at(-1);
+	if (!lead) return false;
+	const others = trainOccupancyMap(graph, state.trains, train);
+	const seen = new Set<number>();
+	let distance = 0;
+	for (
+		let cur = nextSeg(graph, state.lies, lead);
+		cur && distance <= CALL_ON_RANGE_M;
+		cur = nextSeg(graph, state.lies, cur)
+	) {
+		const key = occKeyOf(graph, cur);
+		if (others.has(key) || seen.has(segKey(cur))) return false;
+		if (keys.has(key)) return true;
+		seen.add(segKey(cur));
+		distance += pathOf(graph, cur)?.lengthM ?? 0;
+	}
+	return false;
+}
+
 export function refreshCallingOnFlags(
 	graph: RailGraph,
 	state: SimState,
@@ -300,19 +356,17 @@ export function callOn(
 		train.callingOnAllowed = false;
 		train.allowedCallOnNode = signalNode;
 
-		// why: skip segments a route or a train already holds, so calling-on does not lock the same rail twice.
+		// why: a route already holding part of the path keeps it; each free stretch left over gets its own route, so every cell to the platform is locked.
 		const existingRoutes = routeKeys(graph, state);
 		const occupied = trainKeys(graph, state.trains);
-		const uncovered = match.routeSegs.filter(
-			(s) =>
-				!existingRoutes.has(occKeyOf(graph, s)) &&
-				!occupied.has(occKeyOf(graph, s)),
-		);
-		if (uncovered.length === match.routeSegs.length && uncovered.length > 0) {
+		const held = (s: Seg) =>
+			existingRoutes.has(occKeyOf(graph, s)) ||
+			occupied.has(occKeyOf(graph, s));
+		for (const segs of freeRuns(match.routeSegs, held)) {
 			const route: Route = {
 				id: `R${state.nextRouteId++}`,
 				kind: "unrestricted",
-				segs: uncovered,
+				segs,
 			};
 			state.routes.push(route);
 			lowerCrossingsOn(graph, state, route);
