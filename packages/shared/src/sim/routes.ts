@@ -7,7 +7,7 @@
 
 import type { Cell } from "../railway/timetable/types";
 import { MinHeap } from "../util/min-heap";
-import { clearCallingOnSignal } from "./callingOn";
+import { clearCallingOnSignal, liesAheadOfCalledOnTrain } from "./callingOn";
 import { crossingChanging, lowerCrossingsOn } from "./crossings";
 import {
 	endsAtBuffers,
@@ -542,9 +542,9 @@ function plainAutoRoute(
 }
 
 /**
- * why: refused while a train is on the route, too close to stop for it, or a
- * crossing on it is still moving. Cancelling then would leave a train with no
- * signal to stop it.
+ * why: refused while a train is on the route, too close to stop for it, called
+ * on over it, or a crossing on it is still moving. Cancelling then would leave
+ * a train with no signal to stop it, or unlock points under it.
  */
 export function cancelRoute(
 	graph: RailGraph,
@@ -558,6 +558,9 @@ export function cancelRoute(
 	const trains = trainKeys(graph, state.trains);
 	if (route.segs.some((seg) => trains.has(occKeyOf(graph, seg)))) {
 		return failed("A train is on that route.");
+	}
+	if (liesAheadOfCalledOnTrain(graph, state, route)) {
+		return failed("A train has been called on over that route.");
 	}
 	if (approaching(route)) {
 		return failed("A train is too close to that route to stop for it.");
