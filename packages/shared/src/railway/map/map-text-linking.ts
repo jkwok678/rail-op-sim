@@ -164,13 +164,16 @@ function collectNeighbourTexts(
 		}
 	}
 
-	return surroundingTextList;
+	// why: a station several cells across puts the same label on more than one side.
+	return [...new Set(surroundingTextList)];
 }
 
 function chooseText(map: Map_, texts: readonly Text[]): Text | null {
-	if (texts.length === 1) return texts[0] ?? null;
+	const names = texts.map((t) => t.getReadableText());
 	const chosen =
-		map.getTextSelectionPrompt()?.(texts.map((t) => t.getReadableText())) ?? "";
+		new Set(names).size === 1
+			? names[0]
+			: map.getTextSelectionPrompt()?.(names);
 	// why: when two labels read the same, the later one wins, matching the historical picker.
 	return (
 		[...texts].reverse().find((t) => t.getReadableText() === chosen) ?? null
@@ -190,18 +193,11 @@ export function linkNewElementToText(
 		namedLocation !== null,
 	);
 
-	if (surroundingTextList.length > 0) {
-		const textToLink = chooseText(map, surroundingTextList);
+	if (surroundingTextList.length === 0) return;
 
-		if (textToLink === null) {
-			for (const t of surroundingTextList) {
-				deleteTextFromAllElements(map, t);
-				map.deleteText(t);
-			}
-		} else {
-			linkLocalText(map, locationX, locationY, textToLink);
-		}
-	}
+	// why: between two names with no choice made, the new element stays unnamed; the names beside it belong to other elements.
+	const textToLink = chooseText(map, surroundingTextList);
+	if (textToLink) linkLocalText(map, locationX, locationY, textToLink);
 }
 
 export function changeDeleteText(

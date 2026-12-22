@@ -85,6 +85,8 @@ export function addPlatform(
 	const slots = PLATFORM_SLOTS_BY_SUBTYPE[subtype];
 	if (!slots) return;
 
+	const alreadyNamed = t.hasPlatform() && t.getNamed();
+
 	if (slots.platform1 === side) {
 		t.setPlatform1(true);
 	} else if (slots.platform2 === side) {
@@ -93,7 +95,8 @@ export function addPlatform(
 		return;
 	}
 
-	linkNewElementToText(map, locationX, locationY);
+	// why: a second face on a named platform must not take the name of the station beside it.
+	if (!alreadyNamed) linkNewElementToText(map, locationX, locationY);
 }
 
 export function addLevelCrossing(
