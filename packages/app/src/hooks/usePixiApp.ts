@@ -5,9 +5,7 @@ import type { PlacementController } from "#/editor/PlacementController";
 import { ViewportController } from "#/editor/ViewportController";
 import { debugLog } from "#/lib/debugLogger";
 import { CELL_SIZE } from "#/lib/grid";
-import { OPERATE_ART_FILES } from "#/lib/operateArt";
 import { buildThemeColorMap } from "#/lib/svgColors";
-import { SVG_MAP } from "#/lib/svgMap";
 import { FIT_EXTENT, FIT_PADDING } from "#/lib/viewportActions";
 import { useEditorStore } from "#/store/editor-store";
 import { useModeStore } from "#/store/mode-store";
@@ -165,32 +163,10 @@ function createSceneLayers(
 	};
 }
 
-function preloadArtAndSync(
-	textures: TextureCache,
-	syncAllLayers: () => void,
-	isDestroyed: () => boolean,
-): void {
-	// why: then backfill anything placed while the art was still loading.
-	Promise.all([
-		textures.preload(Object.keys(SVG_MAP)),
-		textures.preloadFiles(OPERATE_ART_FILES),
-	])
-		.then(() => {
-			if (isDestroyed()) return;
-			syncAllLayers();
-			debugLog("pixi", "init complete — ready for interaction");
-		})
-		.catch((reason: unknown) =>
-			// why: the canvas still works without the art, so a failed load is logged rather than fatal.
-			console.error("Track art failed to load", reason),
-		);
-}
-
 function assembleScene(
 	mods: PixiModules,
 	app: Application,
 	container: HTMLDivElement,
-	isDestroyed: () => boolean,
 ): CanvasSession {
 	const cleanups: (() => void)[] = [() => app.destroy(true)];
 	const dispose = () => {
@@ -270,7 +246,6 @@ function assembleScene(
 			layers.directionLayer.sync(placement.map);
 			placement.refreshGhost();
 		};
-		preloadArtAndSync(layers.textures, syncAllLayers, isDestroyed);
 
 		const stopObservers = attachCanvasObservers({
 			app,
@@ -379,11 +354,12 @@ export function usePixiApp(): UsePixiAppReturn {
 					throw crash;
 				});
 			});
-			session = assembleScene(mods, app, container, () => destroyed);
+			session = assembleScene(mods, app, container);
 			appRef.current = session.app;
 			viewportRef.current = session.viewport;
 			placementRef.current = session.placement;
 			setStatus("ready");
+			debugLog("pixi", "init complete — ready for interaction");
 		};
 
 		init().catch((reason: unknown) => {

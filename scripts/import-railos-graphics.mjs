@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 /**
- * Imports railway-dot-exe (RailOS) graphics into public/graphics under our
+ * Imports railway-dot-exe (RailOS) graphics into src/assets/graphics under our
  * camelCase names.
  *
  * The source is a folder of SVGs converted from railway-dot-exe's Borland.res
@@ -13,7 +13,7 @@
  * Usage:
  *   node scripts/import-railos-graphics.mjs <railos-svg-dir> [output-dir]
  *
- * Default output-dir is packages/app/public/graphics.
+ * Default output-dir is packages/app/src/assets/graphics.
  */
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -22,7 +22,7 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const INPUT_DIR = process.argv[2];
-const OUTPUT_DIR = process.argv[3] ?? join(ROOT, "packages/app/public/graphics");
+const OUTPUT_DIR = process.argv[3] ?? join(ROOT, "packages/app/src/assets/graphics");
 
 if (!INPUT_DIR) {
 	console.error("usage: import-railos-graphics.mjs <railos-svg-dir> [output-dir]");

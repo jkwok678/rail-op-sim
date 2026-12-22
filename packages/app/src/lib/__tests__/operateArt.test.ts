@@ -1,5 +1,3 @@
-import { existsSync } from "node:fs";
-import { resolve } from "node:path";
 import {
 	type BarrierState,
 	getRails,
@@ -7,17 +5,16 @@ import {
 	SwitchType,
 } from "@rail-op-sim/shared";
 import { describe, expect, it } from "vitest";
+import { art } from "#/assets/art";
+import { SHUNT_SVG_MAP } from "#/lib/svgMap";
 import {
 	crossingArt,
-	OPERATE_ART_FILES,
 	openCrossingTile,
 	operateArt,
 	pointsArt,
 	signalArt,
 } from "../operateArt";
 import { simView } from "./test-helpers";
-
-const GRAPHICS = resolve(__dirname, "../../../public/graphics");
 
 describe("signalArt", () => {
 	it("lights a four-aspect signal for each aspect", () => {
@@ -173,11 +170,37 @@ describe("crossingArt", () => {
 	});
 });
 
-describe("OPERATE_ART_FILES", () => {
-	it("all exist in public/graphics", () => {
-		const missing = OPERATE_ART_FILES.filter(
-			(f) => !existsSync(resolve(GRAPHICS, f)),
-		);
+/** Every file operate mode can ask for. */
+function operateArtFiles(): Set<string> {
+	const signals = Object.keys(SHUNT_SVG_MAP).flatMap((subtype) =>
+		[1, 2, 3, 4].flatMap((capability) =>
+			[0, 1, 2, 3].flatMap((aspect) =>
+				[false, true].flatMap(
+					(callingOn) =>
+						signalArt(subtype, aspect, capability, callingOn) ?? [],
+				),
+			),
+		),
+	);
+	const points = Object.values(SwitchType).flatMap((subtype) =>
+		getRails("switch", subtype).flatMap(
+			(r) => pointsArt(subtype, r.a, r.b) ?? [],
+		),
+	);
+	const crossings = ["STRAIGHTH", "STRAIGHTV"].flatMap((subtype) =>
+		[1, 3].flatMap((count) =>
+			Array.from(
+				{ length: count },
+				(_, i) => openCrossingTile(subtype, i, count) ?? [],
+			).flat(),
+		),
+	);
+	return new Set([...signals, ...points, ...crossings]);
+}
+
+describe("operate art", () => {
+	it("is all bundled", () => {
+		const missing = [...operateArtFiles()].filter((file) => !art.has(file));
 		expect(missing).toEqual([]);
 	});
 
@@ -185,6 +208,6 @@ describe("OPERATE_ART_FILES", () => {
 		// 8 directions × (red, yellow, double yellow, green, calling-on, shunt
 		// red, shunt white) + 32 points × (gapped, two legs) + crossings lowered
 		// over one track or several (2 × only, first, last; one plain).
-		expect(OPERATE_ART_FILES).toHaveLength(8 * 7 + 32 * 3 + 2 * 3 + 1);
+		expect(operateArtFiles().size).toBe(8 * 7 + 32 * 3 + 2 * 3 + 1);
 	});
 });

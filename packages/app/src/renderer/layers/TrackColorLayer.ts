@@ -17,7 +17,7 @@ export interface TrackColorLayer {
 /**
  * why: the empty container stays between ground and track so turning colours
  * on never reorders the scene, and sync while hidden stays a no-op so a
- * preload or theme switch cannot turn colours on.
+ * restore or theme switch cannot turn colours on.
  */
 export function createTrackColorLayer(
 	trackLayer: TrackColorSource,

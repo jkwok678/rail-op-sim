@@ -55,13 +55,12 @@ describe("TrackColorLayer", () => {
 		expect(syncColors).toHaveBeenCalledTimes(3);
 	});
 
-	it("keeps restored tracks themed when preload finishes after autosave restore", () => {
+	it("keeps restored tracks themed until the section tool shows colours", () => {
 		const themed = Texture.WHITE;
 		const colored = Texture.EMPTY;
-		let preloaded = false;
 		const textures = {
-			get: vi.fn((): Texture | null => (preloaded ? themed : null)),
-			getColored: vi.fn((): Texture | null => (preloaded ? colored : null)),
+			get: vi.fn((): Texture | null => themed),
+			getColored: vi.fn((): Texture | null => colored),
 			getFile: vi.fn((): Texture | null => null),
 		};
 
@@ -69,18 +68,14 @@ describe("TrackColorLayer", () => {
 		const colorLayer = createTrackColorLayer(trackLayer);
 		const map = mapWithCustomTrack();
 
-		// 1. Autosave restores the railway before textures finish preloading.
-		trackLayer.sync(map);
+		// 1. Autosave restores the railway.
 		colorLayer.hide();
-
-		// 2. Texture preload finishes and syncs the layers.
-		preloaded = true;
 		trackLayer.sync(map);
 		colorLayer.sync(map);
 
 		expect(textures.getColored).not.toHaveBeenCalled();
 
-		// 3. Entering the section tool explicitly shows the blue speed+length tint.
+		// 2. Entering the section tool explicitly shows the blue speed+length tint.
 		colorLayer.show(map);
 		expect(textures.getColored).toHaveBeenCalledWith(
 			StraightType.STRAIGHTH,
@@ -88,7 +83,7 @@ describe("TrackColorLayer", () => {
 			undefined,
 		);
 
-		// 4. Leaving the section tool hides the tint; later syncs stay themed.
+		// 3. Leaving the section tool hides the tint; later syncs stay themed.
 		colorLayer.hide();
 		vi.mocked(textures.getColored).mockClear();
 		trackLayer.sync(map);
