@@ -5,12 +5,14 @@ import { segLength } from "../graph";
 import { LOCKED_MESSAGE } from "../routeLock";
 import { InvalidSnapshotError, parseEngineSnapshot } from "../snapshot";
 import type { Train } from "../types";
+import { applyViewChanges } from "../view";
 import { newEngine, play, SCENARIOS } from "./arbitraries";
 import {
 	addTrain,
 	cell,
 	crossedDiagonals,
 	engineFor,
+	frontCell,
 	line,
 	nameCells,
 	needsLock,
@@ -584,36 +586,77 @@ describe("while a route is locked", () => {
 });
 
 describe("a train that passes the red signal", () => {
-	it("runs over locked points without moving them, and the lock holds", () => {
+	it("runs over locked points without moving them, and frees each cell under it", () => {
 		const engine = engineFor(signalledLoop());
 		setRoute(engine, cell(1, 0), cell(8, 0));
 		engine.handle({ type: "run" });
 		const train = addTrain(engine, cell(0, 0), cell(1, 0));
 		runUntilClose(engine, train, true);
 		engine.handle({ type: "cancelRoute", at: cell(1, 0), lock: true });
-		const [lock] = engine.state.lockedRoutes;
 		const lies = [...engine.state.lies];
+		const lockedCells = () =>
+			engine.view().lockedRoutes.map((l) => l.segs.map((s) => s.gx));
+		expect(lockedCells()).toEqual([[1, 2, 3, 4, 5, 6, 7, 8]]);
 		for (let i = 0; i < 100 && train.status !== "spad"; i++) {
 			engine.advance(0.5);
 		}
+		expect(lockedCells()).toEqual([[2, 3, 4, 5, 6, 7, 8]]);
 		engine.handle({ type: "takeControl", trainId: train.id });
 		engine.handle({ type: "moveForwards", trainId: train.id });
-		engine.advance(20);
+		engine.advance(30);
+		expect(frontCell(engine, train)).toEqual(cell(2, 0));
 		expect(engine.state.counters.spads).toBe(1);
-		expect(engine.state.lockedRoutes).toEqual([lock]);
+		expect(lockedCells()).toEqual([[3, 4, 5, 6, 7, 8]]);
 		expect(engine.state.lies).toEqual(lies);
-		expect(engine.handle({ type: "togglePoints", at: cell(6, 0) }).ok).toBe(
-			false,
+		expect(engine.handle({ type: "togglePoints", at: cell(6, 0) })).toEqual({
+			ok: false,
+			message: LOCKED_MESSAGE,
+		});
+	});
+
+	it("keeps an automatic route locked under it for the whole time", () => {
+		const { engine, train } = closeTrain(
+			twoSignals(),
+			cell(13),
+			cell(1),
+			"auto",
+		);
+		engine.handle({ type: "cancelRoute", at: cell(1), lock: true });
+		const [lock] = engine.state.lockedRoutes;
+		engine.advance(20);
+		expect(train.wait).toBe("signal");
+		engine.handle({ type: "takeControl", trainId: train.id });
+		engine.handle({ type: "passRed", trainId: train.id });
+		engine.advance(40);
+		expect(frontCell(engine, train).gx).toBeGreaterThan(1);
+		expect(engine.state.lockedRoutes).toEqual([lock]);
+		engine.advance(61);
+		expect(engine.state.lockedRoutes).toEqual([]);
+	});
+
+	it("ends the lock by entering it from the far end", () => {
+		const { engine, train } = locked();
+		clear(engine, train);
+		addTrain(engine, cell(13), cell(12));
+		engine.advance(20);
+		expect(engine.state.lockedRoutes).toEqual([]);
+		expect(engine.drainLog().map((l) => l.text)).toContainEqual(
+			expect.stringMatching(
+				/entered a route from the wrong end .*; the route was cancelled$/,
+			),
 		);
 	});
 
-	it("is not let go early by a train entering the track from the far end", () => {
-		const { engine, train } = locked();
-		clear(engine, train);
-		const [lock] = engine.state.lockedRoutes;
-		addTrain(engine, cell(12), cell(11));
-		engine.advance(20);
-		expect(engine.state.lockedRoutes).toEqual([lock]);
+	it("tells clients which cells are still locked", () => {
+		const { engine, train } = closeTrain();
+		runUntilClose(engine, train, true);
+		engine.handle({ type: "cancelRoute", at: cell(1), lock: true });
+		const view = applyViewChanges(engine.view(), engine.drainChanges());
+		engine.advance(5);
+		expect(train.status).toBe("spad");
+		const changes = engine.drainChanges();
+		expect(changes.lockedRoutes?.[0]?.segs[0]?.gx).toBe(2);
+		expect(applyViewChanges(view, changes)).toEqual(engine.view());
 	});
 
 	it("lets the lock run out with a train standing on its points, which then stay fixed", () => {

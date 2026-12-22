@@ -9,7 +9,7 @@ import {
 	lockRequired,
 	lockRoute,
 } from "./routeLock";
-import { followsPreferred, isJunction } from "./routes";
+import { followsPreferred, forgetDeparture, isJunction } from "./routes";
 import { placeName, type RunnerContext } from "./timetable";
 import type { CommandResult, Route, SimState } from "./types";
 
@@ -182,6 +182,7 @@ export function cancelRoute(
 		};
 	}
 	for (const seg of removed.segs) clearCallingOnSignal(state, seg.node);
+	forgetDeparture(state, route);
 	splitRoute(state, route, cut);
 	if (!mustLock) return { ok: true };
 	state.counters.spadRisks++;

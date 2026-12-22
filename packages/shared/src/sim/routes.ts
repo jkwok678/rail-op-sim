@@ -617,12 +617,21 @@ export function togglePoints(
  * routes stay set, and their signals step back up behind the train.
  */
 export function releaseUpTo(state: SimState, seg: Seg): void {
-	state.routes = state.routes.filter((route) => {
-		if (route.kind === "auto") return true;
+	shortenRoutes(state, (route) => {
 		const i = route.segs.findIndex((s) => sameSeg(s, seg));
-		if (i >= 0) route.segs.splice(0, i + 1);
-		return route.segs.length > 0;
+		return i + 1;
 	});
+}
+
+/** why: a locked route gives way under a train as a set one does. `by` says how many cells go from its start. */
+function shortenRoutes(state: SimState, by: (route: Route) => number): void {
+	const remains = (route: Route): boolean => {
+		if (route.kind === "auto") return true;
+		route.segs.splice(0, by(route));
+		return route.segs.length > 0;
+	};
+	state.routes = state.routes.filter(remains);
+	state.lockedRoutes = state.lockedRoutes.filter((l) => remains(l.route));
 }
 
 /** why: a train that appears on a route, instead of running onto it, takes the route away under it all at once. */
@@ -643,18 +652,42 @@ export function releaseOnReversal(
 	const front = train.segs.at(-1);
 	const ahead = front ? nextSeg(graph, state.lies, front) : null;
 	if (!ahead) return;
-	state.routes = state.routes.filter((route) => {
-		const [first] = route.segs;
-		if (route.kind === "auto" || !first || !sameSeg(first, ahead)) return true;
-		const signal = route.segs.findIndex((s) => isFacingSignal(graph, s));
-		route.segs.splice(0, signal < 0 ? route.segs.length : signal);
-		return route.segs.length > 0;
+	shortenRoutes(state, ({ segs }) => {
+		const [first] = segs;
+		if (!first || !sameSeg(first, ahead)) return 0;
+		const signal = segs.findIndex((s) => isFacingSignal(graph, s));
+		return signal < 0 ? segs.length : signal;
 	});
 }
 
 /**
- * why: RailOS cancels a route entered from the wrong end, or from anywhere but
- * its start. An automatic route entered the right way is left set.
+ * why: RailOS keeps the wait for a train to run clear beyond an exit with the
+ * automatic route it left by, so it goes when any of that route does. A route
+ * set there again starts clear.
+ */
+export function forgetDeparture(state: SimState, route: Route): void {
+	const exit = route.segs.at(-1)?.node;
+	if (route.kind !== "auto") return;
+	state.departures = state.departures.filter((d) => d.exit !== exit);
+}
+
+function dropRoutes(state: SimState, gone: readonly Route[]): void {
+	state.routes = state.routes.filter((r) => !gone.includes(r));
+	state.lockedRoutes = state.lockedRoutes.filter(
+		(l) => !gone.includes(l.route),
+	);
+	for (const route of gone) forgetDeparture(state, route);
+}
+
+const heldRoutes = (state: SimState): Route[] => [
+	...state.routes,
+	...state.lockedRoutes.map((l) => l.route),
+];
+
+/**
+ * why: RailOS cancels a route, set or locked, that is entered from the wrong
+ * end, or from anywhere but its start. An automatic route entered the right
+ * way is left set.
  */
 export function cancelOnWrongEntry(
 	graph: RailGraph,
@@ -663,7 +696,7 @@ export function cancelOnWrongEntry(
 	from: Seg | null,
 ): Route | null {
 	const key = occKeyOf(graph, seg);
-	for (const route of state.routes) {
+	for (const route of heldRoutes(state)) {
 		const i = route.segs.findIndex((s) => occKeyOf(graph, s) === key);
 		const here = route.segs[i];
 		if (!here) continue;
@@ -673,7 +706,7 @@ export function cancelOnWrongEntry(
 			before === undefined || (from !== null && sameSeg(before, from));
 		if (rightWay && inOrder) return null;
 		if (route.kind === "auto" && rightWay) return null;
-		state.routes.splice(state.routes.indexOf(route), 1);
+		dropRoutes(state, [route]);
 		return route;
 	}
 	return null;
@@ -690,11 +723,11 @@ export function cancelFouledRoutes(
 ): boolean {
 	if (diagonalKeysOf(graph, seg).length === 0) return false;
 	const key = occKeyOf(graph, seg);
-	const fouled = state.routes.filter((route) => {
+	const fouled = heldRoutes(state).filter((route) => {
 		const held = heldBy(graph, route.segs);
 		return !held.has(key) && fouledKey(graph, held, seg) !== undefined;
 	});
-	state.routes = state.routes.filter((route) => !fouled.includes(route));
+	dropRoutes(state, fouled);
 	return fouled.length > 0;
 }
 

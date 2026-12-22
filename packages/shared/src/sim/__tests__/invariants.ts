@@ -62,7 +62,7 @@ function checkOccupancy(graph: RailGraph, state: SimState, out: string[]) {
 interface CornerHolder {
 	name: string;
 	segs: readonly Seg[];
-	kind: "train" | "crashed" | "route" | "pending" | "locked";
+	kind: "train" | "crashed" | "route" | "pending";
 }
 
 /**
@@ -71,11 +71,6 @@ interface CornerHolder {
  */
 function mayCross(a: CornerHolder, b: CornerHolder): boolean {
 	const kinds = [a.kind, b.kind];
-	// why: a train that ran onto locked track may stand on a corner that crosses it, but no route, and no second lock, may.
-	if (kinds.includes("locked")) {
-		const setRoute = kinds.includes("route") || kinds.includes("pending");
-		return !setRoute && !kinds.every((kind) => kind === "locked");
-	}
 	if (kinds.every((kind) => kind === "crashed")) return true;
 	return kinds.includes("pending") && !kinds.includes("route");
 }
@@ -111,7 +106,7 @@ function checkCorners(graph: RailGraph, state: SimState, out: string[]) {
 		...state.lockedRoutes.map((l) => ({
 			name: `locked route ${l.route.id}`,
 			segs: l.route.segs,
-			kind: "locked" as const,
+			kind: "route" as const,
 		})),
 	];
 	const rising = new Map<string, Set<CornerHolder>>();
@@ -287,7 +282,10 @@ function checkNoRouteUnderTrain(
 	out: string[],
 ) {
 	const occupied = trainKeys(graph, state.trains);
-	for (const route of state.routes) {
+	for (const route of [
+		...state.routes,
+		...state.lockedRoutes.map((l) => l.route),
+	]) {
 		if (route.kind === "auto") continue;
 		if (route.segs.some((seg) => occupied.has(occKeyOf(graph, seg)))) {
 			out.push(`I4: route ${route.id} still holds track under a train`);
@@ -316,6 +314,10 @@ function checkDepartures(graph: RailGraph, state: SimState, out: string[]) {
 		out.push(`I4: two departures are kept for one exit: ${exits.join(", ")}`);
 	}
 	for (const { exit, clearsAt } of state.departures) {
+		const kept = state.routes.some(
+			(r) => r.kind === "auto" && r.segs.at(-1)?.node === exit,
+		);
+		if (!kept) out.push(`I4: a departure is kept at ${exit} with no route`);
 		if (nodeOf(graph, exit).kind !== "exit") {
 			out.push(`I4: a train left at node ${exit}, which is not an exit`);
 		}

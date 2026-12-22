@@ -129,15 +129,26 @@ describe("signals behind a train that has left the railway", () => {
 		expect(aspectAt(engine, 6)).toBe(3);
 	});
 
-	it("still holds a new automatic route back, but not a preferred one", () => {
-		const { engine } = departed();
-		const replace = (kind: RouteKind) => {
+	it.each(["auto", "preferred"] as const)(
+		"clears at once when the route is cancelled and set again as %s",
+		(kind) => {
+			const { engine } = departed();
+			expect(aspectAt(engine, 6)).toBe(0);
 			engine.handle({ type: "cancelRoute", at: cell(6) });
+			expect(engine.state.departures).toEqual([]);
 			set(engine, 6, 8, kind);
 			engine.advance(1);
-			return aspectAt(engine, 6);
-		};
-		expect(replace("auto")).toBe(0);
-		expect(replace("preferred")).toBe(3);
+			expect(aspectAt(engine, 6)).toBe(3);
+		},
+	);
+
+	it("forgets the train when only part of its route is cancelled", () => {
+		const { engine } = departed({ signals: [2] });
+		expect(engine.state.departures).toHaveLength(1);
+		expect(engine.handle({ type: "cancelRoute", at: cell(3) })).toEqual({
+			ok: true,
+		});
+		expect(engine.state.departures).toEqual([]);
+		expect(aspectAt(engine, 6)).toBe(3);
 	});
 });

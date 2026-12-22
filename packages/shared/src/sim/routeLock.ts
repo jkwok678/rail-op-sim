@@ -1,11 +1,10 @@
 /**
- * why: approach locking, after RailOS. A route cancelled while a train is too
- * close to stop for it stays held for two minutes, so nothing else can use its
- * track and no points move under a train that runs on. A lock lives apart from
+ * why: approach locking, after RailOS. A route cancelled in front of a moving
+ * train stays held for two minutes, so nothing else can use its track and no
+ * points move in front of a train that runs on. A lock lives apart from
  * `state.routes`, so the signals never see it and none can clear along it.
- * Trains that run onto locked track change nothing: the lock holds its whole
- * time, and `releaseBehind`, `cancelOnWrongEntry` and `cancelFouledRoutes`
- * only look at `state.routes`.
+ * Otherwise a train treats it as a set route: it gives way under a train that
+ * runs along it, and goes altogether when one enters it the wrong way.
  */
 
 import type { NodeId, RailGraph, Seg } from "./graph";
