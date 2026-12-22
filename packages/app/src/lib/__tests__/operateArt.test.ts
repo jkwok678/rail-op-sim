@@ -141,16 +141,34 @@ describe("openCrossingTile", () => {
 		]);
 	});
 
+	it("has manual art for each tile", () => {
+		expect(openCrossingTile("STRAIGHTH", 0, 1, true)).toBe(
+			"levelCrossingVManual.svg",
+		);
+		expect(
+			[0, 1, 2].map((i) => openCrossingTile("STRAIGHTV", i, 3, true)),
+		).toEqual([
+			"levelCrossingHLeftManual.svg",
+			"levelCrossingPlainManual.svg",
+			"levelCrossingHRightManual.svg",
+		]);
+	});
+
 	it("has nothing for a diagonal crossing", () => {
 		expect(openCrossingTile("STRAIGHTLEFTUP", 0, 1)).toBeNull();
 	});
 });
 
 describe("crossingArt", () => {
-	const view = (barriers: BarrierState) =>
+	const view = (barriers: BarrierState, manual = false) =>
 		simView({
 			levelCrossings: [
-				{ subtype: "STRAIGHTV", cells: [{ gx: 4, gy: 5 }], barriers },
+				{
+					subtype: "STRAIGHTV",
+					cells: [{ gx: 4, gy: 5 }],
+					barriers,
+					manual,
+				},
 			],
 		});
 
@@ -159,6 +177,21 @@ describe("crossingArt", () => {
 			new Map([["4,5", "levelCrossingH.svg"]]),
 		);
 		expect(crossingArt(view("up"), true).size).toBe(0);
+	});
+
+	it("shows the manual art for a crossing lowered by hand, while it lowers and once down", () => {
+		expect(crossingArt(view("down", true), false)).toEqual(
+			new Map([["4,5", "levelCrossingHManual.svg"]]),
+		);
+		expect(crossingArt(view("lowering", true), true)).toEqual(
+			new Map([["4,5", "levelCrossingHManual.svg"]]),
+		);
+	});
+
+	it("draws a raising crossing in the usual art even if it was lowered by hand", () => {
+		expect(crossingArt(view("raising", true), true)).toEqual(
+			new Map([["4,5", "levelCrossingH.svg"]]),
+		);
 	});
 
 	it("alternates while the barriers move", () => {
@@ -189,10 +222,12 @@ function operateArtFiles(): Set<string> {
 	);
 	const crossings = ["STRAIGHTH", "STRAIGHTV"].flatMap((subtype) =>
 		[1, 3].flatMap((count) =>
-			Array.from(
-				{ length: count },
-				(_, i) => openCrossingTile(subtype, i, count) ?? [],
-			).flat(),
+			[false, true].flatMap((manual) =>
+				Array.from(
+					{ length: count },
+					(_, i) => openCrossingTile(subtype, i, count, manual) ?? [],
+				).flat(),
+			),
 		),
 	);
 	return new Set([...signals, ...points, ...crossings]);
@@ -207,7 +242,8 @@ describe("operate art", () => {
 	it("covers every signal state and points leg", () => {
 		// 8 directions × (red, yellow, double yellow, green, calling-on, shunt
 		// red, shunt white) + 32 points × (gapped, two legs) + crossings lowered
-		// over one track or several (2 × only, first, last; one plain).
-		expect(operateArtFiles().size).toBe(8 * 7 + 32 * 3 + 2 * 3 + 1);
+		// over one track or several (2 × only, first, last; one plain), each also
+		// in its manual form.
+		expect(operateArtFiles().size).toBe(8 * 7 + 32 * 3 + 2 * (2 * 3 + 1));
 	});
 });

@@ -78,6 +78,38 @@ describe("resolveOperateClick", () => {
 		).toEqual(expected);
 	});
 
+	describe("a click on a level crossing", () => {
+		const onCrossing = (state: OperateInputState, button: "left" | "right") =>
+			resolveOperateClick(state, {
+				button,
+				cell: at,
+				onPoints: false,
+				onTrack: true,
+				endsRoute: false,
+				onCrossing: true,
+			});
+
+		it("lowers or raises it when nothing else is being asked", () => {
+			expect(onCrossing(idle, "left")).toEqual({ type: "toggleCrossing", at });
+		});
+
+		it.each([
+			["a route being started", { ...idle, routeStart: start }, "addVia"],
+			["calling on", { ...idle, callOnArmed: true }, "callOn"],
+			["cancelling", { ...idle, cancelArmed: true }, "none"],
+		] as const)("leaves the click to %s", (_, state, type) => {
+			expect(onCrossing(state, "left").type).toBe(type);
+		});
+
+		it("leaves a right-click to cancelling", () => {
+			expect(onCrossing({ ...idle, cancelArmed: true }, "right")).toEqual({
+				type: "cancelRoute",
+				at,
+			});
+			expect(onCrossing(idle, "right")).toEqual({ type: "none" });
+		});
+	});
+
 	it("opens the train menu on idle right-click over a train, but respects cancel/routeStart first", () => {
 		expect(
 			resolveOperateClick(idle, {

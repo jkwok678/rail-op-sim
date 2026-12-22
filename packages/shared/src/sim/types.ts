@@ -62,6 +62,10 @@ export interface CrossingState {
 	downSince: SimTime;
 	/** why: a train has been over the crossing since the barriers went down, which changes the excess-down count. */
 	trainSeen: boolean;
+	/** why: lowered by a click, so it rises only by a click, as in RailOS. */
+	manual: boolean;
+	/** why: the idle-crossing warning has been logged for this spell, so it is not logged again on every step. */
+	warned: boolean;
 }
 
 export type WaitReason =
@@ -259,6 +263,7 @@ export type SimCommand =
 			lock?: boolean | undefined;
 	  }
 	| { type: "togglePoints"; at: Cell }
+	| { type: "toggleCrossing"; at: Cell }
 	| { type: "takeControl"; trainId: number }
 	| { type: "restoreTimetable"; trainId: number }
 	| { type: "moveForwards"; trainId: number }
@@ -353,6 +358,7 @@ export interface SimView {
 		subtype: string;
 		cells: { gx: number; gy: number }[];
 		barriers: BarrierState;
+		manual: boolean;
 	}[];
 	routes: { id: string; kind: RouteKind; segs: ViewSeg[] }[];
 	/** why: track held after a cancel too close to a train, until `releaseAt` in timetable time. */

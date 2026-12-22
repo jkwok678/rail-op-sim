@@ -96,6 +96,9 @@ export async function applyOperateIntent(intent: OperateIntent): Promise<void> {
 		case "togglePoints":
 			await simCommand({ type: "togglePoints", at: intent.at });
 			return;
+		case "toggleCrossing":
+			await simCommand({ type: "toggleCrossing", at: intent.at });
+			return;
 	}
 }
 

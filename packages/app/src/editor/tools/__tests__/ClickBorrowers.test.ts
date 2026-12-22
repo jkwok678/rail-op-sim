@@ -49,6 +49,20 @@ describe("OperateTool", () => {
 		});
 	});
 
+	it("a click on a level crossing lowers or raises it", () => {
+		const h = makeHarness();
+		h.map.addTrack(
+			createTrackData("straight", "STRAIGHTH", { levelCrossing: true }),
+			1,
+			0,
+		);
+		new OperateTool(h.ctx).click(at(1, 0));
+		expect(applyOperateIntent).toHaveBeenCalledWith({
+			type: "toggleCrossing",
+			at: { gx: 1, gy: 0 },
+		});
+	});
+
 	it("a right-click on nothing does nothing", () => {
 		new OperateTool(makeHarness().ctx).rightClick(at(2, 0, 2));
 		expect(applyOperateIntent).toHaveBeenCalledWith({ type: "none" });

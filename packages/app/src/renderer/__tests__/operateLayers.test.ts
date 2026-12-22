@@ -45,6 +45,7 @@ const view = (over: Partial<SimView> = {}): SimView =>
 					{ gx: 7, gy: 1 },
 				],
 				barriers: "down",
+				manual: false,
 			},
 		],
 		routes: [{ id: "R1", kind: "auto", segs: [seg(3), seg(4)] }],
@@ -212,6 +213,25 @@ describe("attachOperateLayers", () => {
 	it("shows a crossing's lowered barriers", () => {
 		testSource.setView(view());
 		expect(crossings()).toEqual(lowered);
+	});
+
+	it("shows the manual art for a crossing lowered by hand", () => {
+		testSource.setView(
+			view({
+				levelCrossings: [
+					{
+						...defined(view().levelCrossings[0], "levelCrossings[0]"),
+						manual: true,
+					},
+				],
+			}),
+		);
+		expect(crossings()).toEqual(
+			new Map([
+				["7,0", "levelCrossingVTopManual.svg"],
+				["7,1", "levelCrossingVBottomManual.svg"],
+			]),
+		);
 	});
 
 	it("flashes a crossing whose barriers are on the move", () => {

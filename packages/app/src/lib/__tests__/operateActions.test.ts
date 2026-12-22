@@ -118,11 +118,13 @@ describe("applyOperateIntent", () => {
 	it("cancels routes and throws points", async () => {
 		await applyOperateIntent({ type: "cancelRoute", at });
 		await applyOperateIntent({ type: "togglePoints", at });
+		await applyOperateIntent({ type: "toggleCrossing", at });
 		await applyOperateIntent({ type: "callOn", at });
 		await applyOperateIntent({ type: "none" });
 		expect(sent).toEqual([
 			{ type: "cancelRoute", at },
 			{ type: "togglePoints", at },
+			{ type: "toggleCrossing", at },
 			{ type: "callOn", at },
 		]);
 	});

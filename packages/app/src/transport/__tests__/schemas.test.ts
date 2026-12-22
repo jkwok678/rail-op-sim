@@ -25,6 +25,7 @@ describe("parseHostMessage", () => {
 			{ type: "cancelRoute", at: { gx: 3, gy: 0 } },
 			{ type: "cancelRoute", at: { gx: 3, gy: 0 }, lock: true },
 			{ type: "togglePoints", at: { gx: 3, gy: 0 } },
+			{ type: "toggleCrossing", at: { gx: 3, gy: 0 } },
 			{ type: "takeControl", trainId: 1 },
 			{ type: "restoreTimetable", trainId: 1 },
 			{ type: "moveForwards", trainId: 1 },

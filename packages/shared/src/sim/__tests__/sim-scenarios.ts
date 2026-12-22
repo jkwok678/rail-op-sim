@@ -27,7 +27,11 @@ import {
 	t,
 	timetable,
 } from "./fixtures";
-import { checkInvariants } from "./invariants";
+import {
+	checkInvariants,
+	crossingIndexAt,
+	type InvariantOptions,
+} from "./invariants";
 
 export interface Fixture {
 	name: string;
@@ -62,6 +66,8 @@ interface MapInfo {
 	endpoints: Cell[];
 	/** why: points and signals, so `togglePoints` and `callOn` mostly name something they can act on. */
 	switches: Cell[];
+	/** why: level crossings, so `toggleCrossing` mostly names one and play reaches hand-lowered crossings. */
+	crossings: Cell[];
 	signals: Cell[];
 	entries: Entry[];
 	exits: Cell[];
@@ -74,6 +80,7 @@ function mapInfo(map: Map_): MapInfo {
 		cells: [],
 		endpoints: [],
 		switches: [],
+		crossings: [],
 		signals: [],
 		entries: [],
 		exits: [],
@@ -85,6 +92,7 @@ function mapInfo(map: Map_): MapInfo {
 			info.endpoints.push(node.cell);
 		}
 		if (node.kind === "switch") info.switches.push(node.cell);
+		if (node.crossing !== null) info.crossings.push(node.cell);
 		if (node.signalExit !== null) info.signals.push(node.cell);
 		for (const path of node.paths) {
 			const step = stepFrom(graph, node.id, path.exit);
@@ -126,6 +134,7 @@ export type Op =
 	| { op: "cancelRoute"; at: Cell; lock: boolean }
 	| { op: "lockAhead"; pick: number; to: Cell; kind: RouteKind }
 	| { op: "togglePoints"; at: Cell }
+	| { op: "toggleCrossing"; at: Cell }
 	| { op: "advance"; steps: number }
 	| { op: "train"; command: TrainOp; pick: number };
 
@@ -266,6 +275,14 @@ function opArb(info: MapInfo, safe: boolean): fc.Arbitrary<Op> {
 				at: biasedTo(info.switches, at),
 			}),
 		},
+		// why: few fixtures have a crossing, so one that does clicks it often, and the rest only try the refusal.
+		{
+			weight: info.crossings.length > 0 ? 10 : 1,
+			arbitrary: fc.record({
+				op: fc.constant("toggleCrossing" as const),
+				at: biasedTo(info.crossings, at),
+			}),
+		},
 		{
 			weight: 8,
 			arbitrary: fc.record({
@@ -376,6 +393,7 @@ function toCommand(
 			return { type: op.op, at: op.at, lock: op.lock } satisfies SimCommand;
 		case "callOn":
 		case "togglePoints":
+		case "toggleCrossing":
 			return { type: op.op, at: op.at } satisfies SimCommand;
 		case "train":
 			return trainCommand(state, op.command, op.pick);
@@ -386,6 +404,8 @@ function toCommand(
 export class Harness {
 	readonly engine: Engine;
 	readonly safe: boolean;
+	/** why: lets a test confirm that random play reaches the crossings it is meant to exercise. */
+	handLowered = false;
 	private ops = 0;
 
 	constructor(engine: Engine, safe: boolean) {
@@ -404,7 +424,9 @@ export class Harness {
 			for (let i = 0; i < op.steps; i++) {
 				const prev = structuredClone(this.engine.state);
 				this.engine.advance(SIM_DT);
-				this.assertClean(prev, null, `advance step ${i + 1}`);
+				this.assertClean(prev, null, `advance step ${i + 1}`, {
+					afterCommand: false,
+				});
 				if (this.engine.state.run !== "running") return;
 			}
 			return;
@@ -413,13 +435,23 @@ export class Harness {
 		const cmd = toCommand(graph, state, op);
 		const toggled =
 			op.op === "togglePoints" ? nodeAt(this.engine.graph, op.at) : null;
-		this.send(cmd, toggled, JSON.stringify(op));
+		const toggledCrossing =
+			op.op === "toggleCrossing" ? crossingIndexAt(graph, op.at) : null;
+		this.send(cmd, toggled, JSON.stringify(op), toggledCrossing);
 	}
 
-	private send(cmd: SimCommand, toggled: number | null, during: string): void {
+	private send(
+		cmd: SimCommand,
+		toggled: number | null,
+		during: string,
+		toggledCrossing: number | null = null,
+	): void {
 		const prev = structuredClone(this.engine.state);
 		this.engine.handle(cmd);
-		this.assertClean(prev, toggled, during);
+		this.assertClean(prev, toggled, during, {
+			toggledCrossing,
+			afterCommand: true,
+		});
 	}
 
 	/** why: sets a route ahead of a train, waits until a train is too close to stop for it, then cancels it with a lock. */
@@ -450,11 +482,16 @@ export class Harness {
 		prev: SimState | null,
 		toggledNode: number | null,
 		during: string,
+		extra: Pick<InvariantOptions, "toggledCrossing" | "afterCommand"> = {},
 	): void {
 		const broken = checkInvariants(this.engine, prev, {
 			safe: this.safe,
 			toggledNode,
+			...extra,
 		});
+		this.handLowered ||= this.engine.state.crossings.some(
+			(c) => c.manual && c.barriers === "down",
+		);
 		if (broken.length === 0) return;
 		throw new Error(
 			`after op ${this.ops} (${during}) at t=${this.engine.state.time.toFixed(1)}:\n  ${broken.join("\n  ")}`,
@@ -591,7 +628,10 @@ function placeTrains(
 	}
 }
 
-export function runScenario(scenario: Scenario, safe: boolean): Engine {
+export function runScenario(
+	scenario: Scenario,
+	safe: boolean,
+): { engine: Engine; handLowered: boolean } {
 	const fixture = FIXTURES.find((f) => f.name === scenario.fixture);
 	if (!fixture) throw new Error(`no fixture ${scenario.fixture}`);
 	const engine = createEngine({
@@ -601,9 +641,7 @@ export function runScenario(scenario: Scenario, safe: boolean): Engine {
 	placeTrains(engine, scenario.placed, safe);
 	engine.handle({ type: "setSpeed", speed: 1 });
 	if (scenario.running) engine.handle({ type: "run" });
-	fc.modelRun(
-		() => ({ model: {}, real: new Harness(engine, safe) }),
-		scenario.ops,
-	);
-	return engine;
+	const harness = new Harness(engine, safe);
+	fc.modelRun(() => ({ model: {}, real: harness }), scenario.ops);
+	return { engine, handLowered: harness.handLowered };
 }

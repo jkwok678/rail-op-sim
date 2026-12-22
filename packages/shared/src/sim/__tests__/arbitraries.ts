@@ -25,6 +25,8 @@ export interface Scenario {
 	cells: Cell[];
 	/** why: signals and exits, where a route can start or end, so a set route is not left to chance. */
 	routeEnds: Cell[];
+	/** why: level crossings, so a click on one is mostly aimed at one. */
+	crossings: Cell[];
 	trainIds: number[];
 	/** why: random commands rarely cancel a route with a train too close to it, so these bring that about from the start: a route set ahead of the first train, then locked. */
 	lockPrelude: Step[];
@@ -138,6 +140,7 @@ export const SCENARIOS: Scenario[] = [
 		build: twoWayLine,
 		cells: grid(LINE.length, 1),
 		routeEnds: [0, 1, 5, 9, 12, 13].map((gx) => cell(gx)),
+		crossings: [cell(7)],
 		trainIds: [1, 2, 3, 4],
 		lockPrelude: lockPrelude(5),
 	},
@@ -146,6 +149,7 @@ export const SCENARIOS: Scenario[] = [
 		build: loop,
 		cells: grid(9, 2),
 		routeEnds: [cell(0), cell(1), cell(3), cell(4, 1), cell(8)],
+		crossings: [],
 		trainIds: [1, 2, 3],
 		lockPrelude: lockPrelude(3),
 	},
@@ -229,6 +233,13 @@ function commandArb(scenario: Scenario): fc.Arbitrary<SimCommand> {
 		{
 			weight: 2,
 			arbitrary: at.map((c): SimCommand => ({ type: "togglePoints", at: c })),
+		},
+		{
+			weight: 2,
+			arbitrary: (scenario.crossings.length > 0
+				? fc.constantFrom(...scenario.crossings)
+				: at
+			).map((c): SimCommand => ({ type: "toggleCrossing", at: c })),
 		},
 		{
 			weight: 4,

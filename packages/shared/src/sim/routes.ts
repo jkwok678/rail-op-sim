@@ -7,7 +7,7 @@
 
 import type { Cell } from "../railway/timetable/types";
 import { MinHeap } from "../util/min-heap";
-import { lowerCrossingsOn } from "./crossings";
+import { lowerCrossingsOn, movingByHand } from "./crossings";
 import {
 	diagonalKeysOf,
 	endsAtBuffers,
@@ -462,6 +462,9 @@ export function setRoute(
 		return failed("Wait for the last route to finish setting.");
 	const found = findRoute(graph, state, from, to, via, kind);
 	if (!found.ok) return found;
+	if (movingByHand(graph, state, found.segs)) {
+		return failed("A level crossing on that route is being moved by hand.");
+	}
 	const route: Route = {
 		id: `R${state.nextRouteId++}`,
 		kind,

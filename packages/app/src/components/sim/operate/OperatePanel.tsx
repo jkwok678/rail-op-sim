@@ -140,7 +140,7 @@ function routeControlsHint(
 	if (hasRouteStart) {
 		return "Click a signal, buffers or exit to end the route, or track to route it through — right-click to abandon.";
 	}
-	return "Click a signal to start a route; click points to change them.";
+	return "Click a signal to start a route; click points to change them, or a level crossing to lower or raise it.";
 }
 
 function useRouteControlState() {

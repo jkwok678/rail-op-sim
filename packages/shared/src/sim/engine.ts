@@ -8,7 +8,7 @@ import type { Timetable } from "../railway/timetable/types";
 import { callOn, refreshCallingOnFlags } from "./callingOn";
 import { afterPause, afterRun, isSpeed, SIM_DT } from "./clock";
 import { handleTrainCommand } from "./control";
-import { initialCrossings, workCrossings } from "./crossings";
+import { initialCrossings, toggleCrossing, workCrossings } from "./crossings";
 import { buildGraph, nodeOf, type RailGraph, type Seg } from "./graph";
 import { PerformanceLog } from "./log";
 import { holderOf, trainKeys } from "./occupancy";
@@ -250,11 +250,11 @@ function handleMoveEvent(ctx: RunnerContext, event: MoveEvent): void {
 }
 
 function stepEngine(ctx: RunnerContext): void {
-	const { graph, state, services } = ctx;
+	const { graph, state, services, log } = ctx;
 	state.time += SIM_DT;
 	releaseLocks(state);
 	commitPendingRoute(graph, state);
-	workCrossings(graph, state);
+	workCrossings(graph, state, log);
 	dispatchDue(ctx);
 	for (const train of state.trains) {
 		if (train.status === "dwelling" && train.control.mode === "timetable") {
@@ -295,6 +295,8 @@ function routeSimCommand(ctx: RunnerContext, cmd: SimCommand): CommandResult {
 			);
 		case "togglePoints":
 			return togglePoints(graph, state, cmd.at);
+		case "toggleCrossing":
+			return toggleCrossing(graph, state, cmd.at);
 		default:
 			return fail("Unknown command.");
 	}
@@ -304,7 +306,7 @@ function handleEngineCommand(
 	ctx: RunnerContext,
 	cmd: SimCommand,
 ): CommandResult {
-	const { graph, state, services } = ctx;
+	const { graph, state, services, log } = ctx;
 	switch (cmd.type) {
 		case "run": {
 			const next = afterRun(state.run);
@@ -325,7 +327,7 @@ function handleEngineCommand(
 		default: {
 			const result = routeSimCommand(ctx, cmd);
 			// why: before the clock starts, barriers move at once, so a cancelled route's crossings go straight back up.
-			if (state.run === "prestart") workCrossings(graph, state);
+			if (state.run === "prestart") workCrossings(graph, state, log);
 			refreshEngineAspects(graph, state);
 			refreshCallingOnFlags(graph, state, services);
 			return result;

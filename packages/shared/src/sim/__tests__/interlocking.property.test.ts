@@ -49,6 +49,14 @@ describe("interlocking and safety invariants", () => {
 	);
 });
 
+describe("random play", () => {
+	it("reaches crossings lowered by hand", () => {
+		const scenarios = fc.sample(scenarioArb(false), { numRuns: 200, seed: 1 });
+		const reached = scenarios.filter((s) => runScenario(s, false).handLowered);
+		expect(reached.length).toBeGreaterThan(5);
+	}, 30_000);
+});
+
 describe("cases the properties found", () => {
 	/** why: entry used to check only for trains, so this service landed on the route and dropped signal 4 in front of 1A01. */
 	it("a train due to enter is held while a route is set toward its exit", () => {
