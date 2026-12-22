@@ -170,6 +170,13 @@ describe("operate mode", () => {
 		expect(mode().setMode("railway")).toBe(true);
 	});
 
+	it("does not ask again when the caller already has", () => {
+		mode().setMode("operate");
+		useOperateStore.setState({ view: simView({ run: "running" }) });
+		useModeStore.setState({ confirmLeaveOperate: () => false });
+		expect(mode().setMode("railway", { discardSession: true })).toBe(true);
+	});
+
 	it("leaves a session that never started without asking", () => {
 		mode().setMode("operate");
 		useOperateStore.setState({ view: simView({ run: "prestart" }) });

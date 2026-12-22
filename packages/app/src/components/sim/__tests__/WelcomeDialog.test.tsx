@@ -34,10 +34,10 @@ import { useWelcomeStore } from "#/store/welcome-store";
 vi.mock("#/lib/welcomeActions", async (importActual) => ({
 	...(await importActual<typeof import("#/lib/welcomeActions")>()),
 	resumeSession: vi.fn(),
-	startNewRailway: vi.fn(() => ({ ok: true })),
-	startTimetable: vi.fn(() => ({ ok: true })),
-	startTimetableOn: vi.fn(() => ({ ok: true })),
-	operateWith: vi.fn(() => ({ ok: true })),
+	startNewRailway: vi.fn(async () => ({ ok: true })),
+	startTimetable: vi.fn(async () => ({ ok: true })),
+	startTimetableOn: vi.fn(async () => ({ ok: true })),
+	operateWith: vi.fn(async () => ({ ok: true })),
 	loadScenario: vi.fn(),
 	readRailwayFile: vi.fn(),
 	readTimetableFile: vi.fn(),
@@ -126,27 +126,42 @@ describe("WelcomeDialog", () => {
 		expect(useWelcomeStore.getState().open).toBe(false);
 	});
 
-	it("starts a new railway", () => {
+	it("starts a new railway", async () => {
 		render(<WelcomeDialog />);
 		boot();
 		fireEvent.click(button(/Build a railway/));
 		expect(startNewRailway).toHaveBeenCalled();
-		expect(useWelcomeStore.getState().open).toBe(false);
+		await vi.waitFor(() => expect(useWelcomeStore.getState().open).toBe(false));
 	});
 
-	it("keeps the dialog open with the reason when a choice is refused", () => {
-		vi.mocked(startNewRailway).mockReturnValueOnce({
+	it("keeps the dialog open with the reason when a choice is refused", async () => {
+		vi.mocked(startNewRailway).mockResolvedValueOnce({
 			ok: false,
 			message: "Nope",
 		});
 		render(<WelcomeDialog />);
 		boot();
 		fireEvent.click(button(/Build a railway/));
-		expect(screen.getByRole("alert").textContent).toBe("Nope");
+		expect((await screen.findByRole("alert")).textContent).toBe("Nope");
 		expect(useWelcomeStore.getState().open).toBe(true);
 	});
 
-	it("builds a timetable only on a complete railway", () => {
+	it("stays open, still offering to resume, when the user keeps their work", async () => {
+		vi.mocked(startNewRailway).mockResolvedValueOnce({
+			ok: false,
+			message: null,
+		});
+		render(<WelcomeDialog />);
+		boot(resume);
+		fireEvent.click(button(/Build a railway/));
+		await vi.waitFor(() =>
+			expect(button("Resume").hasAttribute("disabled")).toBe(false),
+		);
+		expect(screen.queryByRole("alert")).toBeNull();
+		expect(useWelcomeStore.getState()).toMatchObject({ open: true, resume });
+	});
+
+	it("builds a timetable only on a complete railway", async () => {
 		render(<WelcomeDialog />);
 		boot();
 		fireEvent.click(button(/Build a timetable/));
@@ -170,6 +185,7 @@ describe("WelcomeDialog", () => {
 		);
 		fireEvent.click(button(/Use the current railway/));
 		expect(startTimetable).toHaveBeenCalled();
+		await vi.waitFor(() => expect(useWelcomeStore.getState().open).toBe(false));
 	});
 
 	it("plays a ready-made railway with the chosen timetable", async () => {
@@ -212,6 +228,7 @@ describe("WelcomeDialog", () => {
 		await screen.findByText("Line.ttb");
 		fireEvent.click(button("Operate"));
 		expect(operateWith).toHaveBeenCalledWith(railway, timetable);
+		await vi.waitFor(() => expect(useWelcomeStore.getState().open).toBe(false));
 	});
 
 	it("names a file that cannot be read", async () => {

@@ -3,7 +3,13 @@ import {
 	SERIALIZED_MAP_VERSION,
 	type SerializedMap,
 } from "@rail-op-sim/shared";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+	act,
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { RailosImportControl } from "#/components/sim/RailosImportControl";
 import { expectInstance } from "#/lib/__tests__/test-helpers";
@@ -16,6 +22,7 @@ import {
 } from "#/lib/railosImport";
 import { useEditorStore } from "#/store/editor-store";
 import { useModeStore } from "#/store/mode-store";
+import { useReplacePromptStore } from "#/store/replace-prompt-store";
 import { useTimetableStore } from "#/store/timetable-store";
 
 const railwayData: SerializedMap = {
@@ -43,7 +50,10 @@ vi.mock("#/lib/railosImport", () => ({
 	]),
 	convertRailosFiles: vi.fn(() => converted),
 	downloadRailosImport: vi.fn(),
-	openRailosImport: vi.fn(() => "Timetable loaded with an error"),
+	openRailosImport: vi.fn(async () => ({
+		replaced: true,
+		problem: "Timetable loaded with an error",
+	})),
 	railosDownloadNames: vi.fn((_result, format = "json") => ({
 		railway: `Line.railway.${format}`,
 	})),
@@ -119,9 +129,53 @@ describe("RailosImportControl", () => {
 		await convert();
 		fireEvent.click(screen.getByRole("button", { name: "Open in editor" }));
 		expect(openRailosImport).toHaveBeenCalledWith(converted, "json");
-		expect(useTimetableStore.getState().loadError).toBe(
-			"Timetable loaded with an error",
+		await vi.waitFor(() =>
+			expect(useTimetableStore.getState().loadError).toBe(
+				"Timetable loaded with an error",
+			),
 		);
+		expect(screen.queryByRole("dialog")).toBeNull();
+	});
+
+	it("keeps the conversion on screen when the user keeps their work", async () => {
+		vi.mocked(openRailosImport).mockResolvedValueOnce({ replaced: false });
+		await convert();
+		await act(async () => {
+			fireEvent.click(screen.getByRole("button", { name: "Open in editor" }));
+		});
+		expect(screen.getByRole("button", { name: "Open in editor" })).toBeTruthy();
+		expect(useTimetableStore.getState().loadError).toBeNull();
+	});
+
+	it("asks inside its own dialog, and Escape goes back to the conversion", async () => {
+		await convert();
+		const answered = vi.fn();
+		await act(async () => {
+			void useReplacePromptStore
+				.getState()
+				.ask(
+					{
+						title: "Open Line.rly?",
+						confirm: "Replace and open",
+						atStake: {
+							railway: "3 track elements",
+							timetable: null,
+							session: null,
+						},
+					},
+					"railosImport",
+				)
+				.then(answered);
+		});
+		const asking = screen.getByRole("alertdialog", { name: "Open Line.rly?" });
+		await act(async () => {
+			fireEvent.keyDown(asking, { key: "Escape" });
+		});
+		expect(answered).toHaveBeenCalledWith(false);
+		expect(
+			screen.getByRole("dialog", { name: "Import from RailOS" }),
+		).toBeTruthy();
+		expect(screen.getByRole("button", { name: "Open in editor" })).toBeTruthy();
 	});
 
 	it("shows why a pick was refused", async () => {

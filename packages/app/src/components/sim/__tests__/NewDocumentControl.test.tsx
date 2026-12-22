@@ -17,30 +17,17 @@ describe("NewDocumentControl", () => {
 		useModeStore.setState({ mode: "railway" });
 	});
 
-	it("asks before starting a new railway", () => {
+	it("starts a new railway in railway mode", () => {
 		render(<NewDocumentControl />);
 		fireEvent.click(screen.getByRole("button", { name: "New railway" }));
-		expect(newRailway).not.toHaveBeenCalled();
-		fireEvent.click(screen.getByRole("button", { name: "Start new railway" }));
 		expect(newRailway).toHaveBeenCalledOnce();
 		expect(clearTimetable).not.toHaveBeenCalled();
-	});
-
-	it("does nothing when cancelled", () => {
-		render(<NewDocumentControl />);
-		fireEvent.click(screen.getByRole("button", { name: "New railway" }));
-		fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-		expect(newRailway).not.toHaveBeenCalled();
-		expect(screen.queryByRole("dialog")).toBeNull();
 	});
 
 	it("clears only the timetable in timetable mode", () => {
 		useModeStore.setState({ mode: "timetable" });
 		render(<NewDocumentControl />);
 		fireEvent.click(screen.getByRole("button", { name: "Clear timetable" }));
-		fireEvent.click(
-			screen.getByRole("button", { name: "Remove all services" }),
-		);
 		expect(clearTimetable).toHaveBeenCalledOnce();
 		expect(newRailway).not.toHaveBeenCalled();
 	});

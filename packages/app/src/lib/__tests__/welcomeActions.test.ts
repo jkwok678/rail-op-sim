@@ -4,10 +4,8 @@ import {
 	type Timetable,
 } from "@rail-op-sim/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { simView } from "#/lib/__tests__/test-helpers";
 import { clearTimetable, newRailway } from "#/lib/documentActions";
-import { applyLoadedMap } from "#/lib/mapActions";
-import { applyLoadedTimetable } from "#/lib/timetableActions";
+import { replaceWork } from "#/lib/replaceWork";
 import {
 	type LoadedRailway,
 	type LoadedTimetable,
@@ -17,6 +15,7 @@ import {
 	resumeSession,
 	startNewRailway,
 	startTimetable,
+	startTimetableOn,
 } from "#/lib/welcomeActions";
 import { type TrackStatus, useEditorStore } from "#/store/editor-store";
 import { useImportNoticeStore } from "#/store/import-notice-store";
@@ -26,12 +25,11 @@ import { resumeNextSession } from "#/store/sim-bridge";
 import { useTimetableStore } from "#/store/timetable-store";
 
 vi.mock("#/lib/documentActions", () => ({
-	newRailway: vi.fn(),
-	clearTimetable: vi.fn(),
+	newRailway: vi.fn(async () => ({ replaced: true, problem: null })),
+	clearTimetable: vi.fn(async () => ({ replaced: true, problem: null })),
 }));
-vi.mock("#/lib/mapActions", () => ({ applyLoadedMap: vi.fn() }));
-vi.mock("#/lib/timetableActions", () => ({
-	applyLoadedTimetable: vi.fn(() => null),
+vi.mock("#/lib/replaceWork", () => ({
+	replaceWork: vi.fn(async () => ({ replaced: true, problem: null })),
 }));
 vi.mock("#/store/sim-bridge", () => ({ resumeNextSession: vi.fn() }));
 
@@ -126,55 +124,74 @@ describe("resumeSession", () => {
 });
 
 describe("starting work", () => {
-	it("a new railway clears the map and lands in railway mode", () => {
-		useImportNoticeStore.getState().show(["old.rly"], ["old warning"]);
+	it("a new railway clears the map and lands in railway mode", async () => {
 		useModeStore.setState({ mode: "timetable" });
-		expect(startNewRailway()).toEqual({ ok: true });
+		expect(await startNewRailway()).toEqual({ ok: true });
 		expect(newRailway).toHaveBeenCalled();
 		expect(mode()).toBe("railway");
-		expect(useImportNoticeStore.getState().warnings).toEqual([]);
 	});
 
-	it("leaves a running session only if the user confirms", () => {
-		useModeStore.setState({
-			mode: "operate",
-			confirmLeaveOperate: () => false,
-		});
-		useOperateStore.setState({ view: simView({ run: "running" }) });
-		expect(startNewRailway()).toEqual({ ok: false, message: null });
-		expect(newRailway).not.toHaveBeenCalled();
+	it("stays where it was when the user keeps their work", async () => {
+		vi.mocked(newRailway).mockResolvedValueOnce({ replaced: false });
+		vi.mocked(clearTimetable).mockResolvedValueOnce({ replaced: false });
+		useModeStore.setState({ mode: "operate" });
+		const cancelled = { ok: false, message: null };
+		expect(await startNewRailway()).toEqual(cancelled);
+		expect(await startTimetable()).toEqual(cancelled);
 		expect(mode()).toBe("operate");
 	});
 
-	it("a timetable starts empty on a complete railway", () => {
-		expect(startTimetable()).toEqual({ ok: true });
+	it("a timetable starts empty on a complete railway", async () => {
+		expect(await startTimetable()).toEqual({ ok: true });
 		expect(clearTimetable).toHaveBeenCalled();
 		expect(mode()).toBe("timetable");
 	});
 
-	it("a timetable is refused on an incomplete railway", () => {
+	it("a timetable is refused on an incomplete railway", async () => {
 		useEditorStore.setState({ trackStatus: status(false) });
-		expect(startTimetable()).toMatchObject({ ok: false });
+		expect(await startTimetable()).toMatchObject({ ok: false });
 		expect(clearTimetable).not.toHaveBeenCalled();
 	});
 });
 
+describe("startTimetableOn", () => {
+	it("opens the railway with an empty timetable", async () => {
+		expect(await startTimetableOn(railway)).toEqual({ ok: true });
+		expect(replaceWork).toHaveBeenCalledWith(
+			expect.objectContaining({
+				railway: { data: railway.map, format: "json" },
+				timetable: { data: createEmptyTimetable(), format: "json" },
+			}),
+			"welcome",
+		);
+		expect(mode()).toBe("timetable");
+	});
+
+	it("says why when the opened railway is incomplete", async () => {
+		useEditorStore.setState({ trackStatus: status(false) });
+		expect(await startTimetableOn(railway)).toEqual({
+			ok: false,
+			message: expect.stringMatching(/Finish the railway first/),
+		});
+		expect(mode()).toBe("railway");
+	});
+});
+
 describe("operateWith", () => {
-	it("loads both documents and enters operate", () => {
-		expect(operateWith(railway, timetable)).toEqual({ ok: true });
-		expect(applyLoadedMap).toHaveBeenCalledWith({
-			data: railway.map,
-			format: "json",
-		});
-		expect(applyLoadedTimetable).toHaveBeenCalledWith({
-			data: timetable.timetable,
-			format: "json",
-		});
+	it("loads both documents and enters operate", async () => {
+		expect(await operateWith(railway, timetable)).toEqual({ ok: true });
+		expect(replaceWork).toHaveBeenCalledWith(
+			expect.objectContaining({
+				railway: { data: railway.map, format: "json" },
+				timetable: { data: timetable.timetable, format: "json" },
+			}),
+			"welcome",
+		);
 		expect(mode()).toBe("operate");
 	});
 
-	it("shows what a RailOS import left out once the documents are applied", () => {
-		operateWith(
+	it("shows what a RailOS import left out once the documents are applied", async () => {
+		await operateWith(
 			{ ...railway, name: "line.rly", warnings: ["RailOS (1, 0): skipped."] },
 			timetable,
 		);
@@ -182,18 +199,20 @@ describe("operateWith", () => {
 			fileNames: ["line.rly"],
 			warnings: ["RailOS (1, 0): skipped."],
 		});
-		operateWith(railway, timetable);
+		await operateWith(railway, timetable);
 		expect(useImportNoticeStore.getState().warnings).toEqual([]);
 	});
 
-	it("keeps the documents and says why when operate is refused", () => {
-		vi.mocked(applyLoadedTimetable).mockReturnValueOnce("It has errors");
+	it("keeps the documents and says why when operate is refused", async () => {
+		vi.mocked(replaceWork).mockResolvedValueOnce({
+			replaced: true,
+			problem: "It has errors",
+		});
 		useEditorStore.setState({ trackStatus: status(false) });
-		expect(operateWith(railway, timetable)).toEqual({
+		expect(await operateWith(railway, timetable)).toEqual({
 			ok: false,
 			message: "It has errors",
 		});
-		expect(applyLoadedMap).toHaveBeenCalled();
 		expect(mode()).toBe("railway");
 	});
 });

@@ -1,5 +1,9 @@
+// @vitest-environment jsdom
 import { createEmptyTimetable } from "@rail-op-sim/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { mountPlacementController } from "#/editor/__tests__/mountController";
+import { PlacementController } from "#/editor/PlacementController";
+import { addLine } from "#/editor/tools/__tests__/toolHarness";
 import { loadDocument } from "#/lib/documentActions";
 import {
 	type DocumentFileFormat,
@@ -9,6 +13,7 @@ import {
 import { applyLoadedMap } from "#/lib/mapActions";
 import { type TrackStatus, useEditorStore } from "#/store/editor-store";
 import { useModeStore } from "#/store/mode-store";
+import { useReplacePromptStore } from "#/store/replace-prompt-store";
 import { useTimetableStore } from "#/store/timetable-store";
 
 vi.mock("#/lib/documentFile", async (importActual) => ({
@@ -31,6 +36,8 @@ vi.mock("#/lib/mapFile", () => ({
 
 const pick = vi.mocked(pickAndReadDocuments);
 const apply = vi.mocked(applyLoadedMap);
+
+const ask = vi.fn(async () => true);
 
 const railwayText = JSON.stringify({ tracks: [] });
 const timetableText = JSON.stringify({
@@ -92,10 +99,18 @@ describe("loadDocument in railway mode", () => {
 	beforeEach(() => {
 		vi.spyOn(console, "error").mockImplementation(() => {});
 		useModeStore.setState({ mode: "railway" });
+		// Stands in for the picked railway, as applyLoadedMap is mocked.
+		addLine(mountPlacementController().controller.map, 0, 1);
+		useReplacePromptStore.setState({ ask });
 	});
 	afterEach(() => {
+		PlacementController.instance = null;
 		vi.restoreAllMocks();
 		vi.clearAllMocks();
+		useReplacePromptStore.setState(
+			useReplacePromptStore.getInitialState(),
+			true,
+		);
 		useModeStore.setState({ mode: "railway" });
 		useEditorStore.setState({ trackStatus: null });
 		useTimetableStore.setState({
@@ -138,6 +153,18 @@ describe("loadDocument in railway mode", () => {
 		choose(railway);
 		await loadDocument();
 		expect(apply).toHaveBeenCalledOnce();
+	});
+
+	it("names the files when asking, and applies nothing when refused", async () => {
+		ask.mockResolvedValueOnce(false);
+		choose(railway, timetable);
+		await loadDocument();
+		expect(ask).toHaveBeenCalledWith(
+			expect.objectContaining({ title: "Open line.json and tt.json?" }),
+			"dialog",
+		);
+		expect(apply).not.toHaveBeenCalled();
+		expect(useTimetableStore.getState().timetable.services).toHaveLength(0);
 	});
 
 	it("refuses two railways and applies nothing", async () => {

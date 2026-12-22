@@ -4,24 +4,24 @@ import {
 	Map as Map_,
 	serializeMap,
 } from "@rail-op-sim/shared";
-import { PlacementController } from "#/editor/PlacementController";
-import { debugLog } from "#/lib/debugLogger";
 import {
 	decodeDocument,
 	type LoadedDocument,
 	type PickedDocument,
 	pickAndReadDocuments,
 } from "#/lib/documentFile";
-import { applyLoadedMap, saveMap } from "#/lib/mapActions";
+import { saveMap } from "#/lib/mapActions";
 import { parseMapText } from "#/lib/mapFile";
+import { type ReplaceResult, replaceWork } from "#/lib/replaceWork";
+import { saveTimetable } from "#/lib/timetableActions";
 import {
-	applyLoadedTimetable,
-	loadTimetable,
-	saveTimetable,
-} from "#/lib/timetableActions";
-import { parseTimetableText } from "#/lib/timetableFile";
-import { useImportNoticeStore } from "#/store/import-notice-store";
+	type LoadedTimetableFile,
+	parseTimetableText,
+	pickAndReadTimetableFile,
+} from "#/lib/timetableFile";
+import { useEditorStore } from "#/store/editor-store";
 import { useModeStore } from "#/store/mode-store";
+import type { PromptHost } from "#/store/replace-prompt-store";
 import { useTimetableStore } from "#/store/timetable-store";
 
 /**
@@ -44,10 +44,33 @@ export function saveDocument(): void {
 	}
 }
 
-async function loadTimetableDocument(): Promise<void> {
-	// why: a rejected file's reason stays until dismissed; success or a cancelled picker clears it.
-	const error = await loadTimetable();
-	useTimetableStore.getState().setLoadError(error);
+/** why: a rejected file changes nothing, and its reason stays until dismissed; success or a cancel clears it. */
+async function loadReportingErrors(
+	load: () => Promise<string | null>,
+	fallback: string,
+): Promise<void> {
+	const { setLoadError } = useTimetableStore.getState();
+	try {
+		setLoadError(await load());
+	} catch (err) {
+		console.error("documentActions: failed to load file", err);
+		setLoadError(err instanceof Error ? err.message : fallback);
+	}
+}
+
+const problemOf = (result: ReplaceResult) =>
+	result.replaced ? result.problem : null;
+
+async function loadTimetableDocument(): Promise<string | null> {
+	const timetable = await pickAndReadTimetableFile();
+	if (!timetable) return null;
+	return problemOf(
+		await replaceWork({
+			title: "Open this timetable?",
+			confirm: "Replace timetable",
+			timetable,
+		}),
+	);
 }
 
 /** why: a `services` list is what tells a timetable from a map when both can be picked together. */
@@ -71,32 +94,19 @@ type RailwayOrTimetable =
  * does not have. A set that cannot make sense is refused whole, so a bad
  * pick never half-replaces the work.
  */
-async function loadRailwayOrTimetable(): Promise<void> {
-	try {
-		const picked = await pickAndReadDocuments<RailwayOrTimetable>(
-			(text, format) =>
-				isTimetableText(text, format)
-					? { kind: "timetable", data: parseTimetableText(text, format) }
-					: { kind: "map", data: parseMapText(text, format) },
-		);
-		useTimetableStore
-			.getState()
-			.setLoadError(picked ? applyRailwayPick(picked) : null);
-	} catch (err) {
-		console.error("documentActions: failed to load file", err);
-		useTimetableStore
-			.getState()
-			.setLoadError(
-				err instanceof Error
-					? err.message
-					: "That file is not a railway or timetable.",
-			);
-	}
+async function loadRailwayOrTimetable(): Promise<string | null> {
+	const picked = await pickAndReadDocuments<RailwayOrTimetable>(
+		(text, format) =>
+			isTimetableText(text, format)
+				? { kind: "timetable", data: parseTimetableText(text, format) }
+				: { kind: "map", data: parseMapText(text, format) },
+	);
+	return picked ? applyRailwayPick(picked) : null;
 }
 
-function applyRailwayPick(
+async function applyRailwayPick(
 	picked: PickedDocument<RailwayOrTimetable>[],
-): string | null {
+): Promise<string | null> {
 	const maps: LoadedDocument<RailwayOrTimetable & { kind: "map" }>[] = [];
 	const timetables: LoadedDocument<
 		RailwayOrTimetable & { kind: "timetable" }
@@ -110,22 +120,36 @@ function applyRailwayPick(
 
 	const [map] = maps;
 	const [timetable] = timetables;
-	if (map) applyLoadedMap({ data: map.data.data, format: map.format });
-	return timetable
-		? applyLoadedTimetable({
-				data: timetable.data.data,
-				format: timetable.format,
-			})
-		: null;
+	return problemOf(
+		await replaceWork({
+			title: `Open ${picked.map(({ name }) => name).join(" and ")}?`,
+			confirm: "Replace and open",
+			...(map ? { railway: { data: map.data.data, format: map.format } } : {}),
+			...(timetable
+				? {
+						timetable: {
+							data: timetable.data.data,
+							format: timetable.format,
+						},
+					}
+				: {}),
+		}),
+	);
 }
 
 export async function loadDocument(): Promise<void> {
 	switch (useModeStore.getState().mode) {
 		case "railway":
-			await loadRailwayOrTimetable();
+			await loadReportingErrors(
+				loadRailwayOrTimetable,
+				"That file is not a railway or timetable.",
+			);
 			break;
 		case "timetable":
-			await loadTimetableDocument();
+			await loadReportingErrors(
+				loadTimetableDocument,
+				"That file is not a timetable.",
+			);
 			break;
 		case "operate":
 			// why: loading would replace the canvas map underneath the running worker session.
@@ -134,25 +158,37 @@ export async function loadDocument(): Promise<void> {
 }
 
 /** why: the autosave picks this up, so a refresh does not bring the old timetable back. */
-export function clearTimetable(): void {
-	useTimetableStore
-		.getState()
-		.replaceTimetable(
-			createEmptyTimetable(),
-			PlacementController.instance?.map ?? null,
-		);
-	debugLog("saveload", "cleared the timetable");
+export function clearTimetable(host?: PromptHost): Promise<ReplaceResult> {
+	return replaceWork(
+		{
+			title: "Clear the timetable?",
+			confirm: "Remove all services",
+			timetable: emptyTimetable(),
+		},
+		host,
+	);
 }
 
-/**
- * why: the timetable is booked onto the railway, so an empty map would make
- * every service an error. Like opening a file, this drops the undo history.
- */
-export function newRailway(): void {
-	const controller = PlacementController.instance;
-	if (!controller) return;
-	controller.loadFromData(serializeMap(new Map_()));
-	clearTimetable();
-	useImportNoticeStore.getState().dismiss();
-	debugLog("saveload", "started a new railway");
+/** why: the timetable is booked onto the railway, so an empty map would make every service an error. */
+export function newRailway(host?: PromptHost): Promise<ReplaceResult> {
+	return replaceWork(
+		{
+			title: "Start a new railway?",
+			confirm: "Start new railway",
+			railway: {
+				data: serializeMap(new Map_()),
+				format: useEditorStore.getState().saveFormat,
+			},
+			timetable: emptyTimetable(),
+		},
+		host,
+	);
+}
+
+/** why: an empty document has no encoding of its own, so the user's stays. */
+function emptyTimetable(): LoadedTimetableFile {
+	return {
+		data: createEmptyTimetable(),
+		format: useEditorStore.getState().saveFormat,
+	};
 }

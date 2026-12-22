@@ -1,6 +1,10 @@
 import { ArrowSquareIn } from "@phosphor-icons/react";
 import { useState } from "react";
 import { ImportWarningsList } from "#/components/sim/ImportWarningsNotice";
+import {
+	ReplaceWorkStep,
+	usePromptHost,
+} from "#/components/sim/ReplaceWorkPrompt";
 import { Button } from "#/components/ui/button";
 import {
 	Dialog,
@@ -38,6 +42,7 @@ const FORMATS: { format: DocumentFileFormat; label: string }[] = [
 /** why: nothing is written until the user opens or downloads the conversion, so a bad file or a cancelled pick leaves the session as it was. */
 export function RailosImportControl() {
 	const mode = useModeStore((s) => s.mode);
+	const prompt = usePromptHost("railosImport");
 	const [open, setOpen] = useState(false);
 	const [state, setState] = useState<State>({ step: "pick" });
 	const [format, setFormat] = useState<DocumentFileFormat>(
@@ -63,12 +68,15 @@ export function RailosImportControl() {
 		}
 	};
 
-	const openInEditor = (result: RailosImport) => {
-		useTimetableStore.getState().setLoadError(openRailosImport(result, format));
+	const openInEditor = async (result: RailosImport) => {
+		const opened = await openRailosImport(result, format);
+		if (!opened.replaced) return;
+		useTimetableStore.getState().setLoadError(opened.problem);
 		setOpen(false);
 	};
 
 	const onOpenChange = (next: boolean) => {
+		if (!next && prompt.dismiss()) return;
 		setOpen(next);
 		if (!next) setState({ step: "pick" });
 	};
@@ -90,47 +98,53 @@ export function RailosImportControl() {
 				<DialogContent
 					// why: Escape must close this dialog and stop, not also run the editor's Escape cascade.
 					onEscapeKeyDown={(e) => e.stopPropagation()}
+					{...prompt.dialogProps}
 				>
-					<DialogHeader>
-						<DialogTitle>Import from RailOS</DialogTitle>
-						<DialogDescription>
-							Convert a RailOS railway (.rly), timetable (.ttb), or both. Select
-							both files together to convert them as a pair.
-						</DialogDescription>
-					</DialogHeader>
-					{state.step === "converted" ? (
-						<ConvertedSummary
-							result={state.result}
-							format={format}
-							onFormatChange={setFormat}
-						/>
-					) : null}
-					{state.step === "error" ? (
-						<p role="alert" className="text-xs text-destructive">
-							{state.message}
-						</p>
-					) : null}
-					<DialogFooter>
-						<Button variant="outline" size="sm" onClick={() => void choose()}>
-							{state.step === "converted"
-								? "Choose other files…"
-								: "Choose files…"}
-						</Button>
+					<ReplaceWorkStep host="railosImport">
+						<DialogHeader>
+							<DialogTitle>Import from RailOS</DialogTitle>
+							<DialogDescription>
+								Convert a RailOS railway (.rly), timetable (.ttb), or both.
+								Select both files together to convert them as a pair.
+							</DialogDescription>
+						</DialogHeader>
 						{state.step === "converted" ? (
-							<>
-								<Button
-									variant="outline"
-									size="sm"
-									onClick={() => downloadRailosImport(state.result, format)}
-								>
-									Download {formatLabel}
-								</Button>
-								<Button size="sm" onClick={() => openInEditor(state.result)}>
-									Open in editor
-								</Button>
-							</>
+							<ConvertedSummary
+								result={state.result}
+								format={format}
+								onFormatChange={setFormat}
+							/>
 						) : null}
-					</DialogFooter>
+						{state.step === "error" ? (
+							<p role="alert" className="text-xs text-destructive">
+								{state.message}
+							</p>
+						) : null}
+						<DialogFooter>
+							<Button variant="outline" size="sm" onClick={() => void choose()}>
+								{state.step === "converted"
+									? "Choose other files…"
+									: "Choose files…"}
+							</Button>
+							{state.step === "converted" ? (
+								<>
+									<Button
+										variant="outline"
+										size="sm"
+										onClick={() => downloadRailosImport(state.result, format)}
+									>
+										Download {formatLabel}
+									</Button>
+									<Button
+										size="sm"
+										onClick={() => void openInEditor(state.result)}
+									>
+										Open in editor
+									</Button>
+								</>
+							) : null}
+						</DialogFooter>
+					</ReplaceWorkStep>
 				</DialogContent>
 			</Dialog>
 		</>
@@ -147,12 +161,6 @@ function ConvertedSummary({
 	onFormatChange: (format: DocumentFileFormat) => void;
 }) {
 	const names = railosDownloadNames(result, format);
-	const replaces = [
-		result.railway ? "railway" : null,
-		result.timetable ? "timetable" : null,
-	]
-		.filter(Boolean)
-		.join(" and ");
 	return (
 		<div className="space-y-2 text-xs">
 			<div className="flex items-center justify-between gap-2">
@@ -209,10 +217,6 @@ function ConvertedSummary({
 					warnings={result.warnings}
 				/>
 			) : null}
-			<p className="text-muted-foreground">
-				Opening in the editor replaces the current {replaces}. Save first if you
-				want to keep it.
-			</p>
 		</div>
 	);
 }

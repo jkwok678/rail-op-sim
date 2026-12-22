@@ -1,5 +1,6 @@
 import {
 	hasErrors,
+	type SimView,
 	type Timetable,
 	type TimetableIssue,
 } from "@rail-op-sim/shared";
@@ -22,7 +23,8 @@ export interface ModeState {
 	/** why: a refused gate is easy to miss as a tooltip or a silent hotkey, so the screen says why. */
 	blockedNotice: AppMode | null;
 	dismissBlockedNotice: () => void;
-	setMode: (mode: AppMode) => boolean;
+	/** why: `discardSession` is for a caller that has already asked, so the user is not asked twice. */
+	setMode: (mode: AppMode, options?: { discardSession?: boolean }) => boolean;
 	/** why: leaving a session whose clock has started throws it away. Swapped out by tests. */
 	confirmLeaveOperate: () => boolean;
 }
@@ -50,11 +52,11 @@ export function operateBlockedReason(
 }
 
 /** why: a session that errored has nothing left worth confirming. Its engine is gone. */
-function sessionStarted(): boolean {
+export function startedSession(): SimView | null {
+	if (useModeStore.getState().mode !== "operate") return null;
 	const { status, view } = useOperateStore.getState();
-	if (status === "error") return false;
-	const run = view?.run;
-	return run !== undefined && run !== "prestart";
+	if (status === "error" || !view || view.run === "prestart") return null;
+	return view;
 }
 
 export const useModeStore = create<ModeState>((set, get) => ({
@@ -62,13 +64,13 @@ export const useModeStore = create<ModeState>((set, get) => ({
 	blockedNotice: null,
 	dismissBlockedNotice: () => set({ blockedNotice: null }),
 
-	setMode: (mode) => {
+	setMode: (mode, { discardSession = false } = {}) => {
 		const prev = get().mode;
 		if (mode === prev) return true;
 
 		if (
-			prev === "operate" &&
-			sessionStarted() &&
+			!discardSession &&
+			startedSession() !== null &&
 			!get().confirmLeaveOperate()
 		) {
 			return false;
@@ -97,7 +99,9 @@ export const useModeStore = create<ModeState>((set, get) => ({
 
 	confirmLeaveOperate: () =>
 		typeof window === "undefined" ||
-		window.confirm("Leave operate mode? The session will be lost."),
+		window.confirm(
+			"Leave operate mode? The running session will be lost. The railway and timetable are kept.",
+		),
 }));
 
 function dismissBlockedNoticeIfClear(): void {

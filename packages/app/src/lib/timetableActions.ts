@@ -3,7 +3,6 @@ import { debugLog } from "#/lib/debugLogger";
 import {
 	downloadTimetable,
 	type LoadedTimetableFile,
-	pickAndReadTimetableFile,
 } from "#/lib/timetableFile";
 import { useEditorStore } from "#/store/editor-store";
 import { useTimetableStore } from "#/store/timetable-store";
@@ -29,21 +28,6 @@ export function applyLoadedTimetable(
 	useEditorStore.getState().setSaveFormat(loaded.format);
 	debugLog("saveload", `loaded timetable from file (${loaded.format})`);
 	return describeLoadedIssues();
-}
-
-export async function loadTimetable(): Promise<string | null> {
-	try {
-		// why: the picker must open from this user gesture; a keydown still carries activation.
-		const loaded = await pickAndReadTimetableFile();
-		if (!loaded) return null;
-		return applyLoadedTimetable(loaded);
-	} catch (err) {
-		// why: a rejected file leaves the editor as it was; the message goes back and nothing is replaced.
-		const message =
-			err instanceof Error ? err.message : "That file is not a timetable.";
-		console.error("timetableActions: failed to load timetable file", err);
-		return message;
-	}
 }
 
 /**

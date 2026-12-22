@@ -1,4 +1,8 @@
-import type { SerializedMap, Timetable } from "@rail-op-sim/shared";
+import {
+	createEmptyTimetable,
+	type SerializedMap,
+	type Timetable,
+} from "@rail-op-sim/shared";
 import { PlacementController } from "#/editor/PlacementController";
 import { debugLog } from "#/lib/debugLogger";
 import { clearTimetable, newRailway } from "#/lib/documentActions";
@@ -6,12 +10,11 @@ import {
 	type DocumentFileFormat,
 	inferDocumentFormat,
 } from "#/lib/documentFile";
-import { applyLoadedMap } from "#/lib/mapActions";
 import { parseMapText } from "#/lib/mapFile";
 import { convertRailosFiles } from "#/lib/railosImport";
+import { replaceWork } from "#/lib/replaceWork";
 import type { RestoredSession } from "#/lib/sessionActions";
 import { after } from "#/lib/timers";
-import { applyLoadedTimetable } from "#/lib/timetableActions";
 import { parseTimetableText } from "#/lib/timetableFile";
 import { frameCells } from "#/lib/viewportActions";
 import type { Scenario } from "#/scenarios";
@@ -25,7 +28,7 @@ import { resumeNextSession } from "#/store/sim-bridge";
  * or says why it could not, so the dialog decides only what to show.
  */
 
-/** why: a null message means the user cancelled leaving operate, which needs no explanation. */
+/** why: a null message means the user chose to keep their work, which needs no explanation. */
 export type WelcomeResult =
 	| { ok: true }
 	| { ok: false; message: string | null };
@@ -51,12 +54,6 @@ export interface LoadedTimetable {
 	timetable: Timetable;
 	format: DocumentFileFormat;
 	warnings: string[];
-}
-
-/** why: replacing the documents under a running session would strand it, so operate is left first, with its own confirm. */
-function leaveOperate(): boolean {
-	const { mode, setMode } = useModeStore.getState();
-	return mode !== "operate" || setMode("railway");
 }
 
 const isRailos = (name: string, ext: string) =>
@@ -147,22 +144,24 @@ export function resumeSession(session: RestoredSession): void {
 	debugLog("store", `welcome: resumed in ${session.mode} mode`);
 }
 
-export function startNewRailway(): WelcomeResult {
-	if (!leaveOperate()) return CANCELLED;
-	useImportNoticeStore.getState().dismiss();
-	newRailway();
+export async function startNewRailway(): Promise<WelcomeResult> {
+	const { replaced } = await newRailway("welcome");
+	if (!replaced) return CANCELLED;
 	useModeStore.getState().setMode("railway");
 	return OK;
 }
 
 /** why: a timetable is booked onto a railway, so the current one is used and must already be complete. */
-export function startTimetable(): WelcomeResult {
-	if (!leaveOperate()) return CANCELLED;
+export async function startTimetable(): Promise<WelcomeResult> {
 	const reason = blockedReason("timetable");
 	if (reason) return { ok: false, message: reason };
-	clearTimetable();
-	useModeStore.getState().setMode("timetable");
-	return OK;
+	const { replaced } = await clearTimetable("welcome");
+	return replaced ? enterTimetable() : CANCELLED;
+}
+
+function enterTimetable(): WelcomeResult {
+	if (useModeStore.getState().setMode("timetable")) return OK;
+	return { ok: false, message: blockedReason("timetable") };
 }
 
 /** why: shown after the documents are applied, so a refused mode switch still leaves the user knowing what was left out. */
@@ -174,35 +173,49 @@ function showImportWarnings(loaded: (LoadedRailway | LoadedTimetable)[]): void {
 	);
 }
 
-export function startTimetableOn(railway: LoadedRailway): WelcomeResult {
-	if (!leaveOperate()) return CANCELLED;
-	applyLoadedMap({ data: railway.map, format: railway.format });
+export async function startTimetableOn(
+	railway: LoadedRailway,
+): Promise<WelcomeResult> {
+	const { replaced } = await replaceWork(
+		{
+			title: `Open ${railway.name}?`,
+			confirm: "Replace and open",
+			railway: { data: railway.map, format: railway.format },
+			timetable: { data: createEmptyTimetable(), format: railway.format },
+		},
+		"welcome",
+	);
+	if (!replaced) return CANCELLED;
 	showImportWarnings([railway]);
 	frameRailway();
-	return startTimetable();
+	return enterTimetable();
 }
 
 /**
  * why: the documents stay loaded when operate is refused, so the user can
  * see and fix what is wrong in the editors.
  */
-export function operateWith(
+export async function operateWith(
 	railway: LoadedRailway,
 	timetable: LoadedTimetable,
-): WelcomeResult {
-	if (!leaveOperate()) return CANCELLED;
-	applyLoadedMap({ data: railway.map, format: railway.format });
+): Promise<WelcomeResult> {
+	const result = await replaceWork(
+		{
+			title: `Operate ${railway.name}?`,
+			confirm: "Replace and operate",
+			railway: { data: railway.map, format: railway.format },
+			timetable: { data: timetable.timetable, format: timetable.format },
+		},
+		"welcome",
+	);
+	if (!result.replaced) return CANCELLED;
 	frameRailway();
-	const loadMessage = applyLoadedTimetable({
-		data: timetable.timetable,
-		format: timetable.format,
-	});
 	showImportWarnings([railway, timetable]);
 	if (useModeStore.getState().setMode("operate")) return OK;
 	return {
 		ok: false,
 		message:
-			loadMessage ?? blockedReason("operate") ?? "Operate is unavailable.",
+			result.problem ?? blockedReason("operate") ?? "Operate is unavailable.",
 	};
 }
 
