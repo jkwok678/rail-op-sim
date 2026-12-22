@@ -55,6 +55,29 @@ describe("signal aspects", () => {
 		]);
 	});
 
+	it("settles a chain of more signals than there are aspects, set far from the end first", () => {
+		const signals = [2, 4, 6, 8, 10, 12];
+		const engine = engineFor(line("X->->->->->->-X"));
+		const set = (from: number, to: number) =>
+			engine.handle({
+				type: "setRoute",
+				via: [],
+				from: cell(from),
+				to: cell(to),
+				kind: "auto",
+			});
+		signals.slice(0, -1).forEach((gx, i) => {
+			expect(set(gx, signals[i + 1] ?? 0)).toEqual({ ok: true });
+		});
+		expect(signals.map((gx) => aspectAt(engine, gx))).toEqual([
+			3, 3, 3, 2, 1, 0,
+		]);
+		expect(set(12, 14)).toEqual({ ok: true });
+		expect(signals.map((gx) => aspectAt(engine, gx))).toEqual([
+			3, 3, 3, 3, 3, 3,
+		]);
+	});
+
 	it("shows buffers as a red signal ahead", () => {
 		const engine = engineFor(line("X->-]"));
 		engine.handle({

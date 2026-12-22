@@ -21,7 +21,6 @@ import {
 	repeatHeadcode,
 	reverse,
 	segLengthOf,
-	serviceByRef,
 } from "./timetable";
 import type { CommandResult, SimCommand, Train, WaitReason } from "./types";
 
@@ -125,7 +124,7 @@ export function availableFollowOnService(
 	}
 	const target = handoverTarget(ctx, train);
 	if (!target) return null;
-	const next = serviceByRef(ctx.timetable, target.ref);
+	const next = ctx.services.get(target.ref);
 	if (!next) return null;
 
 	const here = train.working.at;
@@ -638,8 +637,7 @@ function becomeNewService(ctx: RunnerContext, trainId: number): CommandResult {
 
 	const actions = actionsOf(ctx, train.working);
 	const oldIndex = train.working.index;
-	const nextActions =
-		serviceByRef(ctx.timetable, candidate.rawRef)?.actions ?? [];
+	const nextActions = ctx.services.get(candidate.rawRef)?.actions ?? [];
 	const skippedReversals =
 		actions
 			.slice(oldIndex, candidate.finishIndex)
