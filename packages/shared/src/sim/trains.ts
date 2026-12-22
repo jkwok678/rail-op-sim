@@ -6,7 +6,11 @@
 
 import { linkIndexForOffset } from "../railway/map/map-connectivity";
 import type { Cell, TrainSpec } from "../railway/timetable/types";
-import { CALL_ON_MAX_SPEED_MS, clearCallingOnSignal } from "./callingOn";
+import {
+	CALL_ON_MAX_SPEED_MS,
+	clearCallingOnSignal,
+	clearedCallOnNode,
+} from "./callingOn";
 import { hitsRoadTraffic } from "./crossings";
 import {
 	isFacingSignal,
@@ -185,7 +189,7 @@ function lookAhead(
 	const allowedRedSignalNode =
 		train.control.mode === "signaller"
 			? train.control.allowedRedSignalNode
-			: train.allowedCallOnNode;
+			: clearedCallOnNode(graph, state, train);
 	while (dist < reach) {
 		const next = nextSeg(graph, state.lies, seg);
 		const reason = stopReason(

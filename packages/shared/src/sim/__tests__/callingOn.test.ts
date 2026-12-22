@@ -282,4 +282,83 @@ describe("calling on (§5.13)", () => {
 		const train = engine.state.trains.find((tr) => tr.headcode === "2B02");
 		expect(train?.callingOn).toBe(false);
 	});
+
+	describe("over a level crossing", () => {
+		function crossingMap() {
+			const map = line("-->LPPPP]");
+			nameCells(map, [4, 5, 6, 7], "Bay");
+			return map;
+		}
+
+		/**
+		 * 1A01 stands in Bay; 2B02 is held at the signal at cell 2, with a
+		 * crossing at cell 3 between it and the platform (cells 4..7).
+		 */
+		function waitingAtCrossing(): Engine {
+			const tt = timetable([
+				service("1A01", [
+					{ kind: "startNew", time: t("06:00"), rear: cell(6), front: cell(7) },
+					{ kind: "stop", arrive: t("06:00"), location: "Bay" },
+					{ kind: "finishRemainHere" },
+				]),
+				service("2B02", [
+					{ kind: "startNew", time: t("06:00"), rear: cell(0), front: cell(1) },
+					{ kind: "stop", arrive: t("06:05"), location: "Bay" },
+					{ kind: "finishRemainHere" },
+				]),
+			]);
+			const engine = checkEveryCall(
+				createEngine({ map: crossingMap(), timetable: tt }),
+			);
+			engine.handle({ type: "run" });
+			engine.advance(60);
+			return engine;
+		}
+
+		const second = (engine: Engine) =>
+			defined(
+				engine.state.trains.find((tr) => tr.headcode === "2B02"),
+				"2B02",
+			);
+		const barriers = (engine: Engine) =>
+			engine.view().levelCrossings.map((lc) => lc.barriers);
+
+		it("holds the train at the signal until the barriers are down", () => {
+			const engine = waitingAtCrossing();
+			expect(engine.handle({ type: "callOn", at: cell(2) })).toEqual({
+				ok: true,
+			});
+			engine.advance(29);
+			expect(barriers(engine)).toEqual(["lowering"]);
+			expect(second(engine).speed).toBe(0);
+			expect(second(engine).callingOn).toBe(true);
+
+			engine.advance(3);
+			expect(barriers(engine)).toEqual(["down"]);
+			expect(second(engine).speed).toBeGreaterThan(0);
+
+			expectArrivesAtBay(engine);
+			expect(engine.state.counters.crashedTrains).toBe(0);
+			expect(engine.state.counters.spads).toBe(0);
+		});
+
+		it("still holds the train when the session is saved and resumed", () => {
+			const engine = waitingAtCrossing();
+			engine.handle({ type: "callOn", at: cell(2) });
+			engine.advance(10);
+			const resumed = checkEveryCall(
+				createEngine({
+					map: crossingMap(),
+					timetable: engine.timetable,
+					snapshot: engine.snapshot(),
+				}),
+			);
+			resumed.handle({ type: "run" });
+			resumed.advance(15);
+			expect(second(resumed).speed).toBe(0);
+			resumed.advance(120);
+			expect(second(resumed).working.at).toBe("Bay");
+			expect(resumed.state.counters.crashedTrains).toBe(0);
+		});
+	});
 });

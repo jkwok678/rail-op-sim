@@ -1,5 +1,5 @@
 import type { Cell } from "../railway/timetable/types";
-import { lowerCrossingsOn } from "./crossings";
+import { crossingOpen, lowerCrossingsOn } from "./crossings";
 import {
 	endsAtBuffers,
 	isFacingSignal,
@@ -328,6 +328,31 @@ export function refreshCallingOnFlags(
 export function clearCallingOnSignal(state: SimState, nodeId: NodeId): void {
 	if (!state.callingOnSignals.includes(nodeId)) return;
 	state.callingOnSignals = state.callingOnSignals.filter((id) => id !== nodeId);
+}
+
+/**
+ * why: the red signal does not hold a called-on train, so nothing else keeps it
+ * off a crossing whose barriers are still moving. Only the locked path counts;
+ * past it, no route is bringing the barriers down.
+ */
+export function clearedCallOnNode(
+	graph: RailGraph,
+	state: SimState,
+	train: Train,
+): NodeId | null {
+	const lead = train.segs.at(-1);
+	if (train.allowedCallOnNode === null || !lead) return null;
+	const locked = routeKeys(graph, state);
+	const seen = new Set<number>();
+	for (
+		let cur = nextSeg(graph, state.lies, lead);
+		cur && locked.has(occKeyOf(graph, cur)) && !seen.has(segKey(cur));
+		cur = nextSeg(graph, state.lies, cur)
+	) {
+		if (!crossingOpen(graph, state, cur.node)) return null;
+		seen.add(segKey(cur));
+	}
+	return train.allowedCallOnNode;
 }
 
 export function callOn(
