@@ -16,6 +16,7 @@ import {
 	becomeService,
 	handoverTarget,
 	mergeTrainInto,
+	onStopped,
 	placeName,
 	type RunnerContext,
 	repeatHeadcode,
@@ -248,6 +249,10 @@ function restoreTimetable(ctx: RunnerContext, trainId: number): CommandResult {
 	const restoreLocation =
 		train.control.mode === "signaller" ? train.control.restoreLocation : null;
 	train.control = { mode: "timetable" };
+	ctx.log.info(
+		ctx.state.time,
+		`${train.headcode} restored to timetable control`,
+	);
 
 	const here = frontLocation(ctx.graph, train);
 	if (restoreLocation !== null && here === restoreLocation) {
@@ -263,14 +268,12 @@ function restoreTimetable(ctx: RunnerContext, trainId: number): CommandResult {
 		train.status = "dwelling";
 		train.wait = null;
 	} else {
+		const { wait } = train;
 		train.status = "waiting";
-		if (train.wait === "signaller") train.wait = null;
+		// why: a train already standing sends no "stopped", so one driven into its platform by hand would never arrive.
+		train.wait = null;
+		onStopped(ctx, train, wait);
 	}
-
-	ctx.log.info(
-		ctx.state.time,
-		`${train.headcode} restored to timetable control`,
-	);
 	return ok();
 }
 

@@ -37,11 +37,10 @@ import {
 } from "./snapshot";
 import {
 	dispatchDue,
-	dwellForJoin,
 	expandRuns,
 	onEnterLocation,
 	onLeftRailway,
-	onStationStop,
+	onStopped,
 	placeName,
 	type RunnerContext,
 	stopTarget,
@@ -57,9 +56,7 @@ import type {
 	SimState,
 	SimView,
 	SimViewChanges,
-	Train,
 	TrainTimetableRow,
-	WaitReason,
 } from "./types";
 import { buildView, trackViewChanges } from "./view";
 
@@ -162,21 +159,6 @@ function locationOf(graph: RailGraph, seg: Seg): string | null {
 	return nodeOf(graph, seg.node).location;
 }
 
-function handleArrived(
-	ctx: RunnerContext,
-	train: Train,
-	reason: WaitReason,
-): void {
-	if (train.control.mode === "signaller") return;
-	const target = stopTarget(ctx, train);
-	const front = train.segs.at(-1);
-	const here = front ? locationOf(ctx.graph, front) : null;
-	const shortOf = reason === "signal" || reason === "train";
-	if (target && here === target && (reason === "station" || shortOf)) {
-		onStationStop(ctx, train, target);
-	}
-}
-
 function handleEnteredEvent(
 	ctx: RunnerContext,
 	event: Extract<MoveEvent, { type: "entered" }>,
@@ -257,8 +239,7 @@ function handleMoveEvent(ctx: RunnerContext, event: MoveEvent): void {
 			return;
 		case "stopped":
 			train.callingOn = false;
-			handleArrived(ctx, train, event.reason);
-			dwellForJoin(ctx, train);
+			onStopped(ctx, train, event.reason);
 			return;
 	}
 }

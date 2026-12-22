@@ -4,6 +4,7 @@ import type { Engine } from "../engine";
 import type { RouteKind, Train } from "../types";
 import {
 	addTrain,
+	CELL,
 	cell,
 	engineFor,
 	frontCell,
@@ -171,6 +172,63 @@ describe("signaller train control", () => {
 			engine.handle({ type: "restoreTimetable", trainId: train.id }),
 		).toEqual({ ok: true });
 		expect(train.status).toBe("dwelling");
+	});
+
+	describe("restoring a train driven by hand into its booked platform", () => {
+		/** 1A01 is driven until something stops it, then handed back. */
+		function restoreAtStand(tokens: string, blockedBy?: number): Train {
+			const map = line(tokens);
+			const platform = [...tokens].flatMap((c, gx) =>
+				c === "P" || c === "]" ? [gx] : [],
+			);
+			for (const gx of platform) {
+				map.getTrackAt(gx * CELL, 0)?.setPlatform1(true);
+			}
+			nameCells(map, platform, "Ashfield");
+			const tt = timetable([
+				service("1A01", [
+					{ kind: "startNew", time: t("06:00"), rear: cell(0), front: cell(1) },
+					{
+						kind: "stop",
+						location: "Ashfield",
+						arrive: t("06:02"),
+						depart: t("06:30"),
+					},
+					{ kind: "finishRemainHere" },
+				]),
+			]);
+			const engine = engineFor(map, tt);
+			engine.handle({ type: "run" });
+			runFor(engine, 1);
+			const train = defined(engine.state.trains[0], "trains[0]");
+			if (blockedBy !== undefined) {
+				const other = addTrain(engine, cell(blockedBy), cell(blockedBy + 1));
+				engine.handle({ type: "takeControl", trainId: other.id });
+			}
+			engine.handle({ type: "takeControl", trainId: train.id });
+			engine.handle({ type: "moveForwards", trainId: train.id });
+			runFor(engine, 120);
+			expect(train.speed).toBe(0);
+			expect(frontCell(engine, train).gx).toBeGreaterThanOrEqual(
+				defined(platform[0], "platform[0]"),
+			);
+			expect(
+				engine.handle({ type: "restoreTimetable", trainId: train.id }),
+			).toEqual({ ok: true });
+			runFor(engine, 1);
+			return train;
+		}
+
+		it.each([
+			["at a red signal at the platform's end", "X--PP>--X", undefined],
+			["at a red signal part way along the platform", "X--P>P--X", undefined],
+			["at the buffers", "X--PP]", undefined],
+			["behind another train in the platform", "X--PPPP--X", 5],
+		])("arrives when it stands %s", (_, tokens, blockedBy) => {
+			const train = restoreAtStand(tokens, blockedBy);
+			expect(train.status).toBe("dwelling");
+			expect(train.working.at).toBe("Ashfield");
+		});
 	});
 
 	it("supports startNew with signallerControl: true for on-track and exit starts", () => {
