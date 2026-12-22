@@ -19,7 +19,7 @@ Size is an estimate of production code, without tests. **S** is under 100 lines,
 | 7 | Route truncation | part of M22 | M | 5 | In review |
 | 8 | Approach locking: engine | part of M22 | M | 6, 7 | In review |
 | 9 | Approach locking: dialog and map | part of M22 | S | 8 | In review |
-| 10 | Manual level crossings | part of M22 | M | – | Not started |
+| 10 | Manual level crossings | part of M22 | M | – | In review |
 | 11 | Actions Due panel | part of M22 | M | – | Not started |
 | 12 | Named saves | M6, M22 | M | 6, 8, 10 | Not started |
 | 13 | Select an element, see and edit it | part of M5 | M | – | Not started |
@@ -165,7 +165,8 @@ A route of ours stops short of its end signal, where RailOS includes it. So the 
 
 - Left-click a crossing to lower or raise it. Clicking one does nothing useful today.
 - One lowered by hand never rises by itself, and shows the manual art, which is already in the repo.
-- Show a warning while one is down with no route or train.
+- A warning goes in the performance log, once, when one is down with no route or train. It comes again if that happens again. There is no warnings panel yet, so it moves there later.
+- As in RailOS, clicking a crossing that a route lowered does nothing useful: it says that crossing rises by itself. A route cannot be set over a crossing while it is being lowered or raised by hand.
 
 **Tests:** a route over a crossing already down by hand doesn't raise it afterwards; raising is refused under a route or train.
 

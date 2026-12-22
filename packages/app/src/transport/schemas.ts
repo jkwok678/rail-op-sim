@@ -50,6 +50,7 @@ const simCommand = z.discriminatedUnion("type", [
 		lock: z.boolean().optional(),
 	}),
 	z.object({ type: z.literal("togglePoints"), at: cell }),
+	z.object({ type: z.literal("toggleCrossing"), at: cell }),
 	z.object({ type: z.literal("takeControl"), trainId: z.number() }),
 	z.object({ type: z.literal("restoreTimetable"), trainId: z.number() }),
 	z.object({ type: z.literal("moveForwards"), trainId: z.number() }),

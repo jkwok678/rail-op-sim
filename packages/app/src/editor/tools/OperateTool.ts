@@ -43,6 +43,7 @@ export class OperateTool implements EditorTool {
 			button: p.button === SECONDARY_BUTTON ? "right" : "left",
 			cell,
 			onPoints: track?.data.kind === "switch",
+			onCrossing: track?.hasLevelCrossing() ?? false,
 			onTrack: track !== null,
 			endsRoute: ROUTE_ENDS.has(track?.data.kind ?? ""),
 			trainId: train?.id ?? null,

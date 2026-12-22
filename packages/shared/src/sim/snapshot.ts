@@ -68,6 +68,9 @@ const crossing = z.object({
 	changeAt: time,
 	downSince: time,
 	trainSeen: z.boolean(),
+	// why: sessions saved before hand-lowered crossings have none, so every crossing is automatic.
+	manual: z.boolean().default(false),
+	warned: z.boolean().default(false),
 }) satisfies z.ZodType<CrossingState>;
 
 const signallerOrder = z.discriminatedUnion("kind", [

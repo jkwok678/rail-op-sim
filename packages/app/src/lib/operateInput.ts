@@ -15,6 +15,8 @@ export interface OperateClick {
 	button: "left" | "right";
 	cell: Cell;
 	onPoints: boolean;
+	/** why: a route cannot start on a level crossing, so a click there is free to lower or raise it. */
+	onCrossing?: boolean;
 	/** why: a click on track that cannot end a route pins it as a via point instead. */
 	onTrack: boolean;
 	/** why: signals, buffers and exits are where a route ends. */
@@ -39,6 +41,7 @@ export type OperateIntent =
 	| { type: "cancelRoute"; at: Cell }
 	| { type: "callOn"; at: Cell }
 	| { type: "togglePoints"; at: Cell }
+	| { type: "toggleCrossing"; at: Cell }
 	| {
 			type: "openTrainMenu";
 			trainId: number;
@@ -69,6 +72,7 @@ export function resolveOperateClick(
 	if (state.callOnArmed) return { type: "callOn", at: click.cell };
 	if (state.routeStart) return routeClick(state, state.routeStart, click);
 	if (click.onPoints) return { type: "togglePoints", at: click.cell };
+	if (click.onCrossing) return { type: "toggleCrossing", at: click.cell };
 	return { type: "startRoute", at: click.cell, kind: state.routeKind };
 }
 

@@ -1,4 +1,5 @@
 import { linkOffset } from "../../railway/map/map-connectivity";
+import type { Cell } from "../../railway/timetable/types";
 import type { Engine } from "../engine";
 import {
 	endsAtBuffers,
@@ -12,7 +13,13 @@ import {
 	type Seg,
 	stepFrom,
 } from "../graph";
-import { holderOf, liesAgainst, sameSeg, trainKeys } from "../occupancy";
+import {
+	holderOf,
+	liesAgainst,
+	routeKeys,
+	sameSeg,
+	trainKeys,
+} from "../occupancy";
 import type { Route, SimState } from "../types";
 import { referenceAspects } from "./referenceAspects";
 
@@ -24,6 +31,10 @@ export interface InvariantOptions {
 	safe: boolean;
 	/** why: a lie change is only legitimate from `togglePoints` on that node, or from a route committing. */
 	toggledNode?: NodeId | null;
+	/** why: the index of the crossing a `toggleCrossing` named, the only thing that may start a hand-lowered one rising. */
+	toggledCrossing?: number | null;
+	/** why: a command can cancel a route and let barriers rise in the same call, so only the state after it shows what was over them. */
+	afterCommand?: boolean;
 }
 
 /** why: built by hand, not with `trainKeys`, whose `Map.set` keeps only the last train on a shared key. */
@@ -368,6 +379,53 @@ function checkRouteEnds(graph: RailGraph, state: SimState, out: string[]) {
 	}
 }
 
+/**
+ * why: a barrier that starts to rise must have had no train or route over it.
+ * A step looks at the state it began from. A command, such as a cancel before
+ * the clock starts, looks at the state it left. Locks are read after either,
+ * because a step lets go of the ones whose time is up before it works barriers.
+ */
+function checkCrossingRises(
+	graph: RailGraph,
+	prev: SimState,
+	state: SimState,
+	{ toggledCrossing = null, afterCommand = false }: InvariantOptions,
+	out: string[],
+) {
+	const evidence = afterCommand ? state : prev;
+	const trains = trainKeys(graph, evidence.trains);
+	const routes = routeKeys(graph, {
+		...evidence,
+		lockedRoutes: state.lockedRoutes,
+	});
+	graph.crossings.forEach((lc, i) => {
+		const before = prev.crossings[i];
+		const after = state.crossings[i];
+		if (!before || !after) return;
+		const where = `crossing ${i} at ${nodeOf(graph, lc.nodes[0] ?? 0).cell.gx}`;
+		if (after.manual && after.barriers === "up") {
+			out.push(`I7: ${where} is up but still marked as lowered by hand`);
+		}
+		if (before.manual && !after.manual && after.barriers !== "up") {
+			out.push(`I7: ${where} lost its hand-lowered mark before it was up`);
+		}
+		const rising =
+			before.barriers === "down" &&
+			(after.barriers === "raising" || after.barriers === "up");
+		if (!rising) return;
+		if (before.manual && toggledCrossing !== i) {
+			out.push(`I7: ${where} was lowered by hand and rose by itself`);
+		}
+		const keys = lc.nodes.flatMap((id) => nodeOf(graph, id).occKeys);
+		if (keys.some((key) => trains.has(key))) {
+			out.push(`I7: ${where} began to rise under a train`);
+		}
+		if (keys.some((key) => routes.has(key))) {
+			out.push(`I7: ${where} began to rise under a route`);
+		}
+	});
+}
+
 function checkReferences(state: SimState, out: string[]) {
 	const live = new Set(state.trains.map((t) => t.id));
 	const callOnHolders = new Set(
@@ -448,12 +506,14 @@ function clearAhead(
 export function checkInvariants(
 	engine: Engine,
 	prev: SimState | null,
-	{ safe, toggledNode = null }: InvariantOptions,
+	options: InvariantOptions,
 ): string[] {
 	const { graph, state } = engine;
+	const { safe, toggledNode = null } = options;
 	const out: string[] = [];
 	checkOccupancy(graph, state, out);
 	if (prev) checkSwitchMoves(graph, prev, state, toggledNode, out);
+	if (prev) checkCrossingRises(graph, prev, state, options, out);
 	checkRoutesLocked(graph, state, out);
 	checkRouteConflicts(graph, state, out);
 	checkLocks(graph, prev, state, out);
@@ -473,6 +533,12 @@ export function checkInvariants(
 	return out;
 }
 
+/** why: the crossing a click on this cell names, or null off a crossing. */
+export function crossingIndexAt(graph: RailGraph, at: Cell): number | null {
+	const id = nodeAt(graph, at);
+	return id === null ? null : nodeOf(graph, id).crossing;
+}
+
 /**
  * why: the scenario tests build engines through this, so every command and
  * every `advance` they make is checked too. Switch moves are only checked per
@@ -482,8 +548,17 @@ export function checkInvariants(
 export function checkEveryCall(engine: Engine): Engine {
 	const handle = engine.handle.bind(engine);
 	const advance = engine.advance.bind(engine);
-	const assertClean = (prev: SimState | null, toggledNode: NodeId | null) => {
-		const broken = checkInvariants(engine, prev, { safe: false, toggledNode });
+	const assertClean = (
+		prev: SimState | null,
+		toggledNode: NodeId | null,
+		toggledCrossing: number | null = null,
+	) => {
+		const broken = checkInvariants(engine, prev, {
+			safe: false,
+			toggledNode,
+			toggledCrossing,
+			afterCommand: prev !== null,
+		});
 		if (broken.length > 0) {
 			throw new Error(
 				`interlocking invariants broken:\n  ${broken.join("\n  ")}`,
@@ -495,7 +570,11 @@ export function checkEveryCall(engine: Engine): Engine {
 		const result = handle(cmd);
 		const toggled =
 			cmd.type === "togglePoints" ? nodeAt(engine.graph, cmd.at) : null;
-		assertClean(prev, toggled);
+		const crossing =
+			cmd.type === "toggleCrossing"
+				? crossingIndexAt(engine.graph, cmd.at)
+				: null;
+		assertClean(prev, toggled, crossing);
 		return result;
 	};
 	engine.advance = (seconds) => {

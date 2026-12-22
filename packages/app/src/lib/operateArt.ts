@@ -266,6 +266,7 @@ export function openCrossingTile(
 	subtype: string,
 	index: number,
 	count: number,
+	manual = false,
 ): string | null {
 	// why: H/V name the track, so a horizontal track's lowered barriers are the vertical crossing's art.
 	const family =
@@ -283,7 +284,7 @@ export function openCrossingTile(
 				: index === count - 1
 					? family.last
 					: "Plain";
-	return `levelCrossing${part}.svg`;
+	return `levelCrossing${part}${manual ? "Manual" : ""}.svg`;
 }
 
 /** why: down stays open to trains; while moving, RailOS flashes that art with the phase. */
@@ -301,7 +302,9 @@ export function crossingArt(
 	for (const lc of view.levelCrossings) {
 		if (!showsOpen(lc.barriers, flashOn)) continue;
 		lc.cells.forEach(({ gx, gy }, i) => {
-			const file = openCrossingTile(lc.subtype, i, lc.cells.length);
+			// why: RailOS always draws a raising crossing red, whoever lowered it.
+			const manual = lc.manual && lc.barriers !== "raising";
+			const file = openCrossingTile(lc.subtype, i, lc.cells.length, manual);
 			if (file) art.set(cellKey(gx, gy), file);
 		});
 	}

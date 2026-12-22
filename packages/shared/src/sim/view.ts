@@ -72,6 +72,7 @@ function buildLevelCrossings({
 			subtype: members[0]?.subtype ?? "",
 			cells: members.map((n) => ({ ...n.cell })),
 			barriers: state.crossings[i]?.barriers ?? "up",
+			manual: state.crossings[i]?.manual ?? false,
 		};
 	});
 }
@@ -150,7 +151,9 @@ export function trackViewChanges(ctx: RunnerContext): () => SimViewChanges {
 				signals: buildSignals(ctx),
 			}),
 			...(pointsChanged([...state.lies]) && { points: buildPoints(ctx) }),
-			...(crossingsChanged(state.crossings.map((c) => c.barriers)) && {
+			...(crossingsChanged(
+				state.crossings.flatMap((c) => [c.barriers, c.manual]),
+			) && {
 				levelCrossings: buildLevelCrossings(ctx),
 			}),
 			// why: a route loses segments from its rear as a train clears them, and from either end or the middle when cut, so its length alone does not say which are left. Its ends do.
