@@ -10,8 +10,10 @@ import { useOperateStore } from "#/store/operate-store";
 import {
 	closeSimSession,
 	openSimSession,
+	quietSimCommand,
 	restartSimSession,
 	resumeNextSession,
+	simCommand,
 	startSimBridge,
 } from "#/store/sim-bridge";
 import { memoryTransports } from "#/transport/__tests__/memory";
@@ -208,6 +210,48 @@ describe("openSimSession", () => {
 		closeSimSession();
 		restartSimSession();
 		expect(useOperateStore.getState().status).toBe("idle");
+	});
+});
+
+describe("the notice a command leaves", () => {
+	afterEach(() => closeSimSession());
+
+	/** Opens a session on an engine that refuses everything with "no". */
+	const refusingSession = () => {
+		const [host, engine] = memoryTransports<HostToEngine, EngineToHost>();
+		openSimSession(lineMap(), emptyTimetable, host);
+		engine.onMessage((m) => {
+			if (m.type !== "command") return;
+			const result = { ok: false as const, message: "no" };
+			engine.send({ type: "command_result", id: m.id, result });
+		});
+	};
+	const notice = () => useOperateStore.getState().notice;
+
+	it("is the engine's reply", async () => {
+		refusingSession();
+		await simCommand({ type: "run" });
+		expect(notice()).toBe("no");
+	});
+
+	it("is left as it was by a quiet command, which still gets its answer", async () => {
+		refusingSession();
+		useOperateStore.getState().setNotice("before");
+		await expect(quietSimCommand({ type: "run" })).resolves.toEqual({
+			ok: false,
+			message: "no",
+		});
+		expect(notice()).toBe("before");
+	});
+
+	it("is left as it was with no session open", async () => {
+		await expect(quietSimCommand({ type: "run" })).resolves.toMatchObject({
+			ok: false,
+		});
+		await expect(simCommand({ type: "run" })).resolves.toMatchObject({
+			ok: false,
+		});
+		expect(notice()).toBeNull();
 	});
 });
 

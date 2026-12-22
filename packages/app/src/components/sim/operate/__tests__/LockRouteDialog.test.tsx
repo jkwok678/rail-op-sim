@@ -16,9 +16,16 @@ vi.mock("#/store/sim-bridge", () => ({
 		sent.push(cmd);
 		return { ok: true };
 	},
+	quietSimCommand: async (cmd: unknown) => {
+		sent.push(cmd);
+		return { ok: true };
+	},
 }));
 
 const at = { gx: 4, gy: 1 };
+
+const ask = (clockWasRunning = false) =>
+	useOperateStore.getState().openLockPrompt({ at, clockWasRunning });
 
 beforeEach(() => {
 	sent.length = 0;
@@ -33,19 +40,21 @@ describe("LockRouteDialog", () => {
 	});
 
 	it("says what locking does, with keeping the route as the focused default", () => {
-		useOperateStore.getState().openLockPrompt(at);
+		ask();
 		render(<LockRouteDialog />);
 		const text = screen.getByRole("dialog").textContent ?? "";
 		expect(text).toContain("signals go to danger at once");
 		expect(text).toContain("could pass one");
 		expect(text).toContain("two minutes");
+		expect(text).toContain("clock has stopped");
+		expect(text).toContain("SPAD risk");
 		expect(document.activeElement).toBe(
 			screen.getByRole("button", { name: "Keep route" }),
 		);
 	});
 
 	it("sends the cancel again with a lock when confirmed", () => {
-		useOperateStore.getState().openLockPrompt(at);
+		ask();
 		render(<LockRouteDialog />);
 		fireEvent.click(screen.getByRole("button", { name: "Lock route" }));
 		expect(sent).toEqual([{ type: "cancelRoute", at, lock: true }]);
@@ -53,15 +62,23 @@ describe("LockRouteDialog", () => {
 	});
 
 	it("sends nothing when the route is kept", () => {
-		useOperateStore.getState().openLockPrompt(at);
+		ask();
 		render(<LockRouteDialog />);
 		fireEvent.click(screen.getByRole("button", { name: "Keep route" }));
 		expect(useOperateStore.getState().lockPrompt).toBeNull();
 		expect(sent).toEqual([]);
 	});
 
+	it.each(["Keep route", "Close"])("runs the clock on after %s", (name) => {
+		ask(true);
+		render(<LockRouteDialog />);
+		fireEvent.click(screen.getByRole("button", { name }));
+		expect(useOperateStore.getState().lockPrompt).toBeNull();
+		expect(sent).toEqual([{ type: "run" }]);
+	});
+
 	it("sends nothing on Escape", () => {
-		useOperateStore.getState().openLockPrompt(at);
+		ask();
 		render(<LockRouteDialog />);
 		fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
 		expect(useOperateStore.getState().lockPrompt).toBeNull();
@@ -69,7 +86,7 @@ describe("LockRouteDialog", () => {
 	});
 
 	it("goes when the session is reset under it", () => {
-		useOperateStore.getState().openLockPrompt(at);
+		ask();
 		render(<LockRouteDialog />);
 		expect(screen.getByRole("dialog")).toBeTruthy();
 		act(() => useOperateStore.getState().reset());

@@ -11,10 +11,16 @@ import { useOperateStore } from "#/store/operate-store";
 import { simView } from "./test-helpers";
 
 const sent = vi.hoisted((): unknown[] => []);
+const quiet = vi.hoisted((): unknown[] => []);
 const answer = vi.hoisted((): { ok: boolean; canLock?: true } => ({
 	ok: true,
 }));
 vi.mock("#/store/sim-bridge", () => ({
+	quietSimCommand: async (cmd: unknown) => {
+		sent.push(cmd);
+		quiet.push(cmd);
+		return { ok: true };
+	},
 	simCommand: async (cmd: unknown) => {
 		sent.push(cmd);
 		if (answer.ok) return { ok: true };
@@ -29,6 +35,7 @@ const to = { gx: 6, gy: 0 };
 
 beforeEach(() => {
 	sent.length = 0;
+	quiet.length = 0;
 	answer.ok = true;
 	delete answer.canLock;
 	useOperateStore.getState().reset();
@@ -156,7 +163,7 @@ describe("locking a route that is too close to stop for", () => {
 		expect(lockPrompt()).toBeNull();
 		answer.canLock = true;
 		await applyOperateIntent({ type: "cancelRoute", at });
-		expect(lockPrompt()).toEqual(at);
+		expect(lockPrompt()).toEqual({ at, clockWasRunning: false });
 		expect(sent).toEqual([
 			{ type: "cancelRoute", at },
 			{ type: "cancelRoute", at },
@@ -192,6 +199,55 @@ describe("locking a route that is too close to stop for", () => {
 		expect(sent).toEqual([]);
 		expect(lockPrompt()).toBeNull();
 		expect(useOperateStore.getState().cancelArmed).toBe(true);
+	});
+
+	describe("with the clock running", () => {
+		const offer = async () => {
+			useOperateStore.setState({ view: simView({ run: "running" }) });
+			answer.ok = false;
+			answer.canLock = true;
+			await applyOperateIntent({ type: "cancelRoute", at });
+			answer.ok = true;
+		};
+
+		it("stops the clock while it asks", async () => {
+			await offer();
+			expect(sent).toEqual([{ type: "cancelRoute", at }, { type: "pause" }]);
+			expect(lockPrompt()).toEqual({ at, clockWasRunning: true });
+		});
+
+		it("locks before the clock runs on, whichever answer comes first", async () => {
+			await offer();
+			sent.length = 0;
+			await lockRoute();
+			expect(sent).toEqual([
+				{ type: "cancelRoute", at, lock: true },
+				{ type: "run" },
+			]);
+		});
+
+		it("runs the clock on when the route is kept, once", async () => {
+			await offer();
+			sent.length = 0;
+			keepRoute();
+			keepRoute();
+			expect(sent).toEqual([{ type: "run" }]);
+		});
+
+		it("leaves the notice to the cancel, which the signaller did give", async () => {
+			await offer();
+			await lockRoute();
+			expect(quiet).toEqual([{ type: "pause" }, { type: "run" }]);
+		});
+
+		it("does not start the clock of a session opened since", async () => {
+			await offer();
+			useOperateStore.getState().reset();
+			sent.length = 0;
+			keepRoute();
+			await lockRoute();
+			expect(sent).toEqual([]);
+		});
 	});
 
 	it("is closed when the session is reset", async () => {

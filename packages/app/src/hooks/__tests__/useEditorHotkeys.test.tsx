@@ -259,7 +259,10 @@ describe("useEditorHotkeys", () => {
 		useModeStore.setState({ mode: "operate" });
 		useOperateStore.getState().reset();
 		useOperateStore.setState({ cancelArmed: true });
-		useOperateStore.getState().openLockPrompt({ gx: 1, gy: 0 });
+		useOperateStore.getState().openLockPrompt({
+			at: { gx: 1, gy: 0 },
+			clockWasRunning: false,
+		});
 		const { rerender } = render(<Harness />);
 		press("p");
 		press("Escape");

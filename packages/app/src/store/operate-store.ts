@@ -40,6 +40,13 @@ export interface TrainDialogState {
 	trainId: number;
 }
 
+/** why: a cancel refused for a train too close, which the signaller may send again as a lock. */
+export interface LockPrompt {
+	at: Cell;
+	/** why: the clock stops for the question, and only runs on after it if it was running before. */
+	clockWasRunning: boolean;
+}
+
 export interface OperateState {
 	status: SessionStatus;
 	error: string | null;
@@ -55,8 +62,7 @@ export interface OperateState {
 	routeVia: Cell[];
 	trainMenu: TrainMenuState | null;
 	trainDialog: TrainDialogState | null;
-	/** why: the cell of a cancel that was refused for a train too close, which the signaller may send again as a lock. */
-	lockPrompt: Cell | null;
+	lockPrompt: LockPrompt | null;
 	/** why: the last refusal stays up until the next action, so a miss is not silent. */
 	notice: string | null;
 	showSummary: boolean;
@@ -79,7 +85,7 @@ export interface OperateState {
 	closeTrainMenu: () => void;
 	openTrainDialog: (kind: TrainDialogKind, trainId: number) => void;
 	closeTrainDialog: () => void;
-	openLockPrompt: (at: Cell) => void;
+	openLockPrompt: (prompt: LockPrompt) => void;
 	closeLockPrompt: () => void;
 	setNotice: (notice: string | null) => void;
 	toggleSummary: () => void;
