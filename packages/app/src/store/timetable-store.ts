@@ -1,7 +1,9 @@
 import {
 	type Action,
 	applyPatch,
+	createDefaultTrainSpec,
 	createEmptyTimetable,
+	createsTrain,
 	type Map as Map_,
 	type Patch,
 	type Service,
@@ -12,6 +14,15 @@ import {
 } from "@rail-op-sim/shared";
 import { create } from "zustand";
 import { debugLog } from "#/lib/debugLogger";
+import {
+	EMPTY_HISTORY,
+	type HistoryStep,
+	recordEdit,
+	selectionAfter,
+	stepBack,
+	stepForward,
+	type TimetableHistory,
+} from "#/lib/timetableHistory";
 
 /**
  * why: its own store. The map store places things; this is the document laid
@@ -38,6 +49,7 @@ export interface TimetableState {
 	 */
 	pendingCellPick: PendingCellPick | null;
 	loadError: string | null;
+	history: TimetableHistory;
 
 	selectService: (ref: ServiceRef | null) => void;
 	selectAction: (index: number | null) => void;
@@ -74,6 +86,10 @@ export interface TimetableState {
 	setStartTime: (startTime: number, map: Map_ | null) => void;
 	setTitle: (title: string, map: Map_ | null) => void;
 	replaceTimetable: (timetable: Timetable, map: Map_ | null) => void;
+	undo: (map: Map_ | null) => void;
+	redo: (map: Map_ | null) => void;
+	/** why: leaving a field ends its step, so coming back to it later starts another. */
+	endFieldEdit: () => void;
 	/** why: the map changed, so the issues must be recomputed without touching the timetable. */
 	revalidate: (map: Map_ | null) => void;
 
@@ -105,8 +121,23 @@ export const useTimetableStore = create<TimetableState>((set, get) => {
 	): void => {
 		set((state) => {
 			const timetable = change(state.timetable);
-			return { timetable, issues: validateTimetable(timetable, map) };
+			return {
+				timetable,
+				issues: validateTimetable(timetable, map),
+				history: recordEdit(state.history, state.timetable, timetable),
+			};
 		});
+	};
+
+	const goTo = (step: HistoryStep | null, map: Map_ | null): void => {
+		if (!step) return;
+		set((state) => ({
+			...step,
+			...selectionAfter(state.timetable, step.timetable, state),
+			issues: validateTimetable(step.timetable, map),
+			// why: the action the pick was for may be gone, or in another place.
+			pendingCellPick: null,
+		}));
 	};
 
 	/** why: only the first match, which is the one the editor shows, so renaming it separates two services loaded with one headcode. */
@@ -131,6 +162,7 @@ export const useTimetableStore = create<TimetableState>((set, get) => {
 		issues: [],
 		pendingCellPick: null,
 		loadError: null,
+		history: EMPTY_HISTORY,
 
 		selectService: (ref) => {
 			set({
@@ -198,7 +230,13 @@ export const useTimetableStore = create<TimetableState>((set, get) => {
 					const at = index ?? service.actions.length;
 					const actions = [...service.actions];
 					actions.splice(Math.max(0, Math.min(at, actions.length)), 0, action);
-					return { ...service, actions };
+					// why: in the same edit as the action, so that undo takes both away.
+					const needsTrain = createsTrain(action) && !service.train;
+					return {
+						...service,
+						...(needsTrain && { train: createDefaultTrainSpec() }),
+						actions,
+					};
 				}),
 			);
 			debugLog("store", `timetable addAction: ${ref} ${action.kind}`);
@@ -260,11 +298,20 @@ export const useTimetableStore = create<TimetableState>((set, get) => {
 				selectedActionIndex: null,
 				pendingCellPick: null,
 				loadError: null,
+				history: EMPTY_HISTORY,
 			});
 			debugLog(
 				"store",
 				`timetable replaceTimetable: ${timetable.services.length} services`,
 			);
+		},
+
+		undo: (map) => goTo(stepBack(get().history, get().timetable), map),
+		redo: (map) => goTo(stepForward(get().history, get().timetable), map),
+
+		endFieldEdit: () => {
+			if (get().history.openField === null) return;
+			set((state) => ({ history: { ...state.history, openField: null } }));
 		},
 
 		revalidate: (map) => {

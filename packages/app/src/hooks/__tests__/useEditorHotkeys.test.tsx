@@ -212,7 +212,7 @@ describe("useEditorHotkeys", () => {
 
 	// The toolbar is off screen in timetable mode, so its keys must be too —
 	// otherwise the map is editable from the keyboard behind the timetable.
-	it("leaves the railway tools and undo unreachable in timetable mode", () => {
+	it("leaves the railway tools unreachable in timetable mode", () => {
 		const { rerender } = render(<Harness />);
 		useEditorStore.setState({
 			trackStatus: completeRailway,
@@ -228,6 +228,21 @@ describe("useEditorHotkeys", () => {
 		// View keys are not edits, and stay live.
 		press(String(SHORTCUTS.toggleGrid.hotkey));
 		expect(useEditorStore.getState().showGrid).toBe(false);
+	});
+
+	it("undoes and redoes the timetable, not the railway, in timetable mode", () => {
+		const { rerender } = render(<Harness />);
+		useEditorStore.setState({ trackStatus: completeRailway });
+		useModeStore.getState().setMode("timetable");
+		useTimetableStore.getState().addService(null);
+		rerender(<Harness />);
+
+		press("z", modInit());
+		expect(useTimetableStore.getState().timetable.services).toHaveLength(0);
+
+		rerender(<Harness />);
+		press("z", { ...modInit(), shiftKey: true });
+		expect(useTimetableStore.getState().timetable.services).toHaveLength(1);
 	});
 
 	it("suppresses save and load hotkeys in operate mode without letting browser defaults through", () => {

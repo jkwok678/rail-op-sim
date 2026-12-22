@@ -95,6 +95,15 @@ function moveSelectedAction(direction: -1 | 1): void {
 	);
 }
 
+function stepHistory(direction: "undo" | "redo"): void {
+	const controller = placement.current;
+	if (useModeStore.getState().mode === "timetable") {
+		useTimetableStore.getState()[direction](controller?.map ?? null);
+	} else {
+		controller?.[direction]();
+	}
+}
+
 /** why: keys live in the registry, so badges and the overlay cannot disagree with what fires. */
 const run: Record<ShortcutId, () => void> = {
 	toolSelect: () => useEditorStore.getState().setTool("select"),
@@ -144,8 +153,8 @@ const run: Record<ShortcutId, () => void> = {
 	save: () => void saveDocument(),
 	load: () => void loadDocument(),
 
-	undo: () => placement.current?.undo(),
-	redo: () => placement.current?.redo(),
+	undo: () => stepHistory("undo"),
+	redo: () => stepHistory("redo"),
 
 	help: () => useEditorStore.getState().toggleShortcuts(),
 	escape: runEscape,
@@ -184,11 +193,16 @@ function useTimetableGateState() {
  */
 function useShortcutGateState(): ShortcutGateState {
 	const timetable = useTimetableGateState();
+	const mode = useModeStore((s) => s.mode);
+	const railwayUndo = useEditorStore((s) => s.canUndo);
+	const railwayRedo = useEditorStore((s) => s.canRedo);
+	const timetableUndo = useTimetableStore((s) => s.history.past.length > 0);
+	const timetableRedo = useTimetableStore((s) => s.history.future.length > 0);
 	return {
-		mode: useModeStore((s) => s.mode),
+		mode,
 		tool: useEditorStore((s) => s.tool),
-		canUndo: useEditorStore((s) => s.canUndo),
-		canRedo: useEditorStore((s) => s.canRedo),
+		canUndo: mode === "timetable" ? timetableUndo : railwayUndo,
+		canRedo: mode === "timetable" ? timetableRedo : railwayRedo,
 		railwayConnected: useEditorStore((s) => Boolean(s.trackStatus?.connected)),
 		editDialogOpen: useEditorStore((s) =>
 			Boolean(s.pendingText || s.pendingNameTarget),
