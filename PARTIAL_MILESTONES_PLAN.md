@@ -10,9 +10,9 @@ Size is an estimate of production code, without tests. **S** is under 100 lines,
 
 | PR | What | Finishes | Size | Depends on | Status |
 |---|---|---|---|---|---|
-| 1 | Close what is already done or dropped (docs only) | M23, M27, M28, M31, M33 | S | – | In review |
-| 2 | Timetable undo and redo | M29 | M | – | In review |
-| 3 | Smooth train movement | M10, M21 | M | – | Not started |
+| 1 | Close what is already done or dropped (docs only) | M23, M27, M28, M31, M33 | S | – | Merged |
+| 2 | Timetable undo and redo | M29 | M | – | Merged |
+| 3 | Smooth train movement | M10, M21 | M | – | In review |
 | 4 | Icons, installing, remembered display settings | part of M34 | S | – | Not started |
 | 5 | Diagonal fouling | safety gap | M | – | Not started |
 | 6 | Signals clear in stages behind a train that leaves | part of M22 | S | – | Not started |
@@ -65,11 +65,12 @@ Every timetable edit already goes through one `commit()` in `timetable-store.ts`
 
 ## PR 3: Smooth train movement
 
-Trains jump ten times a second. Draw them between the last two updates instead, one update (100 ms) behind.
+Trains jump ten times a second. Draw them sliding between updates instead, slightly behind.
 
 - `renderer/trainMotion.ts`: a pure function from two views and a fraction to train positions. It joins the old and new cells into one path and slides both ends along it.
 - `TrainLayer` calls it from Pixi's ticker, only while the clock runs.
-- Where the two updates don't join up (a reversal, a split, a new train), the train jumps, as now.
+- Updates arrive unevenly, and each covers a whole number of engine steps, so they are played back by the session's own clock from a queue of at most three. That puts trains about two updates (0.2 s) behind at ×1.
+- Where two updates don't join up (a reversal, a split, a new train), the train jumps, as now.
 
 **Look at:** no messages or engine code change. This redraws every frame while running, which `PERFORMANCE_PLAN.md` allows for.
 **Tests:** sliding fully to the new view gives exactly that view; no train is drawn off the track; a paused session still draws 0 frames.

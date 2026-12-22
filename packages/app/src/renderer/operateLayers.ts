@@ -1,11 +1,17 @@
-import { type Cell, changeCheck, type SimView } from "@rail-op-sim/shared";
-import type { Container } from "pixi.js";
+import {
+	type Cell,
+	changeCheck,
+	type SimView,
+	type TrainView,
+} from "@rail-op-sim/shared";
+import type { Container, Ticker } from "pixi.js";
 import { crossingArt, crossingsChanging, operateArt } from "#/lib/operateArt";
 import { every } from "#/lib/timers";
 import type { ElementLayer } from "#/renderer/layers/ElementLayer";
 import { createRouteLayer } from "#/renderer/layers/RouteLayer";
 import type { TrackLayer } from "#/renderer/layers/TrackLayer";
 import { createTrainLayer } from "#/renderer/layers/TrainLayer";
+import { createTrainMotion } from "#/renderer/trainMotion";
 
 const FLASH_MS = 250;
 
@@ -23,10 +29,12 @@ export function attachOperateLayers(
 	world: Container,
 	track: Pick<TrackLayer, "setOverrides">,
 	elements: Pick<ElementLayer, "setLevelCrossingArt">,
+	ticker: Pick<Ticker, "add" | "remove">,
 	source: OperateLayersSource,
 ): () => void {
 	const routes = createRouteLayer();
 	const trains = createTrainLayer();
+	const motion = createTrainMotion();
 	// why: routes are added first so trains draw over them.
 	world.addChild(routes.container, trains.container);
 
@@ -37,6 +45,12 @@ export function attachOperateLayers(
 	const crossingsChanged = changeCheck();
 	const routesChanged = changeCheck();
 	const pendingRouteChanged = changeCheck();
+
+	const drawTrains = (moved: readonly TrainView[] | null): void => {
+		if (moved) trains.draw(moved);
+	};
+	const onTick = ({ elapsedMS }: Ticker): void =>
+		drawTrains(motion.advance(elapsedMS));
 
 	const syncFlashing = (): void => {
 		const view = currentView();
@@ -57,7 +71,7 @@ export function attachOperateLayers(
 		if (trackChanged([view?.signals, view?.points])) {
 			track.setOverrides(operateArt(view));
 		}
-		trains.sync(view);
+		drawTrains(motion.show(view));
 	};
 	const syncMarks = (): void => {
 		routes.drawMarks(currentView() ? source.getRouteMarks() : []);
@@ -67,6 +81,7 @@ export function attachOperateLayers(
 		syncMarks();
 	};
 
+	ticker.add(onTick);
 	const unsubView = source.subscribeView(syncView);
 	const unsubMode = source.subscribeMode(syncMode);
 	const unsubMarks = source.subscribeRouteMarks(syncMarks);
@@ -78,6 +93,7 @@ export function attachOperateLayers(
 	});
 
 	return () => {
+		ticker.remove(onTick);
 		unsubView();
 		unsubMode();
 		unsubMarks();

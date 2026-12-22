@@ -630,7 +630,7 @@ Each milestone delivers a visible, testable increment. Milestones are ordered by
 
 ### Milestone 10: Train Placement & Rendering
 
-**Status:** 🟡 Smooth movement is left. The placement tool is dropped: trains come from the timetable.
+**Status:** ✅ Done. The placement tool is dropped: trains come from the timetable.
 
 **Deliverable**: Place trains on tracks, see them rendered as colored rectangles with headcodes.
 
@@ -886,7 +886,7 @@ Restated, as M20 was, against what the codebase actually is: a grid of cells wit
     - points are drawn with a gap (`<family>Gapped<n>.svg`) plus the rail they lie for (`<family>Straight|Diverging<n>.svg`, or `switchSplitLeftFork|RightFork<n>.svg`);
     - a level crossing with barriers up (closed to trains) keeps its usual `levelCrossingH|V.svg`. Down, the barriers turn to lie along the track: a horizontal track shows `levelCrossingV.svg`, a vertical one `levelCrossingH.svg`, and a crossing over several tracks has `VTop`/`VBottom` (or `HLeft`/`HRight`) end tiles with `Plain` between (`TrackUnit.cpp:6835`). Moving barriers flash between the two. A diagonal crossing has no lowered art and keeps its icon.
   - Keys: `P` run/pause, `,` and `.` for speed, `A`/`S`/`U` for route kind, `C` cancel, `J` log.
-- [ ] Interpolate train positions between published views (they currently step at 10 Hz)
+- [x] Interpolate train positions between published views
 
 ### Milestone 22: Timetable Engine — Stops & Dwell
 
@@ -1010,6 +1010,8 @@ Restated, as M20 was, against what the codebase actually is: a grid of cells wit
 - [ ] "Wrong-line running": specific authorization for a train to run opposite to preferred direction
 
 ### Milestone 29: Undo/Redo
+
+**Status:** ✅ Done, for the railway and the timetable. Each keeps its own history of documents instead of the command pattern below.
 
 **Deliverable**: Full undo/redo for all editing operations.
 

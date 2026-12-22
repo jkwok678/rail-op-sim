@@ -1,4 +1,8 @@
-import { emptyCounters, type SimView } from "@rail-op-sim/shared";
+import {
+	emptyCounters,
+	type SimView,
+	type TrainView,
+} from "@rail-op-sim/shared";
 
 // Shared assertions for the app tests, matching packages/shared's
 // railway/__tests__/test-helpers.ts. They narrow a nullable lookup to its
@@ -30,6 +34,28 @@ export function simView(overrides: Partial<SimView> = {}): SimView {
 		},
 		overrides,
 	);
+}
+
+export function trainView(overrides: Partial<TrainView> = {}): TrainView {
+	return {
+		id: 1,
+		headcode: "",
+		description: "",
+		status: "running",
+		wait: null,
+		speedKmh: 50,
+		segs: [],
+		next: "",
+		timetableIndex: 0,
+		workingDone: false,
+		signallerControl: false,
+		signallerMode: "stop",
+		canRestoreTimetable: false,
+		followOnServiceRef: null,
+		reminder: null,
+		callingOnAllowed: false,
+		...overrides,
+	};
 }
 
 export function expectInstance<T>(

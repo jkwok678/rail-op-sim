@@ -1,6 +1,6 @@
 # Rail Ops Sim — Status and Next Steps
 
-> **Last checked against the code: 2026-12-22**, at `69077ad`.
+> **Last checked against the code: 2026-12-22**, at `cb35f62` plus smooth train movement.
 >
 > This file says what is built, what is not, and what comes next. [PLAN.md](PLAN.md) keeps the architecture decisions and the detailed task list for each milestone. Where a checkbox there disagrees with this file, this file is newer.
 >
@@ -17,7 +17,7 @@ The target is feature parity with RailOS, single-player first. RailOS's operate-
 | Area | State |
 |---|---|
 | Railway builder | Usable end to end. No area selection, copy/paste or transforms |
-| Timetable editor | All 21 action kinds, live validation. No undo or bulk editing tools |
+| Timetable editor | All 21 action kinds, live validation, undo. No bulk editing tools |
 | Operate mode | Timetabled running with routes, signals, crossings, calling-on, splits, joins and shuttles. No disruptions |
 | Files | JSON/YAML save and load, RailOS import, one autosave. No named sessions or RailOS export |
 | Multiplayer | Transport interface only |
@@ -37,7 +37,7 @@ Numbers are PLAN.md's. M2–M19 were sketched for a vertex/edge graph; what was 
 | 7 | Transport and worker | ✅ Done | |
 | 8 | Simulation loop | ✅ Done | |
 | 9 | Train physics | ✅ Done | Fine differences from RailOS remain (section 3) |
-| 10 | Trains on the map | 🟡 Partial | Movement is not interpolated between the 10 Hz updates |
+| 10 | Trains on the map | ✅ Done | |
 | 11 | Train control | ✅ Done | Context menu and tooltip instead of a HUD |
 | 12 | Occupancy | ✅ Done | Per rail in each cell, not per block |
 | 13–14 | Signal placement and rendering | ✅ Done | |
@@ -46,7 +46,7 @@ Numbers are PLAN.md's. M2–M19 were sketched for a vertex/edge graph; what was 
 | 17–18 | Interlocking and pathfinding | ✅ Done | |
 | 19 | Route UI | ✅ Done | Set and cancelled on the map; there is no list of set routes |
 | 20 | Timetable editor | 🟡 Partial | `.ttb` import done, export not |
-| 21 | Basic dispatch | 🟡 Partial | Only interpolation is left (see M10) |
+| 21 | Basic dispatch | ✅ Done | |
 | 22 | Stops and dwell | 🟡 Partial | Truncation, approach locking, timed exit signals, manual crossings, Actions Due, named sessions |
 | 23 | Splits, joins, shuttles, repeats | ✅ Done | |
 | 24 | Train graph | ❌ Not started | |
@@ -54,7 +54,7 @@ Numbers are PLAN.md's. M2–M19 were sketched for a vertex/edge graph; what was 
 | 26 | Temporary speed restrictions | ❌ Not started | |
 | 27 | Unrouted operation | ✅ Done | As RailOS does it: under signaller control, a train that passes a red runs on without a route |
 | 28 | Direction management | ✅ Done | Unrestricted routes run against the preferred direction. Setting by area moved to M30 |
-| 29 | Undo/redo | 🟡 Partial | Railway builder only, 100 steps. Not the timetable |
+| 29 | Undo/redo | ✅ Done | Railway and timetable, 100 steps each |
 | 30 | Copy/paste and area operations | ❌ Not started | |
 | 31 | Labels and text | ✅ Done | |
 | 32 | Recording and replay | ❌ Not started | The groundwork exists: a deterministic engine and snapshots |
@@ -121,7 +121,6 @@ Items marked **(new)** come from the December 2026 comparison with RailOS and ar
 - [ ] **(new)** Moving both ends of a crossover together when points are thrown by hand (§5.11)
 
 ### Trains
-- [ ] Smooth movement between updates
 - [ ] **(new)** Custom mass and power shares when splitting. Always 50-50 today
 - [ ] **(new)** Derailment on points set the wrong way (§6.4.1). Trains stop short of them today
 - [ ] **(new)** Physics detail: 80% power at the rail, and coasting without power
@@ -161,7 +160,6 @@ These need a seeded random source held in the engine's state, so that runs stay 
 
 ### Timetable editor
 - [ ] `.ttb` export
-- [ ] **(new)** Undo/redo
 - [ ] **(new)** Duplicating, copying and pasting a service
 - [ ] **(new)** Shifting a service's times
 - [ ] **(new)** Sorting by headcode or time

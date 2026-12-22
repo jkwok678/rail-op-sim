@@ -189,7 +189,7 @@ PRs 1, 2 and 4 are independent and can run in parallel. PR 6 edits files that PR
 
 If time is short, do 1 to 4. They hold most of the gain and none of them changes the worker messages or saved data.
 
-**Fits with smooth train movement (M10).** Moving trains between updates will need a draw every frame while the clock runs. PR 3 allows that, and PR 5 makes those frames cheap. Paused and editing stay at zero.
+**Fits with smooth train movement (M10).** Moving trains between updates will need a draw every frame while the clock runs. PR 3 allows that, and PR 5 makes those frames cheap. Paused and editing stay at zero. Measured with six trains moving on Lea Valley at ×1: 60 frames a second and 92 ms/s of main thread, up from 9 and 46 (a different session from the tables above, so compare only these two).
 
 ## Rules for every PR
 
