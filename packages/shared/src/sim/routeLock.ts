@@ -24,7 +24,7 @@ export const LOCKED_MESSAGE =
 export const ALREADY_LOCKED_MESSAGE = "That route is already locked.";
 
 /** why: a locked route still leads a train on, so it counts as much as a set one. */
-function routeInto(
+export function routeInto(
 	graph: RailGraph,
 	state: SimState,
 	{ node, entry }: Seg,
@@ -99,10 +99,15 @@ export function lockRequired(
 /**
  * why: the caller has already taken `removed` out of `state.routes`. It gets an
  * id of its own, because it may be part of a route whose rest keeps the old one.
+ * `partOf` keeps that old id, so the rest cannot be cancelled while this holds.
  */
 export function lockRoute(state: SimState, removed: Route): CommandResult {
 	const route = { ...removed, id: `R${state.nextRouteId++}` };
-	state.lockedRoutes.push({ route, releaseAt: state.time + LOCK_S });
+	state.lockedRoutes.push({
+		route,
+		releaseAt: state.time + LOCK_S,
+		partOf: removed.id,
+	});
 	return { ok: true, message: "Route cancelled and locked for two minutes." };
 }
 

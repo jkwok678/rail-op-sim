@@ -468,6 +468,72 @@ describe("route timing and cancelling", () => {
 	});
 });
 
+describe("a route with one cell left", () => {
+	const routeOf = (
+		tokens: string,
+		[from, to]: [number, number],
+		train: [number, number],
+	) => {
+		const engine = engineFor(line(tokens));
+		engine.handle({ type: "run" });
+		engine.handle({
+			type: "setRoute",
+			via: [],
+			from: cell(from),
+			to: cell(to),
+			kind: "unrestricted",
+		});
+		engine.advance(1);
+		addTrain(engine, cell(train[0]), cell(train[1]));
+		return engine;
+	};
+	/** Runs until the first route is down to one cell, and says whether it is still there a step later. */
+	const staysAtOneCell = (engine: ReturnType<typeof engineFor>) => {
+		const { id } = defined(engine.state.routes[0], "route");
+		const length = () =>
+			engine.state.routes.find((r) => r.id === id)?.segs.length ?? 0;
+		while (length() > 1) engine.advance(0.1);
+		expect(length()).toBe(1);
+		engine.advance(0.1);
+		return length() === 1;
+	};
+
+	it("goes before the train reaches it", () => {
+		const engine = routeOf("X--------X", [2, 7], [0, 1]);
+		expect(staysAtOneCell(engine)).toBe(false);
+		const train = defined(engine.state.trains[0], "train");
+		expect(frontCell(engine, train)).toEqual(cell(6));
+	});
+
+	it("stays when it leads to a signal", () => {
+		const engine = routeOf("X------>-X", [2, 7], [0, 1]);
+		expect(staysAtOneCell(engine)).toBe(true);
+	});
+
+	it("stays when it is a level crossing, whose barriers would rise in front of the train", () => {
+		const engine = routeOf("X-----L--X", [2, 7], [0, 1]);
+		// No route may be set to end on a crossing, but a cut can leave one that does.
+		expect(engine.handle({ type: "cancelRoute", at: cell(7) })).toEqual({
+			ok: true,
+		});
+		expect(staysAtOneCell(engine)).toBe(true);
+	});
+
+	it("stays while another route starts where it ends", () => {
+		const engine = routeOf("X--------X", [2, 4], [0, 1]);
+		engine.handle({
+			type: "setRoute",
+			via: [],
+			from: cell(5),
+			to: cell(8),
+			kind: "unrestricted",
+		});
+		engine.advance(1);
+		expect(engine.state.routes).toHaveLength(2);
+		expect(staysAtOneCell(engine)).toBe(true);
+	});
+});
+
 describe("setting every automatic route", () => {
 	const setAll = (engine: ReturnType<typeof engineFor>) =>
 		engine.handle({ type: "setAllAutoRoutes" });
@@ -840,16 +906,17 @@ describe("routes that cross", () => {
 		expect(engine.state.routes).toHaveLength(0);
 	});
 
-	it("will not guess which route to cancel where two cross on a flyover", () => {
+	it("will not cancel a route from a flyover", () => {
 		const engine = bothSet("down", "across");
 		expect(engine.handle({ type: "cancelRoute", at: over })).toEqual({
 			ok: false,
-			message: "Two routes cross there. Cancel one from elsewhere along it.",
+			message:
+				"A route cannot be cancelled from a flyover. Cancel it from elsewhere along it.",
 		});
 		expect(engine.state.routes).toHaveLength(2);
 	});
 
-	it("no longer asks which route was meant once only one is left on the flyover", () => {
+	it("will not cancel from the flyover even with one route left on it", () => {
 		const engine = bothSet("down", "across");
 		expect(
 			engine.handle({ type: "cancelRoute", at: lines.across.from }),
@@ -857,9 +924,7 @@ describe("routes that cross", () => {
 			ok: true,
 		});
 		expect(routeStarts(engine)).toEqual([lines.down.from]);
-		const mid = engine.handle({ type: "cancelRoute", at: over });
-		expect(mid.ok).toBe(false);
-		expect(mid.ok ? "" : mid.message).not.toContain("Two routes cross");
+		expect(engine.handle({ type: "cancelRoute", at: over }).ok).toBe(false);
 		expect(engine.handle({ type: "cancelRoute", at: lines.down.from })).toEqual(
 			{
 				ok: true,

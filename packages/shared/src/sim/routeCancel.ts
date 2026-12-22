@@ -1,7 +1,6 @@
 import type { Cell } from "../railway/timetable/types";
-import { clearCallingOnSignal, liesAheadOfCalledOnTrain } from "./callingOn";
 import { crossingChanging } from "./crossings";
-import type { RailGraph, Seg } from "./graph";
+import type { NodeId, RailGraph } from "./graph";
 import { isFacingSignal, nodeAt, nodeOf } from "./graph";
 import {
 	ALREADY_LOCKED_MESSAGE,
@@ -9,7 +8,12 @@ import {
 	lockRequired,
 	lockRoute,
 } from "./routeLock";
-import { followsPreferred, forgetDeparture, isJunction } from "./routes";
+import {
+	endsBySignal,
+	followsPreferred,
+	forgetDeparture,
+	isJunction,
+} from "./routes";
 import { placeName, type RunnerContext } from "./timetable";
 import type { CommandResult, Route, SimState } from "./types";
 
@@ -26,37 +30,42 @@ interface Cut {
 
 /**
  * why: our routes stop short of their end signal and the next route starts on
- * it, where RailOS keeps the end signal in the route. So a cut that RailOS
- * makes after a signal is made at the signal here, and the signal goes red.
- * The first row that fits wins: start, signal, cell before a signal, cell
- * after a signal, any other cell.
+ * it, where RailOS keeps the end signal in the route. So the last cell of a
+ * preferred or automatic one counts as the cell before a signal, and a cut that
+ * RailOS makes after a signal is made at the signal here, which goes red.
+ * The first row that fits wins, in the order RailOS tries them: start, cell
+ * before a signal, signal, cell after a signal, any other cell.
  */
-function cutAt(graph: RailGraph, segs: readonly Seg[], i: number): Cut {
+function cutAt(
+	graph: RailGraph,
+	state: SimState,
+	route: Route,
+	i: number,
+): Cut {
+	const { segs } = route;
+	const end = segs.length;
 	const signalAt = (n: number): boolean => {
+		if (n === end) {
+			return followsPreferred(route.kind) && endsBySignal(graph, state, route);
+		}
 		const seg = segs[n];
 		return seg !== undefined && isFacingSignal(graph, seg);
 	};
-	const end = segs.length;
 	if (i === 0) return { from: 0, to: end };
+	if (signalAt(i + 1)) return { from: 0, to: i + 1 };
 	if (signalAt(i)) {
 		let next = i + 1;
 		while (next < end && !signalAt(next)) next++;
 		return { from: i, to: next };
 	}
-	if (signalAt(i + 1)) return { from: 0, to: i + 1 };
 	if (signalAt(i - 1)) return { from: i - 1, to: end };
 	return { from: i, to: end };
 }
 
-const cannotEndOn = (graph: RailGraph, seg: Seg): boolean => {
-	const node = nodeOf(graph, seg.node);
-	return isJunction(node) || node.crossing !== null;
-};
-
 /**
  * why: a string result is the reason what is left would not be a valid route.
  * What follows a cut always starts on a signal, which is never on points or a
- * crossing, so only the part before it needs checking.
+ * flyover, so only the part before it needs checking.
  */
 function leftoverProblem(
 	graph: RailGraph,
@@ -70,8 +79,9 @@ function leftoverProblem(
 		if (followsPreferred(kind)) {
 			return `What is left of ${kind === "auto" ? "an automatic" : "a preferred"} route must end at a signal. Cancel from a signal, the cell next to one, or the start.`;
 		}
-		if (cannotEndOn(graph, last)) {
-			return "That would leave points or a crossing at the end of the route.";
+		if (from === 1) return "That would leave only one cell of the route.";
+		if (isJunction(nodeOf(graph, last.node))) {
+			return "That would leave points or crossing tracks at the end of the route.";
 		}
 	}
 	return null;
@@ -86,8 +96,8 @@ function removalProblem(
 	if (crossingChanging(graph, state, removed.segs)) {
 		return "The level crossing on that route is still moving.";
 	}
-	return liesAheadOfCalledOnTrain(graph, state, removed)
-		? "A train has been called on over that route."
+	return state.lockedRoutes.some((lock) => lock.partOf === removed.id)
+		? "Part of that route is locked. Wait for the lock to end."
 		: null;
 }
 
@@ -128,12 +138,35 @@ function lookBackFrom(
 }
 
 /**
- * why: refused while a train has been called on over the removed part, or a
- * crossing on it is still moving. What stays set must be a valid route, so
- * some cuts are refused. A stopped train on the route does not matter, but one
- * moving on the removed part or towards it may not stop at a signal that turns
- * red, so then only `lock` cancels it, and holds the removed part. RailOS
- * counts that against the signaller as a SPAD risk.
+ * why: what a click on one cell takes out, or the reason it takes out nothing. RailOS refuses a click on a flyover, which can carry a route on
+ * each level and does not say which one was meant.
+ */
+function chooseCut(
+	graph: RailGraph,
+	state: SimState,
+	route: Route,
+	id: NodeId,
+): Cut | string {
+	if (nodeOf(graph, id).kind === "flyover") {
+		return "A route cannot be cancelled from a flyover. Cancel it from elsewhere along it.";
+	}
+	const i = route.segs.findIndex((s) => s.node === id);
+	const cut = cutAt(graph, state, route, i);
+	if (i > 0 && cut.from === 0 && cut.to === route.segs.length) {
+		return "That would cancel the whole route. Right-click its start to do that.";
+	}
+	return leftoverProblem(graph, route, cut.from) ?? cut;
+}
+
+/**
+ * why: refused while a crossing on the removed part is still moving, or another
+ * part of the route is locked. What stays set must be a valid route, so some
+ * cuts are refused. A train called on over the route does not stop it, as in
+ * RailOS: the train keeps its authority and runs on with no route. Nor does a
+ * stopped train on the route. One moving on the removed part or towards it may
+ * not stop at a signal that turns red, so then only `lock` cancels it, and
+ * holds the removed part. RailOS counts that against the signaller as a SPAD
+ * risk.
  */
 export function cancelRoute(
 	{ graph, state, log }: Pick<RunnerContext, "graph" | "state" | "log">,
@@ -141,31 +174,16 @@ export function cancelRoute(
 	lock = false,
 ): CommandResult {
 	const id = nodeAt(graph, at);
-	const [route, another] = state.routes.filter((r) =>
-		r.segs.some((s) => s.node === id),
-	);
+	const route = state.routes.find((r) => r.segs.some((s) => s.node === id));
 	if (id === null || !route) {
 		return failed(
 			lockedAt(state, id) ? ALREADY_LOCKED_MESSAGE : "There is no route there.",
 		);
 	}
-	// why: a flyover can carry a route on each level, and a cell does not say which one was meant.
-	if (another) {
-		return failed(
-			"Two routes cross there. Cancel one from elsewhere along it.",
-		);
-	}
-	const i = route.segs.findIndex((s) => s.node === id);
-	const cut = cutAt(graph, route.segs, i);
-	if (i > 0 && cut.from === 0 && cut.to === route.segs.length) {
-		return failed(
-			"That would cancel the whole route. Right-click its start to do that.",
-		);
-	}
+	const cut = chooseCut(graph, state, route, id);
+	if (typeof cut === "string") return failed(cut);
 	const removed = { ...route, segs: route.segs.slice(cut.from, cut.to) };
-	const problem =
-		leftoverProblem(graph, route, cut.from) ??
-		removalProblem(graph, state, removed);
+	const problem = removalProblem(graph, state, removed);
 	if (problem) return failed(problem);
 	const from = lookBackFrom(graph, route, cut);
 	const mustLock = lockRequired(graph, state, route, removed.segs, from);
@@ -181,7 +199,6 @@ export function cancelRoute(
 			canLock: true,
 		};
 	}
-	for (const seg of removed.segs) clearCallingOnSignal(state, seg.node);
 	forgetDeparture(state, route);
 	splitRoute(state, route, cut);
 	if (!mustLock) return { ok: true };

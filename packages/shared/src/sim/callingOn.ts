@@ -283,46 +283,6 @@ function freeRuns(segs: readonly Seg[], held: (seg: Seg) => boolean): Seg[][] {
 	return runs;
 }
 
-/**
- * why: a called-on train passes the red signal whether or not a route is set,
- * so cancelling a route on its way to the platform would unlock points under it.
- */
-export function liesAheadOfCalledOnTrain(
-	graph: RailGraph,
-	state: SimState,
-	route: Route,
-): boolean {
-	const keys = new Set(route.segs.map((s) => occKeyOf(graph, s)));
-	return state.trains.some(
-		(train) => train.callingOn && pathAheadHits(graph, state, train, keys),
-	);
-}
-
-function pathAheadHits(
-	graph: RailGraph,
-	state: SimState,
-	train: Train,
-	keys: ReadonlySet<number>,
-): boolean {
-	const lead = train.segs.at(-1);
-	if (!lead) return false;
-	const others = trainOccupancyMap(graph, state.trains, train);
-	const seen = new Set<number>();
-	let distance = 0;
-	for (
-		let cur = nextSeg(graph, state.lies, lead);
-		cur && distance <= CALL_ON_RANGE_M;
-		cur = nextSeg(graph, state.lies, cur)
-	) {
-		const key = occKeyOf(graph, cur);
-		if (others.has(key) || seen.has(segKey(cur))) return false;
-		if (keys.has(key)) return true;
-		seen.add(segKey(cur));
-		distance += pathOf(graph, cur)?.lengthM ?? 0;
-	}
-	return false;
-}
-
 export function refreshCallingOnFlags(
 	graph: RailGraph,
 	state: SimState,

@@ -242,20 +242,20 @@ describe("calling on (§5.13)", () => {
 		expectArrivesAtBay(engine);
 	});
 
-	it("refuses to cancel the calling-on route before the train has used it", () => {
+	it("lets the calling-on route be cancelled, and the train runs on without it", () => {
 		const engine = waitingAtPointsAhead();
 		expect(engine.handle({ type: "callOn", at: cell(2) })).toEqual({
 			ok: true,
 		});
-		expect(engine.handle({ type: "cancelRoute", at: cell(4) })).toEqual({
-			ok: false,
-			message: "A train has been called on over that route.",
+		expect(engine.handle({ type: "cancelRoute", at: cell(2) })).toEqual({
+			ok: true,
 		});
-		expect(engine.handle({ type: "togglePoints", at: cell(5) }).ok).toBe(false);
+		expect(engine.state.routes).toEqual([]);
+		expect(engine.view().signals.find((s) => s.gx === 2)?.callingOn).toBe(true);
 		expectArrivesAtBay(engine);
 	});
 
-	it("refuses to cancel an earlier route the called-on train will run over", () => {
+	it("lets an earlier route the called-on train will run over be cancelled", () => {
 		const engine = waitingAtPointsAhead();
 		engine.handle({
 			type: "setRoute",
@@ -269,8 +269,7 @@ describe("calling on (§5.13)", () => {
 			ok: true,
 		});
 		expect(engine.handle({ type: "cancelRoute", at: cell(3) })).toEqual({
-			ok: false,
-			message: "A train has been called on over that route.",
+			ok: true,
 		});
 		expectArrivesAtBay(engine);
 	});

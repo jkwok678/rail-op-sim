@@ -47,6 +47,8 @@ export interface Departure {
 export interface LockedRoute {
 	route: Route;
 	releaseAt: SimTime;
+	/** why: the id of the route it was cut from. RailOS will not cancel the rest of that one until the lock ends. */
+	partOf: string | null;
 }
 
 /**

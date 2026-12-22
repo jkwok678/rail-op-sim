@@ -434,6 +434,66 @@ describe("cutting part of a route with a moving train close", () => {
 	});
 });
 
+describe("the rest of a route that is part locked", () => {
+	const REFUSED = {
+		ok: false,
+		message: "Part of that route is locked. Wait for the lock to end.",
+	};
+
+	it("cannot be cancelled until the lock ends", () => {
+		const { engine, train } = closeTrain();
+		engine.handle({ type: "cancelRoute", at: cell(7), lock: true });
+		for (const lock of [false, true]) {
+			expect(engine.handle({ type: "cancelRoute", at: cell(1), lock })).toEqual(
+				REFUSED,
+			);
+		}
+		clear(engine, train);
+		expect(engine.handle({ type: "cancelRoute", at: cell(1) })).toEqual(
+			REFUSED,
+		);
+		engine.advance(121);
+		expect(engine.handle({ type: "cancelRoute", at: cell(1) })).toEqual({
+			ok: true,
+		});
+	});
+
+	it("does not hold any other route", () => {
+		const engine = engineFor(line("X>-->-->-->--X"));
+		for (const [from, to] of [
+			[1, 7],
+			[7, 13],
+		] as const) {
+			expect(setRoute(engine, cell(from), cell(to))).toEqual({ ok: true });
+		}
+		engine.handle({ type: "run" });
+		addTrain(engine, cell(0), cell(1));
+		engine.advance(0.5);
+		expect(
+			engine.handle({ type: "cancelRoute", at: cell(5), lock: true }).ok,
+		).toBe(true);
+		expect(engine.state.lockedRoutes).toHaveLength(1);
+		expect(engine.handle({ type: "cancelRoute", at: cell(7) })).not.toEqual(
+			REFUSED,
+		);
+	});
+
+	it("can be cancelled in a session saved before that was held", () => {
+		const { engine, train } = closeTrain();
+		engine.handle({ type: "cancelRoute", at: cell(7), lock: true });
+		clear(engine, train);
+		const saved = JSON.parse(JSON.stringify(engine.snapshot()));
+		for (const lock of saved.state.lockedRoutes) delete lock.partOf;
+		const resumed = createEngine({
+			map: twoSignals(),
+			timetable: timetable([]),
+			snapshot: parseEngineSnapshot(saved),
+		});
+		expect(resumed.state.lockedRoutes[0]?.partOf).toBeNull();
+		expect(resumed.handle({ type: "cancelRoute", at: cell(1) }).ok).toBe(true);
+	});
+});
+
 describe("while a route is locked", () => {
 	it("refuses a new route over its track, and says the track is locked", () => {
 		const { engine, train } = locked();

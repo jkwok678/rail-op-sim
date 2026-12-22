@@ -37,7 +37,7 @@ import {
 	sameSeg,
 	trainKeys,
 } from "./occupancy";
-import { heldMessage, isLocked, LOCKED_MESSAGE } from "./routeLock";
+import { heldMessage, isLocked, LOCKED_MESSAGE, routeInto } from "./routeLock";
 import type { CommandResult, Route, RouteKind, SimState, Train } from "./types";
 
 /** why: timetable seconds a route spends setting before it locks the rails. */
@@ -826,4 +826,38 @@ export function beyondRoute(
 	const last = route.segs.at(-1);
 	const step = last ? stepFrom(graph, last.node, last.exit) : null;
 	return step ? followSeg(graph, state.lies, step) : null;
+}
+
+/**
+ * why: RailOS drops a route once one cell of it is left, so the last points a
+ * train is about to reach can be used again. RailOS counts a signal that the
+ * route stops short of, and runs routes set end to end together as one, so a
+ * cell that leads to a signal or joins another route stays. So does one on a
+ * crossing, because its barriers would rise in front of the train.
+ */
+export function dropSingleCells(graph: RailGraph, state: SimState): void {
+	if (state.pending || !state.routes.some((r) => r.segs.length === 1)) return;
+	const starts = new Set(state.routes.map((r) => r.segs[0]?.node));
+	const stays = (route: Route): boolean => {
+		const [only, more] = route.segs;
+		if (!only || more) return true;
+		const next = beyondRoute(graph, state, route);
+		return (
+			nodeOf(graph, only.node).crossing !== null ||
+			(next !== null &&
+				(isFacingSignal(graph, next) || starts.has(next.node))) ||
+			routeInto(graph, state, only) !== undefined
+		);
+	};
+	state.routes = state.routes.filter(stays);
+}
+
+/** why: RailOS counts the signal a route stops short of as its last cell. */
+export function endsBySignal(
+	graph: RailGraph,
+	state: SimState,
+	route: Route,
+): boolean {
+	const next = beyondRoute(graph, state, route);
+	return next !== null && isFacingSignal(graph, next);
 }

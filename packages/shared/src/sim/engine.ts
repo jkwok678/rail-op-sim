@@ -19,6 +19,7 @@ import {
 	cancelOnWrongEntry,
 	checkRouteStart,
 	commitPendingRoute,
+	dropSingleCells,
 	releaseUnder,
 	releaseUpTo,
 	setAllAutoRoutes,
@@ -253,6 +254,7 @@ function stepEngine(ctx: RunnerContext): void {
 	state.time += SIM_DT;
 	releaseLocks(state);
 	commitPendingRoute(graph, state);
+	dropSingleCells(graph, state);
 	workCrossings(graph, state, log);
 	dispatchDue(ctx);
 	for (const train of state.trains) {

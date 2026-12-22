@@ -188,7 +188,7 @@ describe("a terminus turnaround", () => {
 	});
 
 	it("leaves no route in the platform for the next arrival to be refused by", () => {
-		const map = line("X->--PP]");
+		const map = line("X->--PP-]");
 		nameCells(map, [5, 6], "Terminus");
 		const engine = engineFor(
 			map,
@@ -214,17 +214,17 @@ describe("a terminus turnaround", () => {
 				type: "setRoute",
 				via: [],
 				from: cell(2),
-				to: cell(7),
+				to: cell(8),
 				kind: "preferred",
 			});
 		expect(routeIn()).toEqual({ ok: true });
 		engine.handle({ type: "run" });
 		engine.advance(5 * 60);
-		// The train stands short of the buffers, so the route still holds the cell ahead of it.
+		// The train stands short of the buffers, so the route still holds the cells ahead of it.
 		expect(frontCell(engine, defined(engine.state.trains[0], "train"))).toEqual(
 			cell(6),
 		);
-		expect(engine.view().routes[0]?.segs.map((s) => s.gx)).toEqual([7]);
+		expect(engine.view().routes[0]?.segs.map((s) => s.gx)).toEqual([7, 8]);
 
 		engine.advance(3600);
 		expect(engine.state.trains).toHaveLength(0);
