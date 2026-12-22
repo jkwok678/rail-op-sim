@@ -71,6 +71,7 @@ function createSceneLayers(
 	const textLayer = scene.createTextLayer();
 	const linkHighlightLayer = scene.createLinkHighlightLayer(textures);
 	const directionLayer = scene.createDirectionLayer();
+	directionLayer.container.visible = useEditorStore.getState().showDirections;
 
 	world.addChild(
 		ground.container,

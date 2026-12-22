@@ -6,6 +6,11 @@ import {
 } from "@rail-op-sim/shared";
 import { create } from "zustand";
 import { debugLog } from "#/lib/debugLogger";
+import {
+	DEFAULT_DISPLAY_SETTINGS,
+	type DisplaySettings,
+	rememberDisplaySettings,
+} from "#/lib/displaySettings";
 import { preloadFormat } from "#/lib/documentFile";
 import type { MapFileFormat } from "#/lib/mapFile";
 import { DEFAULT_ZOOM } from "#/lib/zoomConstants";
@@ -108,7 +113,7 @@ export interface TrackStatus {
 	firstIssue: { gx: number; gy: number } | null;
 }
 
-export interface EditorState {
+export interface EditorState extends DisplaySettings {
 	tool: Tool;
 	selectedKind: AddKind | null;
 	selectedSubtype: string | null;
@@ -119,11 +124,6 @@ export interface EditorState {
 	pendingNameTarget: { gx: number; gy: number; kind: NameableKind } | null;
 
 	showLinkHighlights: boolean;
-	showDirections: boolean;
-	showTrackInfo: boolean;
-	showTrainInfo: boolean;
-	showTrainTimetable: boolean;
-	showGrid: boolean;
 
 	/** why: remembered from the last load, so Cmd+S does not rewrite YAML as JSON. */
 	saveFormat: MapFileFormat;
@@ -226,11 +226,7 @@ export const useEditorStore = create<EditorState>((set) => ({
 	pendingText: null,
 	pendingNameTarget: null,
 	showLinkHighlights: false,
-	showDirections: false,
-	showTrackInfo: false,
-	showTrainInfo: false,
-	showTrainTimetable: false,
-	showGrid: true,
+	...DEFAULT_DISPLAY_SETTINGS,
 	saveFormat: "json",
 	autosave: { lastSavedAt: null, error: false },
 	showShortcuts: false,
@@ -402,3 +398,5 @@ export const useEditorStore = create<EditorState>((set) => ({
 		set({ directionMode: mode, directionStart: null, directionHint: null });
 	},
 }));
+
+rememberDisplaySettings(useEditorStore);

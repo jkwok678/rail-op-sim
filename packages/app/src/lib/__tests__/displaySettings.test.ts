@@ -1,0 +1,99 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createStore } from "zustand/vanilla";
+import {
+	DEFAULT_DISPLAY_SETTINGS,
+	type DisplaySettings,
+	rememberDisplaySettings,
+} from "#/lib/displaySettings";
+
+const KEY = "display-settings";
+
+const open = () => {
+	const store = createStore<DisplaySettings & { zoom: number }>(() => ({
+		...DEFAULT_DISPLAY_SETTINGS,
+		zoom: 1,
+	}));
+	return { store, stop: rememberDisplaySettings(store) };
+};
+
+const shown = () => {
+	const { zoom: _, ...settings } = open().store.getState();
+	return settings;
+};
+
+afterEach(() => {
+	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
+	localStorage.clear();
+});
+
+describe("rememberDisplaySettings", () => {
+	it("starts with the defaults when nothing is stored", () => {
+		expect(shown()).toEqual(DEFAULT_DISPLAY_SETTINGS);
+	});
+
+	it("brings changed settings back the next time", () => {
+		const { store } = open();
+		store.setState({ showGrid: false, showDirections: true });
+		expect(shown()).toEqual({
+			...DEFAULT_DISPLAY_SETTINGS,
+			showGrid: false,
+			showDirections: true,
+		});
+	});
+
+	it("stores only the settings, and only when one changes", () => {
+		const { store } = open();
+		store.setState({ zoom: 2 });
+		expect(localStorage.getItem(KEY)).toBeNull();
+		store.setState({ showGrid: false });
+		expect(JSON.parse(localStorage.getItem(KEY) ?? "")).toEqual({
+			...DEFAULT_DISPLAY_SETTINGS,
+			showGrid: false,
+		});
+	});
+
+	it("leaves the store's starting state alone, which the server rendered", () => {
+		localStorage.setItem(KEY, JSON.stringify({ showGrid: false }));
+		const { store } = open();
+		expect(store.getState().showGrid).toBe(false);
+		expect(store.getInitialState().showGrid).toBe(true);
+	});
+
+	it("keeps the good values when one is damaged or missing", () => {
+		localStorage.setItem(
+			KEY,
+			JSON.stringify({ showGrid: "no", showTrackInfo: true }),
+		);
+		expect(shown()).toEqual({
+			...DEFAULT_DISPLAY_SETTINGS,
+			showTrackInfo: true,
+		});
+	});
+
+	it.each(["not json", "null", "7", "[]"])(
+		"falls back to the defaults when it holds %s",
+		(stored) => {
+			localStorage.setItem(KEY, stored);
+			expect(shown()).toEqual(DEFAULT_DISPLAY_SETTINGS);
+		},
+	);
+
+	it("still changes settings when storage is blocked", () => {
+		const blocked = () => {
+			throw new DOMException("blocked", "SecurityError");
+		};
+		vi.stubGlobal("localStorage", { getItem: blocked, setItem: blocked });
+		const { store } = open();
+		store.setState({ showGrid: false });
+		expect(store.getState().showGrid).toBe(false);
+	});
+
+	it("does nothing on the server", () => {
+		vi.stubGlobal("window", undefined);
+		const { store } = open();
+		store.setState({ showGrid: false });
+		expect(localStorage.getItem(KEY)).toBeNull();
+	});
+});

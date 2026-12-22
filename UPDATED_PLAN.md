@@ -1,6 +1,6 @@
 # Rail Ops Sim — Status and Next Steps
 
-> **Last checked against the code: 2026-12-22**, at `cb35f62` plus smooth train movement.
+> **Last checked against the code: 2026-12-22**, at `9dcd39f` plus icons, installing and remembered display settings.
 >
 > This file says what is built, what is not, and what comes next. [PLAN.md](PLAN.md) keeps the architecture decisions and the detailed task list for each milestone. Where a checkbox there disagrees with this file, this file is newer.
 >
@@ -178,10 +178,7 @@ At the least, each should add a warning.
 
 ### Polish
 - [ ] Step-by-step tutorial
-- [ ] Installing. `manifest.json` exists but no page links to it
-- [ ] Home-screen icons. The logo files exist, but only `favicon.ico` is picked up
 - [ ] Layout for small screens
-- [ ] **(new)** Remembering display settings after a reload
 
 ### Later
 - [ ] Multiplayer: a server host and a WebSocket transport behind the existing `SimTransport`
