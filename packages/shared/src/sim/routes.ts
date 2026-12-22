@@ -553,8 +553,16 @@ export function cancelRoute(
 	approaching: (route: Route) => boolean,
 ): CommandResult {
 	const id = nodeAt(graph, at);
-	const route = state.routes.find((r) => r.segs.some((s) => s.node === id));
+	const [route, another] = state.routes.filter((r) =>
+		r.segs.some((s) => s.node === id),
+	);
 	if (!route) return failed("There is no route there.");
+	// why: a flyover can carry a route on each level, and a cell does not say which one was meant.
+	if (another) {
+		return failed(
+			"Two routes cross there. Cancel one from elsewhere along it.",
+		);
+	}
 	const trains = trainKeys(graph, state.trains);
 	if (route.segs.some((seg) => trains.has(occKeyOf(graph, seg)))) {
 		return failed("A train is on that route.");
@@ -635,12 +643,14 @@ export function releaseOnReversal(
  * its start. An automatic route entered the right way is left set.
  */
 export function cancelOnWrongEntry(
+	graph: RailGraph,
 	state: SimState,
 	seg: Seg,
 	from: Seg | null,
 ): Route | null {
+	const key = occKeyOf(graph, seg);
 	for (const route of state.routes) {
-		const i = route.segs.findIndex((s) => s.node === seg.node);
+		const i = route.segs.findIndex((s) => occKeyOf(graph, s) === key);
 		const here = route.segs[i];
 		if (!here) continue;
 		const before = route.segs[i - 1];

@@ -5,6 +5,7 @@ import {
 	addTrain,
 	CELL,
 	cell,
+	crossingLines,
 	engineFor,
 	line,
 	linkedLine,
@@ -687,5 +688,112 @@ describe("via points", () => {
 			via: [cell(1)],
 		});
 		expect(result.ok).toBe(false);
+	});
+});
+
+describe("routes that cross", () => {
+	type Line = "across" | "down";
+	const lines = {
+		across: { from: cell(2, 2), to: cell(6, 2) },
+		down: { from: cell(4, 1), to: cell(4, 4) },
+	};
+	const over = cell(4, 2);
+	const setLine = (
+		engine: ReturnType<typeof engineFor>,
+		name: Line,
+		kind: "preferred" | "auto" = "preferred",
+	) =>
+		expect(
+			engine.handle({ type: "setRoute", via: [], kind, ...lines[name] }),
+		).toEqual({ ok: true });
+	const routeStarts = (engine: ReturnType<typeof engineFor>) =>
+		engine.state.routes.map(
+			(r) => nodeOf(engine.graph, defined(r.segs[0], "first seg").node).cell,
+		);
+	const bothSet = (first: Line, second: Line, kind?: "preferred" | "auto") => {
+		const engine = engineFor(crossingLines({ flyover: true }));
+		setLine(engine, first, kind);
+		setLine(engine, second, kind);
+		return engine;
+	};
+
+	for (const kind of ["preferred", "auto"] as const) {
+		it(`leaves the other level's ${kind} route set while a train crosses a flyover`, () => {
+			const acrossRuns = bothSet("down", "across", kind);
+			addTrain(acrossRuns, cell(0, 2), cell(1, 2));
+			acrossRuns.handle({ type: "run" });
+			acrossRuns.advance(120);
+			expect(acrossRuns.state.trains).toHaveLength(0);
+			expect(routeStarts(acrossRuns)).toContainEqual(lines.down.from);
+
+			const downRuns = bothSet("across", "down", kind);
+			addTrain(downRuns, cell(4, 0), cell(4, 1));
+			downRuns.handle({ type: "run" });
+			downRuns.advance(120);
+			expect(downRuns.state.trains).toHaveLength(0);
+			expect(routeStarts(downRuns)).toContainEqual(lines.across.from);
+		});
+	}
+
+	it("does not put a signal back to danger in front of a train on the other level", () => {
+		const engine = bothSet("across", "down");
+		addTrain(engine, cell(4, 0), cell(4, 1));
+		engine.handle({ type: "run" });
+		// A second behind, so this train is too close to its signal to stop when the first reaches the flyover.
+		engine.advance(1);
+		addTrain(engine, cell(0, 2), cell(1, 2));
+		engine.advance(120);
+		expect(engine.state.counters.spads).toBe(0);
+		expect(engine.state.trains).toHaveLength(0);
+	});
+
+	it("cancels only the route on its own level when a train enters from the wrong end", () => {
+		const engine = engineFor(crossingLines({ flyover: true }));
+		setLine(engine, "down");
+		expect(
+			engine.handle({
+				type: "setRoute",
+				via: [],
+				from: cell(2, 2),
+				to: cell(5, 2),
+				kind: "unrestricted",
+			}),
+		).toEqual({ ok: true });
+		addTrain(engine, cell(6, 2), cell(5, 2));
+		engine.handle({ type: "run" });
+		engine.advance(120);
+		expect(engine.state.trains).toHaveLength(0);
+		expect(routeStarts(engine)).toEqual([lines.down.from]);
+	});
+
+	it("still cancels a route when a train cuts across it on a level crossover", () => {
+		const engine = engineFor(crossingLines());
+		setLine(engine, "across");
+		addTrain(engine, cell(4, 4), cell(4, 3));
+		engine.handle({ type: "run" });
+		engine.advance(120);
+		expect(engine.state.trains).toHaveLength(0);
+		expect(engine.state.routes).toHaveLength(0);
+	});
+
+	it("will not guess which route to cancel where two cross on a flyover", () => {
+		const engine = bothSet("down", "across");
+		expect(engine.handle({ type: "cancelRoute", at: over })).toEqual({
+			ok: false,
+			message: "Two routes cross there. Cancel one from elsewhere along it.",
+		});
+		expect(engine.state.routes).toHaveLength(2);
+	});
+
+	it("cancels from the flyover once only one route is left on it", () => {
+		const engine = bothSet("down", "across");
+		expect(engine.handle({ type: "cancelRoute", at: cell(5, 2) })).toEqual({
+			ok: true,
+		});
+		expect(routeStarts(engine)).toEqual([lines.down.from]);
+		expect(engine.handle({ type: "cancelRoute", at: over })).toEqual({
+			ok: true,
+		});
+		expect(engine.state.routes).toHaveLength(0);
 	});
 });
