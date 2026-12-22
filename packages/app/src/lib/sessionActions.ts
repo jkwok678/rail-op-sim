@@ -1,22 +1,14 @@
-import {
-	type EngineSnapshot,
-	parseEngineSnapshot,
-	parseSerializedMap,
-	parseTimetable,
-} from "@rail-op-sim/shared";
-import { z } from "zod";
+import type { PlacementController } from "#/editor/PlacementController";
 import { placement } from "#/editor/placement";
-import {
-	AUTOSAVE_SESSION_ID,
-	deleteSession,
-	loadSession,
-	SESSION_STATE_VERSION,
-	type SessionState,
-	saveSession,
-} from "#/lib/db";
+import { AUTOSAVE_ID, deleteSave, readSave, writeSave } from "#/lib/db";
 import { debugLog } from "#/lib/debugLogger";
+import {
+	parseSavedState,
+	type SavedDocuments,
+	type SavedPlace,
+} from "#/lib/savedState";
 import { useEditorStore } from "#/store/editor-store";
-import { type AppMode, useModeStore } from "#/store/mode-store";
+import { useModeStore } from "#/store/mode-store";
 import { useOperateStore } from "#/store/operate-store";
 import { useTimetableStore } from "#/store/timetable-store";
 
@@ -27,66 +19,49 @@ import { useTimetableStore } from "#/store/timetable-store";
 
 const AUTOSAVE_NAME = "Autosave";
 
-const documents = {
-	saveFormat: z.enum(["json", "yaml"]),
-	map: z.unknown(),
-	timetable: z.unknown(),
-};
-
-/**
- * why: the map, timetable and snapshot have their own parsers with readable
- * errors; this checks only what wraps them. Version 1 predates resume, so it
- * reopens in railway mode with no session.
- */
-const sessionEnvelope = z.union([
-	z
-		.object({ version: z.literal(1), ...documents })
-		.transform((s) => ({ ...s, mode: "railway" as const, operate: null })),
-	z.object({
-		version: z.literal(SESSION_STATE_VERSION),
-		...documents,
-		mode: z.enum(["railway", "timetable", "operate"]),
-		operate: z.unknown(),
-	}),
-]);
-
 /** why: what the welcome screen offers to resume once the documents are back in the editor. */
-export interface RestoredSession {
-	mode: AppMode;
-	operate: EngineSnapshot | null;
+export interface RestoredSession extends SavedPlace {
 	savedAt: number;
 }
 
 /** why: a session that failed has nothing worth resuming, and resuming it would fail again. */
-function capturedOperate(mode: AppMode): EngineSnapshot | null {
-	if (mode !== "operate") return null;
-	const { status, snapshot } = useOperateStore.getState();
-	return status === "error" ? null : snapshot;
-}
-
-/** why: a snapshot that no longer parses costs only the session, not the railway and timetable. */
-function readOperate(value: unknown): EngineSnapshot | null {
-	if (value === null || value === undefined) return null;
-	try {
-		return parseEngineSnapshot(value);
-	} catch (err) {
-		console.warn("sessionActions: dropping an unusable operate session", err);
-		return null;
-	}
-}
-
-export function captureSession(): SessionState | null {
-	const controller = placement.current;
-	if (!controller) return null;
+export function capturePlace(): SavedPlace {
 	const { mode } = useModeStore.getState();
+	const { status, snapshot } = useOperateStore.getState();
+	const resumable = mode === "operate" && status !== "error";
+	return { mode, operate: resumable ? snapshot : null };
+}
+
+function captureDocuments(controller: PlacementController): SavedDocuments {
 	return {
-		version: SESSION_STATE_VERSION,
 		map: controller.serialize(),
 		timetable: useTimetableStore.getState().timetable,
 		saveFormat: useEditorStore.getState().saveFormat,
-		mode,
-		operate: capturedOperate(mode),
 	};
+}
+
+interface DocumentsRevision {
+	historyRevision: number;
+	saveFormat: SavedDocuments["saveFormat"];
+	timetable: SavedDocuments["timetable"];
+}
+
+/** why: tells whether the documents changed without serialising the railway to find out. */
+export function documentsRevision(): DocumentsRevision {
+	const { historyRevision, saveFormat } = useEditorStore.getState();
+	const { timetable } = useTimetableStore.getState();
+	return { historyRevision, saveFormat, timetable };
+}
+
+export function sameDocuments(
+	a: DocumentsRevision,
+	b: DocumentsRevision,
+): boolean {
+	return (
+		a.historyRevision === b.historyRevision &&
+		a.saveFormat === b.saveFormat &&
+		a.timetable === b.timetable
+	);
 }
 
 /**
@@ -101,67 +76,79 @@ export function applySession(
 	const controller = placement.current;
 	if (!controller) return null;
 	try {
-		const s = sessionEnvelope.parse(state);
-		const map = parseSerializedMap(s.map);
-		const timetable = parseTimetable(s.timetable);
-		const operate = readOperate(s.operate);
-
-		controller.loadFromData(map);
-		useTimetableStore.getState().replaceTimetable(timetable, controller.map);
-		useEditorStore.getState().setSaveFormat(s.saveFormat);
-		return { mode: s.mode, operate, savedAt };
+		const { documents, mode, operate } = parseSavedState(state);
+		controller.loadFromData(documents.map);
+		useTimetableStore
+			.getState()
+			.replaceTimetable(documents.timetable, controller.map);
+		useEditorStore.getState().setSaveFormat(documents.saveFormat);
+		return { mode, operate, savedAt };
 	} catch (err) {
 		console.warn("sessionActions: ignoring an unusable session", err);
 		return null;
 	}
 }
 
-/** why: resolves true only when a write happened. False means nothing to capture yet, or no storage. */
-export async function autosaveNow(): Promise<boolean> {
-	const state = captureSession();
-	if (!state) return false;
-	const now = Date.now();
-	const written = await saveSession({
-		id: AUTOSAVE_SESSION_ID,
-		name: AUTOSAVE_NAME,
-		description: "",
-		createdAt: now,
-		updatedAt: now,
-		state,
-	});
-	if (written) debugLog("saveload", "autosaved session");
-	return written;
+export interface Autosave {
+	/** why: resolves true only when a write happened. False means nothing to capture yet, or no storage. */
+	save(): Promise<boolean>;
+	/**
+	 * why: `shouldApply` runs after the read: work done while it was in flight
+	 * is newer and must not be overwritten.
+	 */
+	restore(shouldApply?: () => boolean): Promise<RestoredSession | null>;
 }
 
-/**
- * why: a record that cannot be applied is deleted so it cannot trip every
- * later boot. `shouldApply` runs after the read: work done while it was in
- * flight is newer and must not be overwritten.
- */
-export async function restoreAutosave(
-	shouldApply: () => boolean = () => true,
-): Promise<RestoredSession | null> {
-	try {
-		const record = await loadSession(AUTOSAVE_SESSION_ID);
-		if (!record) return null;
-		if (!shouldApply()) {
-			debugLog("saveload", "skipped the autosave: the session changed first");
+/** why: one per tab, remembering which documents it last stored so that a save can leave them alone. */
+export function createAutosave(): Autosave {
+	let stored: { at: number; revision: DocumentsRevision } | null = null;
+
+	return {
+		async save() {
+			const controller = placement.current;
+			if (!controller) return false;
+			let revision = documentsRevision();
+			const at = await writeSave(AUTOSAVE_ID, AUTOSAVE_NAME, (storedAt) => {
+				revision = documentsRevision();
+				const current =
+					stored !== null &&
+					stored.at === storedAt &&
+					sameDocuments(stored.revision, revision);
+				return {
+					...capturePlace(),
+					documents: current ? null : captureDocuments(controller),
+				};
+			});
+			if (at === null) return false;
+			stored = { at, revision };
+			debugLog("saveload", "autosaved session");
+			return true;
+		},
+
+		async restore(shouldApply = () => true) {
+			try {
+				const save = await readSave(AUTOSAVE_ID);
+				if (!save) return null;
+				if (!shouldApply()) {
+					debugLog(
+						"saveload",
+						"skipped the autosave: the session changed first",
+					);
+					return null;
+				}
+				const restored = applySession(save.state, save.savedAt);
+				if (restored) {
+					stored = { at: save.documentsAt, revision: documentsRevision() };
+					debugLog("saveload", "restored autosaved session");
+					return restored;
+				}
+				// why: one that cannot be applied would trip every later boot.
+				await deleteSave(AUTOSAVE_ID);
+			} catch (err) {
+				// why: a read that failed says nothing about what is stored, so it is left for the next boot.
+				console.warn("sessionActions: could not restore the autosave", err);
+			}
 			return null;
-		}
-		const restored = applySession(record.state, record.updatedAt);
-		if (restored) {
-			debugLog("saveload", "restored autosaved session");
-			return restored;
-		}
-		await deleteSession(AUTOSAVE_SESSION_ID);
-		return null;
-	} catch (err) {
-		console.warn("sessionActions: could not restore the autosave", err);
-		try {
-			await deleteSession(AUTOSAVE_SESSION_ID);
-		} catch {
-			// why: storage is unusable; boot carries on with an empty railway.
-		}
-		return null;
-	}
+		},
+	};
 }

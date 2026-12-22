@@ -13,7 +13,7 @@ This covers the performance half of PLAN.md's Milestone 33. It adds no features 
 | 3 | Draw only when something changed | S | 2 | In review |
 | 4 | Engine: service index and settled aspects | S | – | In review |
 | 5 | Send and draw only what changed | M | 3 | In review |
-| 6 | Autosave: documents and session stored apart | M | – | Not started |
+| 6 | Autosave: documents and session stored apart | M | 2 | In review |
 | 7 | YAML loaded on demand (optional) | M | – | Not started |
 
 ## Measurements
@@ -164,7 +164,9 @@ The CPU cost is small. The reason to do this is disk writes, and doing it **befo
 - `documentsAt` ties a session to its documents. If two tabs save over each other, the stamps disagree. A tab that finds another's stamp rewrites everything, and a restore that finds a mismatch drops the session and keeps the railway and timetable.
 - Leaving operate mode deletes the `operate` row.
 
-**Migration.** Dexie version 2 copies existing records into the new tables, then clears `sessions`. New table names matter: today's code deletes an autosave it can't read, so reusing `sessions` would lose work if we rolled back. After a rollback the old build finds no autosave, and the new tables are left alone.
+**Migration.** Dexie version 2 only adds the new tables. Each load then looks for a record in `sessions`, moves it into the new tables if it is newer than what they hold, and deletes it. Doing this on every load, not once in the upgrade, covers work that an old build saves later: a tab left open across a deploy, or a rollback.
+
+New table names matter: today's code deletes an autosave it can't read, so reusing `sessions` would lose work if we rolled back. After a rollback the old build finds no autosave, and the new tables are left alone.
 
 **Tests.** Migrating a version 1 and a version 2 session, a mismatched stamp, two tabs, and a check that a session save never touches `documents`.
 
@@ -180,7 +182,7 @@ Do this last, and only if start-up still feels slow.
 
 ## Order
 
-PRs 1, 2, 4 and 6 are independent and can run in parallel. PR 3 follows 2, because it lives behind the new entry point. PR 5 follows 3, because its render groups need the nested check.
+PRs 1, 2 and 4 are independent and can run in parallel. PR 6 edits files that PR 2 changes, so it follows it. PR 3 follows 2, because it lives behind the new entry point. PR 5 follows 3, because its render groups need the nested check.
 
 If time is short, do 1 to 4. They hold most of the gain and none of them changes the worker messages or saved data.
 

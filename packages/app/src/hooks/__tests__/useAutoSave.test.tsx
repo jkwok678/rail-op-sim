@@ -3,17 +3,18 @@ import { createEmptyTimetable, parseSimTime } from "@rail-op-sim/shared";
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AUTOSAVE_DEBOUNCE_MS, useAutoSave } from "#/hooks/useAutoSave";
-import {
-	autosaveNow,
-	type RestoredSession,
-	restoreAutosave,
-} from "#/lib/sessionActions";
+import type { Autosave, RestoredSession } from "#/lib/sessionActions";
 import { useEditorStore } from "#/store/editor-store";
 import { useTimetableStore } from "#/store/timetable-store";
 
-vi.mock("#/lib/sessionActions", () => ({
-	autosaveNow: vi.fn(),
-	restoreAutosave: vi.fn(),
+const { save, restore } = vi.hoisted(() => ({
+	save: vi.fn<Autosave["save"]>(),
+	restore: vi.fn<Autosave["restore"]>(),
+}));
+
+vi.mock("#/lib/sessionActions", async (importOriginal) => ({
+	...(await importOriginal<typeof import("#/lib/sessionActions")>()),
+	createAutosave: () => ({ save, restore }),
 }));
 
 const restored: RestoredSession = {
@@ -21,9 +22,6 @@ const restored: RestoredSession = {
 	operate: null,
 	savedAt: 1,
 };
-
-const save = vi.mocked(autosaveNow);
-const restore = vi.mocked(restoreAutosave);
 
 function Harness({ ready }: { ready: boolean }) {
 	useAutoSave(ready);
