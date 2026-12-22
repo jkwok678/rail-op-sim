@@ -147,6 +147,22 @@ describe("replacing work", () => {
 		expect([tracks(), services()]).toEqual([3, 2]);
 	});
 
+	it("does not claim a copy was saved when it was not", async () => {
+		addWork();
+		vi.mocked(downloadMap).mockRejectedValueOnce(new Error("No YAML."));
+		render(<ReplaceWorkDialog />);
+		await start(newRailway);
+		await press("Save a copy");
+		const status = within(prompt()).getByRole("status");
+		expect(status.textContent).toBe("Nothing was saved. No YAML.");
+		await press("Save a copy");
+		expect(status.textContent).toMatch(/Download started/);
+
+		// Another question takes over the same dialog, and nothing was saved for it.
+		await start(clearTimetable);
+		expect(within(prompt()).getByRole("status").textContent).toBe("");
+	});
+
 	it("keeps the work of an unanswered question when another is asked", async () => {
 		addWork();
 		render(<ReplaceWorkDialog />);

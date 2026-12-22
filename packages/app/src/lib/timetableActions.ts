@@ -12,10 +12,10 @@ import { useTimetableStore } from "#/store/timetable-store";
  * timetable cannot be written in a format the map disagrees with.
  */
 
-export function saveTimetable(): void {
+export async function saveTimetable(): Promise<void> {
 	const { timetable } = useTimetableStore.getState();
 	const format = useEditorStore.getState().saveFormat;
-	downloadTimetable(timetable, { format });
+	await downloadTimetable(timetable, { format });
 	debugLog("saveload", `saved timetable to file (${format})`);
 }
 

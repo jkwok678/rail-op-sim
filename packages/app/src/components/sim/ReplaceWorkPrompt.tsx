@@ -7,12 +7,13 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "#/components/ui/dialog";
-import { useChanged } from "#/hooks/useChanged";
+import { saveProblem } from "#/lib/documentFile";
 import { saveMap } from "#/lib/mapActions";
 import { after } from "#/lib/timers";
 import { saveTimetable } from "#/lib/timetableActions";
 import {
 	type PromptHost,
+	type ReplacePrompt,
 	useReplacePromptStore,
 	type WorkAtStake,
 } from "#/store/replace-prompt-store";
@@ -55,18 +56,27 @@ export function usePromptHost(host: PromptHost) {
 export function ReplaceWorkPrompt() {
 	const prompt = useReplacePromptStore((s) => s.prompt);
 	const answer = useReplacePromptStore((s) => s.answer);
-	const [copyStarted, setCopyStarted] = useState(false);
-	if (useChanged(prompt)) setCopyStarted(false);
+	const [copy, setCopy] = useState<{ of: ReplacePrompt; status: string }>();
 	if (!prompt) return null;
 
 	const { title, confirm, atStake } = prompt;
 	const lost = KINDS.filter(({ key }) => atStake[key] !== null);
 	const canSave = atStake.railway !== null || atStake.timetable !== null;
 
-	const saveCopy = () => {
-		if (atStake.railway !== null) saveMap();
-		if (atStake.timetable !== null) saveTimetable();
-		setCopyStarted(true);
+	const saveCopy = async () => {
+		try {
+			await Promise.all([
+				atStake.railway !== null ? saveMap() : null,
+				atStake.timetable !== null ? saveTimetable() : null,
+			]);
+			setCopy({
+				of: prompt,
+				status:
+					"Download started. Check you have the file before you continue.",
+			});
+		} catch (err) {
+			setCopy({ of: prompt, status: saveProblem(err) });
+		}
 	};
 
 	return (
@@ -94,9 +104,7 @@ export function ReplaceWorkPrompt() {
 				</p>
 			) : null}
 			<p role="status" className="text-muted-foreground empty:hidden">
-				{copyStarted
-					? "Download started. Check you have the file before you continue."
-					: null}
+				{copy?.of === prompt ? copy.status : null}
 			</p>
 			<DialogFooter>
 				{canSave ? (
@@ -104,7 +112,7 @@ export function ReplaceWorkPrompt() {
 						variant="outline"
 						size="sm"
 						className="sm:mr-auto"
-						onClick={saveCopy}
+						onClick={() => void saveCopy()}
 					>
 						<DownloadSimple />
 						Save a copy

@@ -66,25 +66,25 @@ describe("inferMapFileFormat", () => {
 });
 
 describe("encodeMap / parseMapText", () => {
-	it("round-trips JSON", () => {
-		const text = encodeMap(sample, "json");
+	it("round-trips JSON", async () => {
+		const text = await encodeMap(sample, "json");
 		expect(text).toContain('"version": 1');
-		expect(parseMapText(text, "json")).toEqual(sample);
+		expect(await parseMapText(text, "json")).toEqual(sample);
 	});
 
-	it("round-trips YAML", () => {
-		const text = encodeMap(sample, "yaml");
+	it("round-trips YAML", async () => {
+		const text = await encodeMap(sample, "yaml");
 		expect(text).toMatch(/^version: 1\b/m);
 		expect(text).toContain("readableText: Depot");
-		expect(parseMapText(text, "yaml")).toEqual(sample);
+		expect(await parseMapText(text, "yaml")).toEqual(sample);
 	});
 
-	it("loads a JSON document saved as YAML (YAML 1.2 is a JSON superset)", () => {
-		const json = encodeMap(sample, "json");
-		expect(parseMapText(json, "yaml")).toEqual(sample);
+	it("loads a JSON document saved as YAML (YAML 1.2 is a JSON superset)", async () => {
+		const json = await encodeMap(sample, "json");
+		expect(await parseMapText(json, "yaml")).toEqual(sample);
 	});
 
-	it("survives serialize → YAML → deserialize on a live map", () => {
+	it("survives serialize → YAML → deserialize on a live map", async () => {
 		const map = new Map_();
 		map.addTrack(
 			{
@@ -99,7 +99,7 @@ describe("encodeMap / parseMapText", () => {
 		);
 		const restored = new Map_();
 		deserializeMap(
-			parseMapText(encodeMap(serializeMap(map), "yaml"), "yaml"),
+			await parseMapText(await encodeMap(serializeMap(map), "yaml"), "yaml"),
 			restored,
 		);
 		expect(restored.getTotalTrack()).toBe(1);
@@ -108,23 +108,29 @@ describe("encodeMap / parseMapText", () => {
 		);
 	});
 
-	it("rejects malformed JSON and YAML", () => {
-		expect(() => parseMapText("{", "json")).toThrow(InvalidMapFileError);
-		expect(() => parseMapText("{", "json")).toThrow("not valid JSON");
-		expect(() => parseMapText("version: [", "yaml")).toThrow(
+	it("rejects malformed JSON and YAML", async () => {
+		await expect(parseMapText("{", "json")).rejects.toThrow(
 			InvalidMapFileError,
 		);
-		expect(() => parseMapText("version: [", "yaml")).toThrow("not valid YAML");
+		await expect(parseMapText("{", "json")).rejects.toThrow("not valid JSON");
+		await expect(parseMapText("version: [", "yaml")).rejects.toThrow(
+			InvalidMapFileError,
+		);
+		await expect(parseMapText("version: [", "yaml")).rejects.toThrow(
+			"not valid YAML",
+		);
 	});
 
-	it("rejects a well-formed document that is not a map", () => {
-		expect(() => parseMapText("{}", "json")).toThrow("Unsupported map version");
-		expect(() => parseMapText("version: 1\n", "yaml")).toThrow(
+	it("rejects a well-formed document that is not a map", async () => {
+		await expect(parseMapText("{}", "json")).rejects.toThrow(
+			"Unsupported map version",
+		);
+		await expect(parseMapText("version: 1\n", "yaml")).rejects.toThrow(
 			/not a valid map.*imageSize/,
 		);
 	});
 
-	it("rejects a track whose subtype does not belong to its kind", () => {
+	it("rejects a track whose subtype does not belong to its kind", async () => {
 		const doc = serializeMap(new Map_());
 		doc.tracks.push({
 			data: {
@@ -141,9 +147,13 @@ describe("encodeMap / parseMapText", () => {
 			secondarySpeed: -1,
 			secondaryLength: -1,
 		});
-		const text = encodeMap(doc, "json").replace("STRAIGHTH", "SWITCH1");
-		expect(() => parseMapText(text, "json")).toThrow(InvalidMapFileError);
-		expect(() => parseMapText(text, "json")).toThrow("tracks.0.data.subtype");
+		const text = (await encodeMap(doc, "json")).replace("STRAIGHTH", "SWITCH1");
+		await expect(parseMapText(text, "json")).rejects.toThrow(
+			InvalidMapFileError,
+		);
+		await expect(parseMapText(text, "json")).rejects.toThrow(
+			"tracks.0.data.subtype",
+		);
 	});
 });
 

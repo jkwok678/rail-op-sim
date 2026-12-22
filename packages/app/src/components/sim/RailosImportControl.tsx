@@ -14,7 +14,7 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "#/components/ui/dialog";
-import type { DocumentFileFormat } from "#/lib/documentFile";
+import { type DocumentFileFormat, saveProblem } from "#/lib/documentFile";
 import {
 	convertRailosFiles,
 	downloadRailosImport,
@@ -30,7 +30,7 @@ import { useTimetableStore } from "#/store/timetable-store";
 type State =
 	| { step: "pick" }
 	| { step: "error"; message: string }
-	| { step: "converted"; result: RailosImport };
+	| { step: "converted"; result: RailosImport; problem: string | null };
 
 const LABEL = "Import from RailOS (.rly / .ttb)";
 
@@ -59,13 +59,30 @@ export function RailosImportControl() {
 		try {
 			const files = await pickRailosFiles();
 			if (!files) return;
-			setState({ step: "converted", result: convertRailosFiles(files) });
+			setState({
+				step: "converted",
+				result: convertRailosFiles(files),
+				problem: null,
+			});
 		} catch (err) {
 			setState({
 				step: "error",
 				message: err instanceof Error ? err.message : String(err),
 			});
 		}
+	};
+
+	const download = async (result: RailosImport) => {
+		let problem: string | null = null;
+		try {
+			await downloadRailosImport(result, format);
+		} catch (err) {
+			problem = saveProblem(err);
+		}
+		// why: other files may have been chosen while this one was being written.
+		setState((s) =>
+			s.step === "converted" && s.result === result ? { ...s, problem } : s,
+		);
 	};
 
 	const openInEditor = async (result: RailosImport) => {
@@ -81,6 +98,12 @@ export function RailosImportControl() {
 		if (!next) setState({ step: "pick" });
 	};
 
+	const problem =
+		state.step === "error"
+			? state.message
+			: state.step === "converted"
+				? state.problem
+				: null;
 	const formatLabel = format === "yaml" ? "YAML" : "JSON";
 
 	return (
@@ -115,9 +138,9 @@ export function RailosImportControl() {
 								onFormatChange={setFormat}
 							/>
 						) : null}
-						{state.step === "error" ? (
+						{problem !== null ? (
 							<p role="alert" className="text-xs text-destructive">
-								{state.message}
+								{problem}
 							</p>
 						) : null}
 						<DialogFooter>
@@ -131,7 +154,7 @@ export function RailosImportControl() {
 									<Button
 										variant="outline"
 										size="sm"
-										onClick={() => downloadRailosImport(state.result, format)}
+										onClick={() => void download(state.result)}
 									>
 										Download {formatLabel}
 									</Button>

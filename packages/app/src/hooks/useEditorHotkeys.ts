@@ -141,7 +141,7 @@ const run: Record<ShortcutId, () => void> = {
 	zoomOut: () => zoomOut(placement.current?.viewport),
 	fitToView: () => fitToView(placement.current?.viewport),
 
-	save: () => saveDocument(),
+	save: () => void saveDocument(),
 	load: () => void loadDocument(),
 
 	undo: () => placement.current?.undo(),

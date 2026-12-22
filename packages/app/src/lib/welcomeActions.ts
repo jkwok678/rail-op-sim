@@ -9,6 +9,7 @@ import { clearTimetable, newRailway } from "#/lib/documentActions";
 import {
 	type DocumentFileFormat,
 	inferDocumentFormat,
+	preloadFormat,
 } from "#/lib/documentFile";
 import { parseMapText } from "#/lib/mapFile";
 import { convertRailosFiles } from "#/lib/railosImport";
@@ -80,7 +81,7 @@ export async function readRailwayFile(file: File): Promise<LoadedRailway> {
 	try {
 		return {
 			name: file.name,
-			map: parseMapText(text, format),
+			map: await parseMapText(text, format),
 			format,
 			warnings: [],
 		};
@@ -107,7 +108,7 @@ export async function readTimetableFile(file: File): Promise<LoadedTimetable> {
 	try {
 		return {
 			name: file.name,
-			timetable: parseTimetableText(text, format),
+			timetable: await parseTimetableText(text, format),
 			format,
 			warnings: [],
 		};
@@ -227,6 +228,8 @@ export async function loadScenario(
 	if (!entry) {
 		throw new Error(`${scenario.name} has no timetable "${timetableId}".`);
 	}
+	// why: fetched beside the documents instead of after them.
+	preloadFormat("yaml");
 	const [railwayText, timetableText] = await Promise.all([
 		scenario.railway(),
 		entry.load(),
@@ -234,13 +237,13 @@ export async function loadScenario(
 	return {
 		railway: {
 			name: scenario.name,
-			map: parseMapText(railwayText.default, "yaml"),
+			map: await parseMapText(railwayText.default, "yaml"),
 			format: "yaml",
 			warnings: [],
 		},
 		timetable: {
 			name: entry.label,
-			timetable: parseTimetableText(timetableText.default, "yaml"),
+			timetable: await parseTimetableText(timetableText.default, "yaml"),
 			format: "yaml",
 			warnings: [],
 		},

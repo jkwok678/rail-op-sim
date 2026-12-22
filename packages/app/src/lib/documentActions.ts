@@ -2,13 +2,17 @@ import {
 	createEmptyTimetable,
 	isTimetableDocument,
 	Map as Map_,
+	type SerializedMap,
 	serializeMap,
+	type Timetable,
 } from "@rail-op-sim/shared";
 import {
 	decodeDocument,
+	isSaveProblem,
 	type LoadedDocument,
 	type PickedDocument,
 	pickAndReadDocuments,
+	saveProblem,
 } from "#/lib/documentFile";
 import { saveMap } from "#/lib/mapActions";
 import { parseMapText } from "#/lib/mapFile";
@@ -30,17 +34,26 @@ import { useTimetableStore } from "#/store/timetable-store";
  * is being edited.
  */
 
-export function saveDocument(): void {
-	switch (useModeStore.getState().mode) {
-		case "railway":
-			saveMap();
-			break;
-		case "timetable":
-			saveTimetable();
-			break;
-		case "operate":
-			// why: operate edits neither document, and saving mid-run is not implemented. Do not download the static map.
-			break;
+export async function saveDocument(): Promise<void> {
+	const { setLoadError } = useTimetableStore.getState();
+	try {
+		switch (useModeStore.getState().mode) {
+			case "railway":
+				await saveMap();
+				break;
+			case "timetable":
+				await saveTimetable();
+				break;
+			case "operate":
+				// why: operate edits neither document, and saving mid-run is not implemented. Do not download the static map.
+				break;
+		}
+		if (isSaveProblem(useTimetableStore.getState().loadError)) {
+			setLoadError(null);
+		}
+	} catch (err) {
+		console.error("documentActions: failed to save file", err);
+		setLoadError(saveProblem(err));
 	}
 }
 
@@ -74,10 +87,13 @@ async function loadTimetableDocument(): Promise<string | null> {
 }
 
 /** why: a `services` list is what tells a timetable from a map when both can be picked together. */
-function isTimetableText(text: string, format: "json" | "yaml"): boolean {
+async function isTimetableText(
+	text: string,
+	format: "json" | "yaml",
+): Promise<boolean> {
 	try {
 		return isTimetableDocument(
-			decodeDocument(text, format, (m) => new Error(m)),
+			await decodeDocument(text, format, (m) => new Error(m)),
 		);
 	} catch {
 		return false;
@@ -85,8 +101,8 @@ function isTimetableText(text: string, format: "json" | "yaml"): boolean {
 }
 
 type RailwayOrTimetable =
-	| { kind: "map"; data: ReturnType<typeof parseMapText> }
-	| { kind: "timetable"; data: ReturnType<typeof parseTimetableText> };
+	| { kind: "map"; data: SerializedMap }
+	| { kind: "timetable"; data: Timetable };
 
 /**
  * why: the railway is applied first, whatever order the files were listed.
@@ -96,10 +112,10 @@ type RailwayOrTimetable =
  */
 async function loadRailwayOrTimetable(): Promise<string | null> {
 	const picked = await pickAndReadDocuments<RailwayOrTimetable>(
-		(text, format) =>
-			isTimetableText(text, format)
-				? { kind: "timetable", data: parseTimetableText(text, format) }
-				: { kind: "map", data: parseMapText(text, format) },
+		async (text, format) =>
+			(await isTimetableText(text, format))
+				? { kind: "timetable", data: await parseTimetableText(text, format) }
+				: { kind: "map", data: await parseMapText(text, format) },
 	);
 	return picked ? applyRailwayPick(picked) : null;
 }

@@ -6,6 +6,7 @@ import {
 } from "@rail-op-sim/shared";
 import { create } from "zustand";
 import { debugLog } from "#/lib/debugLogger";
+import { preloadFormat } from "#/lib/documentFile";
 import type { MapFileFormat } from "#/lib/mapFile";
 import { DEFAULT_ZOOM } from "#/lib/zoomConstants";
 
@@ -341,6 +342,7 @@ export const useEditorStore = create<EditorState>((set) => ({
 	toggleShowGrid: () => set((s) => ({ showGrid: !s.showGrid })),
 	setSaveFormat: (format) => {
 		debugLog("store", `setSaveFormat: ${format}`);
+		preloadFormat(format);
 		set({ saveFormat: format });
 	},
 	setAutosave: (autosave) => set({ autosave }),

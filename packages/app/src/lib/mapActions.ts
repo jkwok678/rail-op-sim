@@ -6,11 +6,11 @@ import { useImportNoticeStore } from "#/store/import-notice-store";
 
 /** why: shared by the footer and the hotkeys, so the two save paths cannot drift. */
 
-export function saveMap(): void {
+export async function saveMap(): Promise<void> {
 	const controller = placement.current;
 	if (!controller) return;
 	const format = useEditorStore.getState().saveFormat;
-	downloadMap(controller.serialize(), { format });
+	await downloadMap(controller.serialize(), { format });
 	debugLog("saveload", `saved map to file (${format})`);
 }
 

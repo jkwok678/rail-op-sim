@@ -26,7 +26,7 @@ vi.mock("#/lib/mapActions", () => ({
 }));
 // A map file is any object with `tracks`; the real parser needs a full map.
 vi.mock("#/lib/mapFile", () => ({
-	parseMapText: (text: string, format: DocumentFileFormat) => {
+	parseMapText: async (text: string, format: DocumentFileFormat) => {
 		const parsed = format === "json" ? JSON.parse(text) : null;
 		if (!parsed || !Array.isArray(parsed.tracks))
 			throw new Error("not a railway");
@@ -68,15 +68,17 @@ const timetableText = JSON.stringify({
 /** Make the picker "choose" these files, running the caller's parser on each. */
 function choose(...files: { name: string; text: string }[]) {
 	pick.mockImplementation(async (parse) =>
-		files.map(({ name, text }) => {
-			const format = inferDocumentFormat(name, text);
-			try {
-				return { name, format, data: parse(text, format) };
-			} catch (err) {
-				const reason = err instanceof Error ? err.message : String(err);
-				throw new Error(`${name}: ${reason}`);
-			}
-		}),
+		Promise.all(
+			files.map(async ({ name, text }) => {
+				const format = inferDocumentFormat(name, text);
+				try {
+					return { name, format, data: await parse(text, format) };
+				} catch (err) {
+					const reason = err instanceof Error ? err.message : String(err);
+					throw new Error(`${name}: ${reason}`);
+				}
+			}),
+		),
 	);
 }
 

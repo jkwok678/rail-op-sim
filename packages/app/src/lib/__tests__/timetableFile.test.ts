@@ -50,54 +50,56 @@ const sample: Timetable = {
 };
 
 describe("encodeTimetable / parseTimetableText", () => {
-	it("round-trips JSON", () => {
-		const text = encodeTimetable(sample, "json");
+	it("round-trips JSON", async () => {
+		const text = await encodeTimetable(sample, "json");
 		expect(text).toContain('"version": 1');
-		expect(parseTimetableText(text, "json")).toEqual(sample);
+		expect(await parseTimetableText(text, "json")).toEqual(sample);
 	});
 
-	it("round-trips YAML", () => {
-		const text = encodeTimetable(sample, "yaml");
+	it("round-trips YAML", async () => {
+		const text = await encodeTimetable(sample, "yaml");
 		expect(text).toMatch(/^version: 1\b/m);
 		expect(text).toContain("ref: 1A01");
-		expect(parseTimetableText(text, "yaml")).toEqual(sample);
+		expect(await parseTimetableText(text, "yaml")).toEqual(sample);
 	});
 
-	it("loads a JSON document read as YAML (YAML 1.2 is a JSON superset)", () => {
-		expect(parseTimetableText(encodeTimetable(sample, "json"), "yaml")).toEqual(
-			sample,
-		);
+	it("loads a JSON document read as YAML (YAML 1.2 is a JSON superset)", async () => {
+		expect(
+			await parseTimetableText(await encodeTimetable(sample, "json"), "yaml"),
+		).toEqual(sample);
 	});
 
-	it("round-trips an empty timetable", () => {
+	it("round-trips an empty timetable", async () => {
 		const empty = createEmptyTimetable(parseSimTime("04:00"));
-		expect(parseTimetableText(encodeTimetable(empty, "yaml"), "yaml")).toEqual(
-			empty,
-		);
+		expect(
+			await parseTimetableText(await encodeTimetable(empty, "yaml"), "yaml"),
+		).toEqual(empty);
 	});
 
-	it("rejects malformed JSON and YAML as an InvalidTimetableError", () => {
-		expect(() => parseTimetableText("{", "json")).toThrow(
+	it("rejects malformed JSON and YAML as an InvalidTimetableError", async () => {
+		await expect(parseTimetableText("{", "json")).rejects.toThrow(
 			InvalidTimetableError,
 		);
-		expect(() => parseTimetableText("{", "json")).toThrow("not valid JSON");
-		expect(() => parseTimetableText("version: [", "yaml")).toThrow(
+		await expect(parseTimetableText("{", "json")).rejects.toThrow(
+			"not valid JSON",
+		);
+		await expect(parseTimetableText("version: [", "yaml")).rejects.toThrow(
 			"not valid YAML",
 		);
 	});
 
-	it("rejects a well-formed document that is not a timetable", () => {
-		expect(() => parseTimetableText("{}", "json")).toThrow(
+	it("rejects a well-formed document that is not a timetable", async () => {
+		await expect(parseTimetableText("{}", "json")).rejects.toThrow(
 			"Unsupported timetable version",
 		);
 	});
 
-	it("rejects a hand-edited file with an action kind this build cannot run", () => {
-		const text = encodeTimetable(sample, "json").replace(
+	it("rejects a hand-edited file with an action kind this build cannot run", async () => {
+		const text = (await encodeTimetable(sample, "json")).replace(
 			'"kind": "stop"',
 			'"kind": "teleport"',
 		);
-		expect(() => parseTimetableText(text, "json")).toThrow(
+		await expect(parseTimetableText(text, "json")).rejects.toThrow(
 			/"teleport" is not a known kind/,
 		);
 	});

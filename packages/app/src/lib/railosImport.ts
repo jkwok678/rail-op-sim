@@ -153,16 +153,16 @@ export function railosDownloadNames(
 }
 
 /** why: a download leaves the editor untouched, so trying an import does not replace the session. */
-export function downloadRailosImport(
+export async function downloadRailosImport(
 	result: RailosImport,
 	format: DocumentFileFormat = "json",
-): void {
+): Promise<void> {
 	const names = railosDownloadNames(result, format);
 	if (result.railway && names.railway) {
-		downloadDocument(result.railway.data, format, names.railway);
+		await downloadDocument(result.railway.data, format, names.railway);
 	}
 	if (result.timetable && names.timetable) {
-		downloadDocument(result.timetable.data, format, names.timetable);
+		await downloadDocument(result.timetable.data, format, names.timetable);
 	}
 	debugLog("saveload", `downloaded a RailOS import as ${format.toUpperCase()}`);
 }

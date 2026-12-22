@@ -30,7 +30,7 @@ export function timetableFileName(format: TimetableFileFormat): string {
 export function encodeTimetable(
 	timetable: Timetable,
 	format: TimetableFileFormat,
-): string {
+): Promise<string> {
 	return encodeDocument(timetable, format);
 }
 
@@ -38,11 +38,11 @@ export function encodeTimetable(
  * why: bad YAML and a file that is not a timetable both throw
  * {@link InvalidTimetableError}. To whoever picked it they are the same problem.
  */
-export function parseTimetableText(
+export async function parseTimetableText(
 	text: string,
 	format: TimetableFileFormat,
-): Timetable {
-	const parsed = decodeDocument(
+): Promise<Timetable> {
+	const parsed = await decodeDocument(
 		text,
 		format,
 		(message) => new InvalidTimetableError(message),
@@ -53,9 +53,9 @@ export function parseTimetableText(
 export function downloadTimetable(
 	timetable: Timetable,
 	options: { format?: TimetableFileFormat; filename?: string } = {},
-): void {
+): Promise<void> {
 	const format = options.format ?? "json";
-	downloadDocument(
+	return downloadDocument(
 		timetable,
 		format,
 		options.filename ?? timetableFileName(format),

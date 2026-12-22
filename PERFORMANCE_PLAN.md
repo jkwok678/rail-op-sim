@@ -14,7 +14,7 @@ This covers the performance half of PLAN.md's Milestone 33. It adds no features 
 | 4 | Engine: service index and settled aspects | S | – | In review |
 | 5 | Send and draw only what changed | M | 3 | In review |
 | 6 | Autosave: documents and session stored apart | M | 2 | In review |
-| 7 | YAML loaded on demand (optional) | M | – | Not started |
+| 7 | YAML loaded on demand (optional) | M | 2 | In review |
 
 ## Measurements
 
@@ -174,9 +174,12 @@ New table names matter: today's code deletes an autosave it can't read, so reusi
 
 ## PR 7 (optional): YAML loaded on demand
 
-Import `yaml` only when a YAML file is read or written. This saves 29 KB gzipped at start-up, but `encodeDocument`, `decodeDocument` and everything that calls them become async, which touches 5 source files and 38 tests.
+Import `yaml` only when a YAML file is read or written. This saves 29 KB gzipped at start-up, but `encodeDocument`, `decodeDocument` and everything that calls them become async.
 
-Do this last, and only if start-up still feels slow.
+Loading it can fail: the connection drops, or a release replaces the file while a tab is open. So:
+
+- Choosing YAML as the file format, or opening a document saved that way, fetches it at once. A later save then doesn't need the connection.
+- A save that wrote nothing says so. Reading a YAML file blames the connection, not the file.
 
 ---
 

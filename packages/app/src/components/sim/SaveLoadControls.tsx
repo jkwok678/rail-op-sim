@@ -80,7 +80,7 @@ export function SaveLoadControls() {
 				label={labels.save}
 				shortcut={saveKey}
 				disabled={operating}
-				onClick={saveDocument}
+				onClick={() => void saveDocument()}
 			>
 				<FloppyDisk />
 			</ActionButton>

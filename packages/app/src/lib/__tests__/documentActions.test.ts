@@ -31,22 +31,41 @@ describe("saveDocument / loadDocument by mode", () => {
 		useTimetableStore.setState({ loadError: null });
 	});
 
-	it("saves the map in railway mode and the timetable in timetable mode", () => {
+	it("saves the map in railway mode and the timetable in timetable mode", async () => {
 		useModeStore.setState({ mode: "railway" });
-		saveDocument();
+		await saveDocument();
 		expect(saveMap).toHaveBeenCalledOnce();
 		expect(saveTimetable).not.toHaveBeenCalled();
 
 		vi.clearAllMocks();
 		useModeStore.setState({ mode: "timetable" });
-		saveDocument();
+		await saveDocument();
 		expect(saveTimetable).toHaveBeenCalledOnce();
 		expect(saveMap).not.toHaveBeenCalled();
 	});
 
+	it("says so when a save wrote nothing, until one works", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		vi.mocked(saveMap).mockRejectedValueOnce(new Error("No YAML."));
+		await saveDocument();
+		expect(useTimetableStore.getState().loadError).toBe(
+			"Nothing was saved. No YAML.",
+		);
+		await saveDocument();
+		expect(useTimetableStore.getState().loadError).toBeNull();
+	});
+
+	it("leaves a message about loading up after a save", async () => {
+		useTimetableStore.setState({ loadError: "That file is not a railway." });
+		await saveDocument();
+		expect(useTimetableStore.getState().loadError).toBe(
+			"That file is not a railway.",
+		);
+	});
+
 	it("does nothing for save or load in operate mode", async () => {
 		useModeStore.setState({ mode: "operate" });
-		saveDocument();
+		await saveDocument();
 		await loadDocument();
 
 		expect(saveMap).not.toHaveBeenCalled();
