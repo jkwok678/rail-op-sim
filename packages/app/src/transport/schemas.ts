@@ -6,6 +6,7 @@ import {
 	parseSerializedMap,
 	parseTimetable,
 	type SimView,
+	type SimViewChanges,
 	type TrainTimetableRow,
 } from "@rail-op-sim/shared";
 import { z } from "zod";
@@ -87,6 +88,12 @@ const simView = z.custom<SimView>(
 	"expected a simulation view",
 );
 
+/** why: streams like the view, so it gets the same envelope check. */
+const simViewChanges = z.custom<SimViewChanges>(
+	(value) => typeof value === "object" && value !== null,
+	"expected changes to a simulation view",
+);
+
 /** why: our own engine's state, parsed in full when it is read back from storage, so only the envelope is checked here. */
 const engineSnapshot = z.custom<EngineSnapshot>(
 	(value) =>
@@ -137,6 +144,7 @@ function recordByTrainId<T>(row: z.ZodType<T>) {
 export const engineToHostSchema = z.discriminatedUnion("type", [
 	z.object({ type: z.literal("ready") }),
 	z.object({ type: z.literal("state_update"), view: simView }),
+	z.object({ type: z.literal("state_changes"), changes: simViewChanges }),
 	z.object({ type: z.literal("log"), lines: z.array(logLine) }),
 	z.object({
 		type: z.literal("timetables"),

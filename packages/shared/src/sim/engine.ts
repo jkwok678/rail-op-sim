@@ -7,11 +7,7 @@ import type { Map_ } from "../railway/map/map";
 import type { Timetable } from "../railway/timetable/types";
 import { callOn, refreshCallingOnFlags } from "./callingOn";
 import { afterPause, afterRun, isSpeed, SIM_DT } from "./clock";
-import {
-	availableFollowOnService,
-	canRestoreTimetable,
-	handleTrainCommand,
-} from "./control";
+import { handleTrainCommand } from "./control";
 import { initialCrossings, workCrossings } from "./crossings";
 import {
 	buildGraph,
@@ -42,8 +38,6 @@ import {
 	dispatchDue,
 	dwellForJoin,
 	expandRuns,
-	nextActionText,
-	nextExitArrivals,
 	onEnterLocation,
 	onLeftRailway,
 	onStationStop,
@@ -53,7 +47,7 @@ import {
 	trainTimetableRows,
 	workDwelling,
 } from "./timetable";
-import { approaching, type MoveEvent, moveTrain, trainSpans } from "./trains";
+import { approaching, type MoveEvent, moveTrain } from "./trains";
 import type {
 	CommandResult,
 	Counters,
@@ -61,11 +55,12 @@ import type {
 	SimCommand,
 	SimState,
 	SimView,
+	SimViewChanges,
 	Train,
 	TrainTimetableRow,
-	ViewSeg,
 	WaitReason,
 } from "./types";
+import { buildView, trackViewChanges } from "./view";
 
 export interface EngineOptions {
 	map: Map_;
@@ -83,6 +78,11 @@ export interface Engine {
 	/** why: `seconds` is timetable time, consumed in fixed `SIM_DT` steps. */
 	advance(seconds: number): void;
 	view(): SimView;
+	/**
+	 * why: a steady section is left out when it is the same as at the last call,
+	 * or as when the engine was created. A client starts from `view()`.
+	 */
+	drainChanges(): SimViewChanges;
 	/** why: oldest first, and only the lines since the last drain, so the host does not replay them. */
 	drainLog(): LogLine[];
 	/**
@@ -340,87 +340,6 @@ function handleEngineCommand(
 	}
 }
 
-function toViewSeg(graph: RailGraph, seg: Seg, from = 0, to = 1): ViewSeg {
-	const { gx, gy } = nodeOf(graph, seg.node).cell;
-	return { gx, gy, entry: seg.entry, exit: seg.exit, from, to };
-}
-
-function buildTrainView(
-	ctx: RunnerContext,
-	t: Train,
-): SimView["trains"][number] {
-	const { graph } = ctx;
-	return {
-		id: t.id,
-		headcode: t.headcode,
-		description: t.description,
-		status: t.status,
-		wait: t.wait,
-		speedKmh: t.speed * 3.6,
-		segs: trainSpans(graph, t).map((span) =>
-			toViewSeg(graph, span.seg, span.from, span.to),
-		),
-		next: nextActionText(ctx, t),
-		timetableIndex: t.working.index,
-		workingDone: t.working.done,
-		signallerControl: t.control.mode === "signaller",
-		signallerMode:
-			t.control.mode === "signaller" ? t.control.order.kind : "stop",
-		canRestoreTimetable: canRestoreTimetable(graph, t).ok,
-		followOnServiceRef: availableFollowOnService(ctx, t)?.nextRef ?? null,
-		reminder: t.reminder,
-		callingOnAllowed: t.callingOnAllowed,
-	};
-}
-
-function buildSimView(ctx: RunnerContext): SimView {
-	const { graph, state } = ctx;
-	return {
-		time: state.time,
-		run: state.run,
-		speed: state.speed,
-		signals: graph.nodes
-			.filter((n) => n.signalExit !== null)
-			.map((n) => ({
-				...n.cell,
-				subtype: n.subtype,
-				aspect: state.aspects[n.id] ?? 0,
-				aspects: n.signalAspects,
-				callingOn: state.callingOnSignals.includes(n.id),
-			})),
-		points: graph.nodes
-			.filter((n) => n.kind === "switch")
-			.flatMap((n) => {
-				const rail = n.rails[state.lies[n.id] ?? 0];
-				return rail
-					? [{ ...n.cell, subtype: n.subtype, a: rail.a, b: rail.b }]
-					: [];
-			}),
-		levelCrossings: graph.crossings.map((lc, i) => {
-			const members = lc.nodes.map((id) => nodeOf(graph, id));
-			return {
-				subtype: members[0]?.subtype ?? "",
-				cells: members.map((n) => ({ ...n.cell })),
-				barriers: state.crossings[i]?.barriers ?? "up",
-			};
-		}),
-		routes: state.routes.map((r) => ({
-			id: r.id,
-			kind: r.kind,
-			segs: r.segs.map((seg) => toViewSeg(graph, seg)),
-		})),
-		pendingRoute: state.pending
-			? {
-					kind: state.pending.route.kind,
-					segs: state.pending.route.segs.map((seg) => toViewSeg(graph, seg)),
-				}
-			: null,
-		trains: state.trains.map((t) => buildTrainView(ctx, t)),
-		arrivals: nextExitArrivals(ctx),
-		counters: { ...state.counters },
-	};
-}
-
 function drainEngineTimetables(
 	ctx: RunnerContext,
 	sentWorking: Map<number, string>,
@@ -488,7 +407,8 @@ export function createEngine({
 				stepEngine(ctx);
 			}
 		},
-		view: () => buildSimView(ctx),
+		view: () => buildView(ctx),
+		drainChanges: trackViewChanges(ctx),
 		snapshot: () => takeSnapshot(state, log.lines),
 		drainTimetables: () => drainEngineTimetables(ctx, sentWorking),
 		drainLog() {

@@ -11,8 +11,8 @@ This covers the performance half of PLAN.md's Milestone 33. It adds no features 
 | 1 | Track art in one file, compressed assets | S | – | In review |
 | 2 | One entry point for Pixi, UI separated from it | M | – | In review |
 | 3 | Draw only when something changed | S | 2 | In review |
-| 4 | Engine: service index and settled aspects | S | – | Not started |
-| 5 | Send and draw only what changed | M | 3 | Not started |
+| 4 | Engine: service index and settled aspects | S | – | In review |
+| 5 | Send and draw only what changed | M | 3 | In review |
 | 6 | Autosave: documents and session stored apart | M | – | Not started |
 | 7 | YAML loaded on demand (optional) | M | – | Not started |
 

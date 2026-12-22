@@ -5,6 +5,7 @@ import type {
 	SerializedMap,
 	SimCommand,
 	SimView,
+	SimViewChanges,
 	Timetable,
 	TrainTimetableRow,
 } from "@rail-op-sim/shared";
@@ -27,7 +28,10 @@ export type HostToEngine =
 
 export type EngineToHost =
 	| { type: "ready" }
+	/** why: the whole view, sent when a session is loaded so that later `state_changes` have something to change. */
 	| { type: "state_update"; view: SimView }
+	/** why: most of the view sits still, so only what differs from the last message is sent. */
+	| { type: "state_changes"; changes: SimViewChanges }
 	| { type: "log"; lines: LogLine[] }
 	/** why: only trains whose working is new or changed, so a steady panel is not resent its rows. */
 	| { type: "timetables"; rows: Record<number, TrainTimetableRow[]> }

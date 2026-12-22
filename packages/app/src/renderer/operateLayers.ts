@@ -1,4 +1,4 @@
-import type { Cell, SimView } from "@rail-op-sim/shared";
+import { type Cell, changeCheck, type SimView } from "@rail-op-sim/shared";
 import type { Container } from "pixi.js";
 import { crossingArt, crossingsChanging, operateArt } from "#/lib/operateArt";
 import { every } from "#/lib/timers";
@@ -33,21 +33,43 @@ export function attachOperateLayers(
 	let flashOn = true;
 	const currentView = () => (source.isOperateMode() ? source.getView() : null);
 
+	const trackChanged = changeCheck();
+	const crossingsChanged = changeCheck();
+	const routesChanged = changeCheck();
+	const pendingRouteChanged = changeCheck();
+
 	const syncFlashing = (): void => {
 		const view = currentView();
-		routes.sync(view, flashOn, view ? source.getRouteMarks() : []);
-		elements.setLevelCrossingArt(crossingArt(view, flashOn));
+		routes.showPendingRoute(flashOn);
+		if (crossingsChanged([view?.levelCrossings, flashOn])) {
+			elements.setLevelCrossingArt(crossingArt(view, flashOn));
+		}
 	};
-	const sync = (): void => {
+	const syncView = (): void => {
 		const view = currentView();
 		syncFlashing();
-		track.setOverrides(operateArt(view));
+		if (routesChanged([view?.routes])) {
+			routes.drawSetRoutes(view?.routes ?? []);
+		}
+		if (pendingRouteChanged([view?.pendingRoute])) {
+			routes.drawPendingRoute(view?.pendingRoute ?? null);
+		}
+		if (trackChanged([view?.signals, view?.points])) {
+			track.setOverrides(operateArt(view));
+		}
 		trains.sync(view);
 	};
+	const syncMarks = (): void => {
+		routes.drawMarks(currentView() ? source.getRouteMarks() : []);
+	};
+	const syncMode = (): void => {
+		syncView();
+		syncMarks();
+	};
 
-	const unsubView = source.subscribeView(sync);
-	const unsubMode = source.subscribeMode(sync);
-	const unsubMarks = source.subscribeRouteMarks(syncFlashing);
+	const unsubView = source.subscribeView(syncView);
+	const unsubMode = source.subscribeMode(syncMode);
+	const unsubMarks = source.subscribeRouteMarks(syncMarks);
 	const stopFlashing = every(FLASH_MS, () => {
 		const view = source.getView();
 		if (!view?.pendingRoute && !crossingsChanging(view)) return;

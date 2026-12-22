@@ -35,7 +35,7 @@ Numbers are PLAN.md's. M2–M19 were sketched for a vertex/edge graph; what was 
 | 7 | Transport and worker | ✅ Done | |
 | 8 | Simulation loop | ✅ Done | |
 | 9 | Train physics | ✅ Done | Fine differences from RailOS remain (section 3) |
-| 10 | Trains on the map | 🟡 Partial | Movement is not interpolated between the 20 Hz updates. Trains come from the timetable, not a placement tool |
+| 10 | Trains on the map | 🟡 Partial | Movement is not interpolated between the 10 Hz updates. Trains come from the timetable, not a placement tool |
 | 11 | Train control | ✅ Done | Context menu and tooltip instead of a HUD |
 | 12 | Occupancy | ✅ Done | Per rail in each cell, not per block |
 | 13–14 | Signal placement and rendering | ✅ Done | |
@@ -56,7 +56,7 @@ Numbers are PLAN.md's. M2–M19 were sketched for a vertex/edge graph; what was 
 | 30 | Copy/paste and area operations | ❌ Not started | |
 | 31 | Labels and text | 🟡 Partial | Place, drag, font, size, colour and styles work. No alignment or preset label types |
 | 32 | Recording and replay | ❌ Not started | The groundwork exists: a deterministic engine and snapshots |
-| 33 | Performance | 🟡 Partial | 20 Hz updates and per-cell sprite reuse. No culling, low-zoom detail or performance overlay |
+| 33 | Performance | 🟡 Partial | 10 Hz updates that carry only what changed, and per-cell sprite reuse. No culling, low-zoom detail or performance overlay |
 | 34 | Production polish | 🟡 Partial | See section 3 |
 
 ---

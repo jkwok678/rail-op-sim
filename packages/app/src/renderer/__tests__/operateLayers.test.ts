@@ -93,7 +93,7 @@ const layer = (world: Container, label: string): Container => {
 
 const drawn = (world: Container, label: string): boolean =>
 	layer(world, label).children.some(
-		(c) => c instanceof Graphics && c.bounds.width > 0,
+		(c) => c instanceof Graphics && c.visible && c.bounds.width > 0,
 	);
 
 const headcodes = (world: Container): string[] =>
@@ -271,7 +271,7 @@ describe("attachOperateLayers", () => {
 	});
 
 	it("rings a half-made route's start and via points until they are cleared", () => {
-		const rings = () => childOf(layer(world, "routes"), 1, Graphics);
+		const rings = () => childOf(layer(world, "routes"), 2, Graphics);
 		testSource.setView(view({ routes: [], pendingRoute: null }));
 		expect(rings().bounds.width).toBe(0);
 		testSource.setMarks([
@@ -288,5 +288,82 @@ describe("attachOperateLayers", () => {
 		testSource.setMode("railway");
 		expect(drawn(world, "routes")).toBe(false);
 		expect(drawn(world, "trains")).toBe(false);
+	});
+
+	describe("drawing only what changed", () => {
+		const routePart = (index: number) =>
+			childOf(layer(world, "routes"), index, Graphics);
+		/** why: a Graphics is cleared before each drawing, so this counts drawings. */
+		const drawings = (g: Graphics) => vi.spyOn(g, "clear");
+
+		it("moves a train without redrawing routes, signals or crossings", () => {
+			const first = view();
+			testSource.setView(first);
+			const setRoutes = drawings(routePart(0));
+			const pending = drawings(routePart(1));
+			const marks = drawings(routePart(2));
+			const bodies = drawings(childOf(layer(world, "trains"), 0, Graphics));
+			setOverrides.mockClear();
+			setLevelCrossingArt.mockClear();
+			testSource.setView({ ...first, time: 1, trains: [train()] });
+			expect(bodies).toHaveBeenCalledTimes(1);
+			for (const part of [setRoutes, pending, marks]) {
+				expect(part).not.toHaveBeenCalled();
+			}
+			expect(setOverrides).not.toHaveBeenCalled();
+			expect(setLevelCrossingArt).not.toHaveBeenCalled();
+		});
+
+		it("redraws each part when its own section changes", () => {
+			const first = view();
+			testSource.setView(first);
+			const setRoutes = drawings(routePart(0));
+			const pending = drawings(routePart(1));
+			setOverrides.mockClear();
+			setLevelCrossingArt.mockClear();
+
+			testSource.setView({ ...first, routes: [] });
+			expect(setRoutes).toHaveBeenCalledTimes(1);
+			expect(pending).not.toHaveBeenCalled();
+
+			testSource.setView({ ...first, routes: [], pendingRoute: null });
+			expect(setRoutes).toHaveBeenCalledTimes(2);
+			expect(pending).toHaveBeenCalledTimes(1);
+			expect(setOverrides).not.toHaveBeenCalled();
+			expect(setLevelCrossingArt).not.toHaveBeenCalled();
+
+			const third = { ...first, signals: [], levelCrossings: [] };
+			testSource.setView(third);
+			expect(overrides().size).toBe(1);
+			expect(crossings().size).toBe(0);
+			testSource.setView({ ...third, points: [] });
+			expect(overrides().size).toBe(0);
+		});
+
+		it("flashes a route by hiding it, not by drawing it again", () => {
+			testSource.setView(view());
+			const pending = drawings(routePart(1));
+			const setRoutes = drawings(routePart(0));
+			vi.advanceTimersByTime(250);
+			expect(routePart(1).visible).toBe(false);
+			expect(routePart(0).visible).toBe(true);
+			vi.advanceTimersByTime(250);
+			expect(routePart(1).visible).toBe(true);
+			expect(pending).not.toHaveBeenCalled();
+			expect(setRoutes).not.toHaveBeenCalled();
+		});
+
+		it("draws everything again on return to operate mode", () => {
+			testSource.setView(view());
+			testSource.setMarks([{ gx: 1, gy: 0 }]);
+			testSource.setMode("railway");
+			expect(routePart(2).bounds.width).toBe(0);
+			testSource.setMode("operate");
+			for (const index of [0, 1, 2]) {
+				expect(routePart(index).bounds.width).toBeGreaterThan(0);
+			}
+			expect(overrides().size).toBe(3);
+			expect(crossings()).toEqual(lowered);
+		});
 	});
 });

@@ -49,6 +49,9 @@ export function startSimBridge(
 			case "state_update":
 				store().setView(message.view);
 				return;
+			case "state_changes":
+				store().applyChanges(message.changes);
+				return;
 			case "log":
 				store().appendLog(message.lines);
 				return;

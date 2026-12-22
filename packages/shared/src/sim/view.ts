@@ -1,0 +1,165 @@
+import { changeCheck } from "../util/change-check";
+import { availableFollowOnService, canRestoreTimetable } from "./control";
+import { nodeOf, type RailGraph, type Seg } from "./graph";
+import {
+	nextActionText,
+	nextExitArrivals,
+	type RunnerContext,
+} from "./timetable";
+import { trainSpans } from "./trains";
+import type { SimView, SimViewChanges, Train, ViewSeg } from "./types";
+
+function toViewSeg(graph: RailGraph, seg: Seg, from = 0, to = 1): ViewSeg {
+	const { gx, gy } = nodeOf(graph, seg.node).cell;
+	return { gx, gy, entry: seg.entry, exit: seg.exit, from, to };
+}
+
+function buildTrain(ctx: RunnerContext, t: Train): SimView["trains"][number] {
+	const { graph } = ctx;
+	return {
+		id: t.id,
+		headcode: t.headcode,
+		description: t.description,
+		status: t.status,
+		wait: t.wait,
+		speedKmh: t.speed * 3.6,
+		segs: trainSpans(graph, t).map((span) =>
+			toViewSeg(graph, span.seg, span.from, span.to),
+		),
+		next: nextActionText(ctx, t),
+		timetableIndex: t.working.index,
+		workingDone: t.working.done,
+		signallerControl: t.control.mode === "signaller",
+		signallerMode:
+			t.control.mode === "signaller" ? t.control.order.kind : "stop",
+		canRestoreTimetable: canRestoreTimetable(graph, t).ok,
+		followOnServiceRef: availableFollowOnService(ctx, t)?.nextRef ?? null,
+		reminder: t.reminder,
+		callingOnAllowed: t.callingOnAllowed,
+	};
+}
+
+function buildSignals({ graph, state }: RunnerContext): SimView["signals"] {
+	return graph.nodes
+		.filter((n) => n.signalExit !== null)
+		.map((n) => ({
+			...n.cell,
+			subtype: n.subtype,
+			aspect: state.aspects[n.id] ?? 0,
+			aspects: n.signalAspects,
+			callingOn: state.callingOnSignals.includes(n.id),
+		}));
+}
+
+function buildPoints({ graph, state }: RunnerContext): SimView["points"] {
+	return graph.nodes
+		.filter((n) => n.kind === "switch")
+		.flatMap((n) => {
+			const rail = n.rails[state.lies[n.id] ?? 0];
+			return rail
+				? [{ ...n.cell, subtype: n.subtype, a: rail.a, b: rail.b }]
+				: [];
+		});
+}
+
+function buildLevelCrossings({
+	graph,
+	state,
+}: RunnerContext): SimView["levelCrossings"] {
+	return graph.crossings.map((lc, i) => {
+		const members = lc.nodes.map((id) => nodeOf(graph, id));
+		return {
+			subtype: members[0]?.subtype ?? "",
+			cells: members.map((n) => ({ ...n.cell })),
+			barriers: state.crossings[i]?.barriers ?? "up",
+		};
+	});
+}
+
+function buildRoutes({ graph, state }: RunnerContext): SimView["routes"] {
+	return state.routes.map((r) => ({
+		id: r.id,
+		kind: r.kind,
+		segs: r.segs.map((seg) => toViewSeg(graph, seg)),
+	}));
+}
+
+function buildPendingRoute({
+	graph,
+	state,
+}: RunnerContext): SimView["pendingRoute"] {
+	return state.pending
+		? {
+				kind: state.pending.route.kind,
+				segs: state.pending.route.segs.map((seg) => toViewSeg(graph, seg)),
+			}
+		: null;
+}
+
+function buildMoving(ctx: RunnerContext) {
+	const { state } = ctx;
+	return {
+		time: state.time,
+		run: state.run,
+		speed: state.speed,
+		trains: state.trains.map((t) => buildTrain(ctx, t)),
+		counters: { ...state.counters },
+	};
+}
+
+export function buildView(ctx: RunnerContext): SimView {
+	return {
+		...buildMoving(ctx),
+		signals: buildSignals(ctx),
+		points: buildPoints(ctx),
+		levelCrossings: buildLevelCrossings(ctx),
+		routes: buildRoutes(ctx),
+		pendingRoute: buildPendingRoute(ctx),
+		arrivals: nextExitArrivals(ctx),
+	};
+}
+
+/** why: compares the few values each section is built from, which is much cheaper than building it to compare. */
+export function trackViewChanges(ctx: RunnerContext): () => SimViewChanges {
+	const signalsChanged = changeCheck();
+	const pointsChanged = changeCheck();
+	const crossingsChanged = changeCheck();
+	const routesChanged = changeCheck();
+	const pendingRouteChanged = changeCheck();
+	const arrivalsChanged = changeCheck();
+
+	const drain = (): SimViewChanges => {
+		const { state } = ctx;
+		const arrivals = nextExitArrivals(ctx);
+		return {
+			...buildMoving(ctx),
+			...(signalsChanged([...state.aspects, ...state.callingOnSignals]) && {
+				signals: buildSignals(ctx),
+			}),
+			...(pointsChanged([...state.lies]) && { points: buildPoints(ctx) }),
+			...(crossingsChanged(state.crossings.map((c) => c.barriers)) && {
+				levelCrossings: buildLevelCrossings(ctx),
+			}),
+			// why: a set route only ever loses segments from its rear, so its length says which are left.
+			...(routesChanged(state.routes.flatMap((r) => [r.id, r.segs.length])) && {
+				routes: buildRoutes(ctx),
+			}),
+			...(pendingRouteChanged([state.pending?.route]) && {
+				pendingRoute: buildPendingRoute(ctx),
+			}),
+			...(arrivalsChanged(arrivals.flatMap((a) => Object.values(a))) && {
+				arrivals,
+			}),
+		};
+	};
+	drain();
+	return drain;
+}
+
+/** why: a section that was not sent keeps its identity, so a reader can skip it with `===`. */
+export function applyViewChanges(
+	view: SimView,
+	changes: SimViewChanges,
+): SimView {
+	return { ...view, ...changes };
+}
