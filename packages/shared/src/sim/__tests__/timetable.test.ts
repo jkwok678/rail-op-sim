@@ -187,6 +187,51 @@ describe("a terminus turnaround", () => {
 		expect(engine.state.trains).toHaveLength(0);
 	});
 
+	it("leaves no route in the platform for the next arrival to be refused by", () => {
+		const map = line("X->--PP]");
+		nameCells(map, [5, 6], "Terminus");
+		const engine = engineFor(
+			map,
+			timetable([
+				service("1A01", [
+					enter("06:00"),
+					{ kind: "stop", location: "Terminus", arrive: t("06:03") },
+					{ kind: "finishNewService", time: t("06:05"), nextRef: "2B01" },
+				]),
+				{
+					ref: "2B01",
+					actions: [
+						{ kind: "startNewService", time: t("06:05"), fromRef: "1A01" },
+						{ kind: "changeDirection", time: t("06:06") },
+						{ kind: "stop", location: "Terminus", depart: t("06:08") },
+						{ kind: "finishExit", time: t("06:12"), exits: [cell(0)] },
+					],
+				},
+			]),
+		);
+		const routeIn = () =>
+			engine.handle({
+				type: "setRoute",
+				via: [],
+				from: cell(2),
+				to: cell(7),
+				kind: "preferred",
+			});
+		expect(routeIn()).toEqual({ ok: true });
+		engine.handle({ type: "run" });
+		engine.advance(5 * 60);
+		// The train stands short of the buffers, so the route still holds the cell beyond it.
+		expect(frontCell(engine, defined(engine.state.trains[0], "train"))).toEqual(
+			cell(6),
+		);
+		expect(engine.view().routes[0]?.segs.map((s) => s.gx)).toEqual([5, 6, 7]);
+
+		engine.advance(3600);
+		expect(engine.state.trains).toHaveLength(0);
+		expect(engine.view().routes).toEqual([]);
+		expect(routeIn()).toEqual({ ok: true });
+	});
+
 	it("starts a train standing in the platform and keeps the minimum gap", () => {
 		const { log } = runLog(
 			terminus(),

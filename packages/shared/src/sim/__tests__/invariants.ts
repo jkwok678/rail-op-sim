@@ -162,6 +162,29 @@ function checkNoLockBehind(state: SimState, out: string[]) {
 	}
 }
 
+/** why: a train facing against a route never releases it, because `releaseBehind` only knows the way the route runs. */
+function checkNoRouteAgainstTrain(
+	graph: RailGraph,
+	state: SimState,
+	out: string[],
+) {
+	for (const route of state.routes) {
+		if (route.kind === "auto") continue;
+		for (const train of state.trains) {
+			const against = route.segs.some((held) =>
+				train.segs.some(
+					(seg) =>
+						occKeyOf(graph, seg) === occKeyOf(graph, held) &&
+						!sameSeg(seg, held),
+				),
+			);
+			if (against) {
+				out.push(`I4: route ${route.id} runs against train ${train.id} on it`);
+			}
+		}
+	}
+}
+
 function checkReferences(state: SimState, out: string[]) {
 	const live = new Set(state.trains.map((t) => t.id));
 	const callOnHolders = new Set(
@@ -252,6 +275,7 @@ export function checkInvariants(
 	checkRouteConflicts(graph, state, out);
 	checkTrainShape(graph, state, out);
 	checkNoLockBehind(state, out);
+	checkNoRouteAgainstTrain(graph, state, out);
 	checkReferences(state, out);
 	checkAspects(graph, state, out);
 	if (safe && (state.counters.spads > 0 || state.counters.crashedTrains > 0)) {

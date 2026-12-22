@@ -325,7 +325,7 @@ function changeDirection(ctx: RunnerContext, trainId: number): CommandResult {
 		return fail("Train has not entered the railway yet.");
 	}
 
-	reverse(ctx.graph, train);
+	reverse(ctx, train);
 	train.control.allowedRedSignalNode = null;
 	train.control.order = { kind: "stop" };
 	train.status = "waiting";
@@ -514,7 +514,7 @@ function signallerJoin(ctx: RunnerContext, trainId: number): CommandResult {
 
 	const meets = joinOrientation(other, next);
 	if (!meets) return fail("Cannot join trains at this track configuration.");
-	if (meets === "front") reverse(graph, other);
+	if (meets === "front") reverse(ctx, other);
 
 	const oldFrontLen = segLengthOf(graph, front);
 	if (train.frontM < oldFrontLen) {
@@ -657,7 +657,7 @@ function becomeNewService(ctx: RunnerContext, trainId: number): CommandResult {
 	);
 	if (!changed) return fail(`Follow-on service ${targetRef} not found.`);
 
-	if (skippedReversals % 2 === 1) reverse(ctx.graph, train);
+	if (skippedReversals % 2 === 1) reverse(ctx, train);
 
 	train.working.index = candidate.resumeIndex;
 	train.working.at = here;

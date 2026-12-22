@@ -828,6 +828,7 @@ Restated, as M20 was, against what the codebase actually is: a grid of cells wit
   - A signal stands at the entry edge of its cell. A route starts on its entry signal and stops short of its end signal (a preferred or auto route may pass through signals between), so routes never share a rail.
   - Routes set after a delay: 0.5 s, or 2.5 s when points move.
   - Preferred and unrestricted routes are released behind the train. Entering a route at the wrong end cancels it.
+  - A train that reverses releases the rest of its route, up to any train ahead on it.
   - Cancelling takes the whole route, and is refused while a train is on it or approaching it.
 - [x] Signal aspects are recomputed from routes and occupancy every step. Each signal is one step better than the next one ahead; buffers count as a red signal and an exit as clear.
 - [x] Points have a lie: the main rail by default, set by routes, and thrown by hand when nothing holds them.
