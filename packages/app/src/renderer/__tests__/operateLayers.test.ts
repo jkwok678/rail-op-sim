@@ -294,7 +294,7 @@ describe("attachOperateLayers", () => {
 	});
 
 	it("rings a half-made route's start and via points until they are cleared", () => {
-		const rings = () => childOf(layer(world, "routes"), 2, Graphics);
+		const rings = () => childOf(layer(world, "routes"), 3, Graphics);
 		testSource.setView(view({ routes: [], pendingRoute: null }));
 		expect(rings().bounds.width).toBe(0);
 		testSource.setMarks([
@@ -304,6 +304,62 @@ describe("attachOperateLayers", () => {
 		expect(rings().bounds.width).toBeGreaterThan(0);
 		testSource.setMarks([]);
 		expect(rings().bounds.width).toBe(0);
+	});
+
+	describe("locked track", () => {
+		const locks = (): SimView["lockedRoutes"] => [
+			{ id: "R9", segs: [seg(8), seg(9)], releaseAt: 120 },
+		];
+		const lockLayer = () => childOf(layer(world, "routes"), 2, Graphics);
+		const setRoutes = () => childOf(layer(world, "routes"), 0, Graphics);
+
+		it("is drawn apart from set and pending routes, and goes when released", () => {
+			testSource.setView(view({ routes: [], pendingRoute: null }));
+			expect(lockLayer().bounds.width).toBe(0);
+			testSource.setView(
+				view({ routes: [], pendingRoute: null, lockedRoutes: locks() }),
+			);
+			expect(lockLayer().bounds.width).toBeGreaterThan(0);
+			expect(setRoutes().bounds.width).toBe(0);
+			testSource.setView(view({ routes: [], pendingRoute: null }));
+			expect(lockLayer().bounds.width).toBe(0);
+		});
+
+		it("covers the cells it holds with crosses as well as a band", () => {
+			testSource.setView(
+				view({ routes: [], pendingRoute: null, lockedRoutes: locks() }),
+			);
+			const { x, width, height } = lockLayer().bounds;
+			// why: the band alone is `CELL_SIZE * 0.3` thick, so anything taller is the crosses.
+			expect(height).toBeGreaterThan(CELL_SIZE * 0.3);
+			const first = gridToWorld(8, 0).x;
+			const last = gridToWorld(9, 0).x;
+			expect(x).toBeLessThanOrEqual(first);
+			expect(x + width).toBeGreaterThanOrEqual(last);
+		});
+
+		it("does not flash with the pending route", () => {
+			testSource.setView(view({ lockedRoutes: locks() }));
+			vi.advanceTimersByTime(250);
+			expect(lockLayer().visible).toBe(true);
+			expect(lockLayer().bounds.width).toBeGreaterThan(0);
+		});
+
+		it("is redrawn only when the locks change", () => {
+			const first = view({ lockedRoutes: locks() });
+			testSource.setView(first);
+			const drawings = vi.spyOn(lockLayer(), "clear");
+			testSource.setView({ ...first, time: 1 });
+			expect(drawings).not.toHaveBeenCalled();
+			testSource.setView({ ...first, lockedRoutes: [] });
+			expect(drawings).toHaveBeenCalledTimes(1);
+		});
+
+		it("is not drawn outside operate mode", () => {
+			testSource.setView(view({ lockedRoutes: locks() }));
+			testSource.setMode("railway");
+			expect(lockLayer().bounds.width).toBe(0);
+		});
 	});
 
 	it("draws nothing outside operate mode", () => {
@@ -324,7 +380,7 @@ describe("attachOperateLayers", () => {
 			testSource.setView(first);
 			const setRoutes = drawings(routePart(0));
 			const pending = drawings(routePart(1));
-			const marks = drawings(routePart(2));
+			const marks = drawings(routePart(3));
 			const bodies = drawings(childOf(layer(world, "trains"), 0, Graphics));
 			setOverrides.mockClear();
 			setLevelCrossingArt.mockClear();
@@ -382,12 +438,17 @@ describe("attachOperateLayers", () => {
 		});
 
 		it("draws everything again on return to operate mode", () => {
-			testSource.setView(view());
+			testSource.setView(
+				view({
+					lockedRoutes: [{ id: "R9", segs: [seg(8), seg(9)], releaseAt: 120 }],
+				}),
+			);
 			testSource.setMarks([{ gx: 1, gy: 0 }]);
 			testSource.setMode("railway");
 			expect(routePart(2).bounds.width).toBe(0);
+			expect(routePart(3).bounds.width).toBe(0);
 			testSource.setMode("operate");
-			for (const index of [0, 1, 2]) {
+			for (const index of [0, 1, 2, 3]) {
 				expect(routePart(index).bounds.width).toBeGreaterThan(0);
 			}
 			expect(overrides().size).toBe(3);

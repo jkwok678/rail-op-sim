@@ -319,6 +319,7 @@ describe("refusing a cut", () => {
 		expect(cancelAt(engine, 7)).toEqual({
 			ok: false,
 			message: "A train is too close to that route to stop for it.",
+			canLock: true,
 		});
 		expect(cancelAt(engine, 13)).toEqual({ ok: true });
 	});
@@ -332,6 +333,7 @@ describe("refusing a cut", () => {
 		expect(cancelAt(engine, 1)).toEqual({
 			ok: false,
 			message: "A train is too close to that route to stop for it.",
+			canLock: true,
 		});
 		expect(cancelAt(engine, 13)).toEqual({ ok: true });
 	});

@@ -18,7 +18,7 @@ Size is an estimate of production code, without tests. **S** is under 100 lines,
 | 6 | Signals clear in stages behind a train that leaves | part of M22 | S | – | In review |
 | 7 | Route truncation | part of M22 | M | 5 | In review |
 | 8 | Approach locking: engine | part of M22 | M | 6, 7 | In review |
-| 9 | Approach locking: dialog and map | part of M22 | S | 8 | Not started |
+| 9 | Approach locking: dialog and map | part of M22 | S | 8 | In review |
 | 10 | Manual level crossings | part of M22 | M | – | Not started |
 | 11 | Actions Due panel | part of M22 | M | – | Not started |
 | 12 | Named saves | M6, M22 | M | 6, 8, 10 | Not started |
@@ -155,8 +155,11 @@ A route of ours stops short of its end signal, where RailOS includes it. So the 
 
 ## PR 9: Approach locking, dialog and map
 
-- When a cancel is refused because a train is too close, offer to lock the route instead.
-- Mark locked track on the map, and send the lock in `view.ts`'s change check, which otherwise only watches a route's length.
+- When a cancel is refused because a train is too close, offer to lock the route instead. The dialog says what locking does, and keeping the route is the default. Confirming sends the same cancel again with `lock: true`.
+- The refusal carries `canLock: true`, so the app never reads the message. No other refusal has it.
+- Locked track is on the map as a violet band with a cross on each cell, so it is not told apart by colour alone. The view has a steady `lockedRoutes` section, sent only when a lock is added or released.
+- A session closed or restarted while the dialog is open closes it. If the train has passed by the time the lock is confirmed, the engine's answer to the second command stands.
+- The time left on a lock is not shown. Track has no hover tooltip in operate mode to put it in.
 
 ## PR 10: Manual level crossings (§5.12)
 

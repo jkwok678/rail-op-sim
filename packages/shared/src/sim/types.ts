@@ -272,10 +272,13 @@ export type SimCommand =
 	| { type: "becomeNewService"; trainId: number }
 	| { type: "setReminder"; trainId: number; reminder: string | null };
 
-/** why: a refusal always carries a message; a success only does when there is something to say. */
+/**
+ * why: a refusal always carries a message; a success only does when there is something to say.
+ * `canLock` is set on the one refusal that sending the same cancel again with `lock: true` would turn into a lock, so a client need not read the message to know.
+ */
 export type CommandResult =
 	| { ok: true; message?: string }
-	| { ok: false; message: string };
+	| { ok: false; message: string; canLock?: true };
 
 export interface ViewSeg {
 	gx: number;
@@ -352,6 +355,8 @@ export interface SimView {
 		barriers: BarrierState;
 	}[];
 	routes: { id: string; kind: RouteKind; segs: ViewSeg[] }[];
+	/** why: track held after a cancel too close to a train, until `releaseAt` in timetable time. */
+	lockedRoutes: { id: string; segs: ViewSeg[]; releaseAt: SimTime }[];
 	pendingRoute: { kind: RouteKind; segs: ViewSeg[] } | null;
 	trains: TrainView[];
 	arrivals: ExitArrivalView[];
@@ -364,6 +369,7 @@ type SteadySection =
 	| "points"
 	| "levelCrossings"
 	| "routes"
+	| "lockedRoutes"
 	| "pendingRoute"
 	| "arrivals";
 

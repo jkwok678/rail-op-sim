@@ -82,9 +82,13 @@ export async function applyOperateIntent(intent: OperateIntent): Promise<void> {
 		case "addVia":
 			store.addRouteVia(intent.at);
 			return;
-		case "cancelRoute":
-			await simCommand({ type: "cancelRoute", at: intent.at });
+		case "cancelRoute": {
+			const result = await simCommand({ type: "cancelRoute", at: intent.at });
+			if (!result.ok && result.canLock) {
+				useOperateStore.getState().openLockPrompt(intent.at);
+			}
 			return;
+		}
 		case "callOn":
 			store.setCallOnArmed(false);
 			await simCommand({ type: "callOn", at: intent.at });
@@ -93,4 +97,21 @@ export async function applyOperateIntent(intent: OperateIntent): Promise<void> {
 			await simCommand({ type: "togglePoints", at: intent.at });
 			return;
 	}
+}
+
+/**
+ * why: sends the same cancel again with a lock. The clock has run on since the
+ * first answer, so the engine decides afresh: an ordinary cancel or a refusal
+ * is as right as a lock.
+ */
+export async function lockRoute(): Promise<void> {
+	const store = useOperateStore.getState();
+	const at = store.lockPrompt;
+	if (!at) return;
+	store.closeLockPrompt();
+	await simCommand({ type: "cancelRoute", at, lock: true });
+}
+
+export function keepRoute(): void {
+	useOperateStore.getState().closeLockPrompt();
 }

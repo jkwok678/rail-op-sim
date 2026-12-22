@@ -27,6 +27,7 @@ export function simView(overrides: Partial<SimView> = {}): SimView {
 			points: [],
 			levelCrossings: [],
 			routes: [],
+			lockedRoutes: [],
 			pendingRoute: null,
 			trains: [],
 			arrivals: [],

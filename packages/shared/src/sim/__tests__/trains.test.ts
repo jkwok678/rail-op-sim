@@ -171,6 +171,7 @@ describe("other trains and points", () => {
 		expect(engine.handle({ type: "cancelRoute", at: cell(9) })).toEqual({
 			ok: false,
 			message: "A train is too close to that route to stop for it.",
+			canLock: true,
 		});
 	});
 });
