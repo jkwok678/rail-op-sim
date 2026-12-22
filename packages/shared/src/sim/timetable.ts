@@ -47,6 +47,7 @@ import type {
 	TrainTimetableState,
 	TrainView,
 	TrainWorking,
+	WaitReason,
 } from "./types";
 
 /** why: RailOS refuses a second timetabled action within 30 seconds of the last. */
@@ -1213,7 +1214,7 @@ function trainsAdjacent(ctx: RunnerContext, a: Train, b: Train): boolean {
  * why: a stop forced by the train ahead still counts as arriving for the join.
  * The platform end is not the only place the couple can form.
  */
-export function dwellForJoin(ctx: RunnerContext, train: Train): void {
+function dwellForJoin(ctx: RunnerContext, train: Train): void {
 	if (train.status === "dwelling" || train.speed > 0) return;
 	if (train.control.mode !== "timetable" || train.working.done) return;
 	const a = actionsOf(ctx, train.working)[train.working.index];
@@ -1415,6 +1416,21 @@ function findBooking(
 	return -1;
 }
 
+/** why: a train held at a signal or behind another, short of the platform's end, has still arrived. */
+export function onStopped(
+	ctx: RunnerContext,
+	train: Train,
+	reason: WaitReason,
+): void {
+	const target = stopTarget(ctx, train);
+	const front = train.segs.at(-1);
+	const here = front ? nodeOf(ctx.graph, front.node).location : null;
+	const arrives =
+		reason === "station" || reason === "signal" || reason === "train";
+	if (target && here === target && arrives) onStationStop(ctx, train, target);
+	dwellForJoin(ctx, train);
+}
+
 export function onEnterLocation(
 	ctx: RunnerContext,
 	train: Train,
@@ -1439,7 +1455,7 @@ export function onEnterLocation(
 	w.lastActionAt = ctx.state.time;
 }
 
-export function onStationStop(
+function onStationStop(
 	ctx: RunnerContext,
 	train: Train,
 	location: string,
