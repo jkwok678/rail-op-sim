@@ -8,13 +8,13 @@ This covers the performance half of PLAN.md's Milestone 33. It adds no features 
 
 | PR | What | Size | Depends on | Status |
 |---|---|---|---|---|
-| 1 | Track art in one file, compressed assets | S | – | In review |
-| 2 | One entry point for Pixi, UI separated from it | M | – | In review |
-| 3 | Draw only when something changed | S | 2 | In review |
-| 4 | Engine: service index and settled aspects | S | – | In review |
-| 5 | Send and draw only what changed | M | 3 | In review |
-| 6 | Autosave: documents and session stored apart | M | 2 | In review |
-| 7 | YAML loaded on demand (optional) | M | 2 | In review |
+| 1 | Track art in one file, compressed assets | S | – | Merged |
+| 2 | One entry point for Pixi, UI separated from it | M | – | Merged |
+| 3 | Draw only when something changed | S | 2 | Merged |
+| 4 | Engine: service index and settled aspects | S | – | Merged |
+| 5 | Send and draw only what changed | M | 3 | Merged |
+| 6 | Autosave: documents and session stored apart | M | 2 | Merged |
+| 7 | YAML loaded on demand (optional) | M | 2 | Merged |
 
 ## Measurements
 
@@ -150,7 +150,7 @@ The prototype engine's state matched the original at every 10-second check on al
 
 **Problem.** The railway and timetable can't change in operate mode, but they are rewritten with every session save: about every 5 seconds and after every command. On Lea Valley that is roughly 930 KB each time, or 11 MB a minute. Each save also reads the whole old record just to keep its `createdAt`.
 
-The CPU cost is small. The reason to do this is disk writes, and doing it **before named sessions** (step 4 in `UPDATED_PLAN.md`), while there is only one record to migrate.
+The CPU cost is small. The reason to do this is disk writes, and doing it **before named sessions**, while there is only one record to migrate.
 
 **Design.** Three new Dexie tables, written in one transaction:
 

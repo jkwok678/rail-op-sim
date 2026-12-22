@@ -1,0 +1,241 @@
+# Partial Milestones Plan
+
+Goal: finish the 13 milestones that [UPDATED_PLAN.md](UPDATED_PLAN.md) marks 🟡 Partial, and close one safety gap in the interlocking, in 17 PRs that are each quick to review.
+
+**Agreed 2026-12-22.** Checked against the code at `69077ad`. § numbers refer to `ts-port/OPERATE-MODE.md` in `railway-dot-exe`.
+
+## Status
+
+Size is an estimate of production code, without tests. **S** is under 100 lines, **M** is 100 to 250.
+
+| PR | What | Finishes | Size | Depends on | Status |
+|---|---|---|---|---|---|
+| 1 | Close what is already done or dropped (docs only) | M23, M27, M28, M31, M33 | S | – | In review |
+| 2 | Timetable undo and redo | M29 | M | – | In review |
+| 3 | Smooth train movement | M10, M21 | M | – | Not started |
+| 4 | Icons, installing, remembered display settings | part of M34 | S | – | Not started |
+| 5 | Diagonal fouling | safety gap | M | – | Not started |
+| 6 | Signals clear in stages behind a train that leaves | part of M22 | S | – | Not started |
+| 7 | Route truncation | part of M22 | M | 5 | Not started |
+| 8 | Approach locking: engine | part of M22 | M | 6, 7 | Not started |
+| 9 | Approach locking: dialog and map | part of M22 | S | 8 | Not started |
+| 10 | Manual level crossings | part of M22 | M | – | Not started |
+| 11 | Actions Due panel | part of M22 | M | – | Not started |
+| 12 | Named saves | M6, M22 | M | 6, 8, 10 | Not started |
+| 13 | Select an element, see and edit it | part of M5 | M | – | Not started |
+| 14 | Change a signal's aspects; Delete key | M5 | S | 13 | Not started |
+| 15 | `.ttb` export | M20 | M | – | Not started |
+| 16 | Side panels on narrow screens | part of M34 | S | – | Not started |
+| 17 | Step-by-step tutorial | M34 | M | 16 | Not started |
+
+---
+
+## PR 1: Close what is already done or dropped
+
+Five milestones (M23, M27, M28, M31, M33) are partial only because of leftovers from the original sketch. M10, M22 and M34 have some too. Each was checked against the code and RailOS, and these decisions are agreed:
+
+| Milestone | Leftover | Outcome |
+|---|---|---|
+| M10 | A tool for placing trains | **Drop.** Trains come from the timetable. A service that starts under signaller control puts one anywhere |
+| M22 | Train length in the timetable | **Drop.** RailOS draws every train as two track elements, and we copy that on purpose (`TRAIN_CELLS` in `sim/trains.ts`). The 200 m figure is only used for look-ahead. `UPDATED_PLAN.md` was wrong to list this as a gap |
+| M22 | Delays, failures, speed restrictions | **Move** to M25 and M26, which own them. Add random delays (§9.1) to M25, which doesn't mention them |
+| M23 | Weekday and weekend repeats | **Drop.** RailOS has none, and a timetable has a start time but no date |
+| M27 | Running without a route | **Done** as RailOS does it: under signaller control, a train that passes a red runs on without a route. A per-train switch and random derailments go beyond RailOS |
+| M28 | Wrong-line running | **Done.** Unrestricted routes ignore preferred directions |
+| M28 | Setting directions by area | **Move** to M30, which adds area selection |
+| M31 | Text alignment and preset label types | **Drop.** RailOS has no alignment, and font, size, colour and style already work |
+| M33 | Culling, low-zoom detail, overlay | **Close.** All seven performance PRs merged, and `PERFORMANCE_PLAN.md` explains why the first two aren't worth doing. The benchmark and browser profiler cover the third |
+| M34 | Custom train graphics | **Drop** |
+| M34 | Canvas follows the theme | **Done.** The canvas is transparent over the page's themed background |
+| M34 | Offline use | **Drop.** Icons and installing stay (PR 4). A service worker can leave people on an old version after a release, which isn't worth it for an app that is normally online |
+
+This file is committed in the same PR. Other edits: `UPDATED_PLAN.md` (table, section 3, and the "To decide" note on M25–M27, where only track circuit faults are still open), `PLAN.md` (a status line under each milestone that is finished or changed; the sketched boxes stay unticked, because much of that sketch was built another way), and the status column in `PERFORMANCE_PLAN.md`, which still said "In review".
+
+## PR 2: Timetable undo and redo
+
+Every timetable edit already goes through one `commit()` in `timetable-store.ts` and makes a new object, so history is a list of earlier timetables.
+
+- Keep 100 steps, as the railway does. Loading a file or starting a new timetable clears them.
+- `Mod+Z` and `Mod+Shift+Z` act on whichever document the mode shows. They stay off while typing in a field, as now.
+- Undo and redo buttons in the timetable editor.
+- Undo puts the selection back on a service that still exists.
+
+**Look at:** typing in one field should be one step, not one per keystroke.
+**Tests:** undoing any generated run of edits returns the starting timetable; issues are recalculated each time.
+
+## PR 3: Smooth train movement
+
+Trains jump ten times a second. Draw them between the last two updates instead, one update (100 ms) behind.
+
+- `renderer/trainMotion.ts`: a pure function from two views and a fraction to train positions. It joins the old and new cells into one path and slides both ends along it.
+- `TrainLayer` calls it from Pixi's ticker, only while the clock runs.
+- Where the two updates don't join up (a reversal, a split, a new train), the train jumps, as now.
+
+**Look at:** no messages or engine code change. This redraws every frame while running, which `PERFORMANCE_PLAN.md` allows for.
+**Tests:** sliding fully to the new view gives exactly that view; no train is drawn off the track; a paused session still draws 0 frames.
+**Measure:** main thread on Lea Valley at ×1, before and after.
+
+## PR 4: Icons, installing, remembered display settings
+
+- Link `manifest.json` and the existing logo files from `__root.tsx`, and correct the theme colour.
+- Keep the grid, track info, train info, timetable and direction toggles in `localStorage`, read back through Zod.
+
+**Look at:** the page must still render on the server without `localStorage`.
+
+## PR 5: Diagonal fouling
+
+Two diagonals can cross at the corner between four cells without sharing a cell. Our track locking is per cell, so neither one sees the other: both routes can be set, and two trains can pass through each other.
+
+Tried on real railways, by setting both conflicting routes at every corner like this:
+
+| Railway | Crossed corners | Both routes could be set |
+|---|---:|---:|
+| Llandudno Junction | 0 | – |
+| Lea Valley | 3 | 3 |
+| Midland Main Line South | 2 | 2 |
+
+- `buildGraph` marks each corner where two connected diagonals cross. Buffers, exits and portals pointing at a corner don't count, as in RailOS.
+- A route or train holds a corner when it is on track that touches it. Nothing else may use the other diagonal.
+- One check in `occupancy.ts`, used wherever a cell is checked today: setting a route, committing it after the delay, calling on, trains coming on, and trains looking ahead.
+- A train stops short of a held corner, as it does for a train ahead. If two still meet there, they crash.
+- "Set all automatic routes" skips sections with a crossed corner, as it already skips points and crossings.
+- A train that runs through a corner held by a route cancels that route, as entering from the wrong end does.
+
+**Behaviour change:** some pairs of routes that can be set today will be refused, with a message saying why.
+**Look at:** the same diagonal continuing across the corner must not foul itself.
+**Tests:** a new invariant that no two routes, and no two trains, hold crossing diagonals. At least one generated railway needs a crossed corner, or the property tests can't find a break. Then the three Lea Valley corners.
+
+## PR 6: Signals clear in stages behind a train that leaves (§5.10)
+
+The world beyond an exit is always clear today, so the last signal goes straight to green.
+
+- When a train leaves on an automatic route, store the exit, the time and three delays worked out from its speed.
+- `routeEnd` in `signalling.ts` reads that instead of always returning green.
+
+**Look at:** this is the first PR to add to the saved session, so it sets the saved-session rule below, with a test.
+**Tests:** red, yellow, double yellow and green at the right times; 60, 120 and 180 seconds at 20 km/h or less.
+
+## PR 7: Route truncation (§5.7)
+
+With Cancel armed, a right-click removes part of a route:
+
+| Right-click on | Removes |
+|---|---|
+| The start of the route | All of it |
+| A signal part way along | Up to the next signal, leaving two routes. To the end if there is no later signal |
+| The cell just before a signal | From the start up to there |
+| The cell just after a signal | From there to the end |
+| Any other cell, automatic or preferred route | Refused: what is left must end at a signal |
+| Any other cell, unrestricted route | From there to the end, unless that would leave points or a crossing last |
+
+A route of ours stops short of its end signal, where RailOS includes it. So the signal at the cut turns red and the next route can start on it.
+
+- Move cancelling out of `routes.ts` into `sim/routeCancel.ts` as its own commit, so the diff shows only what is new.
+- The existing refusals stay, but look only at the part being removed. "Too close" measures to the first removed cell, not the start of the route.
+
+**Behaviour change:** right-clicking anywhere on a route cancels all of it today. After this, only its start does.
+**Look at:** `view.ts` assumes a route only shrinks from the rear. That comment and shortcut need checking.
+**Tests:** one table test with a row for each row above, plus truncation added to the interlocking property tests.
+
+## PR 8: Approach locking, engine (§5.8)
+
+- `cancelRoute` gains `lock: true`. Without it, a cancel too close to a train is refused exactly as now, so nothing visible changes yet.
+- With it, the signals go red at once, and the track is released after 120 seconds of timetable time.
+- Locked track refuses new routes, truncation and points changes. Cancelling under a train is still refused, not locked.
+- "Too close" stays our braking-distance check, not RailOS's three signals. Our trains can always stop from further away.
+
+**Tests:** new invariants: no points move and no signal clears on locked track. A save part way through a lock resumes with the right time left.
+
+## PR 9: Approach locking, dialog and map
+
+- When a cancel is refused because a train is too close, offer to lock the route instead.
+- Mark locked track on the map, and send the lock in `view.ts`'s change check, which otherwise only watches a route's length.
+
+## PR 10: Manual level crossings (§5.12)
+
+- Left-click a crossing to lower or raise it. Clicking one does nothing useful today.
+- One lowered by hand never rises by itself, and shows the manual art, which is already in the repo.
+- Show a warning while one is down with no route or train.
+
+**Tests:** a route over a crossing already down by hand doesn't raise it afterwards; raising is refused under a route or train.
+
+## PR 11: Actions Due panel (§11)
+
+- `sim/actionsDue.ts` works out how long until each train needs the signaller: the distance to its next red signal at its present speed, with trains about to enter added.
+- The panel lists up to 20, soonest first. Clicking one centres the map on it.
+- The key is `K`, next to `J` for the log. RailOS uses `D`, which already toggles directions here.
+
+**Look at:** the RailOS rules for which trains to hide. Work it out when the view is sent, not on every step.
+
+## PR 12: Named saves
+
+`lib/db.ts` can already store, list and delete saves. This adds the way to use them.
+
+- A Saves dialog: save as, open, rename, delete. Reached from the status bar in every mode, including Operate, and from the welcome screen.
+- A named save is a copy. Work carries on in the autosave, so opening one never changes it.
+- Opening one asks before replacing current work, through the existing prompt.
+
+**Look at:** it comes after PRs 6, 8 and 10 so that most changes to the saved session land before people keep long-lived saves.
+
+## PR 13: Select an element, see and edit it
+
+- With the Select tool, a click outlines an element and opens a panel with its type, position, name, speed, length and direction.
+- Name, speed and length can be edited there, through the code the Text and Section tools already use, so undo works.
+- Outside railway mode, Select still does nothing.
+
+Gradient and electrification from the original sketch are dropped. RailOS has neither.
+
+## PR 14: Change a signal's aspects; Delete key
+
+- Choose 2, 3, 4 or shunt in the panel without replacing the signal, as one undo step. Its name, speed, length and directions stay.
+- Delete removes the selected element.
+
+Selecting several elements belongs to M30.
+
+## PR 15: `.ttb` export
+
+- `railway/railos/timetableWriter.ts`, the reverse of the importer, and an option when saving a timetable.
+- Anything `.ttb` can't hold gives a warning, never a silent drop.
+
+**Look at:** cell positions match the original `.rly`, so this is for railways that came from RailOS. We have no `.rly` export.
+**Tests:** import, export and import again gives the same timetable, for the Lea Valley file and for generated ones. Then open one in RailOS by hand.
+
+## PR 16: Side panels on narrow screens
+
+The timetable editor (34rem) and operate panel (24rem) have fixed widths and squeeze the map. Below a set width they open over it, with a button to hide them.
+
+## PR 17: Step-by-step tutorial
+
+A short guided session on a small ready-made railway: set a route, start the clock, watch a train call, cancel a route. Each step waits for the real action. Reached from the welcome screen.
+
+It comes last so that it teaches the finished controls.
+
+---
+
+## Order
+
+Keep at most three open at once.
+
+1. **Quick wins:** 1, 2, 3, 4. All independent.
+2. **Routes and crossings:** 5 first, because it is a live bug. Then 6 and 7, then 8, then 9. 10 can go alongside.
+3. **Running a session:** 11, 12.
+4. **Editing:** 13 then 14. 15 can go alongside.
+5. **Finish:** 16, 17.
+
+8 and 9 are the only pair worth stacking. Everything else can branch from `master` once what it depends on has merged.
+
+## Rules for every PR
+
+- One idea, about 250 lines of production code at most, and roughly 10 files. If it grows past that, split it.
+- Code that only moves goes in its own commit.
+- The description says what to look at first and how to try it, with a screenshot if the screen changes.
+- `pnpm test`, `pnpm typecheck`, `pnpm check` and `pnpm guardrails` pass, with no new escape hatches, effects or raw timers.
+- **Saved sessions keep working.** A new field in `SimState` gets a default in `snapshot.ts`. PR 6 is the first to add one, so it also adds a session saved by today's build as a test file, and every later PR must still open it.
+- Engine PRs extend the interlocking and determinism property tests.
+- Update the status table here. When a milestone finishes, update `UPDATED_PLAN.md`.
+
+## Not in this plan
+
+- **The five milestones not started:** train graph, failures, speed restrictions, copy/paste and replay.
+- **Ground signals stepping up the signal behind** (§5.5). Small, and it only changes which aspect is shown.
+- **RailOS import losses and the other (new) items** in `UPDATED_PLAN.md` section 3.

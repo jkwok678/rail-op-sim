@@ -1,8 +1,10 @@
 # Rail Ops Sim — Status and Next Steps
 
-> **Last checked against the code: 2026-12-21**, at `a30f680` plus the six commits then on `origin/master` (up to `992dd06`).
+> **Last checked against the code: 2026-12-22**, at `69077ad`.
 >
 > This file says what is built, what is not, and what comes next. [PLAN.md](PLAN.md) keeps the architecture decisions and the detailed task list for each milestone. Where a checkbox there disagrees with this file, this file is newer.
+>
+> [PARTIAL_MILESTONES_PLAN.md](PARTIAL_MILESTONES_PLAN.md) has the PRs that finish the milestones marked 🟡, and why some of what was sketched for them is dropped.
 >
 > It replaces the June 2026 version, which covered only the railway builder and deferred the simulation. The simulation has since been built.
 
@@ -35,7 +37,7 @@ Numbers are PLAN.md's. M2–M19 were sketched for a vertex/edge graph; what was 
 | 7 | Transport and worker | ✅ Done | |
 | 8 | Simulation loop | ✅ Done | |
 | 9 | Train physics | ✅ Done | Fine differences from RailOS remain (section 3) |
-| 10 | Trains on the map | 🟡 Partial | Movement is not interpolated between the 10 Hz updates. Trains come from the timetable, not a placement tool |
+| 10 | Trains on the map | 🟡 Partial | Movement is not interpolated between the 10 Hz updates |
 | 11 | Train control | ✅ Done | Context menu and tooltip instead of a HUD |
 | 12 | Occupancy | ✅ Done | Per rail in each cell, not per block |
 | 13–14 | Signal placement and rendering | ✅ Done | |
@@ -45,18 +47,18 @@ Numbers are PLAN.md's. M2–M19 were sketched for a vertex/edge graph; what was 
 | 19 | Route UI | ✅ Done | Set and cancelled on the map; there is no list of set routes |
 | 20 | Timetable editor | 🟡 Partial | `.ttb` import done, export not |
 | 21 | Basic dispatch | 🟡 Partial | Only interpolation is left (see M10) |
-| 22 | Stops and dwell | 🟡 Partial | Its "Next" list is the bulk of section 3 |
-| 23 | Splits, joins, shuttles, repeats | 🟡 Partial | Weekday/weekend repeat rules |
+| 22 | Stops and dwell | 🟡 Partial | Truncation, approach locking, timed exit signals, manual crossings, Actions Due, named sessions |
+| 23 | Splits, joins, shuttles, repeats | ✅ Done | |
 | 24 | Train graph | ❌ Not started | |
 | 25 | Failures | ❌ Not started | |
 | 26 | Temporary speed restrictions | ❌ Not started | |
-| 27 | Unrouted operation | 🟡 Partial | Calling-on and passing a red under signaller control work. Running with no route does not |
-| 28 | Direction management | 🟡 Partial | Set, erase, arrows and direction-aware routing work. Setting by area and wrong-line authority do not |
+| 27 | Unrouted operation | ✅ Done | As RailOS does it: under signaller control, a train that passes a red runs on without a route |
+| 28 | Direction management | ✅ Done | Unrestricted routes run against the preferred direction. Setting by area moved to M30 |
 | 29 | Undo/redo | 🟡 Partial | Railway builder only, 100 steps. Not the timetable |
 | 30 | Copy/paste and area operations | ❌ Not started | |
-| 31 | Labels and text | 🟡 Partial | Place, drag, font, size, colour and styles work. No alignment or preset label types |
+| 31 | Labels and text | ✅ Done | |
 | 32 | Recording and replay | ❌ Not started | The groundwork exists: a deterministic engine and snapshots |
-| 33 | Performance | 🟡 Partial | 10 Hz updates that carry only what changed, and per-cell sprite reuse. No culling, low-zoom detail or performance overlay |
+| 33 | Performance | ✅ Done | See [PERFORMANCE_PLAN.md](PERFORMANCE_PLAN.md), including why off-screen hiding and low-zoom detail were left out |
 | 34 | Production polish | 🟡 Partial | See section 3 |
 
 ---
@@ -114,19 +116,18 @@ Items marked **(new)** come from the December 2026 comparison with RailOS and ar
 - [ ] Approach locking with a 2 minute release (§5.8). Cancelling is refused instead when a train is too close to stop
 - [ ] Timed signals behind a train that leaves at an exit (§5.10). The world beyond an exit is always clear today
 - [ ] Manual level crossings, with a warning while one is left down (§5.12)
-- [ ] **(new)** Diagonal fouling: nothing stops routes or trains on two diagonals that cross between cells
+- [ ] **(new)** Diagonal fouling: nothing stops routes or trains on two diagonals that cross between cells. Lea Valley has three such places and Midland Main Line South two
 - [ ] **(new)** Ground signals should not step up the aspect of the signal behind (§5.5)
 - [ ] **(new)** Moving both ends of a crossover together when points are thrown by hand (§5.11)
 
 ### Trains
-- [ ] Train length in the timetable. Every train is 200 m today
 - [ ] Smooth movement between updates
 - [ ] **(new)** Custom mass and power shares when splitting. Always 50-50 today
 - [ ] **(new)** Derailment on points set the wrong way (§6.4.1). Trains stop short of them today
 - [ ] **(new)** Physics detail: 80% power at the rail, and coasting without power
 
 ### Disruptions
-- [ ] Random delays (§9.1)
+- [ ] Random delays (§9.1, M25)
 - [ ] Train failures and repair (§9.2)
 - [ ] Points and signal failures (§9.3)
 - [ ] Temporary speed restrictions (§9.4)
@@ -160,7 +161,6 @@ These need a seeded random source held in the engine's state, so that runs stay 
 
 ### Timetable editor
 - [ ] `.ttb` export
-- [ ] Weekday and weekend repeat rules (M23)
 - [ ] **(new)** Undo/redo
 - [ ] **(new)** Duplicating, copying and pasting a service
 - [ ] **(new)** Shifting a service's times
@@ -180,10 +180,9 @@ At the least, each should add a warning.
 
 ### Polish
 - [ ] Step-by-step tutorial
-- [ ] Offline use and installing. `manifest.json` exists but no page links to it, and there is no service worker
+- [ ] Installing. `manifest.json` exists but no page links to it
 - [ ] Home-screen icons. The logo files exist, but only `favicon.ico` is picked up
 - [ ] Layout for small screens
-- [ ] Custom train graphics
 - [ ] **(new)** Remembering display settings after a reload
 
 ### Later
@@ -194,18 +193,15 @@ At the least, each should add a warning.
 
 ## 4. Suggested order
 
-1. **Finish route setting.** Truncation, approach locking, diagonal fouling and the ground signal fix. They touch the same code, and fouling is a safety gap in the interlocking.
+1. **The partial milestones and diagonal fouling**, in the order [PARTIAL_MILESTONES_PLAN.md](PARTIAL_MILESTONES_PLAN.md) gives.
 2. **Stop silent import losses.** Add the warnings first, then import text colour and style.
-3. **Operating feedback.** Actions Due, warnings, the `W` flag, the score, and restart. These make existing sessions easier to play without changing the engine much.
-4. **Named sessions.** The storage layer is ready.
-5. **Disruptions.** The seeded random source first, then delays, failures and speed restrictions. The warnings from step 3 are how the player hears about them.
-6. **Editing speed.** Timetable undo, duplicate and time shift, then area selection and copy/paste in the builder.
-
-Manual crossings, timed exit signals and train length fit in wherever convenient.
+3. **The rest of operating feedback.** Warnings, the `W` flag, the score, and restart.
+4. **Disruptions.** The seeded random source first, then delays, failures and speed restrictions. The warnings from step 3 are how the player hears about them.
+5. **Editing speed.** Duplicating and time-shifting services, then area selection and copy/paste in the builder.
 
 ### To decide
 - **Derailments.** Trains stopping short of wrongly set points is a deliberate choice in PLAN.md M21. RailOS derails them. Do we want parity here?
-- **Block-style features in M25–M27.** Track circuit faults and unrouted running were designed for the old block model and go beyond RailOS. Keep, redesign or drop?
+- **Track circuit faults in M25.** They were designed for the old block model and go beyond RailOS. Keep, redesign or drop?
 
 ---
 
