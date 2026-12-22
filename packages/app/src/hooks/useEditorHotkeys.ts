@@ -1,5 +1,5 @@
 import { type UseHotkeyDefinition, useHotkeys } from "@tanstack/react-hotkeys";
-import { PlacementController } from "#/editor/PlacementController";
+import { placement } from "#/editor/placement";
 import { loadDocument, saveDocument } from "#/lib/documentActions";
 import { type EscapeAction, resolveEscape } from "#/lib/escape";
 import {
@@ -29,7 +29,7 @@ const applyEscape: Record<EscapeAction["type"], () => void> = {
 	cancelSection: () => {
 		// why: the store action alone leaves the pixi highlight on screen.
 		useEditorStore.getState().clearSectionSelection();
-		PlacementController.instance?.clearSectionHighlight();
+		placement.current?.clearSectionHighlight();
 	},
 	cancelDirection: () => useEditorStore.getState().setDirectionStart(null),
 	paletteBack: () => useEditorStore.getState().selectKind(null),
@@ -91,7 +91,7 @@ function moveSelectedAction(direction: -1 | 1): void {
 		ref,
 		timetable.selectedActionIndex,
 		to,
-		PlacementController.instance?.map ?? null,
+		placement.current?.map ?? null,
 	);
 }
 
@@ -137,15 +137,15 @@ const run: Record<ShortcutId, () => void> = {
 	moveActionUp: () => moveSelectedAction(-1),
 	moveActionDown: () => moveSelectedAction(1),
 
-	zoomIn: () => zoomIn(PlacementController.instance?.viewport),
-	zoomOut: () => zoomOut(PlacementController.instance?.viewport),
-	fitToView: () => fitToView(PlacementController.instance?.viewport),
+	zoomIn: () => zoomIn(placement.current?.viewport),
+	zoomOut: () => zoomOut(placement.current?.viewport),
+	fitToView: () => fitToView(placement.current?.viewport),
 
 	save: () => saveDocument(),
 	load: () => void loadDocument(),
 
-	undo: () => PlacementController.instance?.undo(),
-	redo: () => PlacementController.instance?.redo(),
+	undo: () => placement.current?.undo(),
+	redo: () => placement.current?.redo(),
 
 	help: () => useEditorStore.getState().toggleShortcuts(),
 	escape: runEscape,

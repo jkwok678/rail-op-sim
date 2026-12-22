@@ -1,6 +1,6 @@
 import { serializeMap } from "@rail-op-sim/shared";
 import { useEffect } from "react";
-import { PlacementController } from "#/editor/PlacementController";
+import { placement } from "#/editor/placement";
 import { useModeStore } from "#/store/mode-store";
 import { closeSimSession, openSimSession } from "#/store/sim-bridge";
 import { useTimetableStore } from "#/store/timetable-store";
@@ -13,7 +13,7 @@ export function useOperateSession(): void {
 	const mode = useModeStore((s) => s.mode);
 	useEffect(() => {
 		if (mode !== "operate") return;
-		const map = PlacementController.instance?.map;
+		const map = placement.current?.map;
 		if (!map) return;
 		openSimSession(serializeMap(map), useTimetableStore.getState().timetable);
 		return () => closeSimSession();

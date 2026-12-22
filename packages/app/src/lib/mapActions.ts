@@ -1,4 +1,4 @@
-import { PlacementController } from "#/editor/PlacementController";
+import { placement } from "#/editor/placement";
 import { debugLog } from "#/lib/debugLogger";
 import { downloadMap, type LoadedMapFile } from "#/lib/mapFile";
 import { useEditorStore } from "#/store/editor-store";
@@ -7,7 +7,7 @@ import { useImportNoticeStore } from "#/store/import-notice-store";
 /** why: shared by the footer and the hotkeys, so the two save paths cannot drift. */
 
 export function saveMap(): void {
-	const controller = PlacementController.instance;
+	const controller = placement.current;
 	if (!controller) return;
 	const format = useEditorStore.getState().saveFormat;
 	downloadMap(controller.serialize(), { format });
@@ -15,7 +15,7 @@ export function saveMap(): void {
 }
 
 export function applyLoadedMap(loaded: LoadedMapFile): void {
-	const controller = PlacementController.instance;
+	const controller = placement.current;
 	if (!controller) return;
 	controller.loadFromData(loaded.data);
 	// why: a new railway replaces whatever warnings belonged to an earlier import.

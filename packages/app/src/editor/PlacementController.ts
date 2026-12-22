@@ -52,6 +52,7 @@ import {
 import { type AppMode, type ModeState, useModeStore } from "#/store/mode-store";
 import { type OperateState, useOperateStore } from "#/store/operate-store";
 import { useTimetableStore } from "#/store/timetable-store";
+import { placement } from "./placement";
 
 // why: CSS pixels; travel below this is still a click.
 const DRAG_THRESHOLD = 3;
@@ -126,9 +127,6 @@ export function resolveClickTarget(
  * class only classifies the pointer and never grows a per-tool branch.
  */
 export class PlacementController {
-	/** why: dialogs reach the map through this, rather than a second store of it. */
-	static instance: PlacementController | null = null;
-
 	/** why: React does not read the layout; this object is the authority. */
 	readonly map = new Map_();
 	private readonly history = new EditHistory();
@@ -139,7 +137,7 @@ export class PlacementController {
 	private readonly layers: ToolLayers;
 	private readonly stores: PlacementStores;
 	/**
-	 * why: React reaches the viewport through {@link instance}, the same seam
+	 * why: React reaches the viewport through {@link placement}, the same seam
 	 * the dialogs use for the map, rather than a second singleton or a ref
 	 * drilled out of usePixiApp.
 	 */
@@ -214,7 +212,7 @@ export class PlacementController {
 		this.cellPickTool = new CellPickTool(ctx);
 		this.operateTool = new OperateTool(ctx);
 
-		PlacementController.instance = this;
+		placement.current = this;
 		// why: the UI stays on "loading" until the first, empty, status arrives.
 		this.publishTrackStatus();
 		this.publishHistoryState();
@@ -448,8 +446,8 @@ export class PlacementController {
 	}
 
 	detach(): void {
-		if (PlacementController.instance === this) {
-			PlacementController.instance = null;
+		if (placement.current === this) {
+			placement.current = null;
 		}
 		this.abort?.abort();
 		this.unsubStore?.();

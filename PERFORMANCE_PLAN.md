@@ -9,7 +9,7 @@ This covers the performance half of PLAN.md's Milestone 33. It adds no features 
 | PR | What | Size | Depends on | Status |
 |---|---|---|---|---|
 | 1 | Track art in one file, compressed assets | S | – | In review |
-| 2 | One entry point for Pixi, UI separated from it | M | – | Not started |
+| 2 | One entry point for Pixi, UI separated from it | M | – | In review |
 | 3 | Draw only when something changed | S | 2 | Not started |
 | 4 | Engine: service index and settled aspects | S | – | Not started |
 | 5 | Send and draw only what changed | M | 3 | Not started |
@@ -83,7 +83,7 @@ The prototype engine's state matched the original at every 10-second check on al
 - `src/editor/placement.ts`: a small handle, `placement.current: PlacementController | null`, using a type-only import. The controller sets it on creation and clears it in `detach()`. It replaces `PlacementController.instance` everywhere.
 - `src/editor/scene.ts`: the only door to Pixi. It re-exports what `usePixiApp` needs through normal named imports, so unused Pixi code is dropped. `loadPixiModules` becomes `import("#/editor/scene")`.
 - Start that import when the module loads in the browser, not inside the effect, so the canvas downloads while React starts.
-- Add a Biome rule so `components`, `lib` and `hooks` can't import `pixi.js` or `PlacementController` as values. Type imports stay allowed. If Biome can't make that distinction, use a small test on the built client manifest instead.
+- A test loads the whole page with `pixi.js` replaced by a module that throws, so any import that reaches Pixi fails it. A Biome rule can't do this: `noRestrictedImports` rejects type imports too, and `usePixiApp` and `NameElementDialog` need those.
 
 **Tests.** Seven test files swap `PlacementController.instance = …` for `placement.current = …`. In the prototype no other test needed changing.
 

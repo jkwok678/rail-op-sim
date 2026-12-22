@@ -1,4 +1,4 @@
-import { PlacementController } from "#/editor/PlacementController";
+import { placement } from "#/editor/placement";
 import { debugLog } from "#/lib/debugLogger";
 import {
 	downloadTimetable,
@@ -24,7 +24,7 @@ export function applyLoadedTimetable(
 ): string | null {
 	useTimetableStore
 		.getState()
-		.replaceTimetable(loaded.data, PlacementController.instance?.map ?? null);
+		.replaceTimetable(loaded.data, placement.current?.map ?? null);
 	useEditorStore.getState().setSaveFormat(loaded.format);
 	debugLog("saveload", `loaded timetable from file (${loaded.format})`);
 	return describeLoadedIssues();

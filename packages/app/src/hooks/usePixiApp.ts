@@ -30,52 +30,13 @@ const themeKey = (): string =>
 const cssVar = (name: string): string =>
 	getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
-async function loadPixiModules() {
-	const [
-		{ createPixiApp },
-		{ createGroundLayer },
-		{ Container },
-		{ createTrackLayer },
-		{ createElementLayer },
-		{ createTextLayer },
-		{ createLinkHighlightLayer },
-		{ createTrackColorLayer },
-		{ createDirectionLayer },
-		{ attachOperateLayers },
-		{ createTextureCache },
-		{ PlacementController: PC },
-	] = await Promise.all([
-		import("#/editor/PixiApp"),
-		import("#/editor/GroundLayer"),
-		import("pixi.js"),
-		import("#/renderer/layers/TrackLayer"),
-		import("#/renderer/layers/ElementLayer"),
-		import("#/renderer/layers/TextLayer"),
-		import("#/renderer/layers/LinkHighlightLayer"),
-		import("#/renderer/layers/TrackColorLayer"),
-		import("#/renderer/layers/DirectionLayer"),
-		import("#/renderer/operateLayers"),
-		import("#/renderer/textureCache"),
-		import("#/editor/PlacementController"),
-	]);
-	return {
-		createPixiApp,
-		createGroundLayer,
-		Container,
-		createTrackLayer,
-		createElementLayer,
-		createTextLayer,
-		createLinkHighlightLayer,
-		createTrackColorLayer,
-		createDirectionLayer,
-		attachOperateLayers,
-		createTextureCache,
-		PC,
-	};
-}
+const loadScene = () => import("#/editor/scene");
 
-type PixiModules = Awaited<ReturnType<typeof loadPixiModules>>;
-type TextureCache = ReturnType<PixiModules["createTextureCache"]>;
+// why: started as soon as the page's code runs, so the canvas downloads while React starts. The effect reports a failure.
+if (typeof window !== "undefined") void loadScene().catch(() => {});
+
+type SceneModule = Awaited<ReturnType<typeof loadScene>>;
+type TextureCache = ReturnType<SceneModule["createTextureCache"]>;
 
 interface CanvasSession {
 	app: Application;
@@ -85,11 +46,11 @@ interface CanvasSession {
 }
 
 function createSceneLayers(
-	mods: PixiModules,
-	world: InstanceType<PixiModules["Container"]>,
+	scene: SceneModule,
+	world: InstanceType<SceneModule["Container"]>,
 	getColors: () => { gridColor: string; axisColor: string },
 ) {
-	const ground = mods.createGroundLayer({
+	const ground = scene.createGroundLayer({
 		gridColor: () => getColors().gridColor,
 		axisColor: () => getColors().axisColor,
 		gridAlpha: 0.2,
@@ -99,16 +60,16 @@ function createSceneLayers(
 	ground.container.visible = useEditorStore.getState().showGrid;
 
 	// why: created before the colour layer, which tints through this cache.
-	const textures: TextureCache = mods.createTextureCache(
+	const textures: TextureCache = scene.createTextureCache(
 		themeKey(),
 		buildThemeColorMap(),
 	);
-	const trackLayer = mods.createTrackLayer(textures);
-	const trackColorLayer = mods.createTrackColorLayer(trackLayer);
-	const elementLayer = mods.createElementLayer(textures);
-	const textLayer = mods.createTextLayer();
-	const linkHighlightLayer = mods.createLinkHighlightLayer(textures);
-	const directionLayer = mods.createDirectionLayer();
+	const trackLayer = scene.createTrackLayer(textures);
+	const trackColorLayer = scene.createTrackColorLayer(trackLayer);
+	const elementLayer = scene.createElementLayer(textures);
+	const textLayer = scene.createTextLayer();
+	const linkHighlightLayer = scene.createLinkHighlightLayer(textures);
+	const directionLayer = scene.createDirectionLayer();
 
 	world.addChild(
 		ground.container,
@@ -120,7 +81,7 @@ function createSceneLayers(
 		linkHighlightLayer.container,
 		directionLayer.container,
 	);
-	const stopOperate = mods.attachOperateLayers(
+	const stopOperate = scene.attachOperateLayers(
 		world,
 		trackLayer,
 		elementLayer,
@@ -164,7 +125,7 @@ function createSceneLayers(
 }
 
 function assembleScene(
-	mods: PixiModules,
+	scene: SceneModule,
 	app: Application,
 	container: HTMLDivElement,
 ): CanvasSession {
@@ -176,14 +137,14 @@ function assembleScene(
 	};
 
 	try {
-		const world = new mods.Container();
+		const world = new scene.Container();
 		world.label = "world";
 		// why: getComputedStyle on every pan or zoom frame would stall the ticker.
 		const colors = {
 			gridColor: cssVar("--sea-ink"),
 			axisColor: cssVar("--lagoon"),
 		};
-		const layers = createSceneLayers(mods, world, () => colors);
+		const layers = createSceneLayers(scene, world, () => colors);
 		cleanups.push(
 			() => layers.textures.destroy(),
 			() => layers.stopOperate(),
@@ -222,7 +183,7 @@ function assembleScene(
 		);
 		redrawGrid();
 
-		const placement = new mods.PC({
+		const placement = new scene.PlacementController({
 			app,
 			world,
 			trackLayer: layers.trackLayer,
@@ -315,7 +276,7 @@ function attachCanvasObservers({
 	};
 }
 
-/** why: pixi is imported dynamically so browser-only code stays out of the SSR graph. */
+/** why: the scene is imported dynamically, so the server never runs browser-only code and the page is usable before Pixi arrives. */
 export function usePixiApp(): UsePixiAppReturn {
 	const containerRef = useRef<HTMLDivElement | null>(null);
 	const appRef = useRef<Application | null>(null);
@@ -336,9 +297,9 @@ export function usePixiApp(): UsePixiAppReturn {
 		if (!container) return;
 
 		const init = async () => {
-			const mods = await loadPixiModules();
+			const scene = await loadScene();
 			if (destroyed) return;
-			const app = await mods.createPixiApp({
+			const app = await scene.createPixiApp({
 				width: container.clientWidth || 800,
 				height: container.clientHeight || 600,
 			});
@@ -354,7 +315,7 @@ export function usePixiApp(): UsePixiAppReturn {
 					throw crash;
 				});
 			});
-			session = assembleScene(mods, app, container);
+			session = assembleScene(scene, app, container);
 			appRef.current = session.app;
 			viewportRef.current = session.viewport;
 			placementRef.current = session.placement;

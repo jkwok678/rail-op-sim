@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ReplaceWorkDialog } from "#/components/sim/ReplaceWorkDialog";
 import { WelcomeDialog } from "#/components/sim/WelcomeDialog";
 import { mountPlacementController } from "#/editor/__tests__/mountController";
-import { PlacementController } from "#/editor/PlacementController";
+import { placement } from "#/editor/placement";
 import { addLine, resetStores } from "#/editor/tools/__tests__/toolHarness";
 import { useOperateSession } from "#/hooks/useOperateSession";
 import { simView } from "#/lib/__tests__/test-helpers";
@@ -83,7 +83,7 @@ beforeEach(() => {
 afterEach(() => {
 	cleanup();
 	vi.clearAllMocks();
-	PlacementController.instance = null;
+	placement.current = null;
 	useWelcomeStore.setState(useWelcomeStore.getInitialState(), true);
 	useReplacePromptStore.setState(useReplacePromptStore.getInitialState(), true);
 	resetStores();

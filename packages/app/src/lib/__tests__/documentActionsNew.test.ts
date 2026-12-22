@@ -2,7 +2,7 @@
 import { createEmptyTimetable, parseSimTime } from "@rail-op-sim/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mountPlacementController } from "#/editor/__tests__/mountController";
-import { PlacementController } from "#/editor/PlacementController";
+import { placement } from "#/editor/placement";
 import { clearTimetable, newRailway } from "#/lib/documentActions";
 import { useReplacePromptStore } from "#/store/replace-prompt-store";
 import { useTimetableStore } from "#/store/timetable-store";
@@ -35,7 +35,7 @@ describe("new / clear", () => {
 			useReplacePromptStore.getInitialState(),
 			true,
 		);
-		PlacementController.instance = null;
+		placement.current = null;
 		useTimetableStore.setState({
 			timetable: createEmptyTimetable(),
 			selectedServiceRef: null,
@@ -62,7 +62,7 @@ describe("new / clear", () => {
 	});
 
 	it("newRailway does nothing before the controller exists", async () => {
-		PlacementController.instance = null;
+		placement.current = null;
 		await newRailway();
 		expect(useTimetableStore.getState().timetable.services).toHaveLength(1);
 	});

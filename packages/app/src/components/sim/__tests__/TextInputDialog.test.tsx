@@ -9,7 +9,7 @@ import {
 import { afterEach, describe, expect, it } from "vitest";
 import { TextInputDialog } from "#/components/sim/TextInputDialog";
 import { mountPlacementController } from "#/editor/__tests__/mountController";
-import { PlacementController } from "#/editor/PlacementController";
+import { placement } from "#/editor/placement";
 import { expectInstance } from "#/lib/__tests__/test-helpers";
 import { useEditorStore } from "#/store/editor-store";
 
@@ -19,7 +19,7 @@ function contentInput(): HTMLInputElement {
 
 afterEach(() => {
 	cleanup();
-	PlacementController.instance?.detach();
+	placement.current?.detach();
 	useEditorStore.setState(useEditorStore.getInitialState(), true);
 });
 

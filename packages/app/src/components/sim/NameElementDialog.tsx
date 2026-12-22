@@ -1,7 +1,8 @@
 import type { NamedElement } from "@rail-op-sim/shared";
 import { useRef, useState } from "react";
 import { TextPromptDialog } from "#/components/sim/TextPromptDialog";
-import { PlacementController } from "#/editor/PlacementController";
+import type { PlacementController } from "#/editor/PlacementController";
+import { placement } from "#/editor/placement";
 import { useChanged } from "#/hooks/useChanged";
 import type { NameableKind } from "#/store/editor-store";
 import { useEditorStore } from "#/store/editor-store";
@@ -52,7 +53,7 @@ export function NameElementDialog({
 }: NameElementDialogProps) {
 	const pendingNameTarget = useEditorStore((s) => s.pendingNameTarget);
 	const setPendingNameTarget = useEditorStore((s) => s.setPendingNameTarget);
-	const controller = PlacementController.instance;
+	const controller = placement.current;
 	const map = controller?.map ?? null;
 	const [content, setContent] = useState(() =>
 		labelFor(pendingNameTarget, map),

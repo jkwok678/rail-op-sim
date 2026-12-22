@@ -22,7 +22,7 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from "#/components/ui/tooltip";
-import { PlacementController } from "#/editor/PlacementController";
+import { placement } from "#/editor/placement";
 import { useShortcutKeys } from "#/hooks/useShortcutDisplay";
 import type { ShortcutId } from "#/lib/shortcuts";
 import { type Tool, useEditorStore } from "#/store/editor-store";
@@ -240,8 +240,8 @@ export function Toolbar() {
 						disabled={disabled}
 						onClick={() =>
 							key === "undo"
-								? PlacementController.instance?.undo()
-								: PlacementController.instance?.redo()
+								? placement.current?.undo()
+								: placement.current?.redo()
 						}
 					>
 						<Icon size={18} />
