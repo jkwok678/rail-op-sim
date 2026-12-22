@@ -90,6 +90,40 @@ function seed(tt: Timetable, selected: string | null = null) {
 beforeEach(() => seed(timetable()));
 afterEach(cleanup);
 
+describe("undo and redo", () => {
+	const button = (name: string) =>
+		screen.getByRole<HTMLButtonElement>("button", { name });
+	const description = () =>
+		screen.getByLabelText<HTMLInputElement>("Description");
+	const type = (value: string) =>
+		fireEvent.change(description(), { target: { value } });
+
+	beforeEach(() => store().replaceTimetable(timetable(), null));
+
+	it("takes back one visit to a field at a time, not one keystroke", () => {
+		render(<TimetableEditor />);
+		const before = description().value;
+		expect(button("Undo").disabled).toBe(true);
+
+		type("L");
+		type("Lo");
+		fireEvent.blur(description());
+		type("Loc");
+		type("Local");
+
+		fireEvent.click(button("Undo"));
+		expect(description().value).toBe("Lo");
+		fireEvent.click(button("Undo"));
+		expect(description().value).toBe(before);
+		expect(button("Undo").disabled).toBe(true);
+
+		fireEvent.click(button("Redo"));
+		fireEvent.click(button("Redo"));
+		expect(description().value).toBe("Local");
+		expect(button("Redo").disabled).toBe(true);
+	});
+});
+
 describe("TimetableEditor service list", () => {
 	it("summarises each service by its time and its first and last location", () => {
 		render(<TimetableEditor />);

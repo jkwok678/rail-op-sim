@@ -6,6 +6,7 @@ import type { AppMode } from "#/store/mode-store";
 export interface ShortcutGateState {
 	mode: AppMode;
 	tool: Tool;
+	/** why: of the document the mode edits, the railway or the timetable. */
 	canUndo: boolean;
 	canRedo: boolean;
 	/** why: the direction tool stays dead until every link is joined and every portal paired. */
@@ -40,8 +41,6 @@ function railwayExceptions(
 		toolSection: toolsLive,
 		toolDirection: toolsLive && state.railwayConnected,
 		toggleEraseMode: toolsLive && state.tool === "direction",
-		undo: editingRailway && state.canUndo && !state.replacePromptOpen,
-		redo: editingRailway && state.canRedo && !state.replacePromptOpen,
 	};
 }
 
@@ -93,8 +92,9 @@ export function liveShortcuts(
 		state.editDialogOpen ||
 		Boolean(state.trainDialogOpen || state.replacePromptOpen);
 	const overlayOpen = typingDialogOpen || state.shortcutsOpen;
+	const editing = state.mode !== "operate";
 	// why: leaving a session throws it away. R and T sit among the signalling keys, so a slip would end it. The switcher's buttons remain the way out.
-	const modeKeysLive = !overlayOpen && state.mode !== "operate";
+	const modeKeysLive = !overlayOpen && editing;
 
 	const exceptions: Partial<Record<ShortcutId, boolean>> = {
 		...railwayExceptions(state, overlayOpen),
@@ -106,10 +106,12 @@ export function liveShortcuts(
 		modeOperate: !overlayOpen,
 		// why: the key that opens the reference has to close it, so it cannot be gated on that overlay. Only the edit dialogs, where the user is typing, block it.
 		help: !typingDialogOpen,
+		undo: editing && state.canUndo && !state.replacePromptOpen,
+		redo: editing && state.canRedo && !state.replacePromptOpen,
 		// why: Escape has to work because an overlay is open. Save and load stay live behind overlays, but not while operating: loading would swap the map under the worker session.
 		escape: true,
-		save: state.mode !== "operate",
-		load: state.mode !== "operate" && !state.replacePromptOpen,
+		save: editing,
+		load: editing && !state.replacePromptOpen,
 	};
 
 	return recordOf(SHORTCUT_ORDER, (id) => exceptions[id] ?? !overlayOpen);

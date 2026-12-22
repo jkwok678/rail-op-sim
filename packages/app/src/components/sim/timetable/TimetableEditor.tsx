@@ -45,6 +45,7 @@ import {
 	describeAction,
 } from "./actionKinds";
 import { HeadcodeField, NumberField, TextField, TimeField } from "./fields";
+import { HistoryButtons } from "./HistoryButtons";
 import { contentRowKeys, useStableRowKeys } from "./rowKeys";
 
 /** why: the editor is docked beside the canvas so a map pick stays clickable and the panel cannot cover the cell, and the map is read from the placement controller so the store can re-validate without importing Pixi. */
@@ -72,6 +73,7 @@ export function TimetableEditor() {
 		<aside
 			aria-label="Timetable editor"
 			className="flex w-[34rem] shrink-0 flex-col border-l border-border bg-background text-xs"
+			onBlur={() => store().endFieldEdit()}
 		>
 			<Header />
 
@@ -153,6 +155,7 @@ function Header() {
 					onCommit={(startTime) => setStartTime(startTime, map)}
 				/>
 			</div>
+			<HistoryButtons />
 		</div>
 	);
 }
@@ -485,13 +488,6 @@ function AddActionButton({ service }: { service: Service }) {
 			time: previousTime ?? undefined,
 		});
 		store().addAction(service.ref, action, map);
-		if (isStartAction(action) && createsTrain(action) && !service.train) {
-			store().updateService(
-				service.ref,
-				{ train: createDefaultTrainSpec() },
-				map,
-			);
-		}
 		store().selectAction(service.actions.length);
 	};
 

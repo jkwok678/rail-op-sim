@@ -31,9 +31,16 @@ describe("liveShortcuts", () => {
 	it("takes every map edit off the keyboard outside railway mode", () => {
 		const live = liveShortcuts(state({ mode: "timetable" }));
 		expect(live.toolAdd).toBe(false);
-		expect(live.undo).toBe(false);
-		expect(live.redo).toBe(false);
+		expect(live.toolLink).toBe(false);
 		expect(live.modeRailway).toBe(true);
+	});
+
+	it("offers undo and redo in both editors, when there is a step to take", () => {
+		for (const mode of ["railway", "timetable"] as const) {
+			const live = liveShortcuts(state({ mode, canRedo: false }));
+			expect(live.undo, mode).toBe(true);
+			expect(live.redo, mode).toBe(false);
+		}
 	});
 
 	it("holds back the direction tool until the railway is joined", () => {

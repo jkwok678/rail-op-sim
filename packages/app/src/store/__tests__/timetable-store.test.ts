@@ -217,6 +217,90 @@ describe("actions", () => {
 	});
 });
 
+describe("undo and redo", () => {
+	const kinds = () => store().timetable.services[0]?.actions.map((a) => a.kind);
+
+	beforeEach(() => store().replaceTimetable(twoServices(), null));
+
+	it("brings back a deleted service, shows it, and re-checks the timetable", () => {
+		const before = store().timetable;
+		store().selectService("1A01");
+		store().removeService("2B01", null);
+		expect(codes()).toContain("unknown-service-ref");
+
+		store().undo(null);
+		expect(store().timetable).toBe(before);
+		expect(codes()).toEqual([]);
+		expect(store().selectedServiceRef).toBe("2B01");
+
+		store().redo(null);
+		expect(store().timetable.services).toHaveLength(1);
+		expect(store().selectedServiceRef).toBeNull();
+	});
+
+	it("keeps the service on screen when the step removes another", () => {
+		store().addService(null);
+		store().selectService("2B01");
+		store().selectAction(1);
+		store().undo(null);
+		expect(store().timetable.services).toHaveLength(2);
+		expect(store().selectedServiceRef).toBe("2B01");
+		expect(store().selectedActionIndex).toBe(1);
+	});
+
+	it("follows a headcode back to what it was", () => {
+		store().updateService("1A01", { ref: "1A99" }, null);
+		store().undo(null);
+		expect(store().selectedServiceRef).toBe("1A01");
+	});
+
+	it("follows a moved action back to its place", () => {
+		store().selectAction(0);
+		store().moveAction("1A01", 0, 1, null);
+		store().undo(null);
+		expect(kinds()).toEqual(["startNew", "finishNewService"]);
+		expect(store().selectedActionIndex).toBe(0);
+	});
+
+	it("takes away an added action and the train that came with it together", () => {
+		store().addService(null, "3C01");
+		store().addAction(
+			"3C01",
+			{
+				kind: "startNew",
+				time: parseSimTime("08:00"),
+				rear: { gx: 0, gy: 0 },
+				front: { gx: 1, gy: 0 },
+			},
+			null,
+		);
+		expect(store().timetable.services[2]?.train).toBeDefined();
+		store().undo(null);
+		expect(store().timetable.services[2]).toEqual({ ref: "3C01", actions: [] });
+	});
+
+	it("drops a map pick, whose action may have gone", () => {
+		store().setTitle("Weekday", null);
+		store().beginCellPick({
+			serviceRef: "1A01",
+			actionIndex: 0,
+			field: "rear",
+		});
+		store().undo(null);
+		expect(store().pendingCellPick).toBeNull();
+	});
+
+	it("forgets the steps of the timetable a load replaces", () => {
+		store().setTitle("Weekday", null);
+		store().undo(null);
+		store().replaceTimetable(twoServices(), null);
+		const loaded = store().timetable;
+		store().undo(null);
+		store().redo(null);
+		expect(store().timetable).toBe(loaded);
+	});
+});
+
 describe("the timetable as a whole", () => {
 	it("re-validates when the start time moves past a service", () => {
 		store().replaceTimetable(twoServices(), null);
