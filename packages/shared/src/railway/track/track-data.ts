@@ -593,6 +593,28 @@ function switchMainRailIndex(
 	return far(first) <= far(second) ? 0 : 1;
 }
 
+/** why: the art draws this rail unbroken over the other. Trains run on both levels alike, so nothing but the drawing depends on it. */
+const FLYOVER_TOP_LINKS: Record<SubtypeKey, readonly [number, number]> = {
+	FLYOVER1: [1, 7],
+	FLYOVER2: [3, 5],
+	FLYOVER3: [0, 8],
+	FLYOVER4: [2, 6],
+	FLYOVER5: [1, 7],
+	FLYOVER6: [1, 7],
+	FLYOVER7: [0, 8],
+	FLYOVER8: [2, 6],
+	FLYOVER9: [3, 5],
+	FLYOVER10: [3, 5],
+	FLYOVER11: [0, 8],
+	FLYOVER12: [2, 6],
+};
+
+export function flyoverTopLinks(
+	subtype: TrackSubtypeName,
+): readonly [number, number] | null {
+	return FLYOVER_TOP_LINKS[subtype] ?? null;
+}
+
 /** why: RailOS draws the signal on the driver's left, so SIGNALLEFT faces trains leaving through link 3. */
 const SIGNAL_EXIT_LINK: Record<SubtypeKey, number> = {
 	SIGNALLEFT: 3,

@@ -72,6 +72,11 @@ const text: fc.Arbitrary<TextInput> = fc.record({
 	text: label,
 	font: fc.constantFrom("Arial", ""),
 	size: fc.integer({ min: 0, max: 40 }),
+	colour: fc.oneof(
+		fc.integer({ min: 0, max: 0xffffff }),
+		fc.constantFrom(-16777208, 0x1000000, 0xffffff),
+	),
+	style: fc.integer({ min: 0, max: 15 }),
 });
 
 const prefDir: fc.Arbitrary<PrefDirInput> = fc.record({
@@ -85,6 +90,8 @@ export interface RlyParts {
 	inactive: InactiveInput[];
 	texts: TextInput[];
 	prefDirs: PrefDirInput[];
+	home: [number, number];
+	graphics: string[];
 }
 
 /** why: well-formed files with bad content reach the build stage, where plain random text never gets past the header. */
@@ -95,6 +102,8 @@ export const arbRlyParts: fc.Arbitrary<RlyParts> = fc.record({
 	inactive: fc.array(inactive, { maxLength: 8 }),
 	texts: fc.array(text, { maxLength: 3 }),
 	prefDirs: fc.array(prefDir, { maxLength: 6 }),
+	home: fc.tuple(coord, coord),
+	graphics: fc.array(fc.constantFrom("logo.bmp", "map.png"), { maxLength: 2 }),
 });
 
 export const arbRly: fc.Arbitrary<string> = arbRlyParts.map(buildRly);
@@ -236,6 +245,19 @@ const ttbAction: fc.Arbitrary<string> = fc
 					ref,
 				)
 				.map(([t, w, r]) => `${t};${w};${r}`),
+			fc
+				.tuple(
+					clock,
+					fc.constantFrom("fsp", "rsp"),
+					ref,
+					fc.oneof(
+						fc
+							.tuple(fc.nat({ max: 120 }), fc.nat({ max: 120 }))
+							.map(([mass, power]) => `${mass}-${power}`),
+						fc.constantFrom("", "50", "-", "half"),
+					),
+				)
+				.map(([t, w, r, shares]) => `${t};${w};${r};${shares}`),
 			fc
 				.tuple(clock, fc.constantFrom("Snt-sh", "Sns-sh", "Fns-sh"), start, ref)
 				.map(([t, w, s, r]) => `${t};${w};${w === "Snt-sh" ? s : r};${r}`),

@@ -173,6 +173,7 @@ export {
 	DEFAULT_MAIN_SPEED,
 	DEFAULT_SECONDARY_LENGTH,
 	DEFAULT_SECONDARY_SPEED,
+	flyoverTopLinks,
 	getDirectedFlow,
 	getLinksForSubtype,
 	getRails,

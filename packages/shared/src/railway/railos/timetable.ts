@@ -92,6 +92,23 @@ function startCells(ids: string): { rear: Cell; front: Cell } {
 	return { rear: cellFromId(rear), front: cellFromId(front) };
 }
 
+/** why: RailOS writes AA-BB, the shares of mass and power that go with the new train. With none it halves both. */
+function splitShares(field: string): {
+	massPercent?: number;
+	powerPercent?: number;
+} {
+	if (field === "") return {};
+	const m = /^(\d{1,2})-(\d{1,3})$/.exec(field);
+	const massPercent = Number(m?.[1]);
+	const powerPercent = Number(m?.[2]);
+	if (!(massPercent >= 1 && powerPercent <= 100)) {
+		throw new Error(
+			`split shares "${field}" are not a mass of 1 to 99% and a power of 0 to 100%`,
+		);
+	}
+	return { massPercent, powerPercent };
+}
+
 type CommandParser = (
 	time: SimTime,
 	third: string,
@@ -142,16 +159,18 @@ const COMMAND_PARSERS: Readonly<Record<string, CommandParser>> = {
 		maxSpeedKmh: numberField(third, "max speed"),
 		...w,
 	}),
-	fsp: (time, third, _fourth, w) => ({
+	fsp: (time, third, fourth, w) => ({
 		kind: "frontSplit",
 		time,
 		newRef: third,
+		...splitShares(fourth),
 		...w,
 	}),
-	rsp: (time, third, _fourth, w) => ({
+	rsp: (time, third, fourth, w) => ({
 		kind: "rearSplit",
 		time,
 		newRef: third,
+		...splitShares(fourth),
 		...w,
 	}),
 	jbo: (time, third, _fourth, w) => ({
@@ -312,6 +331,18 @@ function uniqueRef(ref: string, seen: Set<string>): string {
 	}
 }
 
+/** why: RailOS stops at an empty entry, and an entry that starts with a star is a comment. */
+function splitEntries(raw: readonly string[]): {
+	entries: string[];
+	comments: number;
+} {
+	const all = raw.map(stripSpaces);
+	const end = all.findIndex((entry) => /^,*$/.test(entry));
+	const live = end < 0 ? all : all.slice(0, end);
+	const entries = live.filter((entry) => !entry.startsWith("*"));
+	return { entries, comments: live.length - entries.length };
+}
+
 /** why: the caller decodes Latin-1; a bad entry is skipped with a warning, and a file with no start time throws InvalidRailosFileError. */
 export function convertRailosTimetable(
 	text: string,
@@ -325,12 +356,10 @@ export function convertRailosTimetable(
 		);
 	}
 	const { startTime, rest } = opened;
+	const { entries, comments } = splitEntries(rest);
 	const services: Service[] = [];
 	const seenRefs = new Set<string>();
-	for (const raw of rest) {
-		const entry = stripSpaces(raw);
-		if (entry === "" || /^,*$/.test(entry)) break;
-		if (entry.startsWith("*")) continue;
+	for (const entry of entries) {
 		try {
 			const service = parseService(entry);
 			const ref = uniqueRef(service.ref, seenRefs);
@@ -347,6 +376,11 @@ export function convertRailosTimetable(
 				`timetable entry "${entry.slice(0, 40)}…": ${error instanceof Error ? error.message : String(error)}; skipped.`,
 			);
 		}
+	}
+	if (comments > 0) {
+		warnings.push(
+			`${comments} comment${comments === 1 ? " was" : "s were"} not imported.`,
+		);
 	}
 	return {
 		timetable: {

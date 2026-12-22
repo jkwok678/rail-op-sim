@@ -1,7 +1,11 @@
 /** why: pieces are matched to subtypes by their links, never by name, so the mapping cannot drift from the RailOS art tables. */
 
 import type { TrackKind } from "../track/track-data";
-import { getLinksForSubtype, getRails } from "../track/track-data";
+import {
+	flyoverTopLinks,
+	getLinksForSubtype,
+	getRails,
+} from "../track/track-data";
 import { SUBTYPE_SCHEMAS, type SubtypeOf } from "../track/track-schema";
 
 /** why: four RailOS compass codes per SpeedTag; -1 marks an unused slot. */
@@ -162,6 +166,20 @@ export function subtypeByLinks(
 	return (
 		SUBTYPES[kind].find((s) => sameSet(getLinksForSubtype(kind, s), links)) ??
 		null
+	);
+}
+
+/** why: two flyovers share each set of links and differ in which track is on top. RailOS lists the top one first. */
+export function flyoverSubtype(tag: number): string | null {
+	const [a, b] = linksOfTag(tag);
+	const links = linksOf(tag);
+	const top = [linkOf(a), linkOf(b)];
+	return (
+		SUBTYPES.flyover.find(
+			(s) =>
+				sameSet(getLinksForSubtype("flyover", s), links) &&
+				sameSet([...(flyoverTopLinks(s) ?? [])], top),
+		) ?? null
 	);
 }
 
