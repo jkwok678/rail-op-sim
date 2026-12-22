@@ -220,11 +220,11 @@ describe("a terminus turnaround", () => {
 		expect(routeIn()).toEqual({ ok: true });
 		engine.handle({ type: "run" });
 		engine.advance(5 * 60);
-		// The train stands short of the buffers, so the route still holds the cell beyond it.
+		// The train stands short of the buffers, so the route still holds the cell ahead of it.
 		expect(frontCell(engine, defined(engine.state.trains[0], "train"))).toEqual(
 			cell(6),
 		);
-		expect(engine.view().routes[0]?.segs.map((s) => s.gx)).toEqual([5, 6, 7]);
+		expect(engine.view().routes[0]?.segs.map((s) => s.gx)).toEqual([7]);
 
 		engine.advance(3600);
 		expect(engine.state.trains).toHaveLength(0);
@@ -682,7 +682,7 @@ describe("splits and joins", () => {
 		expect(parkDep - parkArr).toBe(30);
 	});
 
-	it("merges signallerMaxSpeed, reminder, lengthM, and releases partner routes on couple", () => {
+	it("merges signallerMaxSpeed, reminder and lengthM on couple", () => {
 		const map = line("X--PPPP]");
 		nameCells(map, [3, 4, 5, 6], "Bay");
 		const engine = engineFor(
@@ -704,11 +704,6 @@ describe("splits and joins", () => {
 		const lead = engine.state.trains.find((tr) => tr.headcode === "1A01");
 		const partner = engine.state.trains.find((tr) => tr.headcode === "1B01");
 		if (!lead || !partner) throw new Error("both trains expected");
-		engine.state.routes.push({
-			id: "r1",
-			kind: "unrestricted",
-			segs: [...partner.segs],
-		});
 		partner.signallerMaxSpeed = 50 / 3.6;
 		engine.handle({
 			type: "setReminder",
@@ -720,7 +715,6 @@ describe("splits and joins", () => {
 		expect(lead.lengthM).toBe(400);
 		expect(lead.signallerMaxSpeed).toBeCloseTo(50 / 3.6);
 		expect(lead.reminder).toBe("Rear portion");
-		expect(engine.state.routes).toHaveLength(0);
 	});
 
 	it("dwells an approaching finishJoin train behind its partner and couples (unobstructed)", () => {

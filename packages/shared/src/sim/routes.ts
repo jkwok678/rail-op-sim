@@ -30,6 +30,7 @@ import {
 	fouledKey,
 	heldBy,
 	holderOf,
+	nextSeg,
 	pathsFrom,
 	routeKeys,
 	sameSeg,
@@ -609,8 +610,13 @@ export function togglePoints(
 	return { ok: true };
 }
 
-/** why: automatic routes stay set after the train passes. The signals step back up behind it. */
-export function releaseBehind(state: SimState, seg: Seg): void {
+/**
+ * why: RailOS takes a route away under a train as its front runs onto each
+ * cell, so a route starts just ahead of its train and what is left of it can
+ * still be cancelled. The train holds the cells it is on by itself. Automatic
+ * routes stay set, and their signals step back up behind the train.
+ */
+export function releaseUpTo(state: SimState, seg: Seg): void {
 	state.routes = state.routes.filter((route) => {
 		if (route.kind === "auto") return true;
 		const i = route.segs.findIndex((s) => sameSeg(s, seg));
@@ -619,31 +625,30 @@ export function releaseBehind(state: SimState, seg: Seg): void {
 	});
 }
 
+/** why: a train that appears on a route, instead of running onto it, takes the route away under it all at once. */
+export function releaseUnder(state: SimState, train: Train): void {
+	for (const seg of train.segs) releaseUpTo(state, seg);
+}
+
 /**
- * why: a train that turns round leaves its route the way it came, so it never
- * clears the cells it stands on or reaches the ones beyond. Nothing else would
- * release them. A train ahead on the same route, as after a split, keeps its
- * part, or a signal would drop to red in front of it.
+ * why: a train that turns round will never use the rest of its route, which
+ * starts just ahead of it. RailOS removes that up to the next signal. A route
+ * that starts at a signal was not this train's yet, so it stays.
  */
 export function releaseOnReversal(
 	graph: RailGraph,
 	state: SimState,
 	train: Train,
 ): void {
-	const own = trainKeys(graph, [train]);
-	const others = trainKeys(
-		graph,
-		state.trains.filter((t) => t !== train),
-	);
+	const front = train.segs.at(-1);
+	const ahead = front ? nextSeg(graph, state.lies, front) : null;
+	if (!ahead) return;
 	state.routes = state.routes.filter((route) => {
-		if (route.kind === "auto") return true;
-		const keys = route.segs.map((seg) => occKeyOf(graph, seg));
-		const front = keys.map((key) => own.has(key)).lastIndexOf(true);
-		if (front < 0) return true;
-		const next = keys.findIndex((key, i) => i > front && others.has(key));
-		if (next < 0) return false;
-		route.segs.splice(0, next);
-		return true;
+		const [first] = route.segs;
+		if (route.kind === "auto" || !first || !sameSeg(first, ahead)) return true;
+		const signal = route.segs.findIndex((s) => isFacingSignal(graph, s));
+		route.segs.splice(0, signal < 0 ? route.segs.length : signal);
+		return route.segs.length > 0;
 	});
 }
 

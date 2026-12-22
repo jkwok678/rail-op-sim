@@ -4,13 +4,13 @@ import { setPreferredDirectionsAlongPath } from "../../railway/map/map-connectiv
 import { createEngine } from "../engine";
 import { LOCKED_MESSAGE } from "../routeLock";
 import { parseEngineSnapshot } from "../snapshot";
-import { approaching } from "../trains";
 import {
 	addTrain,
 	CELL,
 	cell,
 	engineFor,
 	line,
+	needsLock,
 	place,
 	runFor,
 	timetable,
@@ -290,9 +290,7 @@ describe("a crossing lowered by hand on locked track", () => {
 		const train = addTrain(engine, cell(0), cell(1));
 		engine.handle({ type: "run" });
 		const near = () =>
-			engine.state.routes.some((route) =>
-				approaching(engine.graph, engine.state, train, route),
-			);
+			engine.state.routes.some((route) => needsLock(engine, route));
 		for (let i = 0; i < 1200 && !near(); i++) runFor(engine, 0.1);
 		const cancelled = engine.handle({
 			type: "cancelRoute",

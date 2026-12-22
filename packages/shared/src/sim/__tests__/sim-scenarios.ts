@@ -14,13 +14,14 @@ import {
 	stepFrom,
 } from "../graph";
 import { holderOf, nextSeg, trainKeys } from "../occupancy";
-import { approaching, startPosition, trainFromSpec } from "../trains";
+import { startPosition, trainFromSpec } from "../trains";
 import type { RouteKind, SimCommand, SimState, Train } from "../types";
 import {
 	crossedDiagonals,
 	crossingLines,
 	line,
 	linkedLine,
+	needsLock,
 	passingLoop,
 	service,
 	signalledLoop,
@@ -341,7 +342,7 @@ function cellInRoute(
 
 type LockAhead = Extract<Op, { op: "lockAhead" }>;
 
-/** why: how long to wait, in steps, for a train to run close to the route. */
+/** why: how long to wait, in steps, for a train to run up to the route. */
 const LOCK_WAIT_STEPS = 600;
 
 /** why: a route from the first signal ahead of a train, so a train is soon running towards a route that can then be cancelled too late for it. */
@@ -428,7 +429,7 @@ export class Harness {
 	/** why: lets a test confirm that random play reaches the crossings it is meant to exercise. */
 	handLowered = false;
 	private ops = 0;
-	/** why: trains that a route cancelled by another train left too close to a red signal to stop. */
+	/** why: trains that a cancelled route left too close to a red signal to stop. */
 	private readonly excused = new Set<number>();
 	/** why: once an excused train has passed a red signal it is where no route expects it, so later trouble proves nothing. */
 	private disrupted = false;
@@ -472,21 +473,20 @@ export class Harness {
 		toggledCrossing: number | null = null,
 	): void {
 		const prev = structuredClone(this.engine.state);
-		this.engine.handle(cmd);
+		const { ok } = this.engine.handle(cmd);
 		this.assertClean(prev, toggled, during, {
 			toggledCrossing,
 			afterCommand: true,
+			routeCancelled: ok && cmd.type === "cancelRoute",
 		});
 	}
 
-	/** why: sets a route ahead of a train, waits until a train is too close to stop for it, then cancels it with a lock. */
+	/** why: sets a route ahead of a train, waits until cancelling it needs a lock, then cancels it with one. */
 	private lockAhead(op: LockAhead): void {
 		const { graph, state } = this.engine;
 		this.send(routeAhead(graph, state, op), null, "lockAhead sets a route");
 		for (let i = 0; i < LOCK_WAIT_STEPS && state.run === "running"; i++) {
-			const close = state.routes.find((route) =>
-				state.trains.some((t) => approaching(graph, state, t, route)),
-			);
+			const close = state.routes.find((route) => needsLock(this.engine, route));
 			const first = close?.segs[0];
 			if (first) {
 				const at = nodeOf(graph, first.node).cell;
@@ -505,15 +505,19 @@ export class Harness {
 
 	/**
 	 * why: a train that runs into a route from the wrong end cancels it, as in
-	 * RailOS, and its signals drop to red at once. A train too close to one then
-	 * passes it, which is the railway's rule and not a fault. Every other SPAD
-	 * still fails the safe property.
+	 * RailOS, and its signals drop to red at once. RailOS also cancels a route
+	 * without a lock when the only train near it is not on a route that leads
+	 * there. A train too close to a signal then passes it, which is the
+	 * railway's rule and not a fault. Every other SPAD still fails the safe
+	 * property.
 	 */
-	private excuseTrainsCutOff(): void {
+	private excuseTrainsCutOff(bySignaller: boolean): void {
 		const { graph, state } = this.engine;
-		const cancelled = this.engine
-			.drainLog()
-			.some((line) => line.text.endsWith("the route was cancelled"));
+		const cancelled =
+			this.engine
+				.drainLog()
+				.some((line) => line.text.endsWith("the route was cancelled")) ||
+			bySignaller;
 		for (const train of state.trains) {
 			if (cancelled && cannotStopAtRed(graph, state, train)) {
 				this.excused.add(train.id);
@@ -528,9 +532,14 @@ export class Harness {
 		prev: SimState | null,
 		toggledNode: number | null,
 		during: string,
-		extra: Pick<InvariantOptions, "toggledCrossing" | "afterCommand"> = {},
+		{
+			routeCancelled = false,
+			...extra
+		}: Pick<InvariantOptions, "toggledCrossing" | "afterCommand"> & {
+			routeCancelled?: boolean;
+		} = {},
 	): void {
-		if (this.safe) this.excuseTrainsCutOff();
+		if (this.safe) this.excuseTrainsCutOff(routeCancelled);
 		const broken = checkInvariants(this.engine, prev, {
 			safe: this.safe && !this.disrupted,
 			toggledNode,

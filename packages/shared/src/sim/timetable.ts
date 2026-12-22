@@ -26,7 +26,7 @@ import {
 import type { PerformanceLog } from "./log";
 import { fouledKey, heldBy, liesAgainst, nextSeg, sameSeg } from "./occupancy";
 import { lockedHolder } from "./routeLock";
-import { releaseBehind, releaseOnReversal } from "./routes";
+import { releaseOnReversal, releaseUnder } from "./routes";
 import type { ServiceIndex } from "./serviceIndex";
 import {
 	cellsInto,
@@ -253,6 +253,7 @@ function dispatch(
 	train.segs = position.segs;
 	train.frontM = position.frontM;
 	state.trains.push(train);
+	releaseUnder(state, train);
 	run.status = "running";
 	run.trainId = train.id;
 	introduce(ctx, train, start);
@@ -1043,6 +1044,8 @@ function splitTrain(
 		placePortion(ctx.graph, portion, rearRear, rearFront);
 	}
 	ctx.state.trains.push(portion);
+	// why: the front portion can stand a cell ahead of where the whole train did.
+	for (const part of [train, portion]) releaseUnder(ctx.state, part);
 
 	const other = portion.headcode;
 	const side = frontSplit ? "front" : "rear";
@@ -1273,10 +1276,7 @@ function awaitJoin(
 	);
 }
 
-/**
- * why: a timetabled join and a signaller join both remove the absorbed train,
- * so the route locks it held have to be released too.
- */
+/** why: a timetabled join and a signaller join both fold one train into the other and remove it. */
 export function mergeTrainInto(
 	ctx: RunnerContext,
 	into: Train,
@@ -1302,11 +1302,6 @@ export function mergeTrainInto(
 		into.reminder = `${into.reminder}; ${absorbed.reminder}`;
 	}
 
-	for (const seg of absorbed.segs) {
-		if (!into.segs.some((kept) => sameSeg(kept, seg))) {
-			releaseBehind(ctx.state, seg);
-		}
-	}
 	absorbed.callingOn = false;
 	absorbed.callingOnAllowed = false;
 	if (absorbed.allowedCallOnNode !== null) {

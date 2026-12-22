@@ -2,9 +2,13 @@ import type { Cell } from "../railway/timetable/types";
 import { clearCallingOnSignal, liesAheadOfCalledOnTrain } from "./callingOn";
 import { crossingChanging } from "./crossings";
 import type { RailGraph, Seg } from "./graph";
-import { isFacingSignal, nodeAt, nodeOf, occKeyOf } from "./graph";
-import { trainKeys } from "./occupancy";
-import { ALREADY_LOCKED_MESSAGE, lockedAt, lockRoute } from "./routeLock";
+import { isFacingSignal, nodeAt, nodeOf } from "./graph";
+import {
+	ALREADY_LOCKED_MESSAGE,
+	lockedAt,
+	lockRequired,
+	lockRoute,
+} from "./routeLock";
 import { followsPreferred, isJunction } from "./routes";
 import type { CommandResult, Route, SimState } from "./types";
 
@@ -95,17 +99,30 @@ function splitRoute(state: SimState, route: Route, { from, to }: Cut): void {
 }
 
 /**
- * why: refused while a train is on the removed part, too close to stop for
- * it, called on over it, or a crossing on it is still moving. Cancelling then
- * would leave a train with no signal to stop it, or unlock points under it.
- * What stays set must be a valid route, so some cuts are refused. With `lock`,
- * a train that is too close locks the removed part instead of refusing.
+ * why: RailOS looks back for trains from the start when the rear of the route
+ * goes, or else from the first cell past the signal that is about to turn red,
+ * so that signal still counts as one between the train and the cut.
+ */
+function lookBackFrom(
+	graph: RailGraph,
+	{ segs }: Route,
+	{ from }: Cut,
+): number {
+	const first = segs[from];
+	return from > 0 && first && isFacingSignal(graph, first) ? from + 1 : from;
+}
+
+/**
+ * why: refused while a train has been called on over the removed part, or a
+ * crossing on it is still moving. What stays set must be a valid route, so
+ * some cuts are refused. A stopped train on the route does not matter, but one
+ * moving on the removed part or towards it may not stop at a signal that turns
+ * red, so then only `lock` cancels it, and holds the removed part.
  */
 export function cancelRoute(
 	graph: RailGraph,
 	state: SimState,
 	at: Cell,
-	approaching: (route: Route) => boolean,
 	lock = false,
 ): CommandResult {
 	const id = nodeAt(graph, at);
@@ -133,25 +150,27 @@ export function cancelRoute(
 	const problem = leftoverProblem(graph, route, cut.from);
 	if (problem) return failed(problem);
 	const removed = { ...route, segs: route.segs.slice(cut.from, cut.to) };
-	const trains = trainKeys(graph, state.trains);
-	if (removed.segs.some((seg) => trains.has(occKeyOf(graph, seg)))) {
-		return failed("A train is on that route.");
+	if (crossingChanging(graph, state, removed.segs)) {
+		return failed("The level crossing on that route is still moving.");
 	}
 	if (liesAheadOfCalledOnTrain(graph, state, removed)) {
 		return failed("A train has been called on over that route.");
 	}
-	const tooClose = approaching(removed);
-	if (tooClose && !lock) {
+	const from = lookBackFrom(graph, route, cut);
+	const mustLock = lockRequired(graph, state, route, removed.segs, from);
+	if (mustLock && cut.from > 0 && cut.to < route.segs.length) {
+		return failed(
+			"A moving train is too close to cancel only as far as the next signal. Cancel from the cell after the signal to lock the rest of the route.",
+		);
+	}
+	if (mustLock && !lock) {
 		return {
 			ok: false,
-			message: "A train is too close to that route to stop for it.",
+			message: "A moving train is on that route or coming towards it.",
 			canLock: true,
 		};
 	}
-	if (!tooClose && crossingChanging(graph, state, removed.segs)) {
-		return failed("The level crossing on that route is still moving.");
-	}
 	for (const seg of removed.segs) clearCallingOnSignal(state, seg.node);
 	splitRoute(state, route, cut);
-	return tooClose ? lockRoute(state, removed) : { ok: true };
+	return mustLock ? lockRoute(state, removed) : { ok: true };
 }

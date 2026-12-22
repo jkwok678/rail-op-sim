@@ -15,8 +15,10 @@ import { isOneOf } from "../../util/is-one-of";
 import { applyPatch, type Patch } from "../../util/patch";
 import { createEngine, type Engine } from "../engine";
 import { nodeOf } from "../graph";
+import { lockRequired } from "../routeLock";
+import { releaseUnder } from "../routes";
 import { startPosition, trainFromSpec } from "../trains";
-import type { Train } from "../types";
+import type { Route, Train } from "../types";
 import { checkEveryCall } from "./invariants";
 
 /**
@@ -427,7 +429,13 @@ export function addTrain(
 	train.segs = position.segs;
 	train.frontM = position.frontM;
 	engine.state.trains.push(train);
+	releaseUnder(engine.state, train);
 	return train;
+}
+
+/** Whether cancelling all of `route` now would need a lock. */
+export function needsLock({ graph, state }: Engine, route: Route): boolean {
+	return lockRequired(graph, state, route, route.segs, 0);
 }
 
 /** The cell a train's front is in. */

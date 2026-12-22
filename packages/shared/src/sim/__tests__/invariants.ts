@@ -13,13 +13,7 @@ import {
 	type Seg,
 	stepFrom,
 } from "../graph";
-import {
-	holderOf,
-	liesAgainst,
-	routeKeys,
-	sameSeg,
-	trainKeys,
-} from "../occupancy";
+import { holderOf, liesAgainst, routeKeys, trainKeys } from "../occupancy";
 import type { Route, SimState } from "../types";
 import { referenceAspects } from "./referenceAspects";
 
@@ -286,43 +280,33 @@ function checkTrainShape(graph: RailGraph, state: SimState, out: string[]) {
 	}
 }
 
-/** why: `releaseBehind` drops a non-auto route's segments as the train clears them, so none may lie behind its rear. */
-function checkNoLockBehind(state: SimState, out: string[]) {
-	for (const route of state.routes) {
-		if (route.kind === "auto") continue;
-		for (const train of state.trains) {
-			const rear = train.segs[0];
-			if (!rear) continue;
-			const at = route.segs.findIndex((s) => sameSeg(s, rear));
-			if (at > 0) {
-				out.push(
-					`I4: route ${route.id} still holds ${at} segments behind train ${train.id}`,
-				);
-			}
-		}
-	}
-}
-
-/** why: a train facing against a route never releases it, because `releaseBehind` only knows the way the route runs. */
-function checkNoRouteAgainstTrain(
+/** why: a route is taken away under a train as it runs on, and cancelled when it runs on the wrong way, so only an automatic route may have a train on it. */
+function checkNoRouteUnderTrain(
 	graph: RailGraph,
 	state: SimState,
 	out: string[],
 ) {
+	const occupied = trainKeys(graph, state.trains);
 	for (const route of state.routes) {
 		if (route.kind === "auto") continue;
-		for (const train of state.trains) {
-			const against = route.segs.some((held) =>
-				train.segs.some(
-					(seg) =>
-						occKeyOf(graph, seg) === occKeyOf(graph, held) &&
-						!sameSeg(seg, held),
-				),
-			);
-			if (against) {
-				out.push(`I4: route ${route.id} runs against train ${train.id} on it`);
-			}
+		if (route.segs.some((seg) => occupied.has(occKeyOf(graph, seg)))) {
+			out.push(`I4: route ${route.id} still holds track under a train`);
 		}
+	}
+}
+
+/** why: a train or a cut that takes cells out of the middle would leave the ones behind it held for ever. */
+function checkRoutesJoined(graph: RailGraph, state: SimState, out: string[]) {
+	for (const route of [
+		...routesOf(state),
+		...state.lockedRoutes.map((l) => l.route),
+	]) {
+		route.segs.slice(1).forEach((seg, i) => {
+			const before = route.segs[i];
+			const step = before && stepFrom(graph, before.node, before.exit);
+			if (step?.node === seg.node && step.entry === seg.entry) return;
+			out.push(`I4: route ${route.id} segments ${i}→${i + 1} do not join`);
+		});
 	}
 }
 
@@ -519,8 +503,8 @@ export function checkInvariants(
 	checkLocks(graph, prev, state, out);
 	checkCorners(graph, state, out);
 	checkTrainShape(graph, state, out);
-	checkNoLockBehind(state, out);
-	checkNoRouteAgainstTrain(graph, state, out);
+	checkNoRouteUnderTrain(graph, state, out);
+	checkRoutesJoined(graph, state, out);
 	checkRouteEnds(graph, state, out);
 	checkReferences(state, out);
 	checkDepartures(graph, state, out);

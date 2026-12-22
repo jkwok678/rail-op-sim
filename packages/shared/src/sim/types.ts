@@ -41,7 +41,7 @@ export interface Departure {
 }
 
 /**
- * why: a route cancelled too close to a train. It no longer sets any signal,
+ * why: a route cancelled in front of a moving train. It no longer sets any signal,
  * but its track stays held until `releaseAt`, as RailOS approach locking does.
  */
 export interface LockedRoute {
@@ -259,7 +259,7 @@ export type SimCommand =
 	| {
 			type: "cancelRoute";
 			at: Cell;
-			/** why: when a train is too close to stop, hold the track for two minutes instead of refusing. */
+			/** why: when a moving train is on the route or coming towards it, hold the track for two minutes instead of refusing. */
 			lock?: boolean | undefined;
 	  }
 	| { type: "togglePoints"; at: Cell }
@@ -361,7 +361,7 @@ export interface SimView {
 		manual: boolean;
 	}[];
 	routes: { id: string; kind: RouteKind; segs: ViewSeg[] }[];
-	/** why: track held after a cancel too close to a train, until `releaseAt` in timetable time. */
+	/** why: track held after a cancel in front of a moving train, until `releaseAt` in timetable time. */
 	lockedRoutes: { id: string; segs: ViewSeg[]; releaseAt: SimTime }[];
 	pendingRoute: { kind: RouteKind; segs: ViewSeg[] } | null;
 	trains: TrainView[];

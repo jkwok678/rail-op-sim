@@ -4,7 +4,6 @@ import { createEngine, type Engine } from "../engine";
 import { segLength } from "../graph";
 import { LOCKED_MESSAGE } from "../routeLock";
 import { InvalidSnapshotError, parseEngineSnapshot } from "../snapshot";
-import { approaching } from "../trains";
 import type { Train } from "../types";
 import { newEngine, play, SCENARIOS } from "./arbitraries";
 import {
@@ -14,6 +13,7 @@ import {
 	engineFor,
 	line,
 	nameCells,
+	needsLock,
 	service,
 	signalledLoop,
 	t,
@@ -23,7 +23,7 @@ import {
 /** X(0) >(1) five plain cells, >(7) five plain cells, X(13): two signals on one route. */
 const twoSignals = () => line("X>----->-----X", {}, { oneWay: true });
 
-const CLOSE = "A train is too close to that route to stop for it.";
+const MOVING = "A moving train is on that route or coming towards it.";
 
 const aspectAt = (engine: Engine, gx: number, gy = 0) =>
 	engine.view().signals.find((s) => s.gx === gx && s.gy === gy)?.aspect;
@@ -46,9 +46,9 @@ function clear(engine: Engine, train: Train) {
 }
 
 /**
- * Runs until the train is within the check's reach of the route. With `late`
- * it runs on until the train is within `LATE_M` of its next cell, too close
- * to stop at a signal that goes red.
+ * Runs until cancelling the route needs a lock. With `late` it runs on until
+ * the train is within `LATE_M` of its next cell, too close to stop at a signal
+ * that goes red.
  */
 function runUntilClose(engine: Engine, train: Train, late = false) {
 	const LATE_M = 8;
@@ -57,8 +57,7 @@ function runUntilClose(engine: Engine, train: Train, late = false) {
 		const [route] = engine.state.routes;
 		const front = defined(train.segs.at(-1), "train front");
 		const left = segLength(engine.graph, front) - train.frontM;
-		const close =
-			route && approaching(engine.graph, engine.state, train, route);
+		const close = route && needsLock(engine, route);
 		if (close && (!late || left < LATE_M)) return;
 		engine.advance(0.1);
 	}
@@ -87,8 +86,8 @@ function locked(map = twoSignals(), to = cell(13), from = cell(1)) {
 	return { engine, train, result };
 }
 
-describe("cancelling a route with a train too close to stop", () => {
-	it("is refused as it always was, with no lock or with lock: false", () => {
+describe("cancelling a route with a moving train coming towards it", () => {
+	it("is refused with no lock or with lock: false", () => {
 		for (const cmd of [
 			{ type: "cancelRoute", at: cell(1) },
 			{ type: "cancelRoute", at: cell(1), lock: false },
@@ -96,7 +95,7 @@ describe("cancelling a route with a train too close to stop", () => {
 			const { engine } = closeTrain();
 			expect(engine.handle(cmd)).toEqual({
 				ok: false,
-				message: CLOSE,
+				message: MOVING,
 				canLock: true,
 			});
 			expect(engine.state.routes).toHaveLength(1);
@@ -158,7 +157,7 @@ describe("cancelling a route with a train too close to stop", () => {
 		expect(engine.state.lockedRoutes).toEqual([]);
 	});
 
-	it("with lock: true and no train close is an ordinary cancel", () => {
+	it("with lock: true and no train moving is an ordinary cancel", () => {
 		const engine = engineFor(twoSignals());
 		setRoute(engine, cell(1), cell(13));
 		engine.handle({ type: "run" });
@@ -172,19 +171,6 @@ describe("cancelling a route with a train too close to stop", () => {
 		expect(result).toEqual({ ok: true });
 		expect(engine.state.lockedRoutes).toEqual([]);
 		expect(setRoute(engine, cell(1), cell(13))).toEqual({ ok: true });
-	});
-
-	it("with a train standing on the route is refused, never locked", () => {
-		const { engine, train } = closeTrain();
-		while (!train.segs.some((seg) => seg.node === 1)) engine.advance(0.1);
-		const result = engine.handle({
-			type: "cancelRoute",
-			at: cell(1),
-			lock: true,
-		});
-		expect(result).toEqual({ ok: false, message: "A train is on that route." });
-		expect(engine.state.routes).toHaveLength(1);
-		expect(engine.state.lockedRoutes).toEqual([]);
 	});
 
 	it("cannot be done again to track that is already locked", () => {
@@ -202,42 +188,216 @@ describe("cancelling a route with a train too close to stop", () => {
 	});
 });
 
-describe("cutting part of a route with a train too close to stop", () => {
-	/** A train on the first section, too close to stop at the signal at 7. */
-	function closeToSecondSignal() {
-		const { engine, train } = closeTrain();
-		for (let i = 0; i < 1200; i++) {
-			const [route] = engine.state.routes;
-			const cut = route && {
-				...route,
-				segs: route.segs.filter(
-					(s) => defined(engine.graph.nodes[s.node], "node").cell.gx >= 7,
-				),
-			};
-			if (cut && approaching(engine.graph, engine.state, train, cut)) {
-				return { engine, train };
-			}
-			engine.advance(0.1);
+/** Cancels from the cell, and says whether that went through, needs a lock, or is refused. */
+function answerAt(engine: Engine, gx: number) {
+	const result = engine.handle({ type: "cancelRoute", at: cell(gx) });
+	if (result.ok) return "cancelled";
+	return result.canLock ? "asks for a lock" : "refused";
+}
+
+/** Stops the train where it is, as a signaller would. */
+function halt(engine: Engine, train: Train) {
+	engine.handle({ type: "takeControl", trainId: train.id });
+	engine.handle({ type: "stop", trainId: train.id });
+	while (train.speed > 0) engine.advance(0.1);
+}
+
+const cellsOf = (engine: Engine, segs: readonly { node: number }[]) =>
+	segs.map((s) => engine.graph.nodes[s.node]?.cell.gx);
+
+describe("which moving trains need a lock", () => {
+	interface Row {
+		name: string;
+		map: string;
+		/** Preferred routes set before the train comes, as start and end cells. */
+		routes: [number, number][];
+		/** The rear and front cells of the train, or of each train. */
+		moving?: [number, number];
+		standing?: [number, number];
+		click: number;
+		answer: "cancelled" | "asks for a lock";
+	}
+	const rows: Row[] = [
+		{
+			name: "one about to enter the route",
+			map: "X>-->-->-->--X",
+			routes: [[1, 13]],
+			moving: [0, 1],
+			click: 1,
+			answer: "asks for a lock",
+		},
+		{
+			name: "one with two signals before the cut",
+			map: "X>-->-->-->--X",
+			routes: [[1, 13]],
+			moving: [0, 1],
+			click: 5,
+			answer: "asks for a lock",
+		},
+		{
+			name: "not one with three signals before the cut",
+			map: "X>-->-->-->--X",
+			routes: [[1, 13]],
+			moving: [0, 1],
+			click: 8,
+			answer: "cancelled",
+		},
+		{
+			name: "one on another route that leads into this one",
+			map: "X>-->-->-->--X",
+			routes: [
+				[1, 4],
+				[4, 13],
+			],
+			moving: [0, 1],
+			click: 4,
+			answer: "asks for a lock",
+		},
+		{
+			name: "not one with a stopped train in between",
+			map: "X>-->-->-->--X",
+			routes: [[1, 13]],
+			moving: [0, 1],
+			standing: [2, 3],
+			click: 4,
+			answer: "cancelled",
+		},
+		{
+			name: "not one behind a red signal, here held by a crossing",
+			map: "X>L->--X",
+			routes: [
+				[1, 4],
+				[4, 7],
+			],
+			moving: [0, 1],
+			click: 4,
+			answer: "cancelled",
+		},
+		{
+			name: "one with no route, on the cell before the route",
+			map: "X---->--X",
+			routes: [[5, 8]],
+			moving: [2, 3],
+			click: 5,
+			answer: "asks for a lock",
+		},
+		{
+			name: "not one with no route, further back",
+			map: "X---->--X",
+			routes: [[5, 8]],
+			moving: [1, 2],
+			click: 5,
+			answer: "cancelled",
+		},
+		{
+			name: "not one running away from the route",
+			map: "X---->--X",
+			routes: [[5, 8]],
+			moving: [4, 3],
+			click: 5,
+			answer: "cancelled",
+		},
+	];
+	it.each(rows)("$name", (row) => {
+		const engine = engineFor(line(row.map));
+		engine.handle({ type: "run" });
+		for (const [from, to] of row.routes) {
+			expect(setRoute(engine, cell(from), cell(to))).toEqual({ ok: true });
+			engine.advance(1);
 		}
-		throw new Error("the train never came close to the second signal");
+		if (row.standing) {
+			const [rear, front] = row.standing;
+			const train = addTrain(engine, cell(rear), cell(front));
+			engine.handle({ type: "takeControl", trainId: train.id });
+		}
+		if (row.moving) {
+			const [rear, front] = row.moving;
+			addTrain(engine, cell(rear), cell(front));
+		}
+		engine.advance(0.5);
+		expect(answerAt(engine, row.click)).toBe(row.answer);
+	});
+});
+
+describe("a route with a train on it", () => {
+	/** A train that has run on to the route as far as cell 3, still moving. */
+	function onRoute(kind: "auto" | "preferred" = "preferred") {
+		const { engine, train } = closeTrain(twoSignals(), cell(13), cell(1), kind);
+		while (train.segs.at(-1)?.node !== 3) engine.advance(0.1);
+		return { engine, train };
 	}
 
-	it("locks only the part removed, and keeps the rest set under the train", () => {
-		const { engine } = closeToSecondSignal();
+	it("starts just ahead of the train", () => {
+		const { engine } = onRoute();
+		const [route] = engine.state.routes;
+		expect(cellsOf(engine, route?.segs ?? [])[0]).toBe(4);
+	});
+
+	it("is cancelled outright while the train is stopped", () => {
+		const { engine, train } = onRoute();
+		halt(engine, train);
+		const [route] = engine.state.routes;
+		const [first] = cellsOf(engine, route?.segs ?? []);
+		expect(answerAt(engine, first ?? -1)).toBe("cancelled");
+		expect(engine.state.routes).toEqual([]);
+		expect(engine.state.lockedRoutes).toEqual([]);
+	});
+
+	it("needs a lock while the train is moving", () => {
+		const { engine } = onRoute();
+		expect(answerAt(engine, 4)).toBe("asks for a lock");
+		expect(
+			engine.handle({ type: "cancelRoute", at: cell(4), lock: true }).ok,
+		).toBe(true);
+		const [lock] = engine.state.lockedRoutes;
+		expect(cellsOf(engine, lock?.route.segs ?? [])[0]).toBe(4);
+	});
+
+	it("holds an automatic one under the train, and cancels it the same way", () => {
+		const { engine, train } = onRoute("auto");
+		expect(answerAt(engine, 1)).toBe("asks for a lock");
+		halt(engine, train);
+		expect(answerAt(engine, 1)).toBe("cancelled");
+		expect(engine.state.routes).toEqual([]);
+	});
+});
+
+describe("cutting part of a route with a moving train close", () => {
+	it("refuses to cancel from one signal to the next", () => {
+		const engine = engineFor(line("X>-->-->--X"));
+		setRoute(engine, cell(1), cell(10));
+		engine.handle({ type: "run" });
+		addTrain(engine, cell(0), cell(1));
+		engine.advance(0.5);
+		for (const lock of [false, true]) {
+			expect(engine.handle({ type: "cancelRoute", at: cell(4), lock })).toEqual(
+				{
+					ok: false,
+					message:
+						"A moving train is too close to cancel only as far as the next signal. Cancel from the cell after the signal to lock the rest of the route.",
+				},
+			);
+		}
+		expect(answerAt(engine, 5)).toBe("asks for a lock");
+		expect(engine.state.routes).toHaveLength(1);
+	});
+
+	it("locks only the part removed, and keeps the rest set for the train", () => {
+		const { engine } = closeTrain();
 		expect(engine.handle({ type: "cancelRoute", at: cell(7) })).toEqual({
 			ok: false,
-			message: CLOSE,
+			message: MOVING,
 			canLock: true,
 		});
 		const cut = { type: "cancelRoute", at: cell(7), lock: true } as const;
 		expect(engine.handle(cut).ok).toBe(true);
 
-		const cells = (segs: readonly { node: number }[]) =>
-			segs.map((s) => engine.graph.nodes[s.node]?.cell.gx);
 		const [kept] = engine.state.routes;
 		const [lock] = engine.state.lockedRoutes;
-		expect(cells(kept?.segs ?? []).at(-1)).toBe(6);
-		expect(cells(lock?.route.segs ?? [])).toEqual([7, 8, 9, 10, 11, 12, 13]);
+		expect(cellsOf(engine, kept?.segs ?? []).at(-1)).toBe(6);
+		expect(cellsOf(engine, lock?.route.segs ?? [])).toEqual([
+			7, 8, 9, 10, 11, 12, 13,
+		]);
 		expect(lock?.route.id).not.toBe(kept?.id);
 		expect(aspectAt(engine, 7)).toBe(0);
 		expect(engine.handle(cut)).toEqual({
@@ -314,9 +474,7 @@ describe("while a route is locked", () => {
 			engine.state.routes.find((r) => r.segs[0]?.node === 1),
 			"route from the first signal",
 		);
-		while (!approaching(engine.graph, engine.state, train, route)) {
-			engine.advance(0.1);
-		}
+		while (!needsLock(engine, route)) engine.advance(0.1);
 		engine.handle({ type: "cancelRoute", at: cell(1), lock: true });
 		clear(engine, train);
 		expect(engine.handle({ type: "setAllAutoRoutes" })).toEqual({
@@ -373,24 +531,19 @@ describe("while a route is locked", () => {
 			]),
 		]);
 		const engine = engineFor(map, tt);
-		expect(setRoute(engine, cell(3), cell(5), "unrestricted").ok).toBe(true);
+		expect(setRoute(engine, cell(1), cell(5), "unrestricted").ok).toBe(true);
 		engine.handle({ type: "run" });
 		const waiting = () =>
 			engine.view().trains.find((tr) => tr.headcode === "2B02");
 		let close = false;
 		for (let i = 0; i < 600 && !close; i++) {
 			engine.advance(0.1);
-			const train = engine.state.trains.find((tr) => tr.headcode === "2B02");
 			const [route] = engine.state.routes;
-			close = !!(
-				train &&
-				route &&
-				approaching(engine.graph, engine.state, train, route)
-			);
+			close = route !== undefined && needsLock(engine, route);
 		}
 		expect(close).toBe(true);
 		expect(
-			engine.handle({ type: "cancelRoute", at: cell(3), lock: true }).ok,
+			engine.handle({ type: "cancelRoute", at: cell(1), lock: true }).ok,
 		).toBe(true);
 		engine.advance(60);
 		expect(waiting()?.wait).toBe("signal");
@@ -473,21 +626,21 @@ describe("level crossings on a locked route", () => {
 		expect(barriers(engine)).toEqual(["up"]);
 	});
 
-	it("go on lowering when the lock comes while they move, and then stay down", () => {
+	it("keep the route from being locked while they move", () => {
 		const engine = engineFor(crossing());
 		engine.handle({ type: "run" });
 		setRoute(engine, cell(1), cell(11));
-		const train = addTrain(engine, cell(0), cell(1));
-		runUntilClose(engine, train);
+		engine.advance(1);
+		addTrain(engine, cell(0), cell(1));
+		engine.advance(0.5);
 		expect(barriers(engine)).toEqual(["lowering"]);
 		expect(
-			engine.handle({ type: "cancelRoute", at: cell(1), lock: true }).ok,
-		).toBe(true);
-		clear(engine, train);
-		engine.advance(40);
-		expect(barriers(engine)).toEqual(["down"]);
-		engine.advance(75);
-		expect(barriers(engine)).toEqual(["down"]);
+			engine.handle({ type: "cancelRoute", at: cell(1), lock: true }),
+		).toEqual({
+			ok: false,
+			message: "The level crossing on that route is still moving.",
+		});
+		expect(engine.state.lockedRoutes).toEqual([]);
 	});
 
 	it("are not raised under a train standing on them when the lock ends", () => {

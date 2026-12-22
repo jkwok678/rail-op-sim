@@ -30,7 +30,7 @@ import {
 	nextSeg,
 	trainKeys,
 } from "./occupancy";
-import type { Route, SimState, Train, TrainWorking, WaitReason } from "./types";
+import type { SimState, Train, TrainWorking, WaitReason } from "./types";
 
 /** why: RailOS's two default elements of 100 m; the look-ahead and split and join share it out in metres. */
 const DEFAULT_TRAIN_LENGTH_M = 200;
@@ -52,7 +52,6 @@ const STEP_SPEED_MS = 15 / 3.6;
 
 export type MoveEvent =
 	| { type: "entered"; train: Train; seg: Seg; from: Seg }
-	| { type: "cleared"; train: Train; seg: Seg }
 	| { type: "left"; train: Train; seg: Seg }
 	| { type: "stopped"; train: Train; reason: WaitReason }
 	| { type: "spad"; train: Train; seg: Seg }
@@ -485,29 +484,7 @@ function dropRear(graph: RailGraph, train: Train, events: MoveEvent[]): void {
 		}
 		train.segs.shift();
 		behindFront -= 1;
-		events.push({ type: "cleared", train, seg: rear });
 	}
-}
-
-export function approaching(
-	graph: RailGraph,
-	state: SimState,
-	train: Train,
-	route: Route,
-): boolean {
-	const [first] = route.segs;
-	if (train.speed <= 0 || !first) return false;
-	const v = train.speed;
-	const reach = (v * v) / (2 * planningBrake(train)) + train.lengthM;
-	let seg: Seg | null = front(train);
-	let dist = segLength(graph, seg) - train.frontM;
-	while (seg && dist < reach) {
-		seg = nextSeg(graph, state.lies, seg);
-		if (!seg) return false;
-		if (seg.node === first.node && seg.entry === first.entry) return true;
-		dist += segLength(graph, seg);
-	}
-	return false;
 }
 
 export function safeEntrySpeed(
