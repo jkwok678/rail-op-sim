@@ -21,6 +21,8 @@ export interface ShortcutGateState {
 	/** why: calling-on (§5.13) is offered only while some train can take it. */
 	canCallOn?: boolean;
 	trainDialogOpen?: boolean;
+	/** why: the prompt lists what will be lost, so no key may change or reload the documents behind it. */
+	replacePromptOpen?: boolean;
 }
 
 /** why: the map is read-only outside railway mode, so its keys die with the toolbar. */
@@ -38,8 +40,8 @@ function railwayExceptions(
 		toolSection: toolsLive,
 		toolDirection: toolsLive && state.railwayConnected,
 		toggleEraseMode: toolsLive && state.tool === "direction",
-		undo: editingRailway && state.canUndo,
-		redo: editingRailway && state.canRedo,
+		undo: editingRailway && state.canUndo && !state.replacePromptOpen,
+		redo: editingRailway && state.canRedo && !state.replacePromptOpen,
 	};
 }
 
@@ -88,7 +90,8 @@ export function liveShortcuts(
 ): Record<ShortcutId, boolean> {
 	// why: `ignoreInputs` misses a tab to a button, and the shortcuts overlay has no input, so letters would reach the canvas behind it.
 	const typingDialogOpen =
-		state.editDialogOpen || Boolean(state.trainDialogOpen);
+		state.editDialogOpen ||
+		Boolean(state.trainDialogOpen || state.replacePromptOpen);
 	const overlayOpen = typingDialogOpen || state.shortcutsOpen;
 	// why: leaving a session throws it away. R and T sit among the signalling keys, so a slip would end it. The switcher's buttons remain the way out.
 	const modeKeysLive = !overlayOpen && state.mode !== "operate";
@@ -106,7 +109,7 @@ export function liveShortcuts(
 		// why: Escape has to work because an overlay is open. Save and load stay live behind overlays, but not while operating: loading would swap the map under the worker session.
 		escape: true,
 		save: state.mode !== "operate",
-		load: state.mode !== "operate",
+		load: state.mode !== "operate" && !state.replacePromptOpen,
 	};
 
 	return recordOf(SHORTCUT_ORDER, (id) => exceptions[id] ?? !overlayOpen);

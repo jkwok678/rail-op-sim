@@ -10,6 +10,10 @@ import {
 } from "@phosphor-icons/react";
 import { formatSimTime } from "@rail-op-sim/shared";
 import { useState } from "react";
+import {
+	ReplaceWorkStep,
+	usePromptHost,
+} from "#/components/sim/ReplaceWorkPrompt";
 import { Button } from "#/components/ui/button";
 import {
 	Dialog,
@@ -62,6 +66,7 @@ export function WelcomeDialog() {
 	const resume = useWelcomeStore((s) => s.resume);
 	const setStep = useWelcomeStore((s) => s.setStep);
 	const close = useWelcomeStore((s) => s.close);
+	const prompt = usePromptHost("welcome");
 	const [error, setError] = useState<string | null>(null);
 	const [busy, setBusy] = useState(false);
 
@@ -74,17 +79,21 @@ export function WelcomeDialog() {
 		setError(result.message);
 	};
 
-	/** why: a picker or a lazy import is awaited here, so a second click cannot start another load meanwhile. */
-	const run = async (work: () => Promise<WelcomeResult>) => {
-		setBusy(true);
+	/** why: the buttons stay enabled, so keeping your work puts focus back on the choice you came from. */
+	const choose = async (work: () => Promise<WelcomeResult>) => {
 		setError(null);
 		try {
 			finish(await work());
 		} catch (err) {
 			setError(errorText(err));
-		} finally {
-			setBusy(false);
 		}
+	};
+
+	/** why: a picker or a lazy import is awaited here, so a second click cannot start another load meanwhile. */
+	const run = async (work: () => Promise<WelcomeResult>) => {
+		setBusy(true);
+		await choose(work);
+		setBusy(false);
 	};
 
 	const go = (next: typeof step) => {
@@ -94,7 +103,7 @@ export function WelcomeDialog() {
 
 	/** why: before boot the autosave has not been read, so closing then would lose the resume. */
 	const onOpenChange = (next: boolean) => {
-		if (next || !booted) return;
+		if (next || !booted || prompt.dismiss()) return;
 		if (resume) resumeSession(resume);
 		setError(null);
 		close();
@@ -108,64 +117,67 @@ export function WelcomeDialog() {
 				className="sm:max-w-2xl"
 				// why: Escape must close this dialog and stop, not also run the editor's Escape cascade.
 				onEscapeKeyDown={(e) => e.stopPropagation()}
+				{...prompt.dialogProps}
 			>
-				{step === "home" ? (
-					<HomeStep
-						disabled={disabled}
-						resume={resume}
-						onResume={() => {
-							if (resume) resumeSession(resume);
-							finish({ ok: true });
-						}}
-						onRailway={() => finish(startNewRailway())}
-						onTimetable={() => go("timetable")}
-						onOperate={() => go("operate")}
-					/>
-				) : null}
-				{step === "timetable" ? (
-					<TimetableStep
-						disabled={disabled}
-						onBack={() => go("home")}
-						onCurrent={() => finish(startTimetable())}
-						onOpenFile={() =>
-							void run(async () => {
-								const railway = await pickRailway();
-								return railway
-									? startTimetableOn(railway)
-									: { ok: false, message: null };
-							})
-						}
-					/>
-				) : null}
-				{step === "operate" ? (
-					<OperateStep
-						disabled={disabled}
-						onBack={() => go("home")}
-						onScenario={(scenario, timetableId) =>
-							void run(async () => {
-								const { railway, timetable } = await loadScenario(
-									scenario,
-									timetableId,
-								);
-								return operateWith(railway, timetable);
-							})
-						}
-						onFiles={(railway, timetable) =>
-							finish(operateWith(railway, timetable))
-						}
-						onError={setError}
-					/>
-				) : null}
-				{error ? (
-					<p role="alert" className="text-xs text-destructive">
-						{error}
-					</p>
-				) : null}
-				{!booted ? (
-					<p className="flex items-center gap-2 text-muted-foreground">
-						<Spinner /> Getting the editor ready…
-					</p>
-				) : null}
+				<ReplaceWorkStep host="welcome">
+					{step === "home" ? (
+						<HomeStep
+							disabled={disabled}
+							resume={resume}
+							onResume={() => {
+								if (resume) resumeSession(resume);
+								finish({ ok: true });
+							}}
+							onRailway={() => void choose(startNewRailway)}
+							onTimetable={() => go("timetable")}
+							onOperate={() => go("operate")}
+						/>
+					) : null}
+					{step === "timetable" ? (
+						<TimetableStep
+							disabled={disabled}
+							onBack={() => go("home")}
+							onCurrent={() => void choose(startTimetable)}
+							onOpenFile={() =>
+								void run(async () => {
+									const railway = await pickRailway();
+									return railway
+										? startTimetableOn(railway)
+										: { ok: false, message: null };
+								})
+							}
+						/>
+					) : null}
+					{step === "operate" ? (
+						<OperateStep
+							disabled={disabled}
+							onBack={() => go("home")}
+							onScenario={(scenario, timetableId) =>
+								void run(async () => {
+									const { railway, timetable } = await loadScenario(
+										scenario,
+										timetableId,
+									);
+									return operateWith(railway, timetable);
+								})
+							}
+							onFiles={(railway, timetable) =>
+								void choose(() => operateWith(railway, timetable))
+							}
+							onError={setError}
+						/>
+					) : null}
+					{error ? (
+						<p role="alert" className="text-xs text-destructive">
+							{error}
+						</p>
+					) : null}
+					{!booted ? (
+						<p className="flex items-center gap-2 text-muted-foreground">
+							<Spinner /> Getting the editor ready…
+						</p>
+					) : null}
+				</ReplaceWorkStep>
 			</DialogContent>
 		</Dialog>
 	);
@@ -255,6 +267,7 @@ function HomeStep({
 			{resume ? (
 				<p className="text-muted-foreground">
 					Building or loading something new replaces the work you can resume.
+					You will be asked first.
 				</p>
 			) : null}
 		</>

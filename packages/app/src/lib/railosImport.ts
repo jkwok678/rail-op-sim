@@ -13,8 +13,8 @@ import {
 	downloadDocument,
 	pickFiles,
 } from "#/lib/documentFile";
-import { applyLoadedMap } from "#/lib/mapActions";
-import { applyLoadedTimetable } from "#/lib/timetableActions";
+import { plural } from "#/lib/plural";
+import { type ReplaceResult, replaceWork } from "#/lib/replaceWork";
 import { useImportNoticeStore } from "#/store/import-notice-store";
 
 /**
@@ -53,9 +53,6 @@ const extensionOf = (name: string): string =>
 	name.slice(name.lastIndexOf(".") + 1).toLowerCase();
 
 const baseName = (name: string): string => name.replace(/\.[^.]*$/, "");
-
-const plural = (n: number, word: string) =>
-	`${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
 
 /**
  * why: a set that does not make sense, or a file the converter cannot read,
@@ -170,21 +167,22 @@ export function downloadRailosImport(
 	debugLog("saveload", `downloaded a RailOS import as ${format.toUpperCase()}`);
 }
 
-/**
- * why: railway first, so the timetable is validated against the railway it
- * lands on. The returned message is what blocks Operate.
- */
-export function openRailosImport(
-	result: RailosImport,
+export async function openRailosImport(
+	{ railway, timetable }: RailosImport,
 	format: DocumentFileFormat = "json",
-): string | null {
+): Promise<ReplaceResult> {
+	const names = [railway?.name, timetable?.name].filter(Boolean).join(" and ");
+	const result = await replaceWork(
+		{
+			title: `Open ${names}?`,
+			confirm: "Replace and open",
+			...(railway ? { railway: { data: railway.data, format } } : {}),
+			...(timetable ? { timetable: { data: timetable.data, format } } : {}),
+		},
+		"railosImport",
+	);
+	if (!result.replaced) return result;
 	useImportNoticeStore.getState().dismiss();
-	if (result.railway) {
-		applyLoadedMap({ data: result.railway.data, format });
-	}
-	const message = result.timetable
-		? applyLoadedTimetable({ data: result.timetable.data, format })
-		: null;
 	debugLog("saveload", "opened a RailOS import in the editor");
-	return message;
+	return result;
 }

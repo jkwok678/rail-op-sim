@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { downloadDocument } from "#/lib/documentFile";
-import { applyLoadedMap } from "#/lib/mapActions";
 import {
 	convertRailosFiles,
 	downloadRailosImport,
@@ -11,13 +10,12 @@ import {
 	type RailosSourceFile,
 	railosDownloadNames,
 } from "#/lib/railosImport";
-import { applyLoadedTimetable } from "#/lib/timetableActions";
+import { replaceWork } from "#/lib/replaceWork";
 import { useImportNoticeStore } from "#/store/import-notice-store";
 
 vi.mock("#/lib/documentFile", () => ({ downloadDocument: vi.fn() }));
-vi.mock("#/lib/mapActions", () => ({ applyLoadedMap: vi.fn() }));
-vi.mock("#/lib/timetableActions", () => ({
-	applyLoadedTimetable: vi.fn(() => null),
+vi.mock("#/lib/replaceWork", () => ({
+	replaceWork: vi.fn(async () => ({ replaced: true, problem: null })),
 }));
 
 const source = (name: string): RailosSourceFile => {
@@ -115,31 +113,42 @@ describe("downloadRailosImport", () => {
 describe("openRailosImport", () => {
 	afterEach(() => vi.clearAllMocks());
 
-	it("applies the railway before the timetable, in the chosen format", () => {
-		const order: string[] = [];
-		vi.mocked(applyLoadedMap).mockImplementation(() => {
-			order.push("map");
-		});
-		vi.mocked(applyLoadedTimetable).mockImplementation(() => {
-			order.push("timetable");
-			return "blocked";
-		});
+	it("replaces both documents in the chosen format", async () => {
+		const blocked = { replaced: true, problem: "blocked" } as const;
+		vi.mocked(replaceWork).mockResolvedValueOnce(blocked);
 		const result = convertRailosFiles([source(TTB), source(RLY)]);
 
-		expect(openRailosImport(result, "yaml")).toBe("blocked");
-		expect(order).toEqual(["map", "timetable"]);
-		expect(vi.mocked(applyLoadedMap).mock.calls[0]?.[0].format).toBe("yaml");
-		expect(vi.mocked(applyLoadedTimetable).mock.calls[0]?.[0].format).toBe(
-			"yaml",
+		expect(await openRailosImport(result, "yaml")).toEqual(blocked);
+		expect(replaceWork).toHaveBeenCalledWith(
+			{
+				title: `Open ${RLY} and ${TTB}?`,
+				confirm: "Replace and open",
+				railway: { data: result.railway?.data, format: "yaml" },
+				timetable: { data: result.timetable?.data, format: "yaml" },
+			},
+			"railosImport",
 		);
 	});
 
-	it("leaves the timetable alone when only a railway was imported", () => {
+	it("leaves the timetable alone when only a railway was imported", async () => {
 		useImportNoticeStore.getState().show(["old.rly"], ["old warning"]);
-		openRailosImport(convertRailosFiles([source(RLY)]));
-		expect(applyLoadedMap).toHaveBeenCalledOnce();
-		expect(vi.mocked(applyLoadedMap).mock.calls[0]?.[0].format).toBe("json");
-		expect(applyLoadedTimetable).not.toHaveBeenCalled();
+		const result = convertRailosFiles([source(RLY)]);
+		await openRailosImport(result);
+		expect(replaceWork).toHaveBeenCalledWith(
+			{
+				title: `Open ${RLY}?`,
+				confirm: "Replace and open",
+				railway: { data: result.railway?.data, format: "json" },
+			},
+			"railosImport",
+		);
 		expect(useImportNoticeStore.getState().warnings).toEqual([]);
+	});
+
+	it("keeps the earlier import's warnings when the user keeps their work", async () => {
+		vi.mocked(replaceWork).mockResolvedValueOnce({ replaced: false });
+		useImportNoticeStore.getState().show(["old.rly"], ["old warning"]);
+		await openRailosImport(convertRailosFiles([source(RLY)]));
+		expect(useImportNoticeStore.getState().warnings).toEqual(["old warning"]);
 	});
 });

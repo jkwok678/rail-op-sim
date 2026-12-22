@@ -1,23 +1,38 @@
 import { createEmptyTimetable, parseSimTime } from "@rail-op-sim/shared";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { loadTimetable } from "#/lib/timetableActions";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { loadDocument } from "#/lib/documentActions";
 import { pickAndReadTimetableFile } from "#/lib/timetableFile";
 import { useEditorStore } from "#/store/editor-store";
+import { useModeStore } from "#/store/mode-store";
 import { useTimetableStore } from "#/store/timetable-store";
 import { defined } from "./test-helpers";
 
-vi.mock("#/lib/timetableFile", () => ({
-	downloadTimetable: vi.fn(),
+vi.mock("#/lib/timetableFile", async (importActual) => ({
+	...(await importActual<typeof import("#/lib/timetableFile")>()),
 	pickAndReadTimetableFile: vi.fn(),
 }));
 
 const pick = vi.mocked(pickAndReadTimetableFile);
 
-describe("loadTimetable", () => {
+/** Loads as the user would, and returns the message left on screen. */
+async function loadTimetable(): Promise<string | null> {
+	await loadDocument();
+	return useTimetableStore.getState().loadError;
+}
+
+describe("loadDocument in timetable mode", () => {
+	beforeEach(() => {
+		useModeStore.setState({ mode: "timetable" });
+		useTimetableStore.setState({ loadError: "Previous error" });
+	});
 	afterEach(() => {
+		useModeStore.setState({ mode: "railway" });
 		vi.restoreAllMocks();
 		pick.mockReset();
-		useTimetableStore.setState({ timetable: createEmptyTimetable() });
+		useTimetableStore.setState({
+			timetable: createEmptyTimetable(),
+			loadError: null,
+		});
 		useEditorStore.setState({ saveFormat: "json" });
 	});
 

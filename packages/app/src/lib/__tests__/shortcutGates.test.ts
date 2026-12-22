@@ -68,6 +68,19 @@ describe("liveShortcuts", () => {
 		expect(liveShortcuts(state({ editDialogOpen: true })).help).toBe(false);
 	});
 
+	it("freezes the documents while asking to replace them", () => {
+		const live = liveShortcuts(
+			state({ canUndo: true, canRedo: true, replacePromptOpen: true }),
+		);
+		expect(live.undo).toBe(false);
+		expect(live.redo).toBe(false);
+		expect(live.load).toBe(false);
+		expect(live.toolAdd).toBe(false);
+		expect(live.modeTimetable).toBe(false);
+		expect(live.help).toBe(false);
+		expect(live.save).toBe(true);
+	});
+
 	it("offers the timetable list keys only while editing a timetable", () => {
 		const ready = {
 			timetableCanStep: true,

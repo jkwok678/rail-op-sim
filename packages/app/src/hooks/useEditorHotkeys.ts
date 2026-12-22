@@ -18,6 +18,7 @@ import { fitToView, zoomIn, zoomOut } from "#/lib/viewportActions";
 import { useEditorStore } from "#/store/editor-store";
 import { useModeStore } from "#/store/mode-store";
 import { useOperateStore } from "#/store/operate-store";
+import { useReplacePromptStore } from "#/store/replace-prompt-store";
 import { useTimetableStore } from "#/store/timetable-store";
 
 const applyEscape: Record<EscapeAction["type"], () => void> = {
@@ -198,6 +199,7 @@ function useShortcutGateState(): ShortcutGateState {
 			(s) => s.view?.trains.some((t) => t.callingOnAllowed) ?? false,
 		),
 		trainDialogOpen: useOperateStore((s) => s.trainDialog !== null),
+		replacePromptOpen: useReplacePromptStore((s) => s.open),
 	};
 }
 

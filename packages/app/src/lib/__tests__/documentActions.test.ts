@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadDocument, saveDocument } from "#/lib/documentActions";
 import { pickAndReadDocuments } from "#/lib/documentFile";
 import { applyLoadedMap, saveMap } from "#/lib/mapActions";
-import { loadTimetable, saveTimetable } from "#/lib/timetableActions";
+import { saveTimetable } from "#/lib/timetableActions";
+import { pickAndReadTimetableFile } from "#/lib/timetableFile";
 import { useModeStore } from "#/store/mode-store";
 import { useTimetableStore } from "#/store/timetable-store";
 
@@ -15,36 +16,13 @@ vi.mock("#/lib/mapActions", () => ({
 	saveMap: vi.fn(),
 }));
 vi.mock("#/lib/timetableActions", () => ({
-	loadTimetable: vi.fn(),
+	applyLoadedTimetable: vi.fn(),
 	saveTimetable: vi.fn(),
 }));
-
-const mockLoadTimetable = vi.mocked(loadTimetable);
-
-describe("loadDocument in timetable mode", () => {
-	afterEach(() => {
-		vi.clearAllMocks();
-		useModeStore.setState({ mode: "railway" });
-		useTimetableStore.setState({ loadError: null });
-	});
-
-	it("records a rejected file's error in the timetable store", async () => {
-		useModeStore.setState({ mode: "timetable" });
-		mockLoadTimetable.mockResolvedValue("That file is not a timetable.");
-		await loadDocument();
-		expect(useTimetableStore.getState().loadError).toBe(
-			"That file is not a timetable.",
-		);
-	});
-
-	it("clears any previous loadError on success or cancel", async () => {
-		useModeStore.setState({ mode: "timetable" });
-		useTimetableStore.setState({ loadError: "Previous error" });
-		mockLoadTimetable.mockResolvedValue(null);
-		await loadDocument();
-		expect(useTimetableStore.getState().loadError).toBeNull();
-	});
-});
+vi.mock("#/lib/timetableFile", async (importActual) => ({
+	...(await importActual<typeof import("#/lib/timetableFile")>()),
+	pickAndReadTimetableFile: vi.fn(async () => null),
+}));
 
 describe("saveDocument / loadDocument by mode", () => {
 	afterEach(() => {
@@ -74,7 +52,7 @@ describe("saveDocument / loadDocument by mode", () => {
 		expect(saveMap).not.toHaveBeenCalled();
 		expect(saveTimetable).not.toHaveBeenCalled();
 		expect(applyLoadedMap).not.toHaveBeenCalled();
-		expect(loadTimetable).not.toHaveBeenCalled();
+		expect(pickAndReadTimetableFile).not.toHaveBeenCalled();
 		expect(pickAndReadDocuments).not.toHaveBeenCalled();
 	});
 });
