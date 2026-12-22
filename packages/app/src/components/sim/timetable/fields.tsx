@@ -92,6 +92,53 @@ export function TextField({
 	);
 }
 
+/** why: every keystroke commits, so a headcode can pass through one another service has. That one stays on screen and flagged instead, and leaving it there puts back the headcode the edit began with. */
+export function HeadcodeField({
+	value,
+	taken,
+	maxLength,
+	onCommit,
+}: {
+	value: string;
+	taken: readonly string[];
+	maxLength?: number;
+	onCommit: (value: string) => void;
+}) {
+	const id = useId();
+	const errorId = useId();
+	const [text, setText] = useState(value);
+	const [original, setOriginal] = useState(value);
+	if (useChanged(value)) setText(value);
+	const clash = text !== value && taken.includes(text);
+
+	return (
+		<div className="flex flex-col gap-0.5">
+			<Label htmlFor={id}>Headcode</Label>
+			<Input
+				id={id}
+				value={text}
+				maxLength={maxLength}
+				aria-invalid={clash}
+				aria-describedby={clash ? errorId : undefined}
+				onFocus={() => setOriginal(value)}
+				onChange={(e) => {
+					setText(e.target.value);
+					if (!taken.includes(e.target.value)) onCommit(e.target.value);
+				}}
+				onBlur={() => {
+					setText(value);
+					if (clash) onCommit(original);
+				}}
+			/>
+			{clash ? (
+				<p id={errorId} role="alert" className="text-[10px] text-destructive">
+					Another service has this headcode.
+				</p>
+			) : null}
+		</div>
+	);
+}
+
 /** why: a cleared box is not committed, so it does not become a zero the user did not type. */
 export function NumberField({
 	label,
