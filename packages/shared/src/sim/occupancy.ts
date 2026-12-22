@@ -49,19 +49,24 @@ export function trainKeys(
 	return keys;
 }
 
-/** why: a route that is still being set already holds its rails, so another route cannot take them. */
+/** why: a route that is still being set, or locked, already holds its rails, so another route cannot take them. */
 export function routeKeys(
 	graph: RailGraph,
 	state: SimState,
 ): Map<number, Route> {
 	const keys = new Map<number, Route>();
-	const all = state.pending
-		? [...state.routes, state.pending.route]
-		: state.routes;
-	for (const route of all) {
-		for (const seg of route.segs) hold(graph, keys, seg, route);
-	}
+	for (const route of state.routes) holdRoute(graph, keys, route);
+	if (state.pending) holdRoute(graph, keys, state.pending.route);
+	for (const { route } of state.lockedRoutes) holdRoute(graph, keys, route);
 	return keys;
+}
+
+function holdRoute(
+	graph: RailGraph,
+	keys: Map<number, Route>,
+	route: Route,
+): void {
+	for (const seg of route.segs) hold(graph, keys, seg, route);
 }
 
 /**

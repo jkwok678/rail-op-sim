@@ -17,7 +17,7 @@ Size is an estimate of production code, without tests. **S** is under 100 lines,
 | 5 | Diagonal fouling | safety gap | M | – | Merged |
 | 6 | Signals clear in stages behind a train that leaves | part of M22 | S | – | In review |
 | 7 | Route truncation | part of M22 | M | 5 | In review |
-| 8 | Approach locking: engine | part of M22 | M | 6, 7 | Not started |
+| 8 | Approach locking: engine | part of M22 | M | 6, 7 | In review |
 | 9 | Approach locking: dialog and map | part of M22 | S | 8 | Not started |
 | 10 | Manual level crossings | part of M22 | M | – | Not started |
 | 11 | Actions Due panel | part of M22 | M | – | Not started |
@@ -145,8 +145,10 @@ A route of ours stops short of its end signal, where RailOS includes it. So the 
 ## PR 8: Approach locking, engine (§5.8)
 
 - `cancelRoute` gains `lock: true`. Without it, a cancel too close to a train is refused exactly as now, so nothing visible changes yet.
-- With it, the signals go red at once, and the track is released after 120 seconds of timetable time.
-- Locked track refuses new routes, truncation and points changes. Cancelling under a train is still refused, not locked.
+- With it, the signals go red at once, and the track is released after 120 seconds of timetable time. The route moves out of `state.routes` into `state.lockedRoutes`, so no signal can clear along it.
+- Locked track refuses new routes, points changes, calling on, and trains brought on at an exit over it. A route that would cross a locked diagonal is refused too. "Set all automatic routes" skips it. Cancelling under a train is still refused, not locked. Cancelling locked track again is refused. Cutting part of a route locks only the part removed.
+- A train that runs onto locked track changes nothing. The lock is held for its whole 120 seconds, and its points stay fixed. This differs from RailOS, which drops a lock when a train enters from the wrong end.
+- Barriers on a locked route stay down until the lock ends.
 - "Too close" stays our braking-distance check, not RailOS's three signals. Our trains can always stop from further away.
 
 **Tests:** new invariants: no points move and no signal clears on locked track. A save part way through a lock resumes with the right time left.

@@ -26,7 +26,26 @@ export interface Scenario {
 	/** why: signals and exits, where a route can start or end, so a set route is not left to chance. */
 	routeEnds: Cell[];
 	trainIds: number[];
+	/** why: random commands rarely cancel a route with a train too close to it, so these bring that about from the start: a route set ahead of the first train, then locked. */
+	lockPrelude: Step[];
 }
+
+/** why: the two scenarios' first train comes in at cell 0 and meets its first signal at cell 1. */
+const lockPrelude = (to: number): Step[] => [
+	{ kind: "command", cmd: { type: "run" } },
+	{
+		kind: "command",
+		cmd: {
+			type: "setRoute",
+			from: cell(1),
+			to: cell(to),
+			kind: "preferred",
+			via: [],
+		},
+	},
+	{ kind: "advance", seconds: 2 },
+	{ kind: "command", cmd: { type: "cancelRoute", at: cell(1), lock: true } },
+];
 
 function grid(width: number, height: number): Cell[] {
 	const cells: Cell[] = [];
@@ -120,6 +139,7 @@ export const SCENARIOS: Scenario[] = [
 		cells: grid(LINE.length, 1),
 		routeEnds: [0, 1, 5, 9, 12, 13].map((gx) => cell(gx)),
 		trainIds: [1, 2, 3, 4],
+		lockPrelude: lockPrelude(5),
 	},
 	{
 		name: "signalled loop",
@@ -127,6 +147,7 @@ export const SCENARIOS: Scenario[] = [
 		cells: grid(9, 2),
 		routeEnds: [cell(0), cell(1), cell(3), cell(4, 1), cell(8)],
 		trainIds: [1, 2, 3],
+		lockPrelude: lockPrelude(3),
 	},
 ];
 
@@ -196,8 +217,14 @@ function commandArb(scenario: Scenario): fc.Arbitrary<SimCommand> {
 			weight: 2,
 			// why: any cell, mostly, since a cut along a route is the case that needs finding, and route ends are only its start.
 			arbitrary: fc
-				.oneof({ weight: 3, arbitrary: at }, { weight: 1, arbitrary: end })
-				.map((c): SimCommand => ({ type: "cancelRoute", at: c })),
+				.record({
+					at: fc.oneof(
+						{ weight: 3, arbitrary: at },
+						{ weight: 1, arbitrary: end },
+					),
+					lock: fc.boolean(),
+				})
+				.map((c): SimCommand => ({ type: "cancelRoute", ...c })),
 		},
 		{
 			weight: 2,
@@ -275,13 +302,14 @@ export function commandLogArb(
 	return fc
 		.tuple(
 			fc.oneof({ weight: 9, arbitrary: fc.constant(true) }, fc.constant(false)),
+			fc.oneof({ weight: 3, arbitrary: fc.constant(false) }, fc.constant(true)),
 			fc.array(stepArb(scenario, secondsArb), { maxLength: 30 }),
 		)
-		.map(([start, steps]) =>
-			start
-				? [{ kind: "command", cmd: { type: "run" } } satisfies Step, ...steps]
-				: steps,
-		);
+		.map(([start, locked, steps]) => {
+			if (locked) return [...scenario.lockPrelude, ...steps];
+			const run: Step = { kind: "command", cmd: { type: "run" } };
+			return start ? [run, ...steps] : steps;
+		});
 }
 
 export function newEngine(scenario: Scenario): Engine {

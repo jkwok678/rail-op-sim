@@ -44,7 +44,11 @@ const simCommand = z.discriminatedUnion("type", [
 	}),
 	z.object({ type: z.literal("setAllAutoRoutes") }),
 	z.object({ type: z.literal("callOn"), at: cell }),
-	z.object({ type: z.literal("cancelRoute"), at: cell }),
+	z.object({
+		type: z.literal("cancelRoute"),
+		at: cell,
+		lock: z.boolean().optional(),
+	}),
 	z.object({ type: z.literal("togglePoints"), at: cell }),
 	z.object({ type: z.literal("takeControl"), trainId: z.number() }),
 	z.object({ type: z.literal("restoreTimetable"), trainId: z.number() }),

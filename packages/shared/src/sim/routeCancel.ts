@@ -4,6 +4,7 @@ import { crossingChanging } from "./crossings";
 import type { RailGraph, Seg } from "./graph";
 import { isFacingSignal, nodeAt, nodeOf, occKeyOf } from "./graph";
 import { trainKeys } from "./occupancy";
+import { ALREADY_LOCKED_MESSAGE, lockedAt, lockRoute } from "./routeLock";
 import { followsPreferred, isJunction } from "./routes";
 import type { CommandResult, Route, SimState } from "./types";
 
@@ -97,19 +98,25 @@ function splitRoute(state: SimState, route: Route, { from, to }: Cut): void {
  * why: refused while a train is on the removed part, too close to stop for
  * it, called on over it, or a crossing on it is still moving. Cancelling then
  * would leave a train with no signal to stop it, or unlock points under it.
- * What stays set must be a valid route, so some cuts are refused.
+ * What stays set must be a valid route, so some cuts are refused. With `lock`,
+ * a train that is too close locks the removed part instead of refusing.
  */
 export function cancelRoute(
 	graph: RailGraph,
 	state: SimState,
 	at: Cell,
 	approaching: (route: Route) => boolean,
+	lock = false,
 ): CommandResult {
 	const id = nodeAt(graph, at);
 	const [route, another] = state.routes.filter((r) =>
 		r.segs.some((s) => s.node === id),
 	);
-	if (!route) return failed("There is no route there.");
+	if (!route) {
+		return failed(
+			lockedAt(state, id) ? ALREADY_LOCKED_MESSAGE : "There is no route there.",
+		);
+	}
 	// why: a flyover can carry a route on each level, and a cell does not say which one was meant.
 	if (another) {
 		return failed(
@@ -133,13 +140,14 @@ export function cancelRoute(
 	if (liesAheadOfCalledOnTrain(graph, state, removed)) {
 		return failed("A train has been called on over that route.");
 	}
-	if (approaching(removed)) {
+	const tooClose = approaching(removed);
+	if (tooClose && !lock) {
 		return failed("A train is too close to that route to stop for it.");
 	}
-	if (crossingChanging(graph, state, removed.segs)) {
+	if (!tooClose && crossingChanging(graph, state, removed.segs)) {
 		return failed("The level crossing on that route is still moving.");
 	}
 	for (const seg of removed.segs) clearCallingOnSignal(state, seg.node);
 	splitRoute(state, route, cut);
-	return { ok: true };
+	return tooClose ? lockRoute(state, removed) : { ok: true };
 }

@@ -13,6 +13,7 @@ import { buildGraph, nodeOf, type RailGraph, type Seg } from "./graph";
 import { PerformanceLog } from "./log";
 import { holderOf, trainKeys } from "./occupancy";
 import { cancelRoute } from "./routeCancel";
+import { releaseLocks } from "./routeLock";
 import {
 	cancelFouledRoutes,
 	cancelOnWrongEntry,
@@ -131,6 +132,7 @@ function initialState(graph: RailGraph, timetable: Timetable): SimState {
 		crossings: initialCrossings(graph),
 		routes: [],
 		pending: null,
+		lockedRoutes: [],
 		departures: [],
 		nextRouteId: 1,
 		trains: [],
@@ -250,6 +252,7 @@ function handleMoveEvent(ctx: RunnerContext, event: MoveEvent): void {
 function stepEngine(ctx: RunnerContext): void {
 	const { graph, state, services } = ctx;
 	state.time += SIM_DT;
+	releaseLocks(state);
 	commitPendingRoute(graph, state);
 	workCrossings(graph, state);
 	dispatchDue(ctx);
@@ -282,8 +285,13 @@ function routeSimCommand(ctx: RunnerContext, cmd: SimCommand): CommandResult {
 		case "callOn":
 			return callOn(graph, state, services, cmd.at);
 		case "cancelRoute":
-			return cancelRoute(graph, state, cmd.at, (route) =>
-				state.trains.some((t) => approaching(graph, state, t, route)),
+			return cancelRoute(
+				graph,
+				state,
+				cmd.at,
+				(route) =>
+					state.trains.some((t) => approaching(graph, state, t, route)),
+				cmd.lock,
 			);
 		case "togglePoints":
 			return togglePoints(graph, state, cmd.at);

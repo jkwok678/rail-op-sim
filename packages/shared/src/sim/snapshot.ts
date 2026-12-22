@@ -4,6 +4,7 @@ import type {
 	Counters,
 	CrossingState,
 	Departure,
+	LockedRoute,
 	LogLine,
 	PendingRoute,
 	Route,
@@ -56,6 +57,11 @@ const departure = z.object({
 	exit: nodeId,
 	clearsAt: z.tuple([time, time, time]),
 }) satisfies z.ZodType<Departure>;
+
+const lockedRoute = z.object({
+	route,
+	releaseAt: time,
+}) satisfies z.ZodType<LockedRoute>;
 
 const crossing = z.object({
 	barriers: z.enum(["up", "lowering", "down", "raising"]),
@@ -174,6 +180,8 @@ const simState = z.object({
 	crossings: z.array(crossing),
 	routes: z.array(route),
 	pending: pendingRoute.nullable(),
+	// why: sessions saved before approach locking have no locked routes.
+	lockedRoutes: z.array(lockedRoute).default([]),
 	// why: sessions saved before departures were kept have none, so their signals clear at once.
 	departures: z.array(departure).default([]),
 	nextRouteId: int,
@@ -229,6 +237,7 @@ function segsOf(state: SimState) {
 	return [
 		...state.routes.flatMap((r) => r.segs),
 		...(state.pending?.route.segs ?? []),
+		...state.lockedRoutes.flatMap((l) => l.route.segs),
 		...state.trains.flatMap((t) => t.segs),
 	];
 }

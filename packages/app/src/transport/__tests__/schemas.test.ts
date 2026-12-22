@@ -23,6 +23,7 @@ describe("parseHostMessage", () => {
 			},
 			{ type: "setAllAutoRoutes" },
 			{ type: "cancelRoute", at: { gx: 3, gy: 0 } },
+			{ type: "cancelRoute", at: { gx: 3, gy: 0 }, lock: true },
 			{ type: "togglePoints", at: { gx: 3, gy: 0 } },
 			{ type: "takeControl", trainId: 1 },
 			{ type: "restoreTimetable", trainId: 1 },
@@ -43,6 +44,18 @@ describe("parseHostMessage", () => {
 				cmd.type,
 			).toBe(true);
 		}
+	});
+
+	it("lets the lock flag through on a route cancel, and refuses one that is not a boolean", () => {
+		const cmd = { type: "cancelRoute", at: { gx: 3, gy: 0 }, lock: true };
+		expect(parseHostMessage({ type: "command", id: 1, cmd })).toEqual({
+			ok: true,
+			message: { type: "command", id: 1, cmd },
+		});
+		const bad = { ...cmd, lock: "yes" };
+		expect(parseHostMessage({ type: "command", id: 1, cmd: bad }).ok).toBe(
+			false,
+		);
 	});
 
 	it("rejects an unknown command or a malformed cell", () => {

@@ -41,6 +41,15 @@ export interface Departure {
 }
 
 /**
+ * why: a route cancelled too close to a train. It no longer sets any signal,
+ * but its track stays held until `releaseAt`, as RailOS approach locking does.
+ */
+export interface LockedRoute {
+	route: Route;
+	releaseAt: SimTime;
+}
+
+/**
  * why: after RailOS, `up` lets the road over and closes the railway, and
  * `down` does the opposite. While `lowering` or `raising`, the railway stays closed.
  */
@@ -217,6 +226,8 @@ export interface SimState {
 	crossings: CrossingState[];
 	routes: Route[];
 	pending: PendingRoute | null;
+	/** why: kept apart from `routes`, so no signal can ever clear along locked track. */
+	lockedRoutes: LockedRoute[];
 	/** why: at most one per exit. One whose times have all passed changes nothing. */
 	departures: Departure[];
 	nextRouteId: number;
@@ -241,7 +252,12 @@ export type SimCommand =
 	  }
 	| { type: "setAllAutoRoutes" }
 	| { type: "callOn"; at: Cell }
-	| { type: "cancelRoute"; at: Cell }
+	| {
+			type: "cancelRoute";
+			at: Cell;
+			/** why: when a train is too close to stop, hold the track for two minutes instead of refusing. */
+			lock?: boolean | undefined;
+	  }
 	| { type: "togglePoints"; at: Cell }
 	| { type: "takeControl"; trainId: number }
 	| { type: "restoreTimetable"; trainId: number }
