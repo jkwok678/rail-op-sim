@@ -147,7 +147,11 @@ describe("OperatePanel", () => {
 		expect(callOnBtn.disabled).toBe(true);
 		fireEvent.click(screen.getByRole("button", { name: /Cancel/ }));
 		expect(useOperateStore.getState().cancelArmed).toBe(true);
-		expect(screen.getByText("Right-click a route to cancel it.")).toBeTruthy();
+		expect(
+			screen.getByText(
+				"Right-click a route's start to cancel it, or a signal on it to cut it there.",
+			),
+		).toBeTruthy();
 	});
 
 	it("sets every automatic route at once", async () => {

@@ -1,7 +1,9 @@
 import { linkOffset } from "../../railway/map/map-connectivity";
 import type { Engine } from "../engine";
 import {
+	endsAtBuffers,
 	isFacingSignal,
+	leavesMap,
 	type NodeId,
 	nodeAt,
 	nodeOf,
@@ -271,6 +273,43 @@ function checkDepartures(graph: RailGraph, state: SimState, out: string[]) {
 	}
 }
 
+/**
+ * why: an automatic or preferred route stops short of a signal or at an exit
+ * or buffers, and an automatic one also starts at a signal or an exit. A
+ * preferred route loses its rear to a passing train, so only its end is checked.
+ */
+function checkRouteEnds(graph: RailGraph, state: SimState, out: string[]) {
+	for (const route of state.routes) {
+		if (route.kind === "unrestricted") continue;
+		const first = route.segs[0];
+		const last = route.segs.at(-1);
+		if (!first || !last) {
+			out.push(`I6: route ${route.id} holds no segments`);
+			continue;
+		}
+		const step = stepFrom(graph, last.node, last.exit);
+		const beyond = step ? nodeOf(graph, step.node) : null;
+		const signalAhead =
+			step !== null &&
+			beyond !== null &&
+			beyond.signalExit !== null &&
+			beyond.paths.some(
+				(p) => p.entry === step.entry && p.exit === beyond.signalExit,
+			);
+		const endsValidly =
+			leavesMap(graph, last) || endsAtBuffers(graph, last) || signalAhead;
+		if (!endsValidly) {
+			out.push(`I6: ${route.kind} route ${route.id} does not end at a signal`);
+		}
+		const dead = nodeOf(graph, first.node).deadEnd;
+		const startsValidly =
+			isFacingSignal(graph, first) || (dead !== null && first.entry === dead);
+		if (route.kind === "auto" && !startsValidly) {
+			out.push(`I6: automatic route ${route.id} does not start at a signal`);
+		}
+	}
+}
+
 function checkReferences(state: SimState, out: string[]) {
 	const live = new Set(state.trains.map((t) => t.id));
 	const callOnHolders = new Set(
@@ -363,6 +402,7 @@ export function checkInvariants(
 	checkTrainShape(graph, state, out);
 	checkNoLockBehind(state, out);
 	checkNoRouteAgainstTrain(graph, state, out);
+	checkRouteEnds(graph, state, out);
 	checkReferences(state, out);
 	checkDepartures(graph, state, out);
 	checkAspects(graph, state, out);

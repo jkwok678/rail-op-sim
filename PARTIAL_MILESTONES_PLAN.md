@@ -16,7 +16,7 @@ Size is an estimate of production code, without tests. **S** is under 100 lines,
 | 4 | Icons, installing, remembered display settings | part of M34 | S | – | Merged |
 | 5 | Diagonal fouling | safety gap | M | – | Merged |
 | 6 | Signals clear in stages behind a train that leaves | part of M22 | S | – | In review |
-| 7 | Route truncation | part of M22 | M | 5 | Not started |
+| 7 | Route truncation | part of M22 | M | 5 | In review |
 | 8 | Approach locking: engine | part of M22 | M | 6, 7 | Not started |
 | 9 | Approach locking: dialog and map | part of M22 | S | 8 | Not started |
 | 10 | Manual level crossings | part of M22 | M | – | Not started |
@@ -123,19 +123,23 @@ With Cancel armed, a right-click removes part of a route:
 | Right-click on | Removes |
 |---|---|
 | The start of the route | All of it |
-| A signal part way along | Up to the next signal, leaving two routes. To the end if there is no later signal |
-| The cell just before a signal | From the start up to there |
-| The cell just after a signal | From there to the end |
+| A signal part way along | From that signal up to the next signal, leaving two routes. To the end if there is no later signal |
+| The cell just before a signal | From the start up to there. What is left starts on that signal |
+| The cell just after a signal | From that signal to the end (not from the cell, see below) |
 | Any other cell, automatic or preferred route | Refused: what is left must end at a signal |
 | Any other cell, unrestricted route | From there to the end, unless that would leave points or a crossing last |
 
 A route of ours stops short of its end signal, where RailOS includes it. So the signal at the cut turns red and the next route can start on it.
 
-- Move cancelling out of `routes.ts` into `sim/routeCancel.ts` as its own commit, so the diff shows only what is new.
+- **Just after a signal.** RailOS keeps the signal as the last element of what is left. Ours would then end on a signal, which no route does. So the cut starts at the signal, and what is left stops short of it. The cell next to the first signal of a route is refused, because that would cancel all of it. Right-click the start for that.
+- **Which row wins** when a cell fits two: the start, then a signal, then the cell before a signal, then the cell after one, then any other cell.
+- **Ids.** The part at the rear keeps the old id. A part left beyond a middle cut gets a new one from `nextRouteId`. Only the view reads ids.
 - The existing refusals stay, but look only at the part being removed. "Too close" measures to the first removed cell, not the start of the route.
+- `view.ts` said a route only loses segments from its rear, and compared lengths. It now also compares the first and last segment, so any cut reaches clients.
+- Cancelling moved out of `routes.ts` into `sim/routeCancel.ts` as its own commit, so the diff shows only what is new.
 
 **Behaviour change:** right-clicking anywhere on a route cancels all of it today. After this, only its start does.
-**Look at:** `view.ts` assumes a route only shrinks from the rear. That comment and shortcut need checking.
+**Look at:** the "just after a signal" reading above, and that every piece left is a valid route, which a new invariant checks.
 **Tests:** one table test with a row for each row above, plus truncation added to the interlocking property tests.
 
 ## PR 8: Approach locking, engine (§5.8)

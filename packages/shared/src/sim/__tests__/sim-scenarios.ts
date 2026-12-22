@@ -8,6 +8,7 @@ import {
 	isFacingSignal,
 	nodeAt,
 	nodeOf,
+	type RailGraph,
 	type Seg,
 	stepFrom,
 } from "../graph";
@@ -36,6 +37,8 @@ export interface Fixture {
 /** why: phase one fuzzes commands over hand-built railways; generated railways come later. */
 export const FIXTURES: Fixture[] = [
 	{ name: "two-way line", make: () => line("X->-P-<-X") },
+	{ name: "signals in a row", make: () => line("X>->->-<-<-<-X") },
+	{ name: "signals side by side", make: () => line("X>>->-<<->-<>-X") },
 	{ name: "level crossing", make: () => line("X->-<L>-<-X") },
 	{ name: "terminus", make: () => line("X->--<-P]") },
 	{ name: "passing loop", make: passingLoop },
@@ -45,6 +48,8 @@ export const FIXTURES: Fixture[] = [
 	{ name: "crossed diagonals", make: crossedDiagonals },
 	{ name: "flyover", make: () => crossingLines({ flyover: true }) },
 ];
+
+const SIGNAL_ROWS = FIXTURES.filter((f) => f.name.startsWith("signals"));
 
 interface Entry {
 	rear: Cell;
@@ -112,6 +117,12 @@ export type Op =
 	| { op: "setAllAutoRoutes" }
 	| { op: "callOn"; at: Cell }
 	| { op: "cancelRoute"; at: Cell }
+	| {
+			op: "cancelInRoute";
+			route: number;
+			index: number;
+			nearSignal: boolean;
+	  }
 	| { op: "togglePoints"; at: Cell }
 	| { op: "advance"; steps: number }
 	| { op: "train"; command: TrainOp; pick: number };
@@ -213,6 +224,16 @@ function opArb(info: MapInfo, safe: boolean): fc.Arbitrary<Op> {
 			weight: 3,
 			arbitrary: fc.record({ op: fc.constant("cancelRoute" as const), at }),
 		},
+		// why: picks a cell of a route that is set when it runs, so cuts along a route are tried often, not by luck.
+		{
+			weight: 6,
+			arbitrary: fc.record({
+				op: fc.constant("cancelInRoute" as const),
+				route: fc.nat(4),
+				index: fc.nat(30),
+				nearSignal: fc.boolean(),
+			}),
+		},
 		{
 			weight: 3,
 			arbitrary: fc.record({
@@ -250,7 +271,36 @@ function trainCommand(state: SimState, command: TrainOp, pick: number) {
 	return { type: command, trainId } satisfies SimCommand;
 }
 
-function toCommand(state: SimState, op: Exclude<Op, { op: "advance" }>) {
+/**
+ * why: a cell off the map when no route is set, so the command is still a valid
+ * refusal. `nearSignal` picks among the signals on the route and the cells
+ * beside them, where the cutting rules differ.
+ */
+function cellInRoute(
+	graph: RailGraph,
+	state: SimState,
+	pick: { route: number; index: number; nearSignal: boolean },
+): Cell {
+	const route = state.routes[pick.route % Math.max(1, state.routes.length)];
+	if (!route) return { gx: -1, gy: -1 };
+	const signalAt = (i: number): boolean => {
+		const seg = route.segs[i];
+		return seg !== undefined && isFacingSignal(graph, seg);
+	};
+	const near = route.segs.flatMap((_, i) =>
+		signalAt(i - 1) || signalAt(i) || signalAt(i + 1) ? [i] : [],
+	);
+	const indices = pick.nearSignal && near.length > 0 ? near : route.segs.keys();
+	const chosen = [...indices];
+	const seg = route.segs[chosen[pick.index % Math.max(1, chosen.length)] ?? 0];
+	return seg ? nodeOf(graph, seg.node).cell : { gx: -1, gy: -1 };
+}
+
+function toCommand(
+	graph: RailGraph,
+	state: SimState,
+	op: Exclude<Op, { op: "advance" }>,
+) {
 	switch (op.op) {
 		case "run":
 		case "pause":
@@ -267,6 +317,11 @@ function toCommand(state: SimState, op: Exclude<Op, { op: "advance" }>) {
 				to: op.to,
 				kind: op.kind,
 				via: op.via,
+			} satisfies SimCommand;
+		case "cancelInRoute":
+			return {
+				type: "cancelRoute",
+				at: cellInRoute(graph, state, op),
 			} satisfies SimCommand;
 		case "callOn":
 		case "cancelRoute":
@@ -301,7 +356,7 @@ export class Harness {
 			return;
 		}
 		const prev = structuredClone(this.engine.state);
-		this.engine.handle(toCommand(prev, op));
+		this.engine.handle(toCommand(this.engine.graph, prev, op));
 		const toggled =
 			op.op === "togglePoints" ? nodeAt(this.engine.graph, op.at) : null;
 		this.assertClean(prev, toggled, JSON.stringify(op));
@@ -366,7 +421,12 @@ export interface Scenario {
 
 /** why: the map comes first so every generated cell, entry and exit belongs to it. */
 export function scenarioArb(safe: boolean): fc.Arbitrary<Scenario> {
-	return fc.constantFrom(...FIXTURES).chain((fixture) => {
+	// why: a third of the runs are on lines with several signals, where a route has signals along it to be cut at.
+	const fixtures = fc.oneof(
+		{ weight: 2, arbitrary: fc.constantFrom(...FIXTURES) },
+		{ weight: 1, arbitrary: fc.constantFrom(...SIGNAL_ROWS) },
+	);
+	return fixtures.chain((fixture) => {
 		const info = mapInfo(fixture.make());
 		const services: fc.Arbitrary<readonly Service[]> =
 			info.entries.length === 0

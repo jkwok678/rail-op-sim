@@ -47,7 +47,7 @@ Numbers are PLAN.md's. M2–M19 were sketched for a vertex/edge graph; what was 
 | 19 | Route UI | ✅ Done | Set and cancelled on the map; there is no list of set routes |
 | 20 | Timetable editor | 🟡 Partial | `.ttb` import done, export not |
 | 21 | Basic dispatch | ✅ Done | |
-| 22 | Stops and dwell | 🟡 Partial | Truncation, approach locking, manual crossings, Actions Due, named sessions |
+| 22 | Stops and dwell | 🟡 Partial | Approach locking, manual crossings, Actions Due, named sessions |
 | 23 | Splits, joins, shuttles, repeats | ✅ Done | |
 | 24 | Train graph | ❌ Not started | |
 | 25 | Failures | ❌ Not started | |
@@ -87,6 +87,7 @@ Numbers are PLAN.md's. M2–M19 were sketched for a vertex/edge graph; what was 
 - [x] Clock from ×¼ to ×16, run and pause, in a Web Worker
 - [x] Automatic, preferred and unrestricted routes, through intermediate signals and via chosen points
 - [x] Setting every automatic route at once
+- [x] Cutting a route with Cancel armed: all of it from its start, or from or up to a signal, as RailOS does it (§5.7)
 - [x] Points locked by routes, or thrown by hand when free
 - [x] Routes and trains kept apart where two diagonals cross between cells
 - [x] Signal aspects worked out from routes, trains and crossings
@@ -114,7 +115,6 @@ Numbers are PLAN.md's. M2–M19 were sketched for a vertex/edge graph; what was 
 Items marked **(new)** come from the December 2026 comparison with RailOS and are not in PLAN.md.
 
 ### Signalling and routes
-- [ ] Route truncation (§5.7). Only whole routes can be cancelled
 - [ ] Approach locking with a 2 minute release (§5.8). Cancelling is refused instead when a train is too close to stop
 - [ ] Manual level crossings, with a warning while one is left down (§5.12)
 - [ ] **(new)** Ground signals should not step up the aspect of the signal behind (§5.5)

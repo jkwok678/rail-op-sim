@@ -168,8 +168,10 @@ describe("other trains and points", () => {
 			kind: "preferred",
 		});
 		engine.advance(10);
-		const result = engine.handle({ type: "cancelRoute", at: cell(11) });
-		expect(result.ok).toBe(false);
+		expect(engine.handle({ type: "cancelRoute", at: cell(9) })).toEqual({
+			ok: false,
+			message: "A train is too close to that route to stop for it.",
+		});
 	});
 });
 

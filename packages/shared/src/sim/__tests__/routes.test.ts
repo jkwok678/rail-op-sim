@@ -382,11 +382,11 @@ describe("route timing and cancelling", () => {
 			to: cell(5),
 			kind: "preferred",
 		});
-		expect(engine.handle({ type: "cancelRoute", at: cell(3) })).toEqual({
+		expect(engine.handle({ type: "cancelRoute", at: cell(2) })).toEqual({
 			ok: true,
 		});
 		expect(engine.state.routes).toHaveLength(0);
-		expect(engine.handle({ type: "cancelRoute", at: cell(3) }).ok).toBe(false);
+		expect(engine.handle({ type: "cancelRoute", at: cell(2) }).ok).toBe(false);
 	});
 
 	it("will not set routes while paused", () => {
@@ -785,15 +785,22 @@ describe("routes that cross", () => {
 		expect(engine.state.routes).toHaveLength(2);
 	});
 
-	it("cancels from the flyover once only one route is left on it", () => {
+	it("no longer asks which route was meant once only one is left on the flyover", () => {
 		const engine = bothSet("down", "across");
-		expect(engine.handle({ type: "cancelRoute", at: cell(5, 2) })).toEqual({
+		expect(
+			engine.handle({ type: "cancelRoute", at: lines.across.from }),
+		).toEqual({
 			ok: true,
 		});
 		expect(routeStarts(engine)).toEqual([lines.down.from]);
-		expect(engine.handle({ type: "cancelRoute", at: over })).toEqual({
-			ok: true,
-		});
+		const mid = engine.handle({ type: "cancelRoute", at: over });
+		expect(mid.ok).toBe(false);
+		expect(mid.ok ? "" : mid.message).not.toContain("Two routes cross");
+		expect(engine.handle({ type: "cancelRoute", at: lines.down.from })).toEqual(
+			{
+				ok: true,
+			},
+		);
 		expect(engine.state.routes).toHaveLength(0);
 	});
 });

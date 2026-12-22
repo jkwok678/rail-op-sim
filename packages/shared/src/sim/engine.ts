@@ -12,10 +12,10 @@ import { initialCrossings, workCrossings } from "./crossings";
 import { buildGraph, nodeOf, type RailGraph, type Seg } from "./graph";
 import { PerformanceLog } from "./log";
 import { holderOf, trainKeys } from "./occupancy";
+import { cancelRoute } from "./routeCancel";
 import {
 	cancelFouledRoutes,
 	cancelOnWrongEntry,
-	cancelRoute,
 	checkRouteStart,
 	commitPendingRoute,
 	releaseBehind,
