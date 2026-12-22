@@ -350,3 +350,102 @@ describe("createAddLinkText — NamedLocation multi-cell spread", () => {
 		expect(defined(map.getNamedLocationAt(1, 1)).getNamed()).toBe(false);
 	});
 });
+
+describe("a platform added beside named ones", () => {
+	/** Two rows of six straights, with platforms and shared labels as given. */
+	function twoRows(
+		stations: Record<string, readonly (readonly [number, number])[]>,
+		options?: ConstructorParameters<typeof Map_>[0],
+	): Map_ {
+		const map = new Map_(options);
+		map.setImageSize(1);
+		for (const gy of [0, 1]) {
+			for (let gx = 0; gx < 6; gx++) {
+				map.addTrack(
+					{
+						kind: "straight",
+						subtype: StraightType.STRAIGHTH,
+						platform1: false,
+						platform2: false,
+						levelCrossing: false,
+					},
+					gx,
+					gy,
+				);
+			}
+		}
+		for (const [name, cells] of Object.entries(stations)) {
+			const text = map.createAddText(0, 0, name, testFont);
+			for (const [gx, gy] of cells) {
+				trackAt(map, gx, gy).setPlatform1(true);
+				trackAt(map, gx, gy).setText(text);
+			}
+		}
+		return map;
+	}
+
+	const nameAt = (map: Map_, gx: number, gy: number) =>
+		trackAt(map, gx, gy).getText()?.getReadableText() ?? null;
+
+	it("joins a station that touches it on two sides", () => {
+		const map = twoRows({
+			Ashfield: [
+				[1, 0],
+				[2, 0],
+				[1, 1],
+			],
+		});
+		map.addPlatform(Platform.UP, 2, 1);
+		for (const [gx, gy] of [
+			[1, 0],
+			[2, 0],
+			[1, 1],
+			[2, 1],
+		] as const) {
+			expect(nameAt(map, gx, gy)).toBe("Ashfield");
+		}
+		expect(map.getTextList()).toHaveLength(1);
+	});
+
+	it("keeps the name when a middle cell gains its other face", () => {
+		const map = twoRows({
+			Ashfield: [
+				[1, 0],
+				[2, 0],
+				[3, 0],
+			],
+		});
+		map.addPlatform(Platform.DOWN, 2, 0);
+		expect([1, 2, 3].map((gx) => nameAt(map, gx, 0))).toEqual([
+			"Ashfield",
+			"Ashfield",
+			"Ashfield",
+		]);
+	});
+
+	it("keeps its own name when it gains a face beside another station", () => {
+		const map = twoRows({ Ashfield: [[1, 0]], Barton: [[2, 0]] });
+		map.addPlatform(Platform.DOWN, 1, 0);
+		expect(nameAt(map, 1, 0)).toBe("Ashfield");
+	});
+
+	it("stays unnamed between two stations, and leaves both named", () => {
+		const map = twoRows({ Ashfield: [[1, 0]], Barton: [[3, 0]] });
+		map.addPlatform(Platform.UP, 2, 0);
+		expect([1, 2, 3].map((gx) => nameAt(map, gx, 0))).toEqual([
+			"Ashfield",
+			null,
+			"Barton",
+		]);
+		expect(map.getTextList()).toHaveLength(2);
+	});
+
+	it("takes the name the prompt chooses between two stations", () => {
+		const map = twoRows(
+			{ Ashfield: [[1, 0]], Barton: [[3, 0]] },
+			{ textSelectionPrompt: () => "Ashfield" },
+		);
+		map.addPlatform(Platform.UP, 2, 0);
+		expect(nameAt(map, 2, 0)).toBe("Ashfield");
+	});
+});
