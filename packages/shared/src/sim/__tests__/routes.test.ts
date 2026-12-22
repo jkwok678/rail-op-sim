@@ -6,7 +6,9 @@ import {
 	CELL,
 	cell,
 	crossingLines,
+	crossoverPoints,
 	engineFor,
+	frontCell,
 	line,
 	linkedLine,
 	passingLoop,
@@ -171,6 +173,68 @@ describe("points", () => {
 		});
 		expect(engine.state.lies[sw]).toBe(1 - before);
 		expect(engine.view().points).toHaveLength(2);
+	});
+
+	/** Whether the points of the crossover's lower and upper ends lie for the diverging leg. */
+	const crossoverLies = (engine: ReturnType<typeof engineFor>) =>
+		[cell(2, 0), cell(3, 1)].map((at) => {
+			const node = nodeOf(engine.graph, nodeAt(engine.graph, at) ?? -1);
+			return node.rails[engine.state.lies[node.id] ?? -1]?.secondary;
+		});
+
+	it("throws both ends of a crossover together", () => {
+		const engine = engineFor(crossoverPoints());
+		expect(crossoverLies(engine)).toEqual([false, false]);
+		engine.handle({ type: "togglePoints", at: cell(2, 0) });
+		expect(crossoverLies(engine)).toEqual([true, true]);
+		engine.handle({ type: "togglePoints", at: cell(3, 1) });
+		expect(crossoverLies(engine)).toEqual([false, false]);
+	});
+
+	it("throws only the end clicked when the two ends lie differently", () => {
+		const engine = engineFor(crossoverPoints());
+		engine.handle({ type: "togglePoints", at: cell(2, 0) });
+		// A route along the lower line throws its own end back, and leaves the other.
+		engine.handle({
+			type: "setRoute",
+			via: [],
+			from: cell(1, 0),
+			to: cell(5, 0),
+			kind: "preferred",
+		});
+		engine.handle({ type: "cancelRoute", at: cell(1, 0) });
+		expect(crossoverLies(engine)).toEqual([false, true]);
+		engine.handle({ type: "togglePoints", at: cell(3, 1) });
+		expect(crossoverLies(engine)).toEqual([false, false]);
+	});
+
+	it("will not throw a crossover while its other end is locked or occupied", () => {
+		const locked = engineFor(crossoverPoints());
+		locked.handle({
+			type: "setRoute",
+			via: [],
+			from: cell(1, 1),
+			to: cell(5, 1),
+			kind: "preferred",
+		});
+		expect(locked.handle({ type: "togglePoints", at: cell(2, 0) })).toEqual({
+			ok: false,
+			message: "The other end of that crossover is locked by a route.",
+		});
+		const occupied = engineFor(crossoverPoints());
+		addTrain(occupied, cell(2, 1), cell(3, 1));
+		expect(occupied.handle({ type: "togglePoints", at: cell(2, 0) })).toEqual({
+			ok: false,
+			message: "A train is on the other end of that crossover.",
+		});
+	});
+
+	it("does not take the two ends of a loop for a crossover", () => {
+		const engine = engineFor(passingLoop());
+		const before = [...engine.state.lies];
+		engine.handle({ type: "togglePoints", at: cell(2) });
+		const moved = engine.state.lies.filter((lie, i) => lie !== before[i]);
+		expect(moved).toHaveLength(1);
 	});
 
 	it("takes the loop for a preferred route when the main line is held", () => {

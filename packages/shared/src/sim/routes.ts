@@ -6,6 +6,7 @@
  */
 
 import type { Cell } from "../railway/timetable/types";
+import type { Rail } from "../railway/track/track-data";
 import { MinHeap } from "../util/min-heap";
 import { crossingChanging, isMoving, lowerCrossingsOn } from "./crossings";
 import {
@@ -608,6 +609,75 @@ function plainAutoRoute(
 	return null;
 }
 
+/** why: turned half round, one end of a crossover lands on the other. */
+const isHalfTurnOf = (a: Rail, b: Rail): boolean =>
+	[8 - b.a, 8 - b.b].every((link) => link === a.a || link === a.b);
+
+/**
+ * why: the points whose diverging leg meets this one's. RailOS counts only a
+ * true crossover, between two parallel straight tracks, so points that split
+ * two ways, or two legs that merely meet, are not one.
+ */
+function otherEndOfCrossover(
+	graph: RailGraph,
+	node: GraphNode,
+): GraphNode | null {
+	const through = node.rails.find((r) => !r.secondary);
+	const leg = node.rails.find((r) => r.secondary);
+	if (!through || !leg || through.a + through.b !== 8) return null;
+	const end = leg.a === through.a || leg.a === through.b ? leg.b : leg.a;
+	const step = stepFrom(graph, node.id, end);
+	const other = step ? nodeOf(graph, step.node) : null;
+	if (other?.kind !== "switch") return null;
+	const matches = other.rails.every((rail) =>
+		isHalfTurnOf(rail.secondary ? leg : through, rail),
+	);
+	return matches ? other : null;
+}
+
+const isDiverging = (state: SimState, node: GraphNode): boolean =>
+	node.rails[state.lies[node.id] ?? -1]?.secondary === true;
+
+/**
+ * why: a click on one end of a crossover throws both, as in RailOS, unless
+ * they already lie differently. Then it throws only the one clicked, which is
+ * how the signaller brings them back together.
+ */
+function pointsThrownWith(
+	graph: RailGraph,
+	state: SimState,
+	node: GraphNode,
+): GraphNode[] {
+	const other = otherEndOfCrossover(graph, node);
+	return other && isDiverging(state, other) === isDiverging(state, node)
+		? [node, other]
+		: [node];
+}
+
+/** why: `clicked` is false for the other end of a crossover, so the refusal says which points are in the way. */
+function heldPoints(
+	graph: RailGraph,
+	state: SimState,
+	points: GraphNode,
+	clicked: boolean,
+): string | null {
+	const [key = -1] = points.occKeys;
+	if (trainKeys(graph, state.trains).has(key)) {
+		return clicked
+			? "A train is on those points."
+			: "A train is on the other end of that crossover.";
+	}
+	const held = routeKeys(graph, state).get(key);
+	if (!held) return null;
+	return heldMessage(
+		state,
+		held,
+		clicked
+			? "Those points are locked by a route."
+			: "The other end of that crossover is locked by a route.",
+	);
+}
+
 export function togglePoints(
 	graph: RailGraph,
 	state: SimState,
@@ -615,19 +685,15 @@ export function togglePoints(
 ): CommandResult {
 	const id = nodeAt(graph, at);
 	const node = id === null ? null : nodeOf(graph, id);
-	const [key] = node?.kind === "switch" ? node.occKeys : [];
-	if (id === null || key === undefined) return failed("Those are not points.");
-	if (trainKeys(graph, state.trains).has(key))
-		return failed("A train is on those points.");
-	const held = routeKeys(graph, state).get(key);
-	if (held) {
-		return failed(
-			heldMessage(state, held, "Those points are locked by a route."),
-		);
+	if (node?.kind !== "switch") return failed("Those are not points.");
+	const thrown = pointsThrownWith(graph, state, node);
+	for (const points of thrown) {
+		const problem = heldPoints(graph, state, points, points === node);
+		if (problem) return failed(problem);
 	}
 	if (state.run === "paused")
 		return failed("Points cannot be moved while paused.");
-	state.lies[id] = 1 - (state.lies[id] ?? 0);
+	for (const { id } of thrown) state.lies[id] = 1 - (state.lies[id] ?? 0);
 	return { ok: true };
 }
 

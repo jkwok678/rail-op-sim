@@ -330,6 +330,37 @@ export function crossingLines({ flyover = false } = {}): Map_ {
 }
 
 /**
+ * Two lines running right, joined by a crossover from the lower to the upper:
+ *
+ * ```
+ *  row 1:  X(0) >(1) -(2) SW(3) -(4) X(5)
+ *                       ╱
+ *  row 0:  X(0) >(1) SW(2) -(3) -(4) X(5)
+ * ```
+ */
+export function crossoverPoints(): Map_ {
+	const map = new Map_();
+	for (const gy of [0, 1]) {
+		place(map, 0, gy, "exit", "EXITLEFT");
+		place(map, 1, gy, "signal", "SIGNALRIGHT");
+		place(map, 4, gy, "straight", "STRAIGHTH");
+		place(map, 5, gy, "exit", "EXITRIGHT");
+	}
+	place(map, 2, 0, "switch", "SWITCH1"); // stem 3, through 5, diverge 2 (up-right)
+	place(map, 3, 0, "straight", "STRAIGHTH");
+	place(map, 2, 1, "straight", "STRAIGHTH");
+	place(map, 3, 1, "switch", "SWITCH4"); // stem 5, through 3, diverge 6 (down-left)
+	map.makeTrackList();
+	const at = (gx: number, gy: number) =>
+		defined(map.getTrackAt(gx * CELL, gy * CELL), `track at (${gx}, ${gy})`);
+	setPreferredDirectionsAlongPath(map, at(0, 0), at(5, 0));
+	setPreferredDirectionsAlongPath(map, at(0, 1), at(5, 1));
+	at(2, 0).addPreferredDirection(3, 2);
+	at(3, 1).addPreferredDirection(6, 5);
+	return map;
+}
+
+/**
  * Two one-way lines whose diagonals cross at the corner between four cells,
  * sharing none of them:
  *

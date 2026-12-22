@@ -138,6 +138,10 @@ const routesOf = (state: SimState): Route[] =>
 const covers = (route: Route, node: NodeId): boolean =>
 	route.segs.some((s) => s.node === node);
 
+/** why: a click throws the other end of a crossover too. Only that the two are joined is checked here. */
+const meetsPoints = (graph: RailGraph, a: NodeId, b: NodeId): boolean =>
+	[0, 1, 2, 3, 5, 6, 7, 8].some((link) => stepFrom(graph, a, link)?.node === b);
+
 function checkSwitchMoves(
 	graph: RailGraph,
 	prev: SimState,
@@ -178,7 +182,8 @@ function checkSwitchMoves(
 			state.pending?.route.id !== prev.pending.route.id &&
 			prev.pending.lies.some(([n, rail]) => n === node.id && rail === after);
 		const toggledFree =
-			toggledNode === node.id &&
+			toggledNode !== null &&
+			(toggledNode === node.id || meetsPoints(graph, toggledNode, node.id)) &&
 			!(prev.pending && covers(prev.pending.route, node.id));
 		if (!committedAtOnce && !pendingCommitted && !toggledFree) {
 			out.push(`I2: ${where} moved with no route committing and no toggle`);

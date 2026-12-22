@@ -20,6 +20,7 @@ import type { RouteKind, SimCommand, SimState, Train } from "../types";
 import {
 	crossedDiagonals,
 	crossingLines,
+	crossoverPoints,
 	line,
 	linkedLine,
 	needsLock,
@@ -52,6 +53,7 @@ export const FIXTURES: Fixture[] = [
 	{ name: "signalled loop", make: signalledLoop },
 	{ name: "linked line", make: linkedLine },
 	{ name: "crossover", make: () => crossingLines() },
+	{ name: "crossover points", make: crossoverPoints },
 	{ name: "crossed diagonals", make: crossedDiagonals },
 	{ name: "flyover", make: () => crossingLines({ flyover: true }) },
 ];
