@@ -24,7 +24,7 @@ import {
 	type Seg,
 } from "./graph";
 import type { PerformanceLog } from "./log";
-import { liesAgainst, nextSeg, sameSeg } from "./occupancy";
+import { fouledKey, heldBy, liesAgainst, nextSeg, sameSeg } from "./occupancy";
 import { releaseBehind, releaseOnReversal } from "./routes";
 import type { ServiceIndex } from "./serviceIndex";
 import {
@@ -169,7 +169,10 @@ function routeAdmits(
 	route: Route,
 	segs: readonly Seg[],
 ): boolean {
-	const held = new Set(route.segs.map((seg) => occKeyOf(graph, seg)));
+	const held = heldBy(graph, route.segs);
+	if (segs.some((seg) => fouledKey(graph, held, seg) !== undefined)) {
+		return false;
+	}
 	const shared = segs.filter((seg) => held.has(occKeyOf(graph, seg)));
 	return shared.every((seg, i) => {
 		const own = route.segs[i];

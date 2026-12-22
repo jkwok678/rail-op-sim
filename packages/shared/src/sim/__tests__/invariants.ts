@@ -1,3 +1,4 @@
+import { linkOffset } from "../../railway/map/map-connectivity";
 import type { Engine } from "../engine";
 import {
 	isFacingSignal,
@@ -6,9 +7,10 @@ import {
 	nodeOf,
 	occKeyOf,
 	type RailGraph,
+	type Seg,
 	stepFrom,
 } from "../graph";
-import { liesAgainst, sameSeg, trainKeys } from "../occupancy";
+import { holderOf, liesAgainst, sameSeg, trainKeys } from "../occupancy";
 import type { Route, SimState } from "../types";
 import { referenceAspects } from "./referenceAspects";
 
@@ -44,6 +46,74 @@ function checkOccupancy(graph: RailGraph, state: SimState, out: string[]) {
 		if (ids.size < 2) continue;
 		if ([...ids].every((id) => crashed.has(id))) continue;
 		out.push(`I1: trains ${[...ids].join(", ")} share occupancy key ${key}`);
+	}
+}
+
+interface CornerHolder {
+	name: string;
+	segs: readonly Seg[];
+	kind: "train" | "crashed" | "route" | "pending";
+}
+
+/**
+ * why: a train may reach a corner while a route over it is still setting. The
+ * route is then given up when it comes to commit, as on any other track.
+ */
+function mayCross(a: CornerHolder, b: CornerHolder): boolean {
+	const kinds = [a.kind, b.kind];
+	if (kinds.every((kind) => kind === "crashed")) return true;
+	return kinds.includes("pending") && !kinds.includes("route");
+}
+
+/**
+ * why: worked out from where the cells are, not from `graph.diagonals`, so a
+ * corner that `buildGraph` misses is still caught. Null off a joined diagonal.
+ */
+function cornerOf(graph: RailGraph, seg: Seg, link: number) {
+	const [dx, dy] = linkOffset(link);
+	if (dx === 0 || dy === 0) return null;
+	const node = nodeOf(graph, seg.node);
+	const { gx, gy } = node.cell;
+	const beyond = nodeAt(graph, { gx: gx + dx, gy: gy + dy });
+	if (node.deadEnd === link || beyond === null) return null;
+	if (stepFrom(graph, seg.node, link)?.node !== beyond) return null;
+	return { at: `${gx + dx / 2},${gy + dy / 2}`, rising: dx === dy };
+}
+
+function checkCorners(graph: RailGraph, state: SimState, out: string[]) {
+	const holders: CornerHolder[] = [
+		...state.trains.map((t) => ({
+			name: `train ${t.id}`,
+			segs: t.segs,
+			kind: t.status === "crashed" ? ("crashed" as const) : ("train" as const),
+		})),
+		...routesOf(state).map((r) => ({
+			name: `route ${r.id}`,
+			segs: r.segs,
+			kind:
+				r === state.pending?.route ? ("pending" as const) : ("route" as const),
+		})),
+	];
+	const rising = new Map<string, Set<CornerHolder>>();
+	const falling = new Map<string, Set<CornerHolder>>();
+	for (const holder of holders) {
+		for (const seg of holder.segs) {
+			for (const link of [seg.entry, seg.exit]) {
+				const corner = cornerOf(graph, seg, link);
+				if (!corner) continue;
+				const side = corner.rising ? rising : falling;
+				const there = side.get(corner.at) ?? new Set();
+				side.set(corner.at, there.add(holder));
+			}
+		}
+	}
+	for (const [at, ups] of rising) {
+		for (const a of ups) {
+			for (const b of falling.get(at) ?? []) {
+				if (a === b || mayCross(a, b)) continue;
+				out.push(`I5: ${a.name} and ${b.name} cross at the corner ${at}`);
+			}
+		}
 	}
 }
 
@@ -212,7 +282,7 @@ function checkAspects(graph: RailGraph, state: SimState, out: string[]) {
 	const occupied = trainKeys(graph, state.trains);
 	const fresh = referenceAspects(graph, state, (route, i) => {
 		const seg = route.segs[i];
-		return seg !== undefined && occupied.has(occKeyOf(graph, seg));
+		return seg !== undefined && holderOf(graph, occupied, seg) !== undefined;
 	});
 	for (const node of graph.nodes) {
 		const aspect = state.aspects[node.id] ?? 0;
@@ -273,6 +343,7 @@ export function checkInvariants(
 	if (prev) checkSwitchMoves(graph, prev, state, toggledNode, out);
 	checkRoutesLocked(graph, state, out);
 	checkRouteConflicts(graph, state, out);
+	checkCorners(graph, state, out);
 	checkTrainShape(graph, state, out);
 	checkNoLockBehind(state, out);
 	checkNoRouteAgainstTrain(graph, state, out);

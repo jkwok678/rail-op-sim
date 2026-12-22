@@ -1,6 +1,6 @@
 # Rail Ops Sim — Status and Next Steps
 
-> **Last checked against the code: 2026-12-22**, at `9dcd39f` plus icons, installing and remembered display settings.
+> **Last checked against the code: 2026-12-22**, at `05a1524` plus diagonal fouling.
 >
 > This file says what is built, what is not, and what comes next. [PLAN.md](PLAN.md) keeps the architecture decisions and the detailed task list for each milestone. Where a checkbox there disagrees with this file, this file is newer.
 >
@@ -88,6 +88,7 @@ Numbers are PLAN.md's. M2–M19 were sketched for a vertex/edge graph; what was 
 - [x] Automatic, preferred and unrestricted routes, through intermediate signals and via chosen points
 - [x] Setting every automatic route at once
 - [x] Points locked by routes, or thrown by hand when free
+- [x] Routes and trains kept apart where two diagonals cross between cells
 - [x] Signal aspects worked out from routes, trains and crossings
 - [x] Automatic level crossings
 - [x] Calling-on. The whole path to the platform is locked since `f241d44`
@@ -116,7 +117,6 @@ Items marked **(new)** come from the December 2026 comparison with RailOS and ar
 - [ ] Approach locking with a 2 minute release (§5.8). Cancelling is refused instead when a train is too close to stop
 - [ ] Timed signals behind a train that leaves at an exit (§5.10). The world beyond an exit is always clear today
 - [ ] Manual level crossings, with a warning while one is left down (§5.12)
-- [ ] **(new)** Diagonal fouling: nothing stops routes or trains on two diagonals that cross between cells. Lea Valley has three such places and Midland Main Line South two
 - [ ] **(new)** Ground signals should not step up the aspect of the signal behind (§5.5)
 - [ ] **(new)** Moving both ends of a crossover together when points are thrown by hand (§5.11)
 
@@ -188,7 +188,7 @@ At the least, each should add a warning.
 
 ## 4. Suggested order
 
-1. **The partial milestones and diagonal fouling**, in the order [PARTIAL_MILESTONES_PLAN.md](PARTIAL_MILESTONES_PLAN.md) gives.
+1. **The partial milestones**, in the order [PARTIAL_MILESTONES_PLAN.md](PARTIAL_MILESTONES_PLAN.md) gives.
 2. **Stop silent import losses.** Add the warnings first, then import text colour and style.
 3. **The rest of operating feedback.** Warnings, the `W` flag, the score, and restart.
 4. **Disruptions.** The seeded random source first, then delays, failures and speed restrictions. The warnings from step 3 are how the player hears about them.

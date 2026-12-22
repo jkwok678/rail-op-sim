@@ -1,4 +1,6 @@
 import {
+	crossingDiagonal,
+	diagonalKeysOf,
 	type GraphPath,
 	type NodeId,
 	nodeOf,
@@ -10,9 +12,31 @@ import {
 } from "./graph";
 import type { Route, SimState, Train } from "./types";
 
+/** why: a segment holds its rail and any crossed diagonal it touches. */
+export function hold<T>(
+	graph: RailGraph,
+	held: Map<number, T>,
+	seg: Seg,
+	holder: T,
+): void {
+	held.set(occKeyOf(graph, seg), holder);
+	for (const key of diagonalKeysOf(graph, seg)) held.set(key, holder);
+}
+
+/** why: what one route or train holds, by the segment that holds it. */
+export function heldBy(
+	graph: RailGraph,
+	segs: readonly Seg[],
+): Map<number, Seg> {
+	const held = new Map<number, Seg>();
+	for (const seg of segs) hold(graph, held, seg, seg);
+	return held;
+}
+
 /**
  * why: keyed by `occKeys`, so a flyover's two rails are separate and every
- * other cell is one key however many rails it has.
+ * other cell is one key however many rails it has. Crossed diagonals are held
+ * as well as cells, so look a segment up with `holderOf`.
  */
 export function trainKeys(
 	graph: RailGraph,
@@ -20,7 +44,7 @@ export function trainKeys(
 ): Map<number, number> {
 	const keys = new Map<number, number>();
 	for (const train of trains) {
-		for (const seg of train.segs) keys.set(occKeyOf(graph, seg), train.id);
+		for (const seg of train.segs) hold(graph, keys, seg, train.id);
 	}
 	return keys;
 }
@@ -35,9 +59,36 @@ export function routeKeys(
 		? [...state.routes, state.pending.route]
 		: state.routes;
 	for (const route of all) {
-		for (const seg of route.segs) keys.set(occKeyOf(graph, seg), route);
+		for (const seg of route.segs) hold(graph, keys, seg, route);
 	}
 	return keys;
+}
+
+/**
+ * why: the held key of a diagonal that crosses this segment. A diagonal never
+ * fouls itself, so one train may follow another over the corner.
+ */
+export function fouledKey(
+	graph: RailGraph,
+	held: { has(key: number): boolean },
+	seg: Seg,
+): number | undefined {
+	for (const key of diagonalKeysOf(graph, seg)) {
+		const crossing = crossingDiagonal(key);
+		if (held.has(crossing)) return crossing;
+	}
+	return undefined;
+}
+
+/** why: what stops this segment being used, whether it is on the same rail or on a diagonal that crosses it. */
+export function holderOf<T>(
+	graph: RailGraph,
+	held: ReadonlyMap<number, T>,
+	seg: Seg,
+): T | undefined {
+	const own = occKeyOf(graph, seg);
+	const key = held.has(own) ? own : fouledKey(graph, held, seg);
+	return key === undefined ? undefined : held.get(key);
 }
 
 export const sameSeg = (a: Seg, b: Seg): boolean =>

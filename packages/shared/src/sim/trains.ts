@@ -17,14 +17,19 @@ import {
 	leavesMap,
 	nodeAt,
 	nodeOf,
-	occKeyOf,
 	pathOf,
 	type RailGraph,
 	type Seg,
 	segLength,
 	stepFrom,
 } from "./graph";
-import { followSeg, liesAgainst, nextSeg, trainKeys } from "./occupancy";
+import {
+	followSeg,
+	holderOf,
+	liesAgainst,
+	nextSeg,
+	trainKeys,
+} from "./occupancy";
 import type { Route, SimState, Train, TrainWorking, WaitReason } from "./types";
 
 /** why: RailOS's two default elements of 100 m; the look-ahead and split and join share it out in metres. */
@@ -149,7 +154,7 @@ export function segsOccupied(
 		graph,
 		trains.filter((t) => t !== except),
 	);
-	return segs.some((seg) => keys.has(occKeyOf(graph, seg)));
+	return segs.some((seg) => holderOf(graph, keys, seg) !== undefined);
 }
 
 function front(train: Train): Seg {
@@ -233,7 +238,7 @@ function stopReason(
 	) {
 		return "signal";
 	}
-	if (others.has(occKeyOf(graph, next))) return "train";
+	if (holderOf(graph, others, next) !== undefined) return "train";
 	if (liesAgainst(graph, state.lies, next)) return "points";
 	return null;
 }
@@ -424,10 +429,12 @@ function recordEntryHazards(
 	if (hitsRoadTraffic(graph, state, next, train.speed)) {
 		events.push({ type: "crossingCrash", train, seg: next });
 	}
-	const nextKey = occKeyOf(graph, next);
-	const hit = state.trains.find(
-		(t) => t !== train && t.segs.some((s) => occKeyOf(graph, s) === nextKey),
+	const others = trainKeys(
+		graph,
+		state.trains.filter((t) => t !== train),
 	);
+	const hitId = holderOf(graph, others, next);
+	const hit = state.trains.find((t) => t.id === hitId);
 	if (hit) events.push({ type: "crash", train, other: hit });
 }
 
