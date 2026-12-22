@@ -12,8 +12,8 @@ Size is an estimate of production code, without tests. **S** is under 100 lines,
 |---|---|---|---|---|---|
 | 1 | Close what is already done or dropped (docs only) | M23, M27, M28, M31, M33 | S | – | Merged |
 | 2 | Timetable undo and redo | M29 | M | – | Merged |
-| 3 | Smooth train movement | M10, M21 | M | – | In review |
-| 4 | Icons, installing, remembered display settings | part of M34 | S | – | Not started |
+| 3 | Smooth train movement | M10, M21 | M | – | Merged |
+| 4 | Icons, installing, remembered display settings | part of M34 | S | – | In review |
 | 5 | Diagonal fouling | safety gap | M | – | Not started |
 | 6 | Signals clear in stages behind a train that leaves | part of M22 | S | – | Not started |
 | 7 | Route truncation | part of M22 | M | 5 | Not started |
@@ -78,7 +78,7 @@ Trains jump ten times a second. Draw them sliding between updates instead, sligh
 
 ## PR 4: Icons, installing, remembered display settings
 
-- Link `manifest.json` and the existing logo files from `__root.tsx`, and correct the theme colour.
+- Link `manifest.json` and the icons from `__root.tsx`, and correct the theme colour. The existing logo files were React's, from the starter template, so a new icon replaces them.
 - Keep the grid, track info, train info, timetable and direction toggles in `localStorage`, read back through Zod.
 
 **Look at:** the page must still render on the server without `localStorage`.

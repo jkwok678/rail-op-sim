@@ -1094,8 +1094,8 @@ Restated, as M20 was, against what the codebase actually is: a grid of cells wit
 - [x] **Empty states**: helpful prompts when no track built, no trains placed, no timetable loaded
 - [x] **Keyboard shortcut reference**: `?` key shows overlay with all shortcuts — generated from the `SHORTCUTS` registry in `packages/app/src/lib/shortcuts.ts`, which every binding site, the toolbar badges and the overlay read from
 - [ ] **Tutorial scenario**: pre-built simple network with step-by-step instructions (build track → place signal → place train → set route → run)
-- [ ] **Installable**: link the existing manifest.json
-- [ ] **Favicon and app icons** (already have logo files)
+- [x] **Installable**: link the existing manifest.json
+- [x] **Favicon and app icons**, drawn in `public/icon.svg`
 - [ ] **Responsive layout**: panels collapse on small screens, canvas always fills remaining space
 - [x] **Light/dark canvas background**: follow the existing theme system for the canvas background color
 
