@@ -32,7 +32,6 @@ describe("file scope", () => {
 		assert.equal(isScanned("packages/app/src/components/ui/button.tsx"), false);
 		assert.equal(isScanned("packages/app/src/routeTree.gen.ts"), false);
 		assert.equal(isScanned("scripts/guardrails/rules.ts"), false);
-		assert.equal(isScanned("packages/app/graphify-out/x.js"), false);
 		assert.equal(isScanned("packages/app/.output/server/index.mjs"), false);
 		assert.equal(isScanned("README.md"), false);
 	});

@@ -213,7 +213,7 @@ conventions position correctly.
 - **Manual UX**: Name tool → click unnamed NamedLocation → type → it + adjacent
   ones turn "set" and show the shared label; reopen → pre-filled → edit → all
   update; reopen → clear → all revert to "unset" and the text disappears.
-- `pnpm check` (Biome) green; then `graphify update .` (per `CLAUDE.md`).
+- `pnpm check` (Biome) green.
 
 ---
 
@@ -225,7 +225,7 @@ conventions position correctly.
 4. Click dispatch in `PlacementController`.
 5. `NameElementDialog` confirm logic.
 6. Toolbar button + dialog mount.
-7. Manual QA + `graphify update .`.
+7. Manual QA.
 
 ---
 

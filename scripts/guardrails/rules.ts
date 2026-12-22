@@ -27,8 +27,7 @@ const NEVER_SCANNED = [
 	/routeTree\.gen\.ts$/,
 	/^scripts\/guardrails\//,
 	/(^|\/)node_modules\//,
-	/^(graphify-out|\.claude|coverage)\//,
-	/(^|\/)graphify-out\//,
+	/^(\.claude|coverage)\//,
 	/(^|\/)(dist|\.output)\//,
 ];
 const COMMENT_SCOPE = /^packages\/(app|shared)\/src\//;
