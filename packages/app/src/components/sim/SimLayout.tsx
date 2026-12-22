@@ -12,6 +12,7 @@ import { ImportWarningsNotice } from "./ImportWarningsNotice";
 import { ModeGateNotice } from "./ModeGateNotice";
 import { ModeSwitcher } from "./ModeSwitcher";
 import { NameElementDialog } from "./NameElementDialog";
+import { LockRouteDialog } from "./operate/LockRouteDialog";
 import { OperatePanel } from "./operate/OperatePanel";
 import { TrainContextMenu } from "./operate/TrainContextMenu";
 import { TrainDialogs } from "./operate/TrainDialogs";
@@ -110,6 +111,7 @@ function ModeSidePanel({ mode }: { mode: AppMode }) {
 				<ErrorBoundary name="The train menu" fallback={() => null}>
 					<TrainContextMenu />
 					<TrainDialogs />
+					<LockRouteDialog />
 				</ErrorBoundary>
 			</>
 		);

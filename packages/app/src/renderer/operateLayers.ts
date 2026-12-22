@@ -44,6 +44,7 @@ export function attachOperateLayers(
 	const trackChanged = changeCheck();
 	const crossingsChanged = changeCheck();
 	const routesChanged = changeCheck();
+	const lockedRoutesChanged = changeCheck();
 	const pendingRouteChanged = changeCheck();
 
 	const drawTrains = (moved: readonly TrainView[] | null): void => {
@@ -64,6 +65,9 @@ export function attachOperateLayers(
 		syncFlashing();
 		if (routesChanged([view?.routes])) {
 			routes.drawSetRoutes(view?.routes ?? []);
+		}
+		if (lockedRoutesChanged([view?.lockedRoutes])) {
+			routes.drawLockedRoutes(view?.lockedRoutes ?? []);
 		}
 		if (pendingRouteChanged([view?.pendingRoute])) {
 			routes.drawPendingRoute(view?.pendingRoute ?? null);

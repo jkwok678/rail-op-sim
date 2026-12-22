@@ -47,7 +47,8 @@ function runEscape(): void {
 		operateRouteStart: operate.routeStart,
 		operateCancelArmed: operate.cancelArmed,
 		operateTrainMenuOpen: operate.trainMenu !== null,
-		operateTrainDialogOpen: operate.trainDialog !== null,
+		operateTrainDialogOpen:
+			operate.trainDialog !== null || operate.lockPrompt !== null,
 	});
 	applyEscape[action.type]();
 }
@@ -212,7 +213,9 @@ function useShortcutGateState(): ShortcutGateState {
 		canCallOn: useOperateStore(
 			(s) => s.view?.trains.some((t) => t.callingOnAllowed) ?? false,
 		),
-		trainDialogOpen: useOperateStore((s) => s.trainDialog !== null),
+		trainDialogOpen: useOperateStore(
+			(s) => s.trainDialog !== null || s.lockPrompt !== null,
+		),
 		replacePromptOpen: useReplacePromptStore((s) => s.open),
 	};
 }

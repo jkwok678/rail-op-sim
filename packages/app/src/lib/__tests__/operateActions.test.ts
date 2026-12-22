@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	applyOperateIntent,
 	changeSpeed,
+	keepRoute,
+	lockRoute,
 	runOrPause,
 	toggleRouteCancel,
 } from "#/lib/operateActions";
@@ -9,11 +11,16 @@ import { useOperateStore } from "#/store/operate-store";
 import { simView } from "./test-helpers";
 
 const sent = vi.hoisted((): unknown[] => []);
-const answer = vi.hoisted((): { ok: boolean } => ({ ok: true }));
+const answer = vi.hoisted((): { ok: boolean; canLock?: true } => ({
+	ok: true,
+}));
 vi.mock("#/store/sim-bridge", () => ({
 	simCommand: async (cmd: unknown) => {
 		sent.push(cmd);
-		return answer.ok ? { ok: true } : { ok: false, message: "no" };
+		if (answer.ok) return { ok: true };
+		return answer.canLock
+			? { ok: false, message: "no", canLock: true }
+			: { ok: false, message: "no" };
 	},
 }));
 
@@ -23,6 +30,7 @@ const to = { gx: 6, gy: 0 };
 beforeEach(() => {
 	sent.length = 0;
 	answer.ok = true;
+	delete answer.canLock;
 	useOperateStore.getState().reset();
 });
 
@@ -134,5 +142,61 @@ describe("applyOperateIntent", () => {
 		await applyOperateIntent({ type: "none" });
 		expect(useOperateStore.getState().trainMenu).toBeNull();
 		expect(sent).toEqual([]);
+	});
+});
+
+describe("locking a route that is too close to stop for", () => {
+	const lockPrompt = () => useOperateStore.getState().lockPrompt;
+
+	it("offers a lock only when the engine says one would work", async () => {
+		answer.ok = false;
+		await applyOperateIntent({ type: "cancelRoute", at });
+		expect(lockPrompt()).toBeNull();
+		answer.canLock = true;
+		await applyOperateIntent({ type: "cancelRoute", at });
+		expect(lockPrompt()).toEqual(at);
+		expect(sent).toEqual([
+			{ type: "cancelRoute", at },
+			{ type: "cancelRoute", at },
+		]);
+	});
+
+	it("never offers one for a cancel that worked", async () => {
+		await applyOperateIntent({ type: "cancelRoute", at });
+		expect(lockPrompt()).toBeNull();
+	});
+
+	it("sends the same cancel again at the same cell with a lock, and closes", async () => {
+		answer.ok = false;
+		answer.canLock = true;
+		useOperateStore.setState({ cancelArmed: true });
+		await applyOperateIntent({ type: "cancelRoute", at });
+		sent.length = 0;
+		answer.ok = true;
+		await lockRoute();
+		expect(sent).toEqual([{ type: "cancelRoute", at, lock: true }]);
+		expect(lockPrompt()).toBeNull();
+		expect(useOperateStore.getState().cancelArmed).toBe(true);
+	});
+
+	it("sends nothing when the route is kept", async () => {
+		answer.ok = false;
+		answer.canLock = true;
+		useOperateStore.setState({ cancelArmed: true });
+		await applyOperateIntent({ type: "cancelRoute", at });
+		sent.length = 0;
+		keepRoute();
+		await lockRoute();
+		expect(sent).toEqual([]);
+		expect(lockPrompt()).toBeNull();
+		expect(useOperateStore.getState().cancelArmed).toBe(true);
+	});
+
+	it("is closed when the session is reset", async () => {
+		answer.ok = false;
+		answer.canLock = true;
+		await applyOperateIntent({ type: "cancelRoute", at });
+		useOperateStore.getState().reset();
+		expect(lockPrompt()).toBeNull();
 	});
 });

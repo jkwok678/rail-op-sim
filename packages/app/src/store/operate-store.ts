@@ -55,6 +55,8 @@ export interface OperateState {
 	routeVia: Cell[];
 	trainMenu: TrainMenuState | null;
 	trainDialog: TrainDialogState | null;
+	/** why: the cell of a cancel that was refused for a train too close, which the signaller may send again as a lock. */
+	lockPrompt: Cell | null;
 	/** why: the last refusal stays up until the next action, so a miss is not silent. */
 	notice: string | null;
 	showSummary: boolean;
@@ -77,6 +79,8 @@ export interface OperateState {
 	closeTrainMenu: () => void;
 	openTrainDialog: (kind: TrainDialogKind, trainId: number) => void;
 	closeTrainDialog: () => void;
+	openLockPrompt: (at: Cell) => void;
+	closeLockPrompt: () => void;
 	setNotice: (notice: string | null) => void;
 	toggleSummary: () => void;
 	toggleLog: () => void;
@@ -104,6 +108,7 @@ const initial: OperateData = {
 	routeVia: [],
 	trainMenu: null,
 	trainDialog: null,
+	lockPrompt: null,
 	notice: null,
 	showSummary: false,
 	showLog: true,
@@ -180,6 +185,8 @@ export const useOperateStore = create<OperateState>((set) => ({
 	openTrainDialog: (kind, trainId) =>
 		set({ trainMenu: null, trainDialog: { kind, trainId } }),
 	closeTrainDialog: () => set({ trainDialog: null }),
+	openLockPrompt: (lockPrompt) => set({ trainMenu: null, lockPrompt }),
+	closeLockPrompt: () => set({ lockPrompt: null }),
 	setNotice: (notice) => set({ notice }),
 	toggleSummary: () => set((s) => ({ showSummary: !s.showSummary })),
 	toggleLog: () => set((s) => ({ showLog: !s.showLog })),

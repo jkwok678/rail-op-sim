@@ -142,7 +142,11 @@ export function cancelRoute(
 	}
 	const tooClose = approaching(removed);
 	if (tooClose && !lock) {
-		return failed("A train is too close to that route to stop for it.");
+		return {
+			ok: false,
+			message: "A train is too close to that route to stop for it.",
+			canLock: true,
+		};
 	}
 	if (!tooClose && crossingChanging(graph, state, removed.segs)) {
 		return failed("The level crossing on that route is still moving.");

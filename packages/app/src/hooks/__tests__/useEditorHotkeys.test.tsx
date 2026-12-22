@@ -6,15 +6,24 @@ import {
 	type Timetable,
 	type TimetableIssue,
 } from "@rail-op-sim/shared";
-import { cleanup, render } from "@testing-library/react";
+import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useEditorHotkeys } from "#/hooks/useEditorHotkeys";
 import { loadDocument, saveDocument } from "#/lib/documentActions";
 import { SHORTCUTS, shortcutDisplay } from "#/lib/shortcuts";
 import { type TrackStatus, useEditorStore } from "#/store/editor-store";
 import { useModeStore } from "#/store/mode-store";
+import { useOperateStore } from "#/store/operate-store";
 import { useTimetableStore } from "#/store/timetable-store";
 import { defined } from "../../lib/__tests__/test-helpers";
+
+const sent = vi.hoisted((): unknown[] => []);
+vi.mock("#/store/sim-bridge", () => ({
+	simCommand: async (cmd: unknown) => {
+		sent.push(cmd);
+		return { ok: true };
+	},
+}));
 
 vi.mock("#/lib/documentActions", () => ({
 	saveDocument: vi.fn(),
@@ -243,6 +252,27 @@ describe("useEditorHotkeys", () => {
 		rerender(<Harness />);
 		press("z", { ...modInit(), shiftKey: true });
 		expect(useTimetableStore.getState().timetable.services).toHaveLength(1);
+	});
+
+	it("keeps operate keys and Escape quiet behind the lock dialog, and wakes them when it closes", () => {
+		sent.length = 0;
+		useModeStore.setState({ mode: "operate" });
+		useOperateStore.getState().reset();
+		useOperateStore.setState({ cancelArmed: true });
+		useOperateStore.getState().openLockPrompt({ gx: 1, gy: 0 });
+		const { rerender } = render(<Harness />);
+		press("p");
+		press("Escape");
+		expect(sent).toEqual([]);
+		expect(useOperateStore.getState().cancelArmed).toBe(true);
+
+		act(() => useOperateStore.getState().closeLockPrompt());
+		rerender(<Harness />);
+		press("p");
+		expect(sent).toEqual([{ type: "run" }]);
+		press("Escape");
+		expect(useOperateStore.getState().cancelArmed).toBe(false);
+		useOperateStore.getState().reset();
 	});
 
 	it("suppresses save and load hotkeys in operate mode without letting browser defaults through", () => {

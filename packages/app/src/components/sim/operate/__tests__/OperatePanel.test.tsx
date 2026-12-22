@@ -33,6 +33,7 @@ const view = (over: Partial<SimView> = {}): SimView => ({
 	points: [],
 	levelCrossings: [],
 	routes: [],
+	lockedRoutes: [],
 	pendingRoute: null,
 	trains: [],
 	arrivals: [],

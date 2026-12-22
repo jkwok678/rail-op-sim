@@ -94,11 +94,31 @@ describe("cancelling a route with a train too close to stop", () => {
 			{ type: "cancelRoute", at: cell(1), lock: false },
 		] as const) {
 			const { engine } = closeTrain();
-			expect(engine.handle(cmd)).toEqual({ ok: false, message: CLOSE });
+			expect(engine.handle(cmd)).toEqual({
+				ok: false,
+				message: CLOSE,
+				canLock: true,
+			});
 			expect(engine.state.routes).toHaveLength(1);
 			expect(engine.state.lockedRoutes).toEqual([]);
 			expect(aspectAt(engine, 1)).toBeGreaterThan(0);
 		}
+	});
+
+	it("flags only this refusal as one a lock would turn into a cancel", () => {
+		const { engine } = closeTrain();
+		expect(engine.handle({ type: "cancelRoute", at: cell(1) })).toMatchObject({
+			ok: false,
+			canLock: true,
+		});
+		const others = [
+			engine.handle({ type: "cancelRoute", at: cell(0) }),
+			engine.handle({ type: "cancelRoute", at: cell(1), lock: true }),
+			engine.handle({ type: "cancelRoute", at: cell(1) }),
+			engine.handle({ type: "cancelRoute", at: cell(1), lock: true }),
+		];
+		expect(others.map((r) => r.ok)).toEqual([false, true, false, false]);
+		for (const result of others) expect(result).not.toHaveProperty("canLock");
 	});
 
 	it("with lock: true turns every signal of the route red at once", () => {
@@ -207,6 +227,7 @@ describe("cutting part of a route with a train too close to stop", () => {
 		expect(engine.handle({ type: "cancelRoute", at: cell(7) })).toEqual({
 			ok: false,
 			message: CLOSE,
+			canLock: true,
 		});
 		const cut = { type: "cancelRoute", at: cell(7), lock: true } as const;
 		expect(engine.handle(cut).ok).toBe(true);

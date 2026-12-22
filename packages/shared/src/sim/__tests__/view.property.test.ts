@@ -143,6 +143,29 @@ describe("drainChanges", () => {
 		return changed;
 	};
 
+	it("sends a lock when it is made and again when it is released, and not in between", () => {
+		for (const scenario of [twoWayLine, signalledLoop]) {
+			const engine = newEngine(scenario);
+			let view = engine.view();
+			play(engine, scenario.lockPrelude);
+			const sections: (readonly SimView["lockedRoutes"][number][] | null)[] =
+				[];
+			for (let i = 0; i < 150; i++) {
+				const changes = engine.drainChanges();
+				view = applyViewChanges(view, changes);
+				expect(view).toEqual(engine.view());
+				sections.push(changes.lockedRoutes ?? null);
+				engine.advance(1);
+			}
+			const sent = sections.flatMap((section, i) => (section ? [i] : []));
+			expect(sent).toHaveLength(2);
+			const [added, released] = sent;
+			expect(sections[added ?? -1]).toHaveLength(1);
+			expect(sections[released ?? -1]).toEqual([]);
+			expect((released ?? 0) - (added ?? 0)).toBeGreaterThanOrEqual(119);
+		}
+	});
+
 	it("sends a route, its signals and its crossing as a train runs through", () => {
 		const changed = sectionsThatChange(
 			twoWayLine,

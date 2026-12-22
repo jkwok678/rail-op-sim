@@ -58,6 +58,19 @@ describe("parseHostMessage", () => {
 		);
 	});
 
+	it("keeps the lock flag on a refusal and rejects one that is not true", () => {
+		const parse = (result: unknown) =>
+			engineToHostSchema.safeParse({ type: "command_result", id: 1, result });
+		const refused = { ok: false, message: "A train is too close." };
+		expect(parse({ ...refused, canLock: true })).toMatchObject({
+			success: true,
+			data: { result: { canLock: true } },
+		});
+		expect(parse(refused).success).toBe(true);
+		expect(parse({ ...refused, canLock: false }).success).toBe(false);
+		expect(parse({ ...refused, canLock: "yes" }).success).toBe(false);
+	});
+
 	it("rejects an unknown command or a malformed cell", () => {
 		expect(
 			parseHostMessage({ type: "command", id: 1, cmd: { type: "fly" } }).ok,

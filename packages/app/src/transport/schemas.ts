@@ -124,7 +124,11 @@ const commandResult = z.union([
 		ok: z.literal(true),
 		message: z.exactOptional(z.string()),
 	}),
-	z.object({ ok: z.literal(false), message: z.string() }),
+	z.object({
+		ok: z.literal(false),
+		message: z.string(),
+		canLock: z.exactOptional(z.literal(true)),
+	}),
 ]) satisfies z.ZodType<CommandResult>;
 
 /** why: postMessage object keys are strings, even when the protocol numbers them by train id. */

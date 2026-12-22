@@ -84,6 +84,17 @@ function buildRoutes({ graph, state }: RunnerContext): SimView["routes"] {
 	}));
 }
 
+function buildLockedRoutes({
+	graph,
+	state,
+}: RunnerContext): SimView["lockedRoutes"] {
+	return state.lockedRoutes.map(({ route, releaseAt }) => ({
+		id: route.id,
+		segs: route.segs.map((seg) => toViewSeg(graph, seg)),
+		releaseAt,
+	}));
+}
+
 function buildPendingRoute({
 	graph,
 	state,
@@ -114,6 +125,7 @@ export function buildView(ctx: RunnerContext): SimView {
 		points: buildPoints(ctx),
 		levelCrossings: buildLevelCrossings(ctx),
 		routes: buildRoutes(ctx),
+		lockedRoutes: buildLockedRoutes(ctx),
 		pendingRoute: buildPendingRoute(ctx),
 		arrivals: nextExitArrivals(ctx),
 	};
@@ -125,6 +137,7 @@ export function trackViewChanges(ctx: RunnerContext): () => SimViewChanges {
 	const pointsChanged = changeCheck();
 	const crossingsChanged = changeCheck();
 	const routesChanged = changeCheck();
+	const lockedRoutesChanged = changeCheck();
 	const pendingRouteChanged = changeCheck();
 	const arrivalsChanged = changeCheck();
 
@@ -151,6 +164,10 @@ export function trackViewChanges(ctx: RunnerContext): () => SimViewChanges {
 			) && {
 				routes: buildRoutes(ctx),
 			}),
+			// why: a lock never changes once made, so its id and release time say whether one was added or has gone.
+			...(lockedRoutesChanged(
+				state.lockedRoutes.flatMap((l) => [l.route.id, l.releaseAt]),
+			) && { lockedRoutes: buildLockedRoutes(ctx) }),
 			...(pendingRouteChanged([state.pending?.route]) && {
 				pendingRoute: buildPendingRoute(ctx),
 			}),
