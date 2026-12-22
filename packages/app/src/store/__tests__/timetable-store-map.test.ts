@@ -197,28 +197,30 @@ describe("building a timetable against a complete railway", () => {
 		expect(codes()).toContain("start-on-exit");
 	});
 
-	it("survives a save and load, issues and all", () => {
+	it("survives a save and load, issues and all", async () => {
 		buildTwoServices();
-		const text = encodeTimetable(store().timetable, "yaml");
+		const text = await encodeTimetable(store().timetable, "yaml");
 		const saved = store().timetable;
 
 		store().replaceTimetable(createEmptyTimetable(), map);
 		expect(store().timetable.services).toEqual([]);
 
-		store().replaceTimetable(parseTimetableText(text, "yaml"), map);
+		store().replaceTimetable(await parseTimetableText(text, "yaml"), map);
 		expect(store().timetable).toEqual(saved);
 		expect(store().issues).toEqual([]);
 		expect(store().selectedServiceRef).toBe("1A01");
 	});
 
-	it("leaves the timetable untouched when a hand-edited file is rejected", () => {
+	it("leaves the timetable untouched when a hand-edited file is rejected", async () => {
 		buildTwoServices();
 		const before = store().timetable;
-		const broken = encodeTimetable(before, "json").replace(
+		const broken = (await encodeTimetable(before, "json")).replace(
 			'"kind": "stop"',
 			'"kind": "teleport"',
 		);
-		expect(() => parseTimetableText(broken, "json")).toThrow(/teleport/);
+		await expect(parseTimetableText(broken, "json")).rejects.toThrow(
+			/teleport/,
+		);
 		expect(store().timetable).toBe(before);
 	});
 });

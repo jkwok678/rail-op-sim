@@ -1,5 +1,3 @@
-import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
-
 /**
  * why: one encoding path for the map and the timetable, so "save as YAML
  * because the map was YAML" cannot disagree with itself. Free of the model
@@ -30,12 +28,35 @@ export function inferDocumentFormat(
 	return "yaml";
 }
 
-export function encodeDocument(
+/**
+ * why: loaded on first use, so the page does not wait for it. A failure to
+ * load it says nothing about the document, so it gets its own message.
+ */
+async function loadYaml() {
+	try {
+		const { parse, stringify } = await import("yaml");
+		return { parse, stringify };
+	} catch (cause) {
+		throw new Error(
+			"The part of the app that handles YAML could not be loaded. Check your connection, or reload the page.",
+			{ cause },
+		);
+	}
+}
+
+/** why: a save must work the moment it is asked for, even if the connection has gone or a new release has replaced the file. */
+export function preloadFormat(format: DocumentFileFormat): void {
+	// why: whoever needs it next tries again, and has somewhere to show the reason.
+	if (format === "yaml") void loadYaml().catch(() => {});
+}
+
+export async function encodeDocument(
 	data: unknown,
 	format: DocumentFileFormat,
-): string {
+): Promise<string> {
 	if (format === "yaml") {
-		return stringifyYaml(data, {
+		const yaml = await loadYaml();
+		return yaml.stringify(data, {
 			indent: 2,
 			lineWidth: 0,
 			// why: aliases would make a save unreadable as a document. Indices stay.
@@ -45,14 +66,25 @@ export function encodeDocument(
 	return JSON.stringify(data, null, 2);
 }
 
+const NOTHING_SAVED = "Nothing was saved.";
+
+/** why: a save that quietly wrote nothing would be taken for one that worked. */
+export const saveProblem = (err: unknown): string =>
+	`${NOTHING_SAVED} ${err instanceof Error ? err.message : String(err)}`;
+
+/** why: loading reports in the same place, and a save must clear only its own message. */
+export const isSaveProblem = (message: string | null): boolean =>
+	message?.startsWith(NOTHING_SAVED) ?? false;
+
 /** why: `onSyntaxError` lets each document type name a broken file in its own error class. */
-export function decodeDocument(
+export async function decodeDocument(
 	text: string,
 	format: DocumentFileFormat,
 	onSyntaxError: (message: string) => Error,
-): unknown {
+): Promise<unknown> {
+	const yaml = format === "yaml" ? await loadYaml() : null;
 	try {
-		return format === "yaml" ? parseYaml(text) : JSON.parse(text);
+		return yaml ? yaml.parse(text) : JSON.parse(text);
 	} catch {
 		throw onSyntaxError(
 			format === "yaml" ? "File is not valid YAML." : "File is not valid JSON.",
@@ -60,12 +92,12 @@ export function decodeDocument(
 	}
 }
 
-export function downloadDocument(
+export async function downloadDocument(
 	data: unknown,
 	format: DocumentFileFormat,
 	filename: string,
-): void {
-	const blob = new Blob([encodeDocument(data, format)], {
+): Promise<void> {
+	const blob = new Blob([await encodeDocument(data, format)], {
 		type: format === "yaml" ? "application/yaml" : "application/json",
 	});
 	const url = URL.createObjectURL(blob);
@@ -83,7 +115,7 @@ export function downloadDocument(
  * never reaches the editor. Resolves null when the picker is cancelled.
  */
 export function pickAndReadDocument<T>(
-	parse: (text: string, format: DocumentFileFormat) => T,
+	parse: (text: string, format: DocumentFileFormat) => Promise<T>,
 ): Promise<LoadedDocument<T> | null> {
 	return new Promise((resolve, reject) => {
 		const input = document.createElement("input");
@@ -101,9 +133,9 @@ export function pickAndReadDocument<T>(
 			}
 			file
 				.text()
-				.then((text) => {
+				.then(async (text) => {
 					const format = inferDocumentFormat(file.name, text);
-					resolve({ data: parse(text, format), format });
+					resolve({ data: await parse(text, format), format });
 				})
 				.catch(reject);
 		});
@@ -137,7 +169,7 @@ export function pickFiles(accept: string): Promise<File[] | null> {
  * bad set without having half-applied it.
  */
 export async function pickAndReadDocuments<T>(
-	parse: (text: string, format: DocumentFileFormat) => T,
+	parse: (text: string, format: DocumentFileFormat) => Promise<T>,
 ): Promise<PickedDocument<T>[] | null> {
 	const files = await pickFiles(DOCUMENT_FILE_ACCEPT);
 	if (!files) return null;
@@ -146,7 +178,7 @@ export async function pickAndReadDocuments<T>(
 			const text = await file.text();
 			const format = inferDocumentFormat(file.name, text);
 			try {
-				return { name: file.name, data: parse(text, format), format };
+				return { name: file.name, data: await parse(text, format), format };
 			} catch (err) {
 				const reason = err instanceof Error ? err.message : String(err);
 				throw new Error(`${file.name}: ${reason}`);

@@ -94,9 +94,9 @@ describe("railosDownloadNames", () => {
 describe("downloadRailosImport", () => {
 	afterEach(() => vi.clearAllMocks());
 
-	it("downloads both documents in the chosen format", () => {
+	it("downloads both documents in the chosen format", async () => {
 		const result = convertRailosFiles([source(RLY), source(TTB)]);
-		downloadRailosImport(result, "yaml");
+		await downloadRailosImport(result, "yaml");
 		expect(downloadDocument).toHaveBeenCalledWith(
 			result.railway?.data,
 			"yaml",

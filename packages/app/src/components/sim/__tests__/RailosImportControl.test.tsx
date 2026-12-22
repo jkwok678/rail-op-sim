@@ -100,6 +100,23 @@ describe("RailosImportControl", () => {
 		expect(openRailosImport).not.toHaveBeenCalled();
 	});
 
+	it("says so when a download wrote nothing, until one works", async () => {
+		vi.mocked(downloadRailosImport).mockRejectedValueOnce(
+			new Error("No YAML."),
+		);
+		await convert();
+		const download = () =>
+			act(async () => {
+				fireEvent.click(screen.getByRole("button", { name: "Download JSON" }));
+			});
+		await download();
+		expect(screen.getByRole("alert").textContent).toBe(
+			"Nothing was saved. No YAML.",
+		);
+		await download();
+		expect(screen.queryByRole("alert")).toBeNull();
+	});
+
 	it("switches output format to YAML for download and editor open", async () => {
 		await convert();
 		fireEvent.click(screen.getByRole("radio", { name: "YAML" }));

@@ -37,15 +37,18 @@ export function inferMapFileFormat(
 	return inferDocumentFormat(filename, text);
 }
 
-export function encodeMap(data: SerializedMap, format: MapFileFormat): string {
+export function encodeMap(
+	data: SerializedMap,
+	format: MapFileFormat,
+): Promise<string> {
 	return encodeDocument(data, format);
 }
 
-export function parseMapText(
+export async function parseMapText(
 	text: string,
 	format: MapFileFormat,
-): SerializedMap {
-	const parsed = decodeDocument(
+): Promise<SerializedMap> {
+	const parsed = await decodeDocument(
 		text,
 		format,
 		(message) => new InvalidMapFileError(message),
@@ -56,9 +59,13 @@ export function parseMapText(
 export function downloadMap(
 	data: SerializedMap,
 	options: { format?: MapFileFormat; filename?: string } = {},
-): void {
+): Promise<void> {
 	const format = options.format ?? "json";
-	downloadDocument(data, format, options.filename ?? mapFileName(format));
+	return downloadDocument(
+		data,
+		format,
+		options.filename ?? mapFileName(format),
+	);
 }
 
 /** why: rethrown as {@link InvalidMapFileError} so a bad file and bad syntax reach the UI as one error class. */
