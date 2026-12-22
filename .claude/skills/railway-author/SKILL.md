@@ -110,6 +110,3 @@ rather than a hand-patch.
   no TypeScript runner of its own. If it is missing, `pnpm install`.
 - Documents are written as JSON. The editor reads YAML too, and saves back in
   whichever encoding it loaded, so JSON is the safe default to hand over.
-- After changing code under `packages/`, the project asks for
-  `graphify update .`; generating documents does not touch the model, so that
-  is only needed when the authoring scripts themselves change.
