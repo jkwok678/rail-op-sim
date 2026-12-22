@@ -194,7 +194,10 @@ function commandArb(scenario: Scenario): fc.Arbitrary<SimCommand> {
 		},
 		{
 			weight: 2,
-			arbitrary: end.map((c): SimCommand => ({ type: "cancelRoute", at: c })),
+			// why: any cell, mostly, since a cut along a route is the case that needs finding, and route ends are only its start.
+			arbitrary: fc
+				.oneof({ weight: 3, arbitrary: at }, { weight: 1, arbitrary: end })
+				.map((c): SimCommand => ({ type: "cancelRoute", at: c })),
 		},
 		{
 			weight: 2,

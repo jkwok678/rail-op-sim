@@ -140,8 +140,15 @@ export function trackViewChanges(ctx: RunnerContext): () => SimViewChanges {
 			...(crossingsChanged(state.crossings.map((c) => c.barriers)) && {
 				levelCrossings: buildLevelCrossings(ctx),
 			}),
-			// why: a set route only ever loses segments from its rear, so its length says which are left.
-			...(routesChanged(state.routes.flatMap((r) => [r.id, r.segs.length])) && {
+			// why: a route loses segments from its rear as a train clears them, and from either end or the middle when cut, so its length alone does not say which are left. Its ends do.
+			...(routesChanged(
+				state.routes.flatMap((r) => [
+					r.id,
+					r.segs.length,
+					r.segs[0],
+					r.segs.at(-1),
+				]),
+			) && {
 				routes: buildRoutes(ctx),
 			}),
 			...(pendingRouteChanged([state.pending?.route]) && {

@@ -100,7 +100,7 @@ describe("automatic level crossings", () => {
 		setRoute(engine, 1, 5);
 		runFor(engine, 31);
 		runFor(engine, 60);
-		expect(engine.handle({ type: "cancelRoute", at: cell(2) }).ok).toBe(true);
+		expect(engine.handle({ type: "cancelRoute", at: cell(1) }).ok).toBe(true);
 		runFor(engine, 1);
 		expect(barriers(engine)).toEqual(["raising"]);
 		expect(engine.state.counters.excessLcDownMins).toBeCloseTo(61 / 60, 1);
@@ -113,7 +113,7 @@ describe("automatic level crossings", () => {
 		engine.handle({ type: "run" });
 		setRoute(engine, 1, 5);
 		runFor(engine, 5);
-		const result = engine.handle({ type: "cancelRoute", at: cell(2) });
+		const result = engine.handle({ type: "cancelRoute", at: cell(1) });
 		expect(result).toEqual({
 			ok: false,
 			message: "The level crossing on that route is still moving.",

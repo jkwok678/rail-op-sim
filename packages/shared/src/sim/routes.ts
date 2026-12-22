@@ -53,9 +53,10 @@ const failed = (message: string): { ok: false; message: string } => ({
 	message,
 });
 
-const followsPreferred = (kind: RouteKind): boolean => kind !== "unrestricted";
+export const followsPreferred = (kind: RouteKind): boolean =>
+	kind !== "unrestricted";
 
-const isJunction = (node: GraphNode): boolean =>
+export const isJunction = (node: GraphNode): boolean =>
 	node.kind === "switch" ||
 	node.kind === "crossover" ||
 	node.kind === "flyover";
