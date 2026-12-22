@@ -241,7 +241,8 @@ describe("a crossing lowered by hand", () => {
 		runFor(engine, 5);
 		const refused = {
 			ok: false,
-			message: "A level crossing on that route is being moved by hand.",
+			message:
+				"A level crossing on that route is still moving. Try again when its barriers stop.",
 		};
 		expect(setRoute(engine)).toEqual(refused);
 		runFor(engine, 30);

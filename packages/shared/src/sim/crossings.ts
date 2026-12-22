@@ -58,14 +58,17 @@ export function crossingOpen(
 	return crossing === null || crossing.barriers === "down";
 }
 
+export const isMoving = ({ barriers }: CrossingState): boolean =>
+	barriers === "lowering" || barriers === "raising";
+
 export function crossingChanging(
 	graph: RailGraph,
 	state: SimState,
 	segs: readonly Seg[],
 ): boolean {
 	return segs.some((seg) => {
-		const barriers = crossingAt(graph, state, seg.node)?.barriers;
-		return barriers === "lowering" || barriers === "raising";
+		const crossing = crossingAt(graph, state, seg.node);
+		return crossing !== null && isMoving(crossing);
 	});
 }
 
@@ -161,18 +164,6 @@ function warnIfForgotten(
 	crossing.warned = forgotten;
 }
 
-/** why: RailOS lets no route be set over a hand-lowered crossing while its barriers move. */
-export function movingByHand(
-	graph: RailGraph,
-	state: SimState,
-	segs: readonly Seg[],
-): boolean {
-	return segs.some((seg) => {
-		const crossing = crossingAt(graph, state, seg.node);
-		return crossing?.manual && crossing.barriers !== "down";
-	});
-}
-
 /**
  * why: RailOS lowers an idle crossing by hand, or raises one it lowered that way.
  * A crossing lowered for a route rises by itself, so clicking it does nothing.
@@ -190,7 +181,7 @@ export function toggleCrossing(
 	if (state.run === "paused") {
 		return failed("Level crossings cannot be changed while paused.");
 	}
-	if (crossing.barriers === "lowering" || crossing.barriers === "raising") {
+	if (isMoving(crossing)) {
 		return failed("That level crossing is still moving.");
 	}
 	if (crossing.barriers === "up") {

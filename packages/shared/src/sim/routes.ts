@@ -7,7 +7,7 @@
 
 import type { Cell } from "../railway/timetable/types";
 import { MinHeap } from "../util/min-heap";
-import { lowerCrossingsOn, movingByHand } from "./crossings";
+import { crossingChanging, isMoving, lowerCrossingsOn } from "./crossings";
 import {
 	diagonalKeysOf,
 	endsAtBuffers,
@@ -178,9 +178,10 @@ function unwind(found: SearchNode | null): Seg[] {
 }
 
 /**
- * why: each step must be free of trains and other routes. Preferred routes
- * follow preferred directions and stop short of the end signal, so the next
- * route can start on it.
+ * why: each step must be free of trains, other routes and, as in RailOS,
+ * crossings whose barriers are moving. Preferred routes follow preferred
+ * directions and stop short of the end signal, so the next route can start on
+ * it.
  */
 function findRoute(
 	graph: RailGraph,
@@ -202,48 +203,71 @@ function findRoute(
 	const starts = startSegs(nodeOf(graph, startId), kind);
 	if (typeof starts === "string") return failed(starts);
 
-	const trains = trainKeys(graph, state.trains);
-	const routes = routeKeys(graph, state);
-	const cellFree = (seg: Seg): boolean => {
-		const key = occKeyOf(graph, seg);
-		return !trains.has(key) && !routes.has(key);
+	const held: Held = {
+		trains: trainKeys(graph, state.trains),
+		routes: routeKeys(graph, state),
 	};
+	const unheld = (seg: Seg): boolean =>
+		holderOf(graph, held.trains, seg) === undefined &&
+		holderOf(graph, held.routes, seg) === undefined;
 	const free = (seg: Seg): boolean =>
-		holderOf(graph, trains, seg) === undefined &&
-		holderOf(graph, routes, seg) === undefined;
+		unheld(seg) && !crossingChanging(graph, state, [seg]);
 
-	const open = starts.filter(free);
+	const open = starts.filter(unheld);
 	if (open.length === 0) {
 		return failed(blockedReason(graph, state, starts[0]) ?? "");
 	}
 	const goal = { end: endId, vias };
-	const segs = search(graph, state.lies, kind, open, goal, free);
+	const find: Find = (mayUse, overCrossings) =>
+		search(graph, state.lies, kind, open, goal, mayUse, overCrossings);
+	const segs = find(free);
 	if (segs) return withLies(graph, state, segs);
-	if (
-		kind === "auto" &&
-		search(graph, state.lies, kind, open, goal, free, true)
-	) {
-		return failed(
-			"An automatic signals route cannot pass over a level crossing.",
-		);
+	return failed(
+		(kind === "auto" && find(unheld, true)
+			? "An automatic signals route cannot pass over a level crossing."
+			: heldReason(graph, state, held, find, unheld)) ??
+			noRouteReason(kind, vias.length > 0),
+	);
+}
+
+interface Held {
+	trains: ReadonlyMap<number, number>;
+	routes: ReadonlyMap<number, Route>;
+}
+
+type Find = (
+	mayUse: (seg: Seg) => boolean,
+	overCrossings?: boolean,
+) => Seg[] | null;
+
+/** why: searches again with one kind of obstacle let through at a time, so the refusal names the one in the way. Null when none of them is. */
+function heldReason(
+	graph: RailGraph,
+	state: SimState,
+	{ trains, routes }: Held,
+	find: Find,
+	unheld: (seg: Seg) => boolean,
+): string | null {
+	if (state.crossings.some(isMoving) && find(unheld)) {
+		return "A level crossing on that route is still moving. Try again when its barriers stop.";
 	}
 	const ignoringLocks = (seg: Seg): boolean => {
-		const held = holderOf(graph, routes, seg);
+		const holder = holderOf(graph, routes, seg);
 		return (
 			holderOf(graph, trains, seg) === undefined &&
-			(held === undefined || isLocked(state, held))
+			(holder === undefined || isLocked(state, holder))
 		);
 	};
-	if (
-		state.lockedRoutes.length > 0 &&
-		search(graph, state.lies, kind, open, goal, ignoringLocks)
-	) {
-		return failed(LOCKED_MESSAGE);
+	if (state.lockedRoutes.length > 0 && find(ignoringLocks)) {
+		return LOCKED_MESSAGE;
 	}
-	if (search(graph, state.lies, kind, open, goal, cellFree)) {
-		return failed("That route crosses track held by another route or a train.");
-	}
-	return failed(noRouteReason(kind, vias.length > 0));
+	const cellFree = (seg: Seg): boolean => {
+		const key = occKeyOf(graph, seg);
+		return !trains.has(key) && !routes.has(key);
+	};
+	return find(cellFree)
+		? "That route crosses track held by another route or a train."
+		: null;
 }
 
 function noRouteReason(kind: RouteKind, hasVias: boolean): string {
@@ -463,9 +487,6 @@ export function setRoute(
 		return failed("Wait for the last route to finish setting.");
 	const found = findRoute(graph, state, from, to, via, kind);
 	if (!found.ok) return found;
-	if (movingByHand(graph, state, found.segs)) {
-		return failed("A level crossing on that route is being moved by hand.");
-	}
 	const route: Route = {
 		id: `R${state.nextRouteId++}`,
 		kind,

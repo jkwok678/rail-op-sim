@@ -3,10 +3,12 @@ import { Map_ } from "../../railway/map/map";
 import { buildGraph, nodeOf } from "../graph";
 import {
 	addTrain,
+	CELL,
 	cell,
 	engineFor,
 	frontCell,
 	line,
+	passingLoop,
 	place,
 	runFor,
 } from "./fixtures";
@@ -118,6 +120,40 @@ describe("automatic level crossings", () => {
 			ok: false,
 			message: "The level crossing on that route is still moving.",
 		});
+	});
+
+	const MOVING = {
+		ok: false,
+		message:
+			"A level crossing on that route is still moving. Try again when its barriers stop.",
+	};
+
+	it("let no route be set over them while they rise by themselves", () => {
+		const engine = engineFor(guarded());
+		engine.handle({ type: "run" });
+		setRoute(engine, 1, 5);
+		runFor(engine, 40);
+		engine.handle({ type: "cancelRoute", at: cell(1) });
+		runFor(engine, 1);
+		expect(barriers(engine)).toEqual(["raising"]);
+		expect(setRoute(engine, 1, 5)).toEqual(MOVING);
+		runFor(engine, 10);
+		expect(barriers(engine)).toEqual(["up"]);
+		expect(setRoute(engine, 1, 5)).toEqual({ ok: true });
+	});
+
+	it("send a route another way round while they move, if there is one", () => {
+		const map = passingLoop();
+		map.getTrackAt(3 * CELL, 0)?.addLevelCrossing();
+		const engine = engineFor(map);
+		engine.handle({ type: "run" });
+		engine.handle({ type: "toggleCrossing", at: cell(3) });
+		expect(barriers(engine)).toEqual(["lowering"]);
+		expect(setRoute(engine, 0, 7)).toEqual({ ok: true });
+		const through = engine.view().pendingRoute?.segs ?? [];
+		expect(through.map(({ gx, gy }) => cell(gx, gy))).toContainEqual(
+			cell(3, 1),
+		);
 	});
 
 	it("are kept off automatic signals routes", () => {
