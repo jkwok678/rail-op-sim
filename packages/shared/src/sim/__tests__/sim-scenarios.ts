@@ -13,7 +13,7 @@ import {
 	stepFrom,
 } from "../graph";
 import { holderOf, nextSeg, trainKeys } from "../occupancy";
-import { startPosition, trainFromSpec } from "../trains";
+import { approaching, startPosition, trainFromSpec } from "../trains";
 import type { RouteKind, SimCommand, SimState } from "../types";
 import {
 	crossedDiagonals,
@@ -116,13 +116,15 @@ export type Op =
 	| { op: "setRoute"; from: Cell; to: Cell; kind: RouteKind; via: Cell[] }
 	| { op: "setAllAutoRoutes" }
 	| { op: "callOn"; at: Cell }
-	| { op: "cancelRoute"; at: Cell }
 	| {
 			op: "cancelInRoute";
 			route: number;
 			index: number;
 			nearSignal: boolean;
+			lock: boolean;
 	  }
+	| { op: "cancelRoute"; at: Cell; lock: boolean }
+	| { op: "lockAhead"; pick: number; to: Cell; kind: RouteKind }
 	| { op: "togglePoints"; at: Cell }
 	| { op: "advance"; steps: number }
 	| { op: "train"; command: TrainOp; pick: number };
@@ -181,6 +183,23 @@ function opArb(info: MapInfo, safe: boolean): fc.Arbitrary<Op> {
 	const trainOps: readonly TrainOp[] = safe
 		? SAFE_TRAIN_OPS
 		: [...SAFE_TRAIN_OPS, ...UNSAFE_TRAIN_OPS];
+	// why: a lock leaves a close train to pass a red signal, so only the property that lets the signaller cause SPADs locks, and it never does so in the safe one.
+	const lock = safe
+		? fc.constant(false)
+		: fc.oneof({ weight: 3, arbitrary: fc.constant(true) }, fc.constant(false));
+	const lockAhead = safe
+		? []
+		: [
+				{
+					weight: 6,
+					arbitrary: fc.record({
+						op: fc.constant("lockAhead" as const),
+						pick: fc.nat(4),
+						to: endpoint,
+						kind,
+					}),
+				},
+			];
 	return fc.oneof(
 		{ weight: 1, arbitrary: fc.constant({ op: "run" as const }) },
 		{ weight: 1, arbitrary: fc.constant({ op: "pause" as const }) },
@@ -221,8 +240,12 @@ function opArb(info: MapInfo, safe: boolean): fc.Arbitrary<Op> {
 			}),
 		},
 		{
-			weight: 3,
-			arbitrary: fc.record({ op: fc.constant("cancelRoute" as const), at }),
+			weight: 4,
+			arbitrary: fc.record({
+				op: fc.constant("cancelRoute" as const),
+				at: endpoint,
+				lock,
+			}),
 		},
 		// why: picks a cell of a route that is set when it runs, so cuts along a route are tried often, not by luck.
 		{
@@ -232,8 +255,10 @@ function opArb(info: MapInfo, safe: boolean): fc.Arbitrary<Op> {
 				route: fc.nat(4),
 				index: fc.nat(30),
 				nearSignal: fc.boolean(),
+				lock,
 			}),
 		},
+		...lockAhead,
 		{
 			weight: 3,
 			arbitrary: fc.record({
@@ -296,10 +321,33 @@ function cellInRoute(
 	return seg ? nodeOf(graph, seg.node).cell : { gx: -1, gy: -1 };
 }
 
+type LockAhead = Extract<Op, { op: "lockAhead" }>;
+
+/** why: how long to wait, in steps, for a train to run close to the route. */
+const LOCK_WAIT_STEPS = 600;
+
+/** why: a route from the first signal ahead of a train, so a train is soon running towards a route that can then be cancelled too late for it. */
+function routeAhead(graph: RailGraph, state: SimState, op: LockAhead) {
+	const train = state.trains[op.pick % Math.max(1, state.trains.length)];
+	let seg = train?.segs.at(-1) ?? null;
+	for (let i = 0; seg && i < graph.nodes.length; i++) {
+		seg = nextSeg(graph, state.lies, seg);
+		if (seg && isFacingSignal(graph, seg)) break;
+	}
+	const from = seg ? nodeOf(graph, seg.node).cell : op.to;
+	return {
+		type: "setRoute",
+		from,
+		to: op.to,
+		kind: op.kind,
+		via: [],
+	} satisfies SimCommand;
+}
+
 function toCommand(
 	graph: RailGraph,
 	state: SimState,
-	op: Exclude<Op, { op: "advance" }>,
+	op: Exclude<Op, { op: "advance" | "lockAhead" }>,
 ) {
 	switch (op.op) {
 		case "run":
@@ -322,9 +370,11 @@ function toCommand(
 			return {
 				type: "cancelRoute",
 				at: cellInRoute(graph, state, op),
+				lock: op.lock,
 			} satisfies SimCommand;
-		case "callOn":
 		case "cancelRoute":
+			return { type: op.op, at: op.at, lock: op.lock } satisfies SimCommand;
+		case "callOn":
 		case "togglePoints":
 			return { type: op.op, at: op.at } satisfies SimCommand;
 		case "train":
@@ -346,6 +396,10 @@ export class Harness {
 
 	apply(op: Op): void {
 		this.ops++;
+		if (op.op === "lockAhead") {
+			this.lockAhead(op);
+			return;
+		}
 		if (op.op === "advance") {
 			for (let i = 0; i < op.steps; i++) {
 				const prev = structuredClone(this.engine.state);
@@ -355,11 +409,41 @@ export class Harness {
 			}
 			return;
 		}
-		const prev = structuredClone(this.engine.state);
-		this.engine.handle(toCommand(this.engine.graph, prev, op));
+		const { graph, state } = this.engine;
+		const cmd = toCommand(graph, state, op);
 		const toggled =
 			op.op === "togglePoints" ? nodeAt(this.engine.graph, op.at) : null;
-		this.assertClean(prev, toggled, JSON.stringify(op));
+		this.send(cmd, toggled, JSON.stringify(op));
+	}
+
+	private send(cmd: SimCommand, toggled: number | null, during: string): void {
+		const prev = structuredClone(this.engine.state);
+		this.engine.handle(cmd);
+		this.assertClean(prev, toggled, during);
+	}
+
+	/** why: sets a route ahead of a train, waits until a train is too close to stop for it, then cancels it with a lock. */
+	private lockAhead(op: LockAhead): void {
+		const { graph, state } = this.engine;
+		this.send(routeAhead(graph, state, op), null, "lockAhead sets a route");
+		for (let i = 0; i < LOCK_WAIT_STEPS && state.run === "running"; i++) {
+			const close = state.routes.find((route) =>
+				state.trains.some((t) => approaching(graph, state, t, route)),
+			);
+			const first = close?.segs[0];
+			if (first) {
+				const at = nodeOf(graph, first.node).cell;
+				this.send(
+					{ type: "cancelRoute", at, lock: true },
+					null,
+					"lockAhead locks",
+				);
+				return;
+			}
+			const prev = structuredClone(state);
+			this.engine.advance(SIM_DT);
+			this.assertClean(prev, null, `lockAhead waits, step ${i + 1}`);
+		}
 	}
 
 	private assertClean(

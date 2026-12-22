@@ -115,7 +115,7 @@ Numbers are PLAN.md's. M2–M19 were sketched for a vertex/edge graph; what was 
 Items marked **(new)** come from the December 2026 comparison with RailOS and are not in PLAN.md.
 
 ### Signalling and routes
-- [ ] Approach locking with a 2 minute release (§5.8). Cancelling is refused instead when a train is too close to stop
+- [ ] Approach locking with a 2 minute release (§5.8). The engine side is done: `cancelRoute` takes `lock: true`. The dialog and the map marker are left, so the signaller is still only refused when a train is too close to stop
 - [ ] Manual level crossings, with a warning while one is left down (§5.12)
 - [ ] **(new)** Ground signals should not step up the aspect of the signal behind (§5.5)
 - [ ] **(new)** Moving both ends of a crossover together when points are thrown by hand (§5.11)

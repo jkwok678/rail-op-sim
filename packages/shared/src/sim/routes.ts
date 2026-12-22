@@ -35,6 +35,7 @@ import {
 	sameSeg,
 	trainKeys,
 } from "./occupancy";
+import { heldMessage, isLocked, LOCKED_MESSAGE } from "./routeLock";
 import type { CommandResult, Route, RouteKind, SimState, Train } from "./types";
 
 /** why: timetable seconds a route spends setting before it locks the rails. */
@@ -128,11 +129,22 @@ function blockedReason(
 	const trains = trainKeys(graph, state.trains);
 	const routes = routeKeys(graph, state);
 	if (trains.has(key)) return "There is a train in the way.";
-	if (routes.has(key)) return "There is already a route there.";
+	if (routes.has(key)) {
+		return heldMessage(
+			state,
+			routes.get(key),
+			"There is already a route there.",
+		);
+	}
 	if (fouledKey(graph, trains, seg) !== undefined)
 		return "There is a train on the track that crosses there.";
-	if (fouledKey(graph, routes, seg) !== undefined)
-		return "There is a route over the track that crosses there.";
+	if (fouledKey(graph, routes, seg) !== undefined) {
+		return heldMessage(
+			state,
+			holderOf(graph, routes, seg),
+			"There is a route over the track that crosses there.",
+		);
+	}
 	return null;
 }
 
@@ -213,6 +225,19 @@ function findRoute(
 		return failed(
 			"An automatic signals route cannot pass over a level crossing.",
 		);
+	}
+	const ignoringLocks = (seg: Seg): boolean => {
+		const held = holderOf(graph, routes, seg);
+		return (
+			holderOf(graph, trains, seg) === undefined &&
+			(held === undefined || isLocked(state, held))
+		);
+	};
+	if (
+		state.lockedRoutes.length > 0 &&
+		search(graph, state.lies, kind, open, goal, ignoringLocks)
+	) {
+		return failed(LOCKED_MESSAGE);
 	}
 	if (search(graph, state.lies, kind, open, goal, cellFree)) {
 		return failed("That route crosses track held by another route or a train.");
@@ -569,8 +594,12 @@ export function togglePoints(
 	if (id === null || key === undefined) return failed("Those are not points.");
 	if (trainKeys(graph, state.trains).has(key))
 		return failed("A train is on those points.");
-	if (routeKeys(graph, state).has(key))
-		return failed("Those points are locked by a route.");
+	const held = routeKeys(graph, state).get(key);
+	if (held) {
+		return failed(
+			heldMessage(state, held, "Those points are locked by a route."),
+		);
+	}
 	if (state.run === "paused")
 		return failed("Points cannot be moved while paused.");
 	state.lies[id] = 1 - (state.lies[id] ?? 0);

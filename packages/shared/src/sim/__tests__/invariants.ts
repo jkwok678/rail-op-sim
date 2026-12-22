@@ -16,6 +16,9 @@ import { holderOf, liesAgainst, sameSeg, trainKeys } from "../occupancy";
 import type { Route, SimState } from "../types";
 import { referenceAspects } from "./referenceAspects";
 
+/** why: RailOS releases a lock after two minutes; written out here so the engine's own constant is not trusted. */
+const LOCK_SECONDS = 120;
+
 export interface InvariantOptions {
 	/** why: the safe property forbids any SPAD or crash; the any-operation one lets the signaller cause them. */
 	safe: boolean;
@@ -54,7 +57,7 @@ function checkOccupancy(graph: RailGraph, state: SimState, out: string[]) {
 interface CornerHolder {
 	name: string;
 	segs: readonly Seg[];
-	kind: "train" | "crashed" | "route" | "pending";
+	kind: "train" | "crashed" | "route" | "pending" | "locked";
 }
 
 /**
@@ -63,6 +66,11 @@ interface CornerHolder {
  */
 function mayCross(a: CornerHolder, b: CornerHolder): boolean {
 	const kinds = [a.kind, b.kind];
+	// why: a train that ran onto locked track may stand on a corner that crosses it, but no route, and no second lock, may.
+	if (kinds.includes("locked")) {
+		const setRoute = kinds.includes("route") || kinds.includes("pending");
+		return !setRoute && !kinds.every((kind) => kind === "locked");
+	}
 	if (kinds.every((kind) => kind === "crashed")) return true;
 	return kinds.includes("pending") && !kinds.includes("route");
 }
@@ -94,6 +102,11 @@ function checkCorners(graph: RailGraph, state: SimState, out: string[]) {
 			segs: r.segs,
 			kind:
 				r === state.pending?.route ? ("pending" as const) : ("route" as const),
+		})),
+		...state.lockedRoutes.map((l) => ({
+			name: `locked route ${l.route.id}`,
+			segs: l.route.segs,
+			kind: "locked" as const,
 		})),
 	];
 	const rising = new Map<string, Set<CornerHolder>>();
@@ -196,6 +209,51 @@ function checkRouteConflicts(graph: RailGraph, state: SimState, out: string[]) {
 				out.push(`I3: routes ${other} and ${route.id} both hold key ${key}`);
 			}
 			holder.set(key, route.id);
+		}
+	}
+}
+
+/**
+ * why: worked out from the node ids and cells, not with `lockedHolder` or
+ * `routeKeys`, so a bug there that lets a route onto locked track is still
+ * caught. A crossed corner is caught by `checkCorners`.
+ */
+function checkLocks(
+	graph: RailGraph,
+	prev: SimState | null,
+	state: SimState,
+	out: string[],
+) {
+	const ids = new Set(routesOf(state).map((r) => r.id));
+	for (const { route, releaseAt } of state.lockedRoutes) {
+		if (ids.has(route.id)) {
+			out.push(`I8: locked route ${route.id} is also a set route`);
+		}
+		if (releaseAt <= state.time || releaseAt > state.time + LOCK_SECONDS) {
+			out.push(
+				`I8: locked route ${route.id} is due at ${releaseAt}, now ${state.time}`,
+			);
+		}
+		for (const seg of route.segs) {
+			const key = occKeyOf(graph, seg);
+			const overlaps = routesOf(state).filter((r) =>
+				r.segs.some((s) => occKeyOf(graph, s) === key),
+			);
+			for (const other of overlaps) {
+				out.push(`I8: route ${other.id} runs over locked route ${route.id}`);
+			}
+			if (isFacingSignal(graph, seg) && state.aspects[seg.node] !== 0) {
+				out.push(
+					`I8: signal ${seg.node} on locked route ${route.id} is not red`,
+				);
+			}
+		}
+	}
+	for (const { route } of prev?.lockedRoutes ?? []) {
+		for (const seg of route.segs) {
+			if (prev?.lies[seg.node] !== state.lies[seg.node]) {
+				out.push(`I8: points ${seg.node} moved under locked route ${route.id}`);
+			}
 		}
 	}
 }
@@ -398,6 +456,7 @@ export function checkInvariants(
 	if (prev) checkSwitchMoves(graph, prev, state, toggledNode, out);
 	checkRoutesLocked(graph, state, out);
 	checkRouteConflicts(graph, state, out);
+	checkLocks(graph, prev, state, out);
 	checkCorners(graph, state, out);
 	checkTrainShape(graph, state, out);
 	checkNoLockBehind(state, out);

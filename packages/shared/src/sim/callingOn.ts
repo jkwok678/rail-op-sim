@@ -22,6 +22,7 @@ import {
 	sameSeg,
 	trainKeys,
 } from "./occupancy";
+import { lockedHolder } from "./routeLock";
 import type { ServiceIndex } from "./serviceIndex";
 import type { CommandResult, Route, SimState, Train } from "./types";
 
@@ -94,6 +95,7 @@ function canAcceptBlockingTrain(
 }
 
 function routeConflicts(state: SimState, graph: RailGraph, seg: Seg): boolean {
+	if (lockedHolder(graph, state, seg)) return true;
 	const key = occKeyOf(graph, seg);
 	for (const route of state.routes) {
 		for (const rSeg of route.segs) {

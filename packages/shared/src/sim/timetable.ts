@@ -25,6 +25,7 @@ import {
 } from "./graph";
 import type { PerformanceLog } from "./log";
 import { fouledKey, heldBy, liesAgainst, nextSeg, sameSeg } from "./occupancy";
+import { lockedHolder } from "./routeLock";
 import { releaseBehind, releaseOnReversal } from "./routes";
 import type { ServiceIndex } from "./serviceIndex";
 import {
@@ -221,6 +222,10 @@ function dispatch(
 	}
 	if (segsOccupied(graph, state.trains, position.segs)) {
 		reportBlocked(ctx, run, headcode, "its start position is occupied");
+		return;
+	}
+	if (position.segs.some((seg) => lockedHolder(graph, state, seg))) {
+		reportBlocked(ctx, run, headcode, "its start is on locked track");
 		return;
 	}
 	if (startHeldByRoute(graph, state, position.segs)) {
