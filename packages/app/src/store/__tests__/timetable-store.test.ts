@@ -110,6 +110,36 @@ describe("services", () => {
 		expect(store().selectedServiceRef).toBe("1A99");
 		expect(store().timetable.services[0]?.ref).toBe("1A99");
 	});
+
+	it("refuses to give a service a headcode another one has", () => {
+		store().replaceTimetable(twoServices(), null);
+		const before = store().timetable;
+		store().updateService("1A01", { ref: "2B01" }, null);
+		expect(store().timetable).toBe(before);
+		expect(store().selectedServiceRef).toBe("1A01");
+	});
+
+	describe("loaded with one headcode twice", () => {
+		beforeEach(() => {
+			const tt = twoServices();
+			defined(tt.services[1], "services[1]").ref = "1A01";
+			store().replaceTimetable(tt, null);
+		});
+
+		it("renames only the first, which tells the two apart", () => {
+			store().updateService("1A01", { ref: "1A99" }, null);
+			expect(store().timetable.services.map((s) => s.ref)).toEqual([
+				"1A99",
+				"1A01",
+			]);
+		});
+
+		it("removes only the one asked for", () => {
+			const [first] = store().timetable.services;
+			store().removeService("1A01", null, 1);
+			expect(store().timetable.services).toEqual([first]);
+		});
+	});
 });
 
 describe("actions", () => {

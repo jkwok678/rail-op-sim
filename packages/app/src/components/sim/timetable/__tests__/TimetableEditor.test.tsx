@@ -176,6 +176,46 @@ describe("TimetableEditor service detail", () => {
 		);
 	});
 
+	describe("typing a headcode through one another service has", () => {
+		const refs = () => store().timetable.services.map((s) => s.ref);
+		const type = (value: string) =>
+			fireEvent.change(screen.getByLabelText("Headcode"), {
+				target: { value },
+			});
+
+		beforeEach(() => {
+			const tt = timetable();
+			defined(tt.services[1], "services[1]").ref = "1A02";
+			seed(tt, "1A01");
+			render(<TimetableEditor />);
+			fireEvent.focus(screen.getByLabelText("Headcode"));
+		});
+
+		it("flags it, and renames only the service being edited", () => {
+			type("1A0");
+			type("1A02");
+			expect(screen.getByRole("alert").textContent).toBe(
+				"Another service has this headcode.",
+			);
+			expect(screen.getByLabelText("Headcode")).toHaveProperty("value", "1A02");
+			expect(refs()).toEqual(["1A0", "1A02", "3C01"]);
+
+			type("1A0");
+			type("1A04");
+			expect(screen.queryByRole("alert")).toBeNull();
+			expect(refs()).toEqual(["1A04", "1A02", "3C01"]);
+		});
+
+		it("puts the old headcode back when it is left there", () => {
+			type("1A0");
+			type("1A02");
+			fireEvent.blur(screen.getByLabelText("Headcode"));
+			expect(refs()).toEqual(["1A01", "1A02", "3C01"]);
+			expect(screen.getByLabelText("Headcode")).toHaveProperty("value", "1A01");
+			expect(screen.queryByRole("alert")).toBeNull();
+		});
+	});
+
 	it("offers a train only to a service that creates one", () => {
 		seed(timetable(), "1A01");
 		render(<TimetableEditor />);

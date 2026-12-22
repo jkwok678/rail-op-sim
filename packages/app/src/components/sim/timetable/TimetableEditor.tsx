@@ -44,7 +44,7 @@ import {
 	createAction,
 	describeAction,
 } from "./actionKinds";
-import { NumberField, TextField, TimeField } from "./fields";
+import { HeadcodeField, NumberField, TextField, TimeField } from "./fields";
 import { contentRowKeys, useStableRowKeys } from "./rowKeys";
 
 /** why: the editor is docked beside the canvas so a map pick stays clickable and the panel cannot cover the cell, and the map is read from the placement controller so the store can re-validate without importing Pixi. */
@@ -98,7 +98,7 @@ export function TimetableEditor() {
 					selectedRef={selectedServiceRef}
 					onSelect={(ref) => store().selectService(ref)}
 					onAdd={() => store().addService(map)}
-					onRemove={(ref) => store().removeService(ref, map)}
+					onRemove={(ref, at) => store().removeService(ref, map, at)}
 				/>
 
 				<div className="flex min-w-0 flex-1 flex-col">
@@ -174,14 +174,14 @@ function ServiceList({
 	selectedRef: ServiceRef | null;
 	onSelect: (ref: ServiceRef) => void;
 	onAdd: () => void;
-	onRemove: (ref: ServiceRef) => void;
+	onRemove: (ref: ServiceRef, at: number) => void;
 }) {
 	// why: the service `[` / `]` lands on must stay inside the column.
 
 	return (
 		<div className="flex w-48 shrink-0 flex-col border-r border-border">
 			<div className="flex-1 overflow-y-auto">
-				{services.map((service) => {
+				{services.map((service, at) => {
 					const errors = issuesForService(issues, service.ref).filter(
 						(i) => i.severity === "error",
 					).length;
@@ -220,7 +220,7 @@ function ServiceList({
 								size="icon-xs"
 								className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
 								aria-label={`Delete ${service.ref}`}
-								onClick={() => onRemove(service.ref)}
+								onClick={() => onRemove(service.ref, at)}
 							>
 								<Trash />
 							</Button>
@@ -281,9 +281,9 @@ function ServiceDetail({
 		<div className="min-h-0 flex-1 overflow-y-auto p-2">
 			<div className="flex gap-2">
 				<div className="w-28">
-					<TextField
-						label="Headcode"
+					<HeadcodeField
 						value={service.ref}
+						taken={otherRefs}
 						maxLength={MAX_SERVICE_REF_LENGTH}
 						onCommit={(ref) => store().updateService(service.ref, { ref }, map)}
 					/>

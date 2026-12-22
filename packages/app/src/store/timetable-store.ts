@@ -43,7 +43,8 @@ export interface TimetableState {
 	selectAction: (index: number | null) => void;
 
 	addService: (map: Map_ | null, ref?: ServiceRef) => ServiceRef;
-	removeService: (ref: ServiceRef, map: Map_ | null) => void;
+	/** why: a loaded timetable can hold two services with one headcode, so `at` says which of them to remove. */
+	removeService: (ref: ServiceRef, map: Map_ | null, at?: number) => void;
 	updateService: (
 		ref: ServiceRef,
 		patch: Patch<Omit<Service, "actions">>,
@@ -108,16 +109,20 @@ export const useTimetableStore = create<TimetableState>((set, get) => {
 		});
 	};
 
+	/** why: only the first match, which is the one the editor shows, so renaming it separates two services loaded with one headcode. */
 	const mapService = (
 		timetable: Timetable,
 		ref: ServiceRef,
 		change: (service: Service) => Service,
-	): Timetable => ({
-		...timetable,
-		services: timetable.services.map((service) =>
-			service.ref === ref ? change(service) : service,
-		),
-	});
+	): Timetable => {
+		const at = timetable.services.findIndex((s) => s.ref === ref);
+		return {
+			...timetable,
+			services: timetable.services.map((service, i) =>
+				i === at ? change(service) : service,
+			),
+		};
+	};
 
 	return {
 		timetable: createEmptyTimetable(),
@@ -148,10 +153,12 @@ export const useTimetableStore = create<TimetableState>((set, get) => {
 			return newRef;
 		},
 
-		removeService: (ref, map) => {
+		removeService: (ref, map, at) => {
+			const { services } = get().timetable;
+			const index = at ?? services.findIndex((s) => s.ref === ref);
 			commit(map, (timetable) => ({
 				...timetable,
-				services: timetable.services.filter((s) => s.ref !== ref),
+				services: timetable.services.filter((_, i) => i !== index),
 			}));
 			// why: deleting some other service must not throw the user out of the one they are editing.
 			set((state) =>
@@ -163,11 +170,19 @@ export const useTimetableStore = create<TimetableState>((set, get) => {
 		},
 
 		updateService: (ref, patch, map) => {
+			const renamed = patch.ref;
+			// why: a service is found by its headcode, so two sharing one would be edited and deleted as one.
+			if (
+				renamed !== undefined &&
+				renamed !== ref &&
+				get().timetable.services.some((s) => s.ref === renamed)
+			) {
+				return;
+			}
 			commit(map, (timetable) =>
 				mapService(timetable, ref, (service) => applyPatch(service, patch)),
 			);
 			// why: a rename moves the selection with the service being edited.
-			const renamed = patch.ref;
 			if (renamed !== undefined && renamed !== ref) {
 				set((state) =>
 					state.selectedServiceRef === ref
