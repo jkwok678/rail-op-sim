@@ -10,7 +10,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "#/components/ui/select";
-import { PlacementController } from "#/editor/PlacementController";
+import { placement } from "#/editor/placement";
 import { useChanged } from "#/hooks/useChanged";
 import { normalizeCssColor } from "#/lib/svgColors";
 import { type PendingText, useEditorStore } from "#/store/editor-store";
@@ -61,7 +61,7 @@ function loadPendingTextDraft(pendingText: PendingText | null): {
 	if (pendingText?.mode !== "edit") {
 		return { content: "", font: defaults };
 	}
-	const text = PlacementController.instance?.getTextByLocation(
+	const text = placement.current?.getTextByLocation(
 		pendingText.tx,
 		pendingText.ty,
 	);
@@ -182,7 +182,7 @@ function commitPendingText(
 	trimmed: string,
 	font: FontInfo,
 ): void {
-	const controller = PlacementController.instance;
+	const controller = placement.current;
 	if (pendingText.mode === "place") {
 		if (trimmed) {
 			controller?.placeText(pendingText.x, pendingText.y, trimmed, font);

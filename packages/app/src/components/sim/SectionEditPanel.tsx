@@ -13,7 +13,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
 import { KbdGroup } from "#/components/ui/kbd";
-import { PlacementController } from "#/editor/PlacementController";
+import { placement } from "#/editor/placement";
 import { SHORTCUTS, shortcutKeys } from "#/lib/shortcuts";
 import { useEditorStore } from "#/store/editor-store";
 
@@ -110,7 +110,7 @@ function computeSectionMetrics(sectionTracks: { gx: number; gy: number }[]): {
 	hasSecondary: boolean;
 	totalLength: number;
 } {
-	const map = PlacementController.instance?.map;
+	const map = placement.current?.map;
 	if (!map) return { hasSecondary: false, totalLength: 0 };
 	const tracks = sectionTracks
 		.map((c) => map.getTrackAt(c.gx, c.gy))
@@ -415,7 +415,7 @@ function draftFromTrack(
 	if (!visible) return previous;
 	const first = sectionTracks.at(0);
 	const track = first
-		? PlacementController.instance?.map.getTrackAt(first.gx, first.gy)
+		? placement.current?.map.getTrackAt(first.gx, first.gy)
 		: null;
 	if (!track) return previous;
 	const secondary = hasSecondaryPath(track.data.kind);
@@ -460,7 +460,7 @@ function useSectionForm(
 	const handleApply = useCallback(() => {
 		if (confirmingRef.current) return;
 		confirmingRef.current = true;
-		const ctrl = PlacementController.instance;
+		const ctrl = placement.current;
 		const payload = ctrl
 			? parseSectionEditPayload(values, sectionTracks.length, hasSecondary)
 			: null;
@@ -474,7 +474,7 @@ function useSectionForm(
 	}, [values, hasSecondary, sectionTracks.length, clearSectionSelection]);
 
 	const handleDefaults = useCallback(() => {
-		const ctrl = PlacementController.instance;
+		const ctrl = placement.current;
 		if (!ctrl) return;
 		ctrl.restoreSection();
 		setValues({
@@ -487,7 +487,7 @@ function useSectionForm(
 
 	const handleCancel = useCallback(() => {
 		clearSectionSelection();
-		PlacementController.instance?.clearSectionHighlight();
+		placement.current?.clearSectionHighlight();
 	}, [clearSectionSelection]);
 
 	return { values, setValues, handleApply, handleDefaults, handleCancel };

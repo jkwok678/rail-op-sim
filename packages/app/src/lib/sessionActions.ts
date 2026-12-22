@@ -5,7 +5,7 @@ import {
 	parseTimetable,
 } from "@rail-op-sim/shared";
 import { z } from "zod";
-import { PlacementController } from "#/editor/PlacementController";
+import { placement } from "#/editor/placement";
 import {
 	AUTOSAVE_SESSION_ID,
 	deleteSession,
@@ -76,7 +76,7 @@ function readOperate(value: unknown): EngineSnapshot | null {
 }
 
 export function captureSession(): SessionState | null {
-	const controller = PlacementController.instance;
+	const controller = placement.current;
 	if (!controller) return null;
 	const { mode } = useModeStore.getState();
 	return {
@@ -98,7 +98,7 @@ export function applySession(
 	state: unknown,
 	savedAt = Date.now(),
 ): RestoredSession | null {
-	const controller = PlacementController.instance;
+	const controller = placement.current;
 	if (!controller) return null;
 	try {
 		const s = sessionEnvelope.parse(state);

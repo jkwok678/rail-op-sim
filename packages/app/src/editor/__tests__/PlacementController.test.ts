@@ -250,6 +250,12 @@ describe("PlacementController dispatch", () => {
 			expect(track?.getTrackMainSpeed()).toBe(before);
 		});
 
+		it("clears the section highlight from the map", () => {
+			layers.linkHighlight.clearSectionHighlight.mockClear();
+			controller.clearSectionHighlight();
+			expect(layers.linkHighlight.clearSectionHighlight).toHaveBeenCalledOnce();
+		});
+
 		it("names a platform track", () => {
 			selectStraight();
 			press(0, 1);

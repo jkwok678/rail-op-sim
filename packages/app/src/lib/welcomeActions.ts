@@ -3,7 +3,7 @@ import {
 	type SerializedMap,
 	type Timetable,
 } from "@rail-op-sim/shared";
-import { PlacementController } from "#/editor/PlacementController";
+import { placement } from "#/editor/placement";
 import { debugLog } from "#/lib/debugLogger";
 import { clearTimetable, newRailway } from "#/lib/documentActions";
 import {
@@ -122,7 +122,7 @@ export async function readTimetableFile(file: File): Promise<LoadedTimetable> {
  */
 function frameRailway(): void {
 	after(0, () => {
-		const controller = PlacementController.instance;
+		const controller = placement.current;
 		if (!controller) return;
 		const cells: { gx: number; gy: number }[] = [];
 		controller.map.forEachTrack((t) => {

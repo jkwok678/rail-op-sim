@@ -7,7 +7,7 @@ import {
 import { Fragment, useCallback, useMemo } from "react";
 import { Button } from "#/components/ui/button";
 import { Spinner } from "#/components/ui/spinner";
-import { PlacementController } from "#/editor/PlacementController";
+import { placement } from "#/editor/placement";
 import { gridToWorld } from "#/lib/grid";
 import {
 	changeSpeed,
@@ -245,7 +245,7 @@ function showTrain(train: TrainView): void {
 	const front = train.segs[train.segs.length - 1];
 	if (!front) return;
 	const { x, y } = gridToWorld(front.gx, front.gy);
-	PlacementController.instance?.viewport.centreOn(x, y);
+	placement.current?.viewport.centreOn(x, y);
 }
 
 /** why: one shared empty list keeps the train selector stable before the first view. */

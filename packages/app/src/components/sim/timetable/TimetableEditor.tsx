@@ -29,7 +29,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "#/components/ui/select";
-import { PlacementController } from "#/editor/PlacementController";
+import { placement } from "#/editor/placement";
 import { useEditorStore } from "#/store/editor-store";
 import {
 	type PendingCellPick,
@@ -59,13 +59,13 @@ export function TimetableEditor() {
 
 	const trackStatus = useEditorStore((s) => s.trackStatus);
 	const locations = useMemo(() => {
-		const map = PlacementController.instance?.map;
+		const map = placement.current?.map;
 		// why: trackStatus is republished after every map edit, including a rename, so this list follows a platform renamed under a booked service.
 		if (!map || !trackStatus) return [];
 		return getLocationNames(map);
 	}, [trackStatus]);
 
-	const map = PlacementController.instance?.map ?? null;
+	const map = placement.current?.map ?? null;
 	const selected = timetable.services.find((s) => s.ref === selectedServiceRef);
 
 	return (
@@ -134,7 +134,7 @@ function Header() {
 	const timetable = useTimetableStore((s) => s.timetable);
 	const setTitle = useTimetableStore((s) => s.setTitle);
 	const setStartTime = useTimetableStore((s) => s.setStartTime);
-	const map = PlacementController.instance?.map ?? null;
+	const map = placement.current?.map ?? null;
 
 	return (
 		<div className="flex items-end gap-2 border-b border-border p-2">
@@ -262,7 +262,7 @@ function ServiceDetail({
 	pendingCellPick: PendingCellPick | null;
 }) {
 	const store = useTimetableStore.getState;
-	const map = PlacementController.instance?.map ?? null;
+	const map = placement.current?.map ?? null;
 	const actionKeys = useStableRowKeys(service.actions, service.ref);
 	// why: a moved action keeps its row key, so the ref must capture the index; a capture-free callback keeps one identity and React never calls it again.
 	const scrollSelectedAction = useCallback(
@@ -475,7 +475,7 @@ function RepeatFields({
 
 function AddActionButton({ service }: { service: Service }) {
 	const store = useTimetableStore.getState;
-	const map = PlacementController.instance?.map ?? null;
+	const map = placement.current?.map ?? null;
 
 	const add = (kind: Action["kind"]): void => {
 		// why: the new action is seeded from the one before it, so a stopping pattern is a time change rather than retyping every field.
@@ -542,7 +542,7 @@ function ActionRow({
 	pendingCellPick: PendingCellPick | null;
 }) {
 	const store = useTimetableStore.getState;
-	const map = PlacementController.instance?.map ?? null;
+	const map = placement.current?.map ?? null;
 	const last = service.actions.length - 1;
 
 	return (

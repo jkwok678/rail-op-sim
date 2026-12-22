@@ -1,5 +1,5 @@
 import { formatSimTime } from "@rail-op-sim/shared";
-import { PlacementController } from "#/editor/PlacementController";
+import { placement } from "#/editor/placement";
 import { applyLoadedMap } from "#/lib/mapActions";
 import type { LoadedMapFile } from "#/lib/mapFile";
 import { plural } from "#/lib/plural";
@@ -35,7 +35,7 @@ export type ReplaceResult =
 	| { replaced: true; problem: string | null };
 
 function railwayAtStake(): string | null {
-	const map = PlacementController.instance?.map;
+	const map = placement.current?.map;
 	if (!map) return null;
 	const others =
 		map.getNamedLocationList().length +
@@ -79,7 +79,7 @@ export async function replaceWork(
 	host: PromptHost = "dialog",
 ): Promise<ReplaceResult> {
 	const { title, confirm, railway, timetable } = replacement;
-	if (railway && !PlacementController.instance) return { replaced: false };
+	if (railway && !placement.current) return { replaced: false };
 
 	const atStake = workAtStake(replacement);
 	const loses = Object.values(atStake).some((lost) => lost !== null);

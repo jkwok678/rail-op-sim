@@ -10,7 +10,7 @@ import {
 } from "@rail-op-sim/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mountPlacementController } from "#/editor/__tests__/mountController";
-import { PlacementController } from "#/editor/PlacementController";
+import { placement } from "#/editor/placement";
 import {
 	AUTOSAVE_SESSION_ID,
 	deleteSession,
@@ -101,7 +101,7 @@ describe("sessionActions", () => {
 	afterEach(async () => {
 		vi.restoreAllMocks();
 		loadFromData.mockReset();
-		PlacementController.instance = null;
+		placement.current = null;
 		await deleteSession(AUTOSAVE_SESSION_ID);
 		useTimetableStore.setState({ timetable: createEmptyTimetable() });
 		useEditorStore.setState({ saveFormat: "json" });
@@ -110,7 +110,7 @@ describe("sessionActions", () => {
 	});
 
 	it("captures nothing without a controller", () => {
-		PlacementController.instance = null;
+		placement.current = null;
 		expect(captureSession()).toBeNull();
 	});
 
@@ -119,10 +119,7 @@ describe("sessionActions", () => {
 			timetable: createEmptyTimetable(parseSimTime("05:00")),
 		});
 		useEditorStore.setState({ saveFormat: "yaml" });
-		const saved = defined(
-			PlacementController.instance,
-			"controller",
-		).serialize();
+		const saved = defined(placement.current, "controller").serialize();
 		await autosaveNow();
 
 		useTimetableStore.setState({ timetable: createEmptyTimetable() });
@@ -165,7 +162,7 @@ describe("sessionActions", () => {
 
 	it("reports whether the autosave was written", async () => {
 		expect(await autosaveNow()).toBe(true);
-		PlacementController.instance = null;
+		placement.current = null;
 		expect(await autosaveNow()).toBe(false);
 	});
 

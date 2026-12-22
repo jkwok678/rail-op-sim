@@ -2,7 +2,7 @@
 import { createEmptyTimetable } from "@rail-op-sim/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mountPlacementController } from "#/editor/__tests__/mountController";
-import { PlacementController } from "#/editor/PlacementController";
+import { placement } from "#/editor/placement";
 import { addLine } from "#/editor/tools/__tests__/toolHarness";
 import { loadDocument } from "#/lib/documentActions";
 import {
@@ -104,7 +104,7 @@ describe("loadDocument in railway mode", () => {
 		useReplacePromptStore.setState({ ask });
 	});
 	afterEach(() => {
-		PlacementController.instance = null;
+		placement.current = null;
 		vi.restoreAllMocks();
 		vi.clearAllMocks();
 		useReplacePromptStore.setState(
