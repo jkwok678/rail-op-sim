@@ -103,6 +103,74 @@ describe("signal aspects", () => {
 	});
 });
 
+describe("ground signals", () => {
+	const setAll = (tokens: string, sections: readonly [number, number][]) => {
+		const engine = engineFor(line(tokens));
+		for (const [from, to] of sections) {
+			const result = engine.handle({
+				type: "setRoute",
+				via: [],
+				from: cell(from),
+				to: cell(to),
+				kind: "preferred",
+			});
+			expect(result).toEqual({ ok: true });
+		}
+		return engine;
+	};
+
+	it.each([
+		["a red one like any other red", "X->-s->-X", [[2, 4]], [1, 0, 0]],
+		[
+			"a clear one as no step up",
+			"X->-s->-X",
+			[
+				[2, 4],
+				[4, 6],
+			],
+			[1, 1, 0],
+		],
+		[
+			"a clear main signal as a step up",
+			"X->->->-X",
+			[
+				[2, 4],
+				[4, 6],
+			],
+			[2, 1, 0],
+		],
+	] as const)("count %s", (_name, tokens, sections, aspects) => {
+		const engine = setAll(
+			tokens,
+			sections.map(([from, to]) => [from, to]),
+		);
+		expect([2, 4, 6].map((gx) => aspectAt(engine, gx))).toEqual(aspects);
+	});
+
+	it("pass the aspect on along one route through several of them", () => {
+		const engine = setAll("X->-s-s->->-X", [[2, 10]]);
+		expect([2, 4, 6, 8, 10].map((gx) => aspectAt(engine, gx))).toEqual([
+			2, 2, 2, 1, 0,
+		]);
+	});
+
+	it("settle on a long chain, however far from the end the first route was set", () => {
+		const engine = setAll("X->-s-s-s-s-s->->-X", [
+			[2, 4],
+			[4, 6],
+			[6, 8],
+			[8, 10],
+			[10, 12],
+			[12, 14],
+			[14, 16],
+			[16, 18],
+		]);
+		expect(
+			[2, 4, 6, 8, 10, 12, 14, 16].map((gx) => aspectAt(engine, gx)),
+		).toEqual([3, 3, 3, 3, 3, 3, 3, 3]);
+	});
+});
+
 describe("aspects on a route through signals", () => {
 	it("clears each signal it passes in sequence behind a red end signal", () => {
 		const engine = engineFor(fourSignals());

@@ -47,6 +47,7 @@ export const FIXTURES: Fixture[] = [
 	{ name: "two-way line", make: () => line("X->-P-<-X") },
 	{ name: "signals in a row", make: () => line("X>->->-<-<-<-X") },
 	{ name: "signals side by side", make: () => line("X>>->-<<->-<>-X") },
+	{ name: "ground signals", make: () => line("X>-s->s-s->-X") },
 	{ name: "level crossing", make: () => line("X->-<L>-<-X") },
 	{ name: "terminus", make: () => line("X->--<-P]") },
 	{ name: "passing loop", make: passingLoop },
