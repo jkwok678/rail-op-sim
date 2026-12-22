@@ -9,16 +9,11 @@ import { callOn, refreshCallingOnFlags } from "./callingOn";
 import { afterPause, afterRun, isSpeed, SIM_DT } from "./clock";
 import { handleTrainCommand } from "./control";
 import { initialCrossings, workCrossings } from "./crossings";
-import {
-	buildGraph,
-	nodeOf,
-	occKeyOf,
-	type RailGraph,
-	type Seg,
-} from "./graph";
+import { buildGraph, nodeOf, type RailGraph, type Seg } from "./graph";
 import { PerformanceLog } from "./log";
-import { trainKeys } from "./occupancy";
+import { holderOf, trainKeys } from "./occupancy";
 import {
+	cancelFouledRoutes,
 	cancelOnWrongEntry,
 	cancelRoute,
 	checkRouteStart,
@@ -151,7 +146,7 @@ function refreshEngineAspects(graph: RailGraph, state: SimState): void {
 	const occupied = trainKeys(graph, state.trains);
 	state.aspects = computeAspects(graph, state, (route, i) => {
 		const seg = route.segs[i];
-		return seg !== undefined && occupied.has(occKeyOf(graph, seg));
+		return seg !== undefined && holderOf(graph, occupied, seg) !== undefined;
 	});
 }
 
@@ -170,6 +165,12 @@ function handleEnteredEvent(
 		log.error(
 			state.time,
 			`${train.headcode} entered a route from the wrong end at ${placeName(nodeOf(graph, event.seg.node))}; the route was cancelled`,
+		);
+	}
+	if (cancelFouledRoutes(graph, state, event.seg)) {
+		log.error(
+			state.time,
+			`${train.headcode} ran onto track that crosses a route at ${placeName(nodeOf(graph, event.seg.node))}; the route was cancelled`,
 		);
 	}
 	const location = locationOf(graph, event.seg);

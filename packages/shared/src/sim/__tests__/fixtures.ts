@@ -327,6 +327,50 @@ export function crossingLines({ flyover = false } = {}): Map_ {
 	return map;
 }
 
+/**
+ * Two one-way lines whose diagonals cross at the corner between four cells,
+ * sharing none of them:
+ *
+ * ```
+ *  row 1:  X(0) -(1) -(2) ╮(3) ╭(4) -(5) X(6)     ← exits right, and left
+ *                            ╳
+ *  row 0:  X(0) -(1) >(2) ╯(3) ╰(4) <(5) X(6)     ← signals each way in
+ * ```
+ *
+ * The rising line runs (0,0) to (6,1); the falling one runs (6,0) to (0,1).
+ * With `bay`, the rising one ends in a platform, (5,1) to (7,1), and buffers.
+ */
+export function crossedDiagonals({ bay = false } = {}): Map_ {
+	const map = new Map_();
+	place(map, 0, 0, "exit", "EXITLEFT");
+	place(map, 1, 0, "straight", "STRAIGHTH");
+	place(map, 2, 0, "signal", "SIGNALRIGHT");
+	place(map, 3, 0, "curved", "CURVE4"); // 3 ↔ 2
+	place(map, 4, 1, "curved", "CURVE1"); // 6 ↔ 5
+	place(map, 5, 1, "straight", "STRAIGHTH", bay);
+	if (bay) {
+		place(map, 6, 1, "straight", "STRAIGHTH", true);
+		place(map, 7, 1, "straight", "STRAIGHTH", true);
+		place(map, 8, 1, "buffer", "BUFFERRIGHT");
+	} else place(map, 6, 1, "exit", "EXITRIGHT");
+	place(map, 6, 0, "exit", "EXITRIGHT");
+	place(map, 5, 0, "signal", "SIGNALLEFT");
+	place(map, 4, 0, "curved", "CURVE3"); // 5 ↔ 0
+	place(map, 3, 1, "curved", "CURVE2"); // 8 ↔ 3
+	place(map, 2, 1, "straight", "STRAIGHTH");
+	place(map, 1, 1, "straight", "STRAIGHTH");
+	place(map, 0, 1, "exit", "EXITLEFT");
+	map.makeTrackList();
+	const at = (gx: number, gy: number) => {
+		const track = map.getTrackAt(gx * CELL, gy * CELL);
+		if (!track) throw new Error(`no track at (${gx}, ${gy})`);
+		return track;
+	};
+	setPreferredDirectionsAlongPath(map, at(0, 0), at(bay ? 8 : 6, 1));
+	setPreferredDirectionsAlongPath(map, at(6, 0), at(0, 1));
+	return map;
+}
+
 export function timetable(
 	services: Service[],
 	startTime = t("06:00"),

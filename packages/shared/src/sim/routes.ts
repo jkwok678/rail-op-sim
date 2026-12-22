@@ -10,6 +10,7 @@ import { MinHeap } from "../util/min-heap";
 import { clearCallingOnSignal, liesAheadOfCalledOnTrain } from "./callingOn";
 import { crossingChanging, lowerCrossingsOn } from "./crossings";
 import {
+	diagonalKeysOf,
 	endsAtBuffers,
 	type GraphNode,
 	isFacingSignal,
@@ -27,6 +28,9 @@ import {
 } from "./graph";
 import {
 	followSeg,
+	fouledKey,
+	heldBy,
+	holderOf,
 	pathsFrom,
 	routeKeys,
 	sameSeg,
@@ -121,10 +125,14 @@ function blockedReason(
 	seg: Seg,
 ): string | null {
 	const key = occKeyOf(graph, seg);
-	if (trainKeys(graph, state.trains).has(key))
-		return "There is a train in the way.";
-	if (routeKeys(graph, state).has(key))
-		return "There is already a route there.";
+	const trains = trainKeys(graph, state.trains);
+	const routes = routeKeys(graph, state);
+	if (trains.has(key)) return "There is a train in the way.";
+	if (routes.has(key)) return "There is already a route there.";
+	if (fouledKey(graph, trains, seg) !== undefined)
+		return "There is a train on the track that crosses there.";
+	if (fouledKey(graph, routes, seg) !== undefined)
+		return "There is a route over the track that crosses there.";
 	return null;
 }
 
@@ -183,10 +191,13 @@ function findRoute(
 
 	const trains = trainKeys(graph, state.trains);
 	const routes = routeKeys(graph, state);
-	const free = (seg: Seg): boolean => {
+	const cellFree = (seg: Seg): boolean => {
 		const key = occKeyOf(graph, seg);
 		return !trains.has(key) && !routes.has(key);
 	};
+	const free = (seg: Seg): boolean =>
+		holderOf(graph, trains, seg) === undefined &&
+		holderOf(graph, routes, seg) === undefined;
 
 	const open = starts.filter(free);
 	if (open.length === 0) {
@@ -203,18 +214,21 @@ function findRoute(
 			"An automatic signals route cannot pass over a level crossing.",
 		);
 	}
-	if (vias.length > 0) {
-		return failed(
-			followsPreferred(kind)
-				? "No route through those via points: it must follow preferred directions through each in turn."
-				: "No route through those via points without running over the same track twice.",
-		);
+	if (search(graph, state.lies, kind, open, goal, cellFree)) {
+		return failed("That route crosses track held by another route or a train.");
 	}
-	return failed(
-		followsPreferred(kind)
-			? "No route that way: it must follow preferred directions to a signal, buffers or an exit."
-			: "No route between those two places.",
-	);
+	return failed(noRouteReason(kind, vias.length > 0));
+}
+
+function noRouteReason(kind: RouteKind, hasVias: boolean): string {
+	if (hasVias) {
+		return followsPreferred(kind)
+			? "No route through those via points: it must follow preferred directions through each in turn."
+			: "No route through those via points without running over the same track twice.";
+	}
+	return followsPreferred(kind)
+		? "No route that way: it must follow preferred directions to a signal, buffers or an exit."
+		: "No route between those two places.";
 }
 
 /** why: a string result is the reason the via points cannot steer a route. */
@@ -445,7 +459,9 @@ export function commitPendingRoute(graph: RailGraph, state: SimState): void {
 	if (!pending || state.time + 1e-9 < pending.commitAt) return;
 	state.pending = null;
 	const trains = trainKeys(graph, state.trains);
-	if (pending.route.segs.some((seg) => trains.has(occKeyOf(graph, seg))))
+	if (
+		pending.route.segs.some((seg) => holderOf(graph, trains, seg) !== undefined)
+	)
 		return;
 	for (const [node, rail] of pending.lies) state.lies[node] = rail;
 	state.routes.push(pending.route);
@@ -453,9 +469,9 @@ export function commitPendingRoute(graph: RailGraph, state: SimState): void {
 }
 
 /**
- * why: only sections with no choice are set. Points, a crossing, buffers, an
- * unpaired linked track, or track preferred both ways would lock out the other
- * direction, so those stay for the signaller. Nothing moves, so they set at once.
+ * why: only sections with no choice are set. Points, a crossing, a diagonal
+ * that another crosses, buffers, an unpaired linked track, or track preferred
+ * both ways would lock out other traffic, so those stay for the signaller. Nothing moves, so they set at once.
  */
 export function setAllAutoRoutes(
 	graph: RailGraph,
@@ -500,6 +516,7 @@ function plainSeg(
 	return (
 		!needsChoosing(node) &&
 		node.crossing === null &&
+		diagonalKeysOf(graph, seg).length === 0 &&
 		prefers(node, seg) &&
 		!twoWay(node, seg) &&
 		free(seg)
@@ -663,6 +680,25 @@ export function cancelOnWrongEntry(
 		return route;
 	}
 	return null;
+}
+
+/**
+ * why: a train on one diagonal closes the one that crosses it, so a route over
+ * that cannot stand. The train's own route may cross itself, and is kept.
+ */
+export function cancelFouledRoutes(
+	graph: RailGraph,
+	state: SimState,
+	seg: Seg,
+): boolean {
+	if (diagonalKeysOf(graph, seg).length === 0) return false;
+	const key = occKeyOf(graph, seg);
+	const fouled = state.routes.filter((route) => {
+		const held = heldBy(graph, route.segs);
+		return !held.has(key) && fouledKey(graph, held, seg) !== undefined;
+	});
+	state.routes = state.routes.filter((route) => !fouled.includes(route));
+	return fouled.length > 0;
 }
 
 export function beyondRoute(

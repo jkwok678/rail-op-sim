@@ -13,8 +13,8 @@ Size is an estimate of production code, without tests. **S** is under 100 lines,
 | 1 | Close what is already done or dropped (docs only) | M23, M27, M28, M31, M33 | S | – | Merged |
 | 2 | Timetable undo and redo | M29 | M | – | Merged |
 | 3 | Smooth train movement | M10, M21 | M | – | Merged |
-| 4 | Icons, installing, remembered display settings | part of M34 | S | – | In review |
-| 5 | Diagonal fouling | safety gap | M | – | Not started |
+| 4 | Icons, installing, remembered display settings | part of M34 | S | – | Merged |
+| 5 | Diagonal fouling | safety gap | M | – | In review |
 | 6 | Signals clear in stages behind a train that leaves | part of M22 | S | – | Not started |
 | 7 | Route truncation | part of M22 | M | 5 | Not started |
 | 8 | Approach locking: engine | part of M22 | M | 6, 7 | Not started |
@@ -97,7 +97,7 @@ Tried on real railways, by setting both conflicting routes at every corner like 
 
 - `buildGraph` marks each corner where two connected diagonals cross. Buffers, exits and portals pointing at a corner don't count, as in RailOS.
 - A route or train holds a corner when it is on track that touches it. Nothing else may use the other diagonal.
-- One check in `occupancy.ts`, used wherever a cell is checked today: setting a route, committing it after the delay, calling on, trains coming on, and trains looking ahead.
+- One check in `occupancy.ts` (`holderOf`), used wherever a cell is checked today: setting a route, committing it after the delay, calling on, trains coming on, and trains looking ahead.
 - A train stops short of a held corner, as it does for a train ahead. If two still meet there, they crash.
 - "Set all automatic routes" skips sections with a crossed corner, as it already skips points and crossings.
 - A train that runs through a corner held by a route cancels that route, as entering from the wrong end does.

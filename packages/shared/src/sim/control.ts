@@ -9,7 +9,13 @@ import {
 	type Seg,
 	segLength,
 } from "./graph";
-import { liesAgainst, nextSeg, sameSeg, trainKeys } from "./occupancy";
+import {
+	holderOf,
+	liesAgainst,
+	nextSeg,
+	sameSeg,
+	trainKeys,
+} from "./occupancy";
 import { releaseBehind } from "./routes";
 import {
 	actionsOf,
@@ -379,7 +385,7 @@ function stepDistanceAhead(
 		graph,
 		state.trains.filter((t) => t !== train),
 	);
-	if (others.has(occKeyOf(graph, next))) {
+	if (holderOf(graph, others, next) !== undefined) {
 		return "Track ahead is occupied by another train.";
 	}
 	if (liesAgainst(graph, state.lies, next)) {

@@ -8,14 +8,14 @@ import {
 	isFacingSignal,
 	nodeAt,
 	nodeOf,
-	occKeyOf,
 	type Seg,
 	stepFrom,
 } from "../graph";
-import { nextSeg, trainKeys } from "../occupancy";
+import { holderOf, nextSeg, trainKeys } from "../occupancy";
 import { startPosition, trainFromSpec } from "../trains";
 import type { RouteKind, SimCommand, SimState } from "../types";
 import {
+	crossedDiagonals,
 	crossingLines,
 	line,
 	linkedLine,
@@ -42,6 +42,7 @@ export const FIXTURES: Fixture[] = [
 	{ name: "signalled loop", make: signalledLoop },
 	{ name: "linked line", make: linkedLine },
 	{ name: "crossover", make: () => crossingLines() },
+	{ name: "crossed diagonals", make: crossedDiagonals },
 	{ name: "flyover", make: () => crossingLines({ flyover: true }) },
 ];
 
@@ -423,7 +424,8 @@ function placeTrains(
 		const position = startPosition(graph, state.lies, rear, front);
 		if (!position) continue;
 		const taken = trainKeys(graph, state.trains);
-		if (position.segs.some((s) => taken.has(occKeyOf(graph, s)))) continue;
+		if (position.segs.some((s) => holderOf(graph, taken, s) !== undefined))
+			continue;
 		if (safe && !protectedAhead(engine, position.segs)) continue;
 		const id = state.nextTrainId++;
 		const headcode = `9Z${String(id).padStart(2, "0")}`;

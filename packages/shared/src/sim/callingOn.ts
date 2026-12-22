@@ -14,6 +14,8 @@ import {
 	type Seg,
 } from "./graph";
 import {
+	fouledKey,
+	hold,
 	liesAgainst,
 	nextSeg,
 	routeKeys,
@@ -64,9 +66,7 @@ function trainOccupancyMap(
 	const map = new Map<number, Train>();
 	for (const t of trains) {
 		if (t === except) continue;
-		for (const s of t.segs) {
-			map.set(occKeyOf(graph, s), t);
-		}
+		for (const s of t.segs) hold(graph, map, s, t);
 	}
 	return map;
 }
@@ -156,7 +156,9 @@ function isStepBlocked(
 	cur: Seg,
 	stepNum: number,
 	platformIndex: number,
+	fouled: boolean,
 ): boolean {
+	if (fouled && platformIndex < 0) return true;
 	if (stepNum <= 1) return false;
 	if (leavesMap(graph, cur) || endsAtBuffers(graph, cur)) return true;
 	if (isFacingSignal(graph, cur)) return true;
@@ -192,6 +194,9 @@ function walkCallingOnRoute(
 	if (!lead) return null;
 	const leadStation = nodeOf(graph, lead.node).location;
 	const others = trainOccupancyMap(graph, state.trains, train);
+	const routes = routeKeys(graph, state);
+	const isFouled = (seg: Seg): boolean =>
+		[others, routes].some((held) => fouledKey(graph, held, seg) !== undefined);
 	const seen = new Set<number>();
 	const path: Seg[] = [];
 
@@ -216,7 +221,9 @@ function walkCallingOnRoute(
 				platformIndex,
 			);
 		}
-		if (isStepBlocked(graph, state, cur, stepNum, platformIndex)) return null;
+		const fouled = isFouled(cur);
+		if (isStepBlocked(graph, state, cur, stepNum, platformIndex, fouled))
+			return null;
 		if (
 			platformIndex < 0 &&
 			isTargetPlatformCell(graph, cur, leadStation, stops)

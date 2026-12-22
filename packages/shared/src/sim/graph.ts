@@ -86,6 +86,12 @@ export interface RailGraph {
 	/** why: null where the link runs off the railway. Stride is `LINKS_PER_NODE`. */
 	next: (Step | null)[];
 	crossings: LevelCrossing[];
+	/**
+	 * why: two diagonals can cross at the corner between four cells and share
+	 * none of them, so each has a key of its own. The two keys differ only in
+	 * their last bit. Laid out like `next`, and null at every other link.
+	 */
+	diagonals: (number | null)[];
 }
 
 /** why: an id from another graph is a programming error, not an empty cell. */
@@ -127,6 +133,23 @@ export function occKeyOf(graph: RailGraph, seg: Seg): number {
 		throw new RangeError(`node ${node.id} has no such rail`);
 	return key;
 }
+
+const NO_KEYS: readonly number[] = [];
+
+/**
+ * why: the crossed diagonals this track touches. Almost no track touches one,
+ * and this runs for every held segment on every step, so that case allocates
+ * nothing.
+ */
+export function diagonalKeysOf(graph: RailGraph, seg: Seg): readonly number[] {
+	const at = seg.node * LINKS_PER_NODE;
+	const entry = graph.diagonals[at + seg.entry] ?? null;
+	const exit = graph.diagonals[at + seg.exit] ?? null;
+	if (entry === null) return exit === null ? NO_KEYS : [exit];
+	return exit === null ? [entry] : [entry, exit];
+}
+
+export const crossingDiagonal = (key: number): number => key ^ 1;
 
 export function isFacingSignal(graph: RailGraph, seg: Seg): boolean {
 	return nodeOf(graph, seg.node).signalExit === seg.exit;
@@ -193,7 +216,47 @@ export function buildGraph(map: Map_): RailGraph {
 		(id) => tracks[id]?.hasLevelCrossing() === true,
 	);
 
-	return { nodes, byCell, locations, next, crossings };
+	const diagonals = findCrossedDiagonals(nodes, byCell, next);
+
+	return { nodes, byCell, locations, next, crossings, diagonals };
+}
+
+const UP_LEFT = 0;
+const UP_RIGHT = 2;
+
+function findCrossedDiagonals(
+	nodes: readonly GraphNode[],
+	byCell: ReadonlyMap<string, NodeId>,
+	next: readonly (Step | null)[],
+): (number | null)[] {
+	const keys: (number | null)[] = next.map(() => null);
+	/** why: linked track is joined to its pair, not to the cell its open side faces. */
+	const joined = (
+		from: Cell,
+		link: number,
+		to: Cell,
+	): [number, number] | null => {
+		const a = byCell.get(cellKey(from));
+		const b = byCell.get(cellKey(to));
+		if (a === undefined || b === undefined) return null;
+		const slot = a * LINKS_PER_NODE + link;
+		if (next[slot]?.node !== b || nodes[a]?.deadEnd === link) return null;
+		return [slot, b * LINKS_PER_NODE + (8 - link)];
+	};
+	// why: past every rail's own key, and even, so that a pair differs only in its last bit.
+	let key = nodes.length * 2;
+	for (const { cell } of nodes) {
+		const { gx, gy } = cell;
+		const right = { gx: gx + 1, gy };
+		const above = { gx, gy: gy + 1 };
+		const rising = joined(cell, UP_RIGHT, { gx: gx + 1, gy: gy + 1 });
+		const falling = joined(right, UP_LEFT, above);
+		if (!rising || !falling) continue;
+		for (const slot of rising) keys[slot] = key;
+		for (const slot of falling) keys[slot] = crossingDiagonal(key);
+		key += 2;
+	}
+	return keys;
 }
 
 /**
