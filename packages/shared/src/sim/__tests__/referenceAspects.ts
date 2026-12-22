@@ -36,8 +36,16 @@ function endValue(
 ): number {
 	const last = route.segs.at(-1);
 	if (!last) return BLOCKED;
-	// why: the world beyond an exit is clear. Buffers count as a red signal.
-	if (leavesMap(graph, last)) return GREEN;
+	// why: the world beyond an exit is clear, unless a train has just left there
+	// by automatic signals. Buffers count as a red signal.
+	if (leavesMap(graph, last)) {
+		const left = state.departures.find((d) => d.exit === last.node);
+		if (!left || route.kind !== "auto") return GREEN;
+		const [yellow, doubleYellow, green] = left.clearsAt;
+		if (state.time < yellow) return BLOCKED;
+		if (state.time < doubleYellow) return 0;
+		return state.time < green ? 1 : GREEN;
+	}
 	if (endsAtBuffers(graph, last)) return RED;
 	const next = beyondRoute(graph, state, route);
 	if (next && isFacingSignal(graph, next)) return aspects[next.node] ?? BLOCKED;

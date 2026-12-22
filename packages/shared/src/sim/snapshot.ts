@@ -3,6 +3,7 @@ import type { RailGraph } from "./graph";
 import type {
 	Counters,
 	CrossingState,
+	Departure,
 	LogLine,
 	PendingRoute,
 	Route,
@@ -50,6 +51,11 @@ const pendingRoute = z.object({
 	commitAt: time,
 	lies: z.array(z.tuple([nodeId, int])),
 }) satisfies z.ZodType<PendingRoute>;
+
+const departure = z.object({
+	exit: nodeId,
+	clearsAt: z.tuple([time, time, time]),
+}) satisfies z.ZodType<Departure>;
 
 const crossing = z.object({
 	barriers: z.enum(["up", "lowering", "down", "raising"]),
@@ -168,6 +174,8 @@ const simState = z.object({
 	crossings: z.array(crossing),
 	routes: z.array(route),
 	pending: pendingRoute.nullable(),
+	// why: sessions saved before departures were kept have none, so their signals clear at once.
+	departures: z.array(departure).default([]),
 	nextRouteId: int,
 	trains: z.array(train),
 	nextTrainId: int,
@@ -208,7 +216,8 @@ export function checkSnapshotFits(
 		state.lies.length === nodes &&
 		state.aspects.length === nodes &&
 		state.crossings.length === graph.crossings.length &&
-		segsOf(state).every((s) => s.node < nodes);
+		segsOf(state).every((s) => s.node < nodes) &&
+		state.departures.every((d) => d.exit < nodes);
 	if (!fits) {
 		throw new InvalidSnapshotError(
 			"The saved session belongs to a different railway.",
