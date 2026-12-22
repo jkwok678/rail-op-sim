@@ -306,7 +306,7 @@ function introduce(
 	}
 }
 
-const isCommand = (a: Action): boolean =>
+export const isCommand = (a: Action): boolean =>
 	a.kind !== "stop" && a.kind !== "pass" && a.kind !== "finishExit";
 
 export function stopTarget(ctx: RunnerContext, train: Train): string | null {

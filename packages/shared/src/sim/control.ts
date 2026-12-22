@@ -15,6 +15,7 @@ import {
 	actionsOf,
 	becomeService,
 	handoverTarget,
+	isCommand,
 	mergeTrainInto,
 	onStopped,
 	placeName,
@@ -23,7 +24,13 @@ import {
 	reverse,
 	segLengthOf,
 } from "./timetable";
-import type { CommandResult, SimCommand, Train, WaitReason } from "./types";
+import type {
+	CommandResult,
+	SimCommand,
+	Train,
+	TrainWorking,
+	WaitReason,
+} from "./types";
 
 const ok = (message?: string): CommandResult =>
 	message ? { ok: true, message } : { ok: true };
@@ -539,6 +546,43 @@ function signallerJoin(ctx: RunnerContext, trainId: number): CommandResult {
 	return ok();
 }
 
+/** why: a command carries no location of its own. It is worked at the last stop booked before it. */
+function commandPlace(
+	actions: readonly Action[],
+	working: TrainWorking,
+	index: number,
+): string | null {
+	const stops = actions
+		.slice(working.index, index)
+		.filter((a) => a.kind === "stop");
+	return stops.at(-1)?.location ?? working.at;
+}
+
+/** why: the refusals are kept apart from the skip, so nothing about the train changes until all of them pass. */
+function checkSkipTarget(
+	ctx: RunnerContext,
+	train: Train,
+	toIndex: number,
+): { target: Action } | CommandResult {
+	const actions = actionsOf(ctx, train.working);
+	const target = actions[toIndex];
+	if (!target || toIndex <= train.working.index) {
+		return fail("Invalid timetable step to skip to.");
+	}
+	if (isFinishAction(target)) {
+		return fail("Cannot skip directly to a finish action.");
+	}
+	if (!isCommand(target)) return { target };
+	const place = commandPlace(actions, train.working, toIndex);
+	// why: only a dwelling train works commands, so one sent on its way would never get to this one.
+	if (train.status !== "dwelling" || place !== train.working.at) {
+		return fail(
+			`That action happens at ${place ?? "a booked stop"}, and the train is not standing there.`,
+		);
+	}
+	return { target };
+}
+
 function skipActions(
 	ctx: RunnerContext,
 	trainId: number,
@@ -557,16 +601,9 @@ function skipActions(
 	if (train.working.done)
 		return fail("Train has already finished its timetable.");
 
-	const actions = actionsOf(ctx, train.working);
-	if (!Number.isInteger(toIndex) || toIndex <= train.working.index) {
-		return fail("Invalid timetable step to skip to.");
-	}
-
-	const target = actions[toIndex];
-	if (!target) return fail("Invalid timetable step to skip to.");
-	if (isFinishAction(target)) {
-		return fail("Cannot skip directly to a finish action.");
-	}
+	const checked = checkSkipTarget(ctx, train, toIndex);
+	if ("ok" in checked) return checked;
+	const { target } = checked;
 
 	train.working.index = toIndex;
 	train.working.done = false;
@@ -579,7 +616,7 @@ function skipActions(
 		here !== null &&
 		target.location === here &&
 		train.working.at === here;
-	if (!staysAtStop) {
+	if (!staysAtStop && !isCommand(target)) {
 		train.working.at = null;
 		train.working.arrivedAt = null;
 		if (train.status === "dwelling") {
