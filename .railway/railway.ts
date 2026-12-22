@@ -16,7 +16,7 @@ export default defineRailway(() => {
 				"/pnpm-workspace.yaml",
 			],
 		},
-		start: "pnpm --filter @rail-op-sim/app start",
+		start: "node packages/app/.output/server/index.mjs",
 		healthcheck: "/",
 		replicas: { "europe-west4-drams3a": 1 },
 	});
