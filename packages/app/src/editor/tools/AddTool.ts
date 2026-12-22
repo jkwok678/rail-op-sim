@@ -150,8 +150,10 @@ export class AddTool implements EditorTool {
 	private removePlatform(gx: number, gy: number): boolean {
 		const { map, layers } = this.ctx;
 		if (
-			!this.ctx.commit("Remove platform", { element: true, text: true }, () =>
-				map.removePlatform(gx, gy),
+			!this.ctx.commit(
+				"Remove platform",
+				{ element: true, text: true, status: true },
+				() => map.removePlatform(gx, gy),
 			)
 		) {
 			return false;
@@ -159,6 +161,7 @@ export class AddTool implements EditorTool {
 		layers.element.sync(map);
 		// why: removing a platform can unlink a name it shared with the track.
 		layers.text.sync(map);
+		this.ctx.publishTrackStatus();
 		debugLog("placement", `right-click → removePlatform at (${gx},${gy})`);
 		return true;
 	}
@@ -245,7 +248,7 @@ export class AddTool implements EditorTool {
 		try {
 			this.ctx.commit(
 				ELEMENT_LABELS[kind],
-				{ element: true, text: true },
+				{ element: true, text: true, status: true },
 				() => {
 					switch (kind) {
 						case "namedLocation":
@@ -288,9 +291,10 @@ export class AddTool implements EditorTool {
 			debugLog("placement", `placeElement SKIP — ${err}`);
 			return;
 		}
-		// why: placing a named location can create or delete text through linkNewElementToText.
 		layers.element.sync(map);
 		layers.text.sync(map);
+		// why: a new platform, concourse or named location needs a name before the railway is complete.
+		this.ctx.publishTrackStatus();
 	}
 
 	private refreshAfterDelete(gx: number, gy: number): void {

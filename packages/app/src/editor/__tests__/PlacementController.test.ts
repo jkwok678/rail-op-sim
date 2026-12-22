@@ -264,6 +264,61 @@ describe("PlacementController dispatch", () => {
 			expect(controller.map.getTrackAt(0, 1)?.getNamed()).toBe(true);
 		});
 
+		describe("a change of name", () => {
+			const unnamed = () => useEditorStore.getState().trackStatus?.unnamed;
+			const unknownStops = () =>
+				useTimetableStore
+					.getState()
+					.issues.filter((i) => i.code === "unknown-location").length;
+
+			beforeEach(() => {
+				selectStraight();
+				press(0, 1);
+				const editor = useEditorStore.getState();
+				editor.selectKind("platform");
+				editor.selectSubtype("PLATFORM_UP_SET");
+				press(0, 1);
+			});
+
+			it("updates how many elements still need one", () => {
+				expect(unnamed()).toBe(1);
+				controller.nameElementAt(0, 1, "Ashfield", "platform");
+				expect(unnamed()).toBe(0);
+
+				controller.undo();
+				expect(unnamed()).toBe(1);
+				controller.redo();
+				expect(unnamed()).toBe(0);
+
+				press(0, 1, { button: 2 });
+				expect(unnamed()).toBe(0);
+				controller.undo();
+				expect(unnamed()).toBe(0);
+			});
+
+			it("rechecks the timetable booked against the old one", () => {
+				controller.nameElementAt(0, 1, "Ashfield", "platform");
+				const { addService, addAction } = useTimetableStore.getState();
+				const ref = addService(controller.map);
+				addAction(
+					ref,
+					{ kind: "stop", location: "Ashfield", arrive: 21_600 },
+					controller.map,
+				);
+				expect(unknownStops()).toBe(0);
+
+				const text = defined(controller.map.getTextList()[0], "the label");
+				const [tx, ty] = [text.getLocationX(), text.getLocationY()];
+				controller.updateTextAt(tx, ty, "Barton");
+				expect(unknownStops()).toBe(1);
+				controller.updateTextAt(tx, ty, "Ashfield");
+				expect(unknownStops()).toBe(0);
+				controller.updateTextAt(tx, ty, "");
+				expect(unknownStops()).toBe(1);
+				expect(unnamed()).toBe(1);
+			});
+		});
+
 		it("rebuilds the ghost after the textures change", () => {
 			selectStraight();
 			controller.refreshGhost();
