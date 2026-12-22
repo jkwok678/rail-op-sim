@@ -483,11 +483,15 @@ src/
 
 ## Implementation Milestones
 
+A **Status** line under a milestone is the current state. Milestones 1–19 were sketched for a vertex/edge graph and built on a grid of cells instead, so their unticked boxes are the old sketch, not work left to do. UPDATED_PLAN.md has the full picture.
+
 Each milestone delivers a visible, testable increment. Milestones are ordered by dependency — each builds on the last.
 
 ---
 
 ### Milestone 1: PixiJS on Screen
+
+**Status:** ✅ Done, on the grid model.
 
 **Deliverable**: A blank PixiJS canvas rendering inside the React app, with a grid background, that pans and zooms.
 
@@ -500,6 +504,8 @@ Each milestone delivers a visible, testable increment. Milestones are ordered by
 - [ ] Ensure canvas resizes with the window
 
 ### Milestone 2: Track Graph — Data Model Only
+
+**Status:** ✅ Done, on the grid model.
 
 **Deliverable**: Pure TypeScript track graph that can be unit-tested. No rendering yet.
 
@@ -516,6 +522,8 @@ Each milestone delivers a visible, testable increment. Milestones are ordered by
 
 ### Milestone 3: Track Rendering
 
+**Status:** ✅ Done, on the grid model.
+
 **Deliverable**: Track segments visible on the canvas — straight lines, curves, and points.
 
 - [ ] Build `TrackSprite.ts` — renders a single edge as:
@@ -527,6 +535,8 @@ Each milestone delivers a visible, testable increment. Milestones are ordered by
 - [ ] Render a hardcoded test layout: oval loop with one passing siding
 
 ### Milestone 4: Track Building Tools
+
+**Status:** ✅ Done, on the grid model.
 
 **Deliverable**: Click to place vertices, drag between vertices to create edges. Build a track network interactively.
 
@@ -570,6 +580,8 @@ Each milestone delivers a visible, testable increment. Milestones are ordered by
 
 ### Milestone 7: Transport Architecture & Worker Shell
 
+**Status:** ✅ Done, on the grid model.
+
 **Deliverable**: Web Worker boots, connects to main thread via `SimTransport`, can send/receive typed messages. Lays the multiplayer-ready foundation.
 
 - [ ] Implement `transport/types.ts` — `SimTransport` interface, all message type definitions, Zod schemas
@@ -581,6 +593,8 @@ Each milestone delivers a visible, testable increment. Milestones are ordered by
 - [ ] Verify message round-trip works with all message types (via Zod validation on both ends)
 
 ### Milestone 8: Simulation Loop & State Container
+
+**Status:** ✅ Done, on the grid model.
 
 **Deliverable**: Engine ticks at 60Hz, state container holds tracks/trains/signals/routes, state flows to renderer.
 
@@ -596,6 +610,8 @@ Each milestone delivers a visible, testable increment. Milestones are ordered by
 - [ ] Build `StatusBar.tsx` — shows sim time (HH:MM:SS), sim speed, pause button, FPS counter
 
 ### Milestone 9: Train Physics
+
+**Status:** ✅ Done, on the grid model.
 
 **Deliverable**: Trains accelerate, cruise, and brake according to physics. Pure engine code, testable in isolation.
 
@@ -614,6 +630,8 @@ Each milestone delivers a visible, testable increment. Milestones are ordered by
 
 ### Milestone 10: Train Placement & Rendering
 
+**Status:** 🟡 Smooth movement is left. The placement tool is dropped: trains come from the timetable.
+
 **Deliverable**: Place trains on tracks, see them rendered as colored rectangles with headcodes.
 
 - [ ] Build `TrainSprite.ts` — renders a train as a rounded rectangle on the track:
@@ -631,6 +649,8 @@ Each milestone delivers a visible, testable increment. Milestones are ordered by
 
 ### Milestone 11: Train Control
 
+**Status:** ✅ Done, on the grid model.
+
 **Deliverable**: Start/stop trains, see their speed and position in a panel.
 
 - [ ] Build `TrainListPanel.tsx` — scrollable list of all active trains:
@@ -646,6 +666,8 @@ Each milestone delivers a visible, testable increment. Milestones are ordered by
   - NOTE: Space is already taken — `ViewportController` uses it held for grab-pan. Pick another key for start/stop (or re-home grab-pan) and add it to the `SHORTCUTS` registry rather than binding it directly.
 
 ### Milestone 12: Block Occupancy
+
+**Status:** ✅ Done, on the grid model.
 
 **Deliverable**: Trains occupy blocks, blocks show occupancy state, trains won't enter occupied blocks.
 
@@ -665,6 +687,8 @@ Each milestone delivers a visible, testable increment. Milestones are ordered by
 
 ### Milestone 13: Signal Placement & Data Model
 
+**Status:** ✅ Done, on the grid model.
+
 **Deliverable**: Place signals on the network, data model ready. Rendering comes next.
 
 - [ ] Signal placement tool:
@@ -677,6 +701,8 @@ Each milestone delivers a visible, testable increment. Milestones are ordered by
 
 ### Milestone 14: Signal Rendering
 
+**Status:** ✅ Done, on the grid model.
+
 **Deliverable**: Signals visible on the network with correct aspect colors.
 
 - [ ] Build `SignalSprite.ts`:
@@ -688,6 +714,8 @@ Each milestone delivers a visible, testable increment. Milestones are ordered by
 - [ ] Signals placed alongside the track, offset slightly so they don't overlap the rails
 
 ### Milestone 15: Signal Aspect Propagation
+
+**Status:** ✅ Done, on the grid model.
 
 **Deliverable**: Signals show correct aspects based on block occupancy ahead. The core of the signalling system.
 
@@ -707,6 +735,8 @@ Each milestone delivers a visible, testable increment. Milestones are ordered by
 
 ### Milestone 16: Train Responds to Signals
 
+**Status:** ✅ Done, on the grid model.
+
 **Deliverable**: Trains automatically brake for red and yellow signals. The railway operates itself.
 
 - [ ] In `TrainMovement.ts`, after each position update:
@@ -720,6 +750,8 @@ Each milestone delivers a visible, testable increment. Milestones are ordered by
 - [ ] Visual: approaching a red signal shows a braking indicator on the HUD
 
 ### Milestone 17: Interlocking & Route Setting (Engine)
+
+**Status:** ✅ Done, on the grid model.
 
 **Deliverable**: Set routes between signals, points lock, routes clear progressively. Pure engine logic.
 
@@ -738,6 +770,8 @@ Each milestone delivers a visible, testable increment. Milestones are ordered by
 
 ### Milestone 18: Pathfinding
 
+**Status:** ✅ Done, on the grid model.
+
 **Deliverable**: Find valid paths between any two signals on the network.
 
 - [ ] Implement `engine/Pathfinding.ts` — A* search on the rail graph:
@@ -755,6 +789,8 @@ Each milestone delivers a visible, testable increment. Milestones are ordered by
 - [ ] Unit tests: find path through junction, verify blocked path returns no result
 
 ### Milestone 19: Route Panel UI
+
+**Status:** ✅ Done, on the grid model.
 
 **Deliverable**: Click-to-set-route interface, see active routes, clear routes.
 
@@ -869,12 +905,14 @@ Restated, as M20 was, against what the codebase actually is: a grid of cells wit
   - route truncation and approach locking (§5.7–5.8);
   - continuation auto-signals (§5.10);
   - manual level crossings (§5.12): left-click to lower or raise, never auto-raised, a warning while one is left down. A manually lowered crossing is green (`levelCrossing…Manual.svg`, laid out like the automatic tiles below);
-  - random delays, failures and TSRs (§9). A failed signal shows `signal<Dir>Failed.svg`, a failed ground signal `shunt<Dir>Failed.svg` (RailOS's `FailedSigTable`);
+  - failures and TSRs (§9), in Milestones 25 and 26. A failed signal shows `signal<Dir>Failed.svg`, a failed ground signal `shunt<Dir>Failed.svg` (RailOS's `FailedSigTable`);
   - the Actions Due panel (§11);
-  - saved sessions (§14);
-  - a train length in the timetable's `TrainSpec`.
+  - saved sessions (§14).
+- Dropped: a train length in the timetable's `TrainSpec`. RailOS draws every train as two elements, and so do we (`TRAIN_CELLS`).
 
 ### Milestone 23: Timetable Engine — Advanced Operations
+
+**Status:** ✅ Done. Weekday and weekend repeats are dropped: RailOS has none, and a timetable has no date.
 
 **Deliverable**: Splits, joins, follow-ons, shuttles, and repeating services.
 
@@ -929,6 +967,7 @@ Restated, as M20 was, against what the codebase actually is: a grid of cells wit
   - **Inject button**: manually create a failure at selected element
   - **Settings**: global failure rate slider, per-type enable/disable checkboxes
 - [ ] Failure notifications in status bar when something breaks
+- [ ] Random delays at departure (OPERATE-MODE §9.1), moved from Milestone 22
 
 ### Milestone 26: Temporary Speed Restrictions
 
@@ -944,6 +983,8 @@ Restated, as M20 was, against what the codebase actually is: a grid of cells wit
 
 ### Milestone 27: Unrouted Operation
 
+**Status:** ✅ Done as RailOS does it: under signaller control, a train that passes a red runs on without a route. The per-train switch and random derailments are dropped.
+
 **Deliverable**: Trains can move without set routes — higher risk, more flexibility.
 
 - [ ] Toggle per-train: "Require Route" vs "Allow Unrouted"
@@ -956,6 +997,8 @@ Restated, as M20 was, against what the codebase actually is: a grid of cells wit
 - [ ] Warning indicators when trains are running unrouted
 
 ### Milestone 28: Direction Management
+
+**Status:** ✅ Done. Unrestricted routes are the wrong-line authority. Setting directions by area moved to Milestone 30.
 
 **Deliverable**: Set preferred directions on track edges, bi-directional running control.
 
@@ -989,9 +1032,12 @@ Restated, as M20 was, against what the codebase actually is: a grid of cells wit
 - [ ] Mirror: reflect selection horizontally or vertically
 - [ ] Flip: reverse direction of selected edges (swap from/to)
 - [ ] Rotate: rotate selection 90° clockwise/counterclockwise
+- [ ] Set preferred directions over the selection, moved from Milestone 28
 - [ ] Clipboard stored in-memory (not system clipboard — handles rich simulation objects)
 
 ### Milestone 31: Labels & Text System
+
+**Status:** ✅ Done. Alignment and preset label types are dropped.
 
 **Deliverable**: Place and style text labels on the network — station names, junction names, speed limits, etc.
 
@@ -1022,6 +1068,8 @@ Restated, as M20 was, against what the codebase actually is: a grid of cells wit
 
 ### Milestone 33: Performance Optimization
 
+**Status:** ✅ Done, in PERFORMANCE_PLAN.md. The performance overlay is dropped: `pnpm --filter @rail-op-sim/app bench` and the browser's profiler cover it.
+
 **Deliverable**: Smooth 60fps with large networks (1000+ edges, 100+ trains).
 
 - [ ] **Spatial hashing**: grid-based spatial index for hit-testing — O(1) instead of O(n)
@@ -1035,6 +1083,8 @@ Restated, as M20 was, against what the codebase actually is: a grid of cells wit
 
 ### Milestone 34: Production Polish
 
+**Status:** 🟡 Partly done. Offline use and custom train graphics are dropped.
+
 **Deliverable**: Ready to share with users.
 
 - [x] **Error boundaries** around the canvas, each panel, and the router — graceful degradation
@@ -1042,11 +1092,10 @@ Restated, as M20 was, against what the codebase actually is: a grid of cells wit
 - [x] **Empty states**: helpful prompts when no track built, no trains placed, no timetable loaded
 - [x] **Keyboard shortcut reference**: `?` key shows overlay with all shortcuts — generated from the `SHORTCUTS` registry in `packages/app/src/lib/shortcuts.ts`, which every binding site, the toolbar badges and the overlay read from
 - [ ] **Tutorial scenario**: pre-built simple network with step-by-step instructions (build track → place signal → place train → set route → run)
-- [ ] **PWA**: service worker for offline use, installable (manifest.json already exists)
+- [ ] **Installable**: link the existing manifest.json
 - [ ] **Favicon and app icons** (already have logo files)
 - [ ] **Responsive layout**: panels collapse on small screens, canvas always fills remaining space
-- [ ] **Light/dark canvas background**: follow the existing theme system for the canvas background color
-- [ ] **Custom train graphics**: accept uploaded sprite sheets or colored rectangles as default
+- [x] **Light/dark canvas background**: follow the existing theme system for the canvas background color
 
 ---
 
