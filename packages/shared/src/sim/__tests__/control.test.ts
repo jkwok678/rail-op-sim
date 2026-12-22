@@ -624,6 +624,59 @@ describe("signaller train control", () => {
 		).toBe(false);
 	});
 
+	describe("skipping to an action that is not a stop", () => {
+		/** 1A01 dwells at Ashfield, booked to reverse there and again at Barton. */
+		function dwellingAtAshfield(): { engine: Engine; train: Train } {
+			const map = line("X--P--P--X");
+			nameCells(map, [3], "Ashfield");
+			nameCells(map, [6], "Barton");
+			const tt = timetable([
+				service("1A01", [
+					{ kind: "startNew", time: t("06:00"), rear: cell(2), front: cell(3) },
+					{ kind: "stop", location: "Ashfield", depart: t("06:30") },
+					{ kind: "changeDirection", time: t("06:01") },
+					{ kind: "stop", location: "Barton", arrive: t("06:40") },
+					{ kind: "changeDirection", time: t("06:41") },
+					{ kind: "finishExit", time: t("06:50"), exits: [cell(0)] },
+				]),
+			]);
+			const engine = engineFor(map, tt);
+			engine.handle({ type: "run" });
+			runFor(engine, 1);
+			const train = defined(engine.state.trains[0], "trains[0]");
+			expect(train.status).toBe("dwelling");
+			return { engine, train };
+		}
+
+		it("carries it out where the train stands", () => {
+			const { engine, train } = dwellingAtAshfield();
+			expect(
+				engine.handle({ type: "skipActions", trainId: train.id, toIndex: 2 }),
+			).toEqual({ ok: true });
+			expect(train.status).toBe("dwelling");
+			expect(train.working.at).toBe("Ashfield");
+
+			runFor(engine, 65);
+			expect(engine.drainLog().map((l) => l.text)).toContainEqual(
+				expect.stringContaining("1A01 changed direction at Ashfield"),
+			);
+			expect(train.working.index).toBe(3);
+		});
+
+		it("is refused for one booked at a later stop", () => {
+			const { engine, train } = dwellingAtAshfield();
+			expect(
+				engine.handle({ type: "skipActions", trainId: train.id, toIndex: 4 }),
+			).toEqual({
+				ok: false,
+				message:
+					"That action happens at Barton, and the train is not standing there.",
+			});
+			expect(train.working.index).toBe(1);
+			expect(train.status).toBe("dwelling");
+		});
+	});
+
 	it("advances to booked follow-on service early at a matching stop without duplicating runs, and sets reminders", () => {
 		const map = line("X--P--P--X");
 		nameCells(map, [3], "Ashfield");
