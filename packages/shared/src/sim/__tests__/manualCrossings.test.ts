@@ -27,6 +27,9 @@ const barriers = (engine: Engine) =>
 const handMarks = (engine: Engine) =>
 	engine.view().levelCrossings.map((lc) => lc.manual);
 
+const forgotten = (engine: Engine) =>
+	engine.view().levelCrossings.map((lc) => lc.forgotten);
+
 const aspectAt = (engine: Engine, gx: number) =>
 	engine.view().signals.find((s) => s.gx === gx)?.aspect;
 
@@ -394,12 +397,38 @@ describe("the warning for a crossing nobody uses", () => {
 	it("is not given while a route is over it, and returns when the route goes", () => {
 		const engine = downByHand();
 		expect(reminders(engine)).toHaveLength(1);
+		expect(forgotten(engine)).toEqual([true]);
 		setRoute(engine);
 		runFor(engine, 5);
 		expect(reminders(engine)).toHaveLength(0);
+		expect(forgotten(engine)).toEqual([false]);
 		engine.handle({ type: "cancelRoute", at: cell(1) });
 		runFor(engine, 5);
 		expect(reminders(engine)).toHaveLength(1);
+		expect(forgotten(engine)).toEqual([true]);
+	});
+
+	it("shows on the crossing only while its barriers are down", () => {
+		const engine = engineFor(guarded());
+		engine.handle({ type: "run" });
+		click(engine);
+		expect(forgotten(engine)).toEqual([false]);
+		runFor(engine, 31);
+		expect(forgotten(engine)).toEqual([true]);
+		click(engine);
+		expect(forgotten(engine)).toEqual([false]);
+		runFor(engine, 11);
+		expect(forgotten(engine)).toEqual([false]);
+	});
+
+	it("reaches the client when it changes with the barriers still down", () => {
+		const engine = downByHand();
+		engine.drainChanges();
+		setRoute(engine);
+		runFor(engine, 1);
+		expect(engine.drainChanges().levelCrossings).toEqual([
+			expect.objectContaining({ barriers: "down", forgotten: false }),
+		]);
 	});
 
 	it("is given again for each time it is lowered", () => {

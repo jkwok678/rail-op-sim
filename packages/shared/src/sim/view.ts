@@ -68,11 +68,14 @@ function buildLevelCrossings({
 }: RunnerContext): SimView["levelCrossings"] {
 	return graph.crossings.map((lc, i) => {
 		const members = lc.nodes.map((id) => nodeOf(graph, id));
+		const crossing = state.crossings[i];
 		return {
 			subtype: members[0]?.subtype ?? "",
 			cells: members.map((n) => ({ ...n.cell })),
-			barriers: state.crossings[i]?.barriers ?? "up",
-			manual: state.crossings[i]?.manual ?? false,
+			barriers: crossing?.barriers ?? "up",
+			manual: crossing?.manual ?? false,
+			// why: the warning is only worked out while the barriers are down, so it outlives them.
+			forgotten: crossing?.barriers === "down" && crossing.warned,
 		};
 	});
 }
@@ -152,7 +155,7 @@ export function trackViewChanges(ctx: RunnerContext): () => SimViewChanges {
 			}),
 			...(pointsChanged([...state.lies]) && { points: buildPoints(ctx) }),
 			...(crossingsChanged(
-				state.crossings.flatMap((c) => [c.barriers, c.manual]),
+				state.crossings.flatMap((c) => [c.barriers, c.manual, c.warned]),
 			) && {
 				levelCrossings: buildLevelCrossings(ctx),
 			}),

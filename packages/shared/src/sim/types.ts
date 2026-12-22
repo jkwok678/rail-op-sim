@@ -361,6 +361,8 @@ export interface SimView {
 		cells: { gx: number; gy: number }[];
 		barriers: BarrierState;
 		manual: boolean;
+		/** why: lowered by hand and left with no route or train over it, which the signaller is reminded of. */
+		forgotten: boolean;
 	}[];
 	routes: { id: string; kind: RouteKind; segs: ViewSeg[] }[];
 	/** why: track held after a cancel in front of a moving train, until `releaseAt` in timetable time. */

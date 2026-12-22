@@ -2,6 +2,7 @@ import type { SimView, TrainView } from "@rail-op-sim/shared";
 import { Container, Graphics, Text, Ticker } from "pixi.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CELL_SIZE, gridToWorld } from "#/lib/grid";
+import { DEFAULT_MIN_ZOOM, DEFAULT_ZOOM } from "#/lib/zoomConstants";
 import {
 	attachOperateLayers,
 	type OperateLayersSource,
@@ -46,6 +47,7 @@ const view = (over: Partial<SimView> = {}): SimView =>
 				],
 				barriers: "down",
 				manual: false,
+				forgotten: false,
 			},
 		],
 		routes: [{ id: "R1", kind: "auto", segs: [seg(3), seg(4)] }],
@@ -153,7 +155,7 @@ const setOverrides = vi.fn();
 const overrides = (): ReadonlyMap<string, readonly string[]> =>
 	setOverrides.mock.lastCall?.[0] ?? new Map();
 const setLevelCrossingArt = vi.fn();
-const crossings = (): ReadonlyMap<string, string> =>
+const crossings = (): ReadonlyMap<string, string | null> =>
 	setLevelCrossingArt.mock.lastCall?.[0] ?? new Map();
 const lowered = new Map([
 	["7,0", "levelCrossingVTop.svg"],
@@ -248,6 +250,48 @@ describe("attachOperateLayers", () => {
 		const first = crossings().size;
 		vi.advanceTimersByTime(250);
 		expect(crossings().size).not.toBe(first);
+	});
+
+	describe("with a hand-lowered crossing nobody uses", () => {
+		const steady = new Map([
+			["7,0", "levelCrossingVTopManual.svg"],
+			["7,1", "levelCrossingVBottomManual.svg"],
+		]);
+		const forgotten = view({
+			pendingRoute: null,
+			levelCrossings: [
+				{
+					...defined(view().levelCrossings[0], "levelCrossings[0]"),
+					manual: true,
+					forgotten: true,
+				},
+			],
+		});
+		/** What is drawn at each of the next four flashes. */
+		const flashes = () =>
+			Array.from({ length: 4 }, () => {
+				vi.advanceTimersByTime(250);
+				return crossings();
+			});
+		const blinkedOff = new Map([
+			["7,0", null],
+			["7,1", null],
+		]);
+
+		it("keeps it steady at the usual zoom", () => {
+			testSource.setView(forgotten);
+			expect(flashes()).toEqual([steady, steady, steady, steady]);
+		});
+
+		it("blinks it when zoomed out, and puts it back after zooming in", () => {
+			testSource.setView(forgotten);
+			world.scale.set(DEFAULT_MIN_ZOOM);
+			expect(flashes()).toEqual([blinkedOff, steady, blinkedOff, steady]);
+			vi.advanceTimersByTime(250);
+			expect(crossings()).toEqual(blinkedOff);
+			world.scale.set(DEFAULT_ZOOM);
+			expect(flashes()).toEqual([steady, steady, steady, steady]);
+		});
 	});
 
 	it("puts a train's headcode on the middle of its body", () => {

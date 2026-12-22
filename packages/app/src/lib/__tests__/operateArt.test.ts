@@ -160,7 +160,7 @@ describe("openCrossingTile", () => {
 });
 
 describe("crossingArt", () => {
-	const view = (barriers: BarrierState, manual = false) =>
+	const view = (barriers: BarrierState, manual = false, forgotten = false) =>
 		simView({
 			levelCrossings: [
 				{
@@ -168,28 +168,29 @@ describe("crossingArt", () => {
 					cells: [{ gx: 4, gy: 5 }],
 					barriers,
 					manual,
+					forgotten,
 				},
 			],
 		});
 
 	it("shows lowered barriers, and keeps the usual art while they are up", () => {
-		expect(crossingArt(view("down"), false)).toEqual(
+		expect(crossingArt(view("down"), false, false)).toEqual(
 			new Map([["4,5", "levelCrossingH.svg"]]),
 		);
-		expect(crossingArt(view("up"), true).size).toBe(0);
+		expect(crossingArt(view("up"), true, false).size).toBe(0);
 	});
 
 	it("shows the manual art for a crossing lowered by hand, while it lowers and once down", () => {
-		expect(crossingArt(view("down", true), false)).toEqual(
+		expect(crossingArt(view("down", true), false, false)).toEqual(
 			new Map([["4,5", "levelCrossingHManual.svg"]]),
 		);
-		expect(crossingArt(view("lowering", true), true)).toEqual(
+		expect(crossingArt(view("lowering", true), true, false)).toEqual(
 			new Map([["4,5", "levelCrossingHManual.svg"]]),
 		);
 	});
 
 	it("draws a raising crossing in the usual art even if it was lowered by hand", () => {
-		expect(crossingArt(view("raising", true), true)).toEqual(
+		expect(crossingArt(view("raising", true), true, false)).toEqual(
 			new Map([["4,5", "levelCrossingH.svg"]]),
 		);
 	});
@@ -197,9 +198,23 @@ describe("crossingArt", () => {
 	it("alternates while the barriers move", () => {
 		const movingStates: readonly BarrierState[] = ["lowering", "raising"];
 		for (const moving of movingStates) {
-			expect(crossingArt(view(moving), true).size).toBe(1);
-			expect(crossingArt(view(moving), false).size).toBe(0);
+			expect(crossingArt(view(moving), true, false).size).toBe(1);
+			expect(crossingArt(view(moving), false, false).size).toBe(0);
 		}
+	});
+
+	it("blinks a forgotten crossing off, but only zoomed out", () => {
+		const steady = new Map([["4,5", "levelCrossingHManual.svg"]]);
+		const left = view("down", true, true);
+		expect(crossingArt(left, true, true)).toEqual(steady);
+		expect(crossingArt(left, false, true)).toEqual(new Map([["4,5", null]]));
+		expect(crossingArt(left, false, false)).toEqual(steady);
+	});
+
+	it("keeps one in use steady when zoomed out", () => {
+		expect(crossingArt(view("down", true), false, true)).toEqual(
+			new Map([["4,5", "levelCrossingHManual.svg"]]),
+		);
 	});
 });
 

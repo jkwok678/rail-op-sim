@@ -128,6 +128,28 @@ describe("OperatePanel", () => {
 		expect(sent).toEqual([{ type: "run" }]);
 	});
 
+	it("warns of a hand-lowered crossing left down, until it is dealt with", () => {
+		const crossing = {
+			subtype: "STRAIGHTH",
+			cells: [{ gx: 3, gy: 0 }],
+			barriers: "down" as const,
+			manual: true,
+		};
+		const show = (forgotten: boolean) =>
+			useOperateStore.setState({
+				view: view({ levelCrossings: [{ ...crossing, forgotten }] }),
+			});
+		const warning = () =>
+			screen.queryByRole("img", { name: "Level crossing left down" });
+		show(false);
+		render(<OperatePanel />);
+		expect(warning()).toBeNull();
+		act(() => show(true));
+		expect(warning()?.title).toContain("Click it to raise it");
+		act(() => show(false));
+		expect(warning()).toBeNull();
+	});
+
 	it("pauses a running clock and changes its speed", () => {
 		useOperateStore.setState({ view: view({ run: "running", speed: 2 }) });
 		render(<OperatePanel />);

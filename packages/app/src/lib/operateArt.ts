@@ -292,26 +292,35 @@ const showsOpen = (barriers: BarrierState, flashOn: boolean): boolean =>
 	barriers === "down" ||
 	((barriers === "lowering" || barriers === "raising") && flashOn);
 
-/** why: barriers up keep the usual art. Down, or mid-move on the flash phase, shows the open-to-trains tile. */
+/**
+ * why: barriers up keep the usual art. Down, or mid-move on the flash phase,
+ * shows the open-to-trains tile. RailOS blinks a forgotten crossing right off
+ * the railway, but only zoomed out, where its barriers are too small to notice.
+ * Null hides the crossing.
+ */
 export function crossingArt(
 	view: SimView | null,
 	flashOn: boolean,
-): Map<string, string> {
-	const art = new Map<string, string>();
+	zoomedOut: boolean,
+): Map<string, string | null> {
+	const art = new Map<string, string | null>();
 	if (!view) return art;
 	for (const lc of view.levelCrossings) {
 		if (!showsOpen(lc.barriers, flashOn)) continue;
+		const blinkedOff = lc.forgotten && zoomedOut && !flashOn;
 		lc.cells.forEach(({ gx, gy }, i) => {
 			// why: RailOS always draws a raising crossing red, whoever lowered it.
 			const manual = lc.manual && lc.barriers !== "raising";
 			const file = openCrossingTile(lc.subtype, i, lc.cells.length, manual);
-			if (file) art.set(cellKey(gx, gy), file);
+			if (file) art.set(cellKey(gx, gy), blinkedOff ? null : file);
 		});
 	}
 	return art;
 }
 
-export const crossingsChanging = (view: SimView | null): boolean =>
+/** why: a forgotten crossing counts at any zoom, so one that was blinking is put back soon after zooming in. */
+export const crossingsFlashing = (view: SimView | null): boolean =>
 	view?.levelCrossings.some(
-		(lc) => lc.barriers === "lowering" || lc.barriers === "raising",
+		(lc) =>
+			lc.forgotten || lc.barriers === "lowering" || lc.barriers === "raising",
 	) ?? false;
