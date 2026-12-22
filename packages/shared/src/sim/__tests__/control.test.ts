@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { defined } from "../../railway/__tests__/test-helpers";
+import type { Engine } from "../engine";
+import type { RouteKind, Train } from "../types";
 import {
 	addTrain,
 	cell,
@@ -250,6 +252,70 @@ describe("signaller train control", () => {
 		).toEqual({ ok: true });
 		const afterExit = defined(train.segs.at(-1), "segs.at(-1)").exit;
 		expect(afterExit).not.toBe(beforeExit);
+	});
+
+	describe("a route under a train that reverses", () => {
+		const takeControl = (engine: Engine, train: Train) =>
+			engine.handle({ type: "takeControl", trainId: train.id });
+		const reverse = (engine: Engine, train: Train) =>
+			expect(
+				engine.handle({ type: "changeDirection", trainId: train.id }),
+			).toEqual({ ok: true });
+		const setRoute = (
+			engine: Engine,
+			from: number,
+			to: number,
+			kind: RouteKind,
+		) =>
+			expect(
+				engine.handle({
+					type: "setRoute",
+					via: [],
+					from: cell(from),
+					to: cell(to),
+					kind,
+				}),
+			).toEqual({ ok: true });
+		const routeCells = (engine: Engine) =>
+			engine.view().routes.map((r) => r.segs.map((s) => s.gx));
+
+		it.each(["preferred", "unrestricted"] as const)(
+			"is released at the buffers when it is %s",
+			(kind) => {
+				const engine = engineFor(line("X->--<-]"));
+				setRoute(engine, 2, 7, kind);
+				const train = addTrain(engine, cell(0), cell(1));
+				engine.handle({ type: "run" });
+				runFor(engine, 300);
+				expect(routeCells(engine)).toEqual([[6, 7]]);
+
+				takeControl(engine, train);
+				reverse(engine, train);
+				expect(routeCells(engine)).toEqual([]);
+			},
+		);
+
+		it("stays set when it is automatic", () => {
+			const engine = engineFor(line("X->---X"));
+			setRoute(engine, 2, 6, "auto");
+			const train = addTrain(engine, cell(3), cell(4));
+
+			takeControl(engine, train);
+			reverse(engine, train);
+			expect(routeCells(engine)).toEqual([[2, 3, 4, 5, 6]]);
+		});
+
+		it("keeps the part a train ahead is still running on, and its signal clear", () => {
+			const engine = engineFor(line("X->----->-X"));
+			setRoute(engine, 2, 10, "preferred");
+			const rear = addTrain(engine, cell(2), cell(3));
+			takeControl(engine, rear);
+			addTrain(engine, cell(5), cell(6));
+
+			reverse(engine, rear);
+			expect(routeCells(engine)).toEqual([[5, 6, 7, 8, 9, 10]]);
+			expect(engine.view().signals.find((s) => s.gx === 8)?.aspect).toBe(3);
+		});
 	});
 
 	it("steps forward one element at low speed and stops, refusing blocked paths", () => {

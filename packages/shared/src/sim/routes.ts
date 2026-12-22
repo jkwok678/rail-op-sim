@@ -32,7 +32,7 @@ import {
 	sameSeg,
 	trainKeys,
 } from "./occupancy";
-import type { CommandResult, Route, RouteKind, SimState } from "./types";
+import type { CommandResult, Route, RouteKind, SimState, Train } from "./types";
 
 /** why: timetable seconds a route spends setting before it locks the rails. */
 const SIGNALS_DELAY = 0.5;
@@ -599,6 +599,34 @@ export function releaseBehind(state: SimState, seg: Seg): void {
 		const i = route.segs.findIndex((s) => sameSeg(s, seg));
 		if (i >= 0) route.segs.splice(0, i + 1);
 		return route.segs.length > 0;
+	});
+}
+
+/**
+ * why: a train that turns round leaves its route the way it came, so it never
+ * clears the cells it stands on or reaches the ones beyond. Nothing else would
+ * release them. A train ahead on the same route, as after a split, keeps its
+ * part, or a signal would drop to red in front of it.
+ */
+export function releaseOnReversal(
+	graph: RailGraph,
+	state: SimState,
+	train: Train,
+): void {
+	const own = trainKeys(graph, [train]);
+	const others = trainKeys(
+		graph,
+		state.trains.filter((t) => t !== train),
+	);
+	state.routes = state.routes.filter((route) => {
+		if (route.kind === "auto") return true;
+		const keys = route.segs.map((seg) => occKeyOf(graph, seg));
+		const front = keys.map((key) => own.has(key)).lastIndexOf(true);
+		if (front < 0) return true;
+		const next = keys.findIndex((key, i) => i > front && others.has(key));
+		if (next < 0) return false;
+		route.segs.splice(0, next);
+		return true;
 	});
 }
 

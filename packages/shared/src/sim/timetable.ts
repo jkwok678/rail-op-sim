@@ -25,7 +25,7 @@ import {
 } from "./graph";
 import type { PerformanceLog } from "./log";
 import { liesAgainst, nextSeg, sameSeg } from "./occupancy";
-import { releaseBehind } from "./routes";
+import { releaseBehind, releaseOnReversal } from "./routes";
 import type { ServiceIndex } from "./serviceIndex";
 import {
 	cellsInto,
@@ -646,7 +646,7 @@ function runCommand(ctx: RunnerContext, train: Train, a: Command): boolean {
 	const where = standingAt(ctx, train);
 	switch (a.kind) {
 		case "changeDirection":
-			reverse(ctx.graph, train);
+			reverse(ctx, train);
 			ctx.log.info(now, `${train.headcode} changed direction at ${where}`);
 			break;
 		case "changeDescription":
@@ -705,10 +705,11 @@ export function becomeService(
 }
 
 /** why: the old rear becomes the front, so the train leaves back the way it came without changing cells. */
-export function reverse(graph: RailGraph, train: Train): void {
+export function reverse({ graph, state }: RunnerContext, train: Train): void {
 	const lead = train.segs.at(-1);
 	const rear = train.segs[0];
 	if (!lead || !rear) return;
+	releaseOnReversal(graph, state, train);
 	const behind = cellsInto(graph, lead, train.frontM) + train.segs.length - 1;
 	const rearInto = Math.max(0, behind - TRAIN_CELLS);
 	train.segs = train.segs
