@@ -475,6 +475,42 @@ describe("splits and joins", () => {
 		);
 	});
 
+	it("shares mass and power as the timetable says", () => {
+		const { engine, log } = runLog(
+			bay(),
+			timetable([
+				service("1A01", [
+					enter("06:00", 1, 2),
+					{
+						kind: "rearSplit",
+						time: t("06:00"),
+						newRef: "2B01",
+						massPercent: 70,
+						powerPercent: 0,
+					},
+					{ kind: "finishRemainHere" },
+				]),
+				portion("2B01", "1A01"),
+			]),
+			60,
+		);
+		const by = (headcode: string) =>
+			defined(
+				engine.state.trains.find((tr) => tr.headcode === headcode),
+				headcode,
+			);
+		const [stays, goes] = [by("1A01"), by("2B01")];
+		expect(stays.massKg).toBeCloseTo(60_000);
+		expect(goes.massKg).toBeCloseTo(140_000);
+		expect(stays.powerW).toBe(2_000_000);
+		expect(goes.powerW).toBe(0);
+		expect(goes.lengthM).toBeCloseTo(140);
+		expect(goes.brakeRate).toBe(stays.brakeRate);
+		expect(log).toContain(
+			"06:00:30: 1A01 split mass%-Power% = 70-0 from rear to 2B01 at Bay",
+		);
+	});
+
 	it("holds a split where the location has no room for two trains", () => {
 		const map = line("XPP");
 		nameCells(map, [1, 2], "Short");

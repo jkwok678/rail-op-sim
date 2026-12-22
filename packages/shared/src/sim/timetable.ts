@@ -960,8 +960,9 @@ function placePortion(
 }
 
 /**
- * why: mass and power are shared equally. Brake rate and maximum speed are
- * not, because neither is a quantity of the train that splits in half.
+ * why: mass and power are shared as the timetable says, or equally. Length
+ * goes with the mass. Brake rate and maximum speed are not shared, because
+ * neither is a quantity of the train that can be divided.
  */
 function splitTrain(
 	ctx: RunnerContext,
@@ -1015,9 +1016,10 @@ function splitTrain(
 	}
 
 	const now = ctx.state.time;
-	const newMass = train.massKg / 2;
-	const newPower = train.powerW / 2;
-	const newLengthM = train.lengthM / 2;
+	const { massPercent = 50, powerPercent = 50 } = a;
+	const newMass = (train.massKg * massPercent) / 100;
+	const newPower = (train.powerW * powerPercent) / 100;
+	const newLengthM = (train.lengthM * massPercent) / 100;
 	train.massKg -= newMass;
 	train.powerW -= newPower;
 	train.lengthM -= newLengthM;
@@ -1051,7 +1053,7 @@ function splitTrain(
 	const side = frontSplit ? "front" : "rear";
 	ctx.log.info(
 		now,
-		`${train.headcode} split mass%-Power% = 50-50 from ${side} to ${other} at ${where}`,
+		`${train.headcode} split mass%-Power% = ${massPercent}-${powerPercent} from ${side} to ${other} at ${where}`,
 	);
 	ctx.log.info(now, `${other} created at ${where}`);
 

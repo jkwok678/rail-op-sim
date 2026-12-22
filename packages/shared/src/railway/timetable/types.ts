@@ -125,6 +125,10 @@ export type IntermediateAction = ActionBase &
 				kind: "frontSplit" | "rearSplit";
 				time: SimTime;
 				newRef: ServiceRef;
+				/** why: how much of the train's mass goes with the detached portion, 1 to 99. Half when left out, as in RailOS. */
+				massPercent?: number;
+				/** why: the same for its power, 0 to 100, because either portion may have no engine. */
+				powerPercent?: number;
 		  }
 		| {
 				kind: "joinedBy";

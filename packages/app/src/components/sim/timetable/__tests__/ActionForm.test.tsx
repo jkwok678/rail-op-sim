@@ -103,6 +103,24 @@ describe("ActionForm", () => {
 		);
 	});
 
+	it("shows an equal split until a share is given, and edits each", () => {
+		const { onChange } = renderForm(createAction("frontSplit", { time: t }));
+		const mass = screen.getByLabelText("Its share of mass (%)");
+		const power = screen.getByLabelText("Its share of power (%)");
+		expect([mass, power].map((f) => f.getAttribute("value"))).toEqual([
+			"50",
+			"50",
+		]);
+		fireEvent.change(mass, { target: { value: "30" } });
+		expect(onChange).toHaveBeenLastCalledWith(
+			expect.objectContaining({ kind: "frontSplit", massPercent: 30 }),
+		);
+		fireEvent.change(power, { target: { value: "0" } });
+		expect(onChange).toHaveBeenLastCalledWith(
+			expect.objectContaining({ kind: "frontSplit", powerPercent: 0 }),
+		);
+	});
+
 	it("arms the canvas for the rear cell, and shows when it is armed", () => {
 		const action = createAction("startNew", { time: t });
 		const { onPick } = renderForm(action, {

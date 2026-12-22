@@ -56,6 +56,13 @@ function action<K extends Action["kind"], S extends z.ZodRawShape>(
 
 const timed = { time: simTime };
 
+const split = {
+	...timed,
+	newRef: ref,
+	massPercent: z.exactOptional(num),
+	powerPercent: z.exactOptional(num),
+};
+
 /** why: a kind this build does not know is refused, not dropped: a service silently missing its split would validate clean and then do the wrong thing on the railway. */
 const actionSchema = z.discriminatedUnion(
 	"kind",
@@ -84,8 +91,8 @@ const actionSchema = z.discriminatedUnion(
 		}),
 		action("pass", { ...timed, location: text }),
 		action("changeDirection", timed),
-		action("frontSplit", { ...timed, newRef: ref }),
-		action("rearSplit", { ...timed, newRef: ref }),
+		action("frontSplit", split),
+		action("rearSplit", split),
 		action("joinedBy", { ...timed, otherRef: ref }),
 		action("changeDescription", { ...timed, description: text }),
 		action("changeMaxSpeed", { ...timed, maxSpeedKmh: num }),
