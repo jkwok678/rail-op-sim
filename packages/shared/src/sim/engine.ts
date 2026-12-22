@@ -204,16 +204,18 @@ function handleCrashEvent(
 		return;
 	}
 	if (event.type === "crash") {
-		for (const t of [train, event.other]) {
+		for (const t of [train, ...event.others]) {
 			t.callingOn = false;
 			t.status = "crashed";
 			t.speed = 0;
 		}
-		state.counters.crashedTrains += 2;
-		log.error(
-			state.time,
-			`CRASH: ${train.headcode} collided with ${event.other.headcode}`,
-		);
+		state.counters.crashedTrains += 1 + event.others.length;
+		for (const other of event.others) {
+			log.error(
+				state.time,
+				`CRASH: ${train.headcode} collided with ${other.headcode}`,
+			);
+		}
 		return;
 	}
 	train.status = "crashed";

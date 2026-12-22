@@ -198,6 +198,23 @@ describe("trains at a crossed corner", () => {
 		expect(engine.state.counters).toMatchObject({ spads: 0, crashedTrains: 2 });
 	});
 
+	it("crashes both trains on a diagonal when a third runs across it", () => {
+		const engine = engineFor(crossedDiagonals());
+		const clearing = addTrain(engine, cell(3, 1), cell(2, 1));
+		const following = addTrain(engine, cell(5, 0), cell(4, 0));
+		clearing.status = "dwelling";
+		following.status = "dwelling";
+		const train = addTrain(engine, cell(1, 0), cell(2, 0));
+		engine.handle({ type: "run" });
+		runFor(engine, 60);
+		expect([train.status, clearing.status, following.status]).toEqual([
+			"crashed",
+			"crashed",
+			"crashed",
+		]);
+		expect(engine.state.counters.crashedTrains).toBe(3);
+	});
+
 	it("crashes a train that runs past a red signal onto a held corner", () => {
 		const engine = engineFor(diagonalCross());
 		const standing = addTrain(engine, cell(3, 2), cell(2, 3));

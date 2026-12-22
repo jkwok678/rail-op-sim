@@ -56,7 +56,7 @@ export type MoveEvent =
 	| { type: "left"; train: Train; seg: Seg }
 	| { type: "stopped"; train: Train; reason: WaitReason }
 	| { type: "spad"; train: Train; seg: Seg }
-	| { type: "crash"; train: Train; other: Train }
+	| { type: "crash"; train: Train; others: Train[] }
 	| { type: "crossingCrash"; train: Train; seg: Seg };
 
 interface Ahead {
@@ -430,13 +430,11 @@ function recordEntryHazards(
 	if (hitsRoadTraffic(graph, state, next, train.speed)) {
 		events.push({ type: "crossingCrash", train, seg: next });
 	}
-	const others = trainKeys(
-		graph,
-		state.trains.filter((t) => t !== train),
+	// why: asked of each train in turn, because one may be clearing a crossed corner as another reaches it, and both are hit.
+	const others = state.trains.filter(
+		(t) => t !== train && segsOccupied(graph, [t], [next]),
 	);
-	const hitId = holderOf(graph, others, next);
-	const hit = state.trains.find((t) => t.id === hitId);
-	if (hit) events.push({ type: "crash", train, other: hit });
+	if (others.length > 0) events.push({ type: "crash", train, others });
 }
 
 function advanceFront(
