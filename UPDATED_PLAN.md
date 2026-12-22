@@ -1,359 +1,222 @@
-# Rail Ops Sim — Updated Plan (Railway Builder Focus)
+# Rail Ops Sim — Status and Next Steps
 
-> **Status**: This document supersedes `PLAN.md`. It reflects the actual state of the codebase as of June 2026 and narrows scope to **building the railway editor only** — track rendering, interactive building tools, selection/properties, and save/load. Simulation engine work is deferred.
+> **Last checked against the code: 2026-12-21**, at `a30f680` plus the six commits then on `origin/master` (up to `992dd06`).
+>
+> This file says what is built, what is not, and what comes next. [PLAN.md](PLAN.md) keeps the architecture decisions and the detailed task list for each milestone. Where a checkbox there disagrees with this file, this file is newer.
+>
+> It replaces the June 2026 version, which covered only the railway builder and deferred the simulation. The simulation has since been built.
 
----
-
-## 1. Current State
-
-### 1.1 What Exists
-
-**M1: PixiJS on Screen — COMPLETE** ✅
-
-| File | Purpose |
-|------|---------|
-| `packages/app/src/editor/PixiApp.ts` | PixiJS v8 `Application` factory, antialiasing, auto-density |
-| `packages/app/src/editor/GroundLayer.ts` | Dynamic graph-paper grid, redraws on zoom/pan, theme-aware |
-| `packages/app/src/editor/ViewportController.ts` | Pan (middle-mouse or Space+LMB), zoom (scroll, 0.05x–20x), `fitToView()` |
-| `packages/app/src/hooks/usePixiApp.ts` | React hook: SSR-safe dynamic imports, scene graph (`stage → world → ground`), ResizeObserver, theme MutationObserver |
-| `packages/app/src/components/sim/SimCanvas.tsx` | Thin wrapper div hosting PixiJS canvas |
-| `packages/app/src/components/sim/SimLayout.tsx` | Full-screen `[1fr_auto]` grid: canvas + status bar |
-| `packages/app/src/routes/index.tsx` | Home route loading `SimLayout` |
-| `packages/app/src/routes/__root.tsx` | Root layout shell |
-
-6 shadcn/ui components installed: button, dialog, input, select, separator, tooltip. Phosphor icons + JetBrains Mono font configured.
-
-**Shared Data Model — COMPLETE** ✅
-
-`packages/shared/src/railway/` contains a full RailwayBuilder port — a **grid-based** model with 11 track kinds and 60+ subtypes:
-
-| Module | Purpose |
-|--------|---------|
-| `element.ts` | Element hierarchy: `Element` → `NamedElement` → `Track`, `NamedLocation`, `Concourse`, `Parapet`. Plus `Text` (editable labels). |
-| `enums.ts` | `StraightType` (4), `DirectedType` (8), `CurvedType` (12), `LinkedType` (8), `ExitType` (8), `BufferType` (8), `SignalType` (8), `BridgeUnderpassType` (4), `SwitchType` (32), `CrossoverType` (6), `FlyoverType` (12), `ParapetType` (28), `Platform` |
-| `track/track-data.ts` | `TrackData` discriminated union (11 variants), `KIND_META` (behavioral flags per kind), link tables for all subtypes (9-slot grid) |
-| `track/track.ts` | Unified `Track` class: link bitmask, speed/length, platform accessors, level crossing, signal aspect, linked track pairing, CSV-safe serialization |
-| `map/map.ts` | `Map_` class — central data structure with spatial index (`Map<string, Element>`), kind-based `Track[]` arrays, CRUD for all types |
-| `map/map-connectivity.ts` | Link-mask-based connectivity validation |
-| `map/map-platform.ts` | `addPlatform()`, `addLevelCrossing()` |
-| `map/map-text-linking.ts` | Text-to-element linking with neighbor propagation |
-| `types.ts` | `FontInfo`, `Point`, callbacks |
-| `errors.ts` | `RailwayError`, `ElementAlreadyExistsError`, `ElementNotFoundError`, etc. |
-
-8 test files with comprehensive coverage.
-
-### 1.2 Data Model: Grid-Based, Not Graph-Based
-
-The original `PLAN.md` assumed a vertex/edge graph model (`TrackGraph { vertices, edges }`). What's actually implemented is a **grid-based tile model**:
-
-- Tracks are placed at integer grid coordinates `(x, y)`
-- Connectivity is via **link masks** — a 9-bit bitmask where each bit represents a connection to one of 8 neighboring cells
-- Link offsets (indices 0–8, index 4 unused):
-  ```
-  0: top-left    1: top       2: top-right
-  3: left        4: (unused)  5: right
-  6: bottom-left 7: bottom    8: bottom-right
-  ```
-- The grid uses a math coordinate system (+Y = up). Rendering flips Y so +Y = up on screen.
-
-This is the model we'll use for the editor. When simulation work begins later, a graph can be derived from the grid connectivity — but that's out of scope for now.
+The target is feature parity with RailOS, single-player first. RailOS's operate-mode behaviour is written up in `ts-port/OPERATE-MODE.md` in the `railway-dot-exe` repo; § numbers below refer to it.
 
 ---
 
-## 2. Scope: Railway Builder Only
+## 1. At a glance
 
-We're building the track editor. The goal: a user can place track tiles on a grid, see them rendered as a railway network, select and edit properties, and save/load sessions.
+| Area | State |
+|---|---|
+| Railway builder | Usable end to end. No area selection, copy/paste or transforms |
+| Timetable editor | All 21 action kinds, live validation. No undo or bulk editing tools |
+| Operate mode | Timetabled running with routes, signals, crossings, calling-on, splits, joins and shuttles. No disruptions |
+| Files | JSON/YAML save and load, RailOS import, one autosave. No named sessions or RailOS export |
+| Multiplayer | Transport interface only |
 
-**In scope:**
-- Track rendering on the PixiJS canvas (all 11 kinds, 60+ subtypes)
-- Interactive building tools (tool palette, click-to-place, delete)
-- Selection and property editing (right-side panel)
-- Save/load to IndexedDB
+### Milestones
 
-**Out of scope (deferred):**
-- Simulation engine (Web Worker, sim loop, train physics)
-- Signalling and interlocking
-- Timetables
-- Failures and TSRs
-- Graph derivation layer
-- Undo/redo, copy/paste, labels, recording, performance optimization, production polish
+Numbers are PLAN.md's. M2–M19 were sketched for a vertex/edge graph; what was built uses the grid model (section 5), so "done" means the deliverable exists, not that every sketched file does.
 
----
-
-## 3. Editor Milestones
-
-Four milestones, each delivering a visible, testable increment.
-
----
-
-### E1: Track Rendering
-
-**Deliverable**: All track kinds render on the canvas at their grid positions. The user sees a complete railway network on screen.
-
-This is the largest chunk of work — 11 track kinds × multiple subtypes each, all needing distinct geometry. But the foundation is solid: `Map_` holds the data, `usePixiApp` manages the PixiJS lifecycle, the viewport pans and zooms, and the ground layer draws the grid.
-
-**Files to create:**
-
-- [ ] `packages/app/src/lib/grid.ts` — Grid coordinate helpers:
-  - `CELL_SIZE` constant (64px default — pixel distance between adjacent grid cells)
-  - `gridToWorld(gx, gy)` → pixel coords (flips Y: grid +Y = screen up)
-  - `worldToGrid(wx, wy)` → nearest grid coords
-  - `linkDirection(linkIndex)` → pixel offset from cell center to edge for a given link
-  - `LINK_OFFSETS` table (matching the shared package)
-
-- [ ] `packages/app/src/renderer/sprites/TrackSprite.ts` — Renders one tile:
-  - Takes a `Track` and creates a `Container` with `Graphics` children
-  - Renders rail lines and sleeper ties for each active path
-  - Theme-aware colors (CSS variable getters, same pattern as `GroundLayer`)
-  - Platform indicators, signal aspect dots, buffer stop symbols, direction arrows
-  - **Rendering strategies per kind**:
-
-| Kind | Links | Paths | Rendering |
-|------|-------|-------|-----------|
-| `straight` | 2 (opposite) | 1 | Straight line between opposite edges |
-| `directed` | 2 (opposite) | 1 | Like straight + direction arrow |
-| `curved` | 2 (adjacent or diagonal) | 1 | Quadratic Bezier from one edge to the other |
-| `linked` | 1 | 1 | Short stub from center to that edge |
-| `exit` | 1 | 1 | Stub to edge + exit marker |
-| `buffer` | 1 | 1 | Stub to edge + buffer stop symbol |
-| `signal` | 2 (opposite) | 1 | Like straight + signal post icon + aspect dot |
-| `bridgeUnderpass` | 2 (opposite) | 1 | Like straight + bridge/underpass marking |
-| `switch` | 3 | 2 | Main path (straight through one pair) + diverging path (curves to third link) |
-| `crossover` | 4 | 2 | Two independent crossing paths |
-| `flyover` | 4 | 2 | Two paths at different elevations (lower drawn dimmed) |
-
-- [ ] `packages/app/src/renderer/layers/TrackLayer.ts` — Container for all track sprites:
-  - `sync(map: Map_)`: walks the map, creates/updates/destroys sprites
-  - Maintains a `Map<string, Container>` keyed by coordinate for O(1) sprite lookup
-  - Added as a child of the `world` container in the PixiJS scene graph
-
-- [ ] Update `packages/app/src/hooks/usePixiApp.ts`:
-  - Add `TrackLayer` to the scene graph (between `world` and `ground`)
-  - Expose the layer or a sync function so the React layer can push updates
-
-- [ ] Hardcode a test layout in the index route: build a small network via `Map_` API (oval loop with straights + curves, a siding with switches, a station with platforms, some signals) and sync it to the TrackLayer
-
-**Implementation order** (most common → least common):
-1. Straight H/V, tight curves (90°) — these make up 80% of most layouts
-2. Wide curves (135°), diagonal straights
-3. Switches (basic left/right turnouts first, then splits, then complex)
-4. Directed, buffer, exit, signal
-5. Crossovers, flyovers, linked, bridge/underpass
-
-**Verification**: A hardcoded test layout appears on screen. All 11 track kinds are visible. Pan and zoom work. Theme toggle updates track colors.
+| # | Milestone | Status | What is missing or different |
+|---|---|---|---|
+| 1 | PixiJS on screen | ✅ Done | |
+| 2 | Track data model | ✅ Done | Grid of cells, not a graph. The engine derives its graph on entry (`sim/graph.ts`) |
+| 3 | Track rendering | ✅ Done | |
+| 4 | Track building tools | ✅ Done | |
+| 5 | Selection and properties | 🟡 Partial | Speed, length, names and text are edited through their own tools. The Select tool edits nothing, and there is no properties panel |
+| 6 | Save and load | 🟡 Partial | Files and one autosave work. No list of named saves |
+| 7 | Transport and worker | ✅ Done | |
+| 8 | Simulation loop | ✅ Done | |
+| 9 | Train physics | ✅ Done | Fine differences from RailOS remain (section 3) |
+| 10 | Trains on the map | 🟡 Partial | Movement is not interpolated between the 20 Hz updates. Trains come from the timetable, not a placement tool |
+| 11 | Train control | ✅ Done | Context menu and tooltip instead of a HUD |
+| 12 | Occupancy | ✅ Done | Per rail in each cell, not per block |
+| 13–14 | Signal placement and rendering | ✅ Done | |
+| 15 | Signal aspects | ✅ Done | One gap: ground signals (section 3) |
+| 16 | Trains respond to signals | ✅ Done | |
+| 17–18 | Interlocking and pathfinding | ✅ Done | |
+| 19 | Route UI | ✅ Done | Set and cancelled on the map; there is no list of set routes |
+| 20 | Timetable editor | 🟡 Partial | `.ttb` import done, export not |
+| 21 | Basic dispatch | 🟡 Partial | Only interpolation is left (see M10) |
+| 22 | Stops and dwell | 🟡 Partial | Its "Next" list is the bulk of section 3 |
+| 23 | Splits, joins, shuttles, repeats | 🟡 Partial | Weekday/weekend repeat rules |
+| 24 | Train graph | ❌ Not started | |
+| 25 | Failures | ❌ Not started | |
+| 26 | Temporary speed restrictions | ❌ Not started | |
+| 27 | Unrouted operation | 🟡 Partial | Calling-on and passing a red under signaller control work. Running with no route does not |
+| 28 | Direction management | 🟡 Partial | Set, erase, arrows and direction-aware routing work. Setting by area and wrong-line authority do not |
+| 29 | Undo/redo | 🟡 Partial | Railway builder only, 100 steps. Not the timetable |
+| 30 | Copy/paste and area operations | ❌ Not started | |
+| 31 | Labels and text | 🟡 Partial | Place, drag, font, size, colour and styles work. No alignment or preset label types |
+| 32 | Recording and replay | ❌ Not started | The groundwork exists: a deterministic engine and snapshots |
+| 33 | Performance | 🟡 Partial | 20 Hz updates and per-cell sprite reuse. No culling, low-zoom detail or performance overlay |
+| 34 | Production polish | 🟡 Partial | See section 3 |
 
 ---
 
-### E2: Building Tools
+## 2. Done
 
-**Deliverable**: Click to place track tiles. Select a kind and subtype from a palette, click the grid to place.
+### Railway builder
+- [x] All 11 track kinds, plus platforms, concourses, parapets, named locations and level crossings
+- [x] Placement with a ghost preview; right-click to delete
+- [x] 2-, 3- and 4-aspect and shunt signals
+- [x] Linking portals, with highlights
+- [x] Setting speed and length over a section, with a colour overlay and a unit converter (km/h ↔ mph, metres ↔ imperial)
+- [x] Preferred directions: set, erase, arrows
+- [x] Naming elements; styled, draggable free text
+- [x] Undo/redo
+- [x] Completeness checks: open ends, unpaired portals, unnamed or undirected track, broken directions
+- [x] Pan, zoom, grid, theme, track info on hover
 
-**Files to create:**
+### Timetable editor
+- [x] All 21 RailOS action kinds, service repeats and shuttles
+- [x] Picking cells from the map
+- [x] Live validation, with stepping from problem to problem
+- [x] JSON and YAML files
 
-- [ ] `packages/app/src/store/ui-store.ts` (Zustand):
-  ```typescript
-  interface UIStore {
-    activeTool: 'select' | 'track' | 'delete';
-    // Track placement state
-    selectedTrackKind: TrackKind | null;
-    selectedTrackSubtype: string | null;
-    // Selection state
-    selectedElementCoords: string | null; // "x,y" key
-    // Viewport
-    showGrid: boolean;
-    gridSize: number;
-    // Actions
-    setTool: (tool) => void;
-    selectTrackKind: (kind) => void;
-    selectTrackSubtype: (subtype) => void;
-    selectElement: (coordKey) => void;
-    deselectAll: () => void;
-  }
-  ```
+### Operate mode
+- [x] Clock from ×¼ to ×16, run and pause, in a Web Worker
+- [x] Automatic, preferred and unrestricted routes, through intermediate signals and via chosen points
+- [x] Setting every automatic route at once
+- [x] Points locked by routes, or thrown by hand when free
+- [x] Signal aspects worked out from routes, trains and crossings
+- [x] Automatic level crossings
+- [x] Calling-on. The whole path to the platform is locked since `f241d44`
+- [x] Entry, stops, passes, dwell, turnarounds, splits, joins, shuttles, exits
+- [x] SPADs, train collisions and level crossing collisions
+- [x] Signaller control: take and restore, move, stop, step, reverse, pass a red, join, skip actions, start the follow-on early, remove
+- [x] A free-text reminder on a train
+- [x] Train list, train and exit tooltips, performance log and summary
 
-- [ ] `packages/app/src/components/sim/ToolPalette.tsx`:
-  - Left sidebar with tool buttons (select, track, delete)
-  - When track tool active: sub-palette with track kind buttons
-  - On selecting a kind: subtype selector grid (e.g., 4 straight subtypes shown as mini icons)
-  - Active tool and selection visually highlighted
-
-- [ ] Track placement behavior:
-  - Select track kind + subtype → cursor shows ghost tile at mouse position
-  - Click empty grid cell → `map.addTrack(data, gx, gy)` → sync layer
-  - Click occupied cell → error toast (ElementAlreadyExistsError)
-  - Ghost tile snaps to nearest grid cell
-
-- [ ] Delete behavior:
-  - Delete tool active → click tile to remove
-  - Linked track pairs auto-disconnect
-  - Warn if removing would orphan connected tiles
-
-- [ ] Update `SimLayout.tsx` to include the `ToolPalette` in a left sidebar slot
-- [ ] Wire canvas click events through to the active tool (need to extend `ViewportController` or add a separate click handler that accounts for viewport transform)
-
-**Verification**: Select straight horizontal from the palette, click several cells to build a line. Switch to a tight curve, connect the ends into an oval. Switch to delete tool, remove a tile.
+### Files, app and quality
+- [x] RailOS `.rly` and `.ttb` import, fuzz-tested ([RAILOS_FUZZING_PLAN.md](RAILOS_FUZZING_PLAN.md))
+- [x] One autosave covering the railway, timetable and a session part way through, with Resume on the welcome screen
+- [x] Llandudno Junction as a ready-made railway, with eight timetables
+- [x] Error boundaries, loading and empty states, shortcut reference
+- [x] Property tests for determinism and interlocking safety
+- [x] Security headers and a nonce-based content security policy (`ce5e7ec`)
 
 ---
 
-### E3: Selection & Property Editing
+## 3. Not done
 
-**Deliverable**: Click to select elements, see and edit their properties in a right-side panel.
+Items marked **(new)** come from the December 2026 comparison with RailOS and are not in PLAN.md.
 
-**Files to create:**
+### Signalling and routes
+- [ ] Route truncation (§5.7). Only whole routes can be cancelled
+- [ ] Approach locking with a 2 minute release (§5.8). Cancelling is refused instead when a train is too close to stop
+- [ ] Timed signals behind a train that leaves at an exit (§5.10). The world beyond an exit is always clear today
+- [ ] Manual level crossings, with a warning while one is left down (§5.12)
+- [ ] **(new)** Diagonal fouling: nothing stops routes or trains on two diagonals that cross between cells
+- [ ] **(new)** Ground signals should not step up the aspect of the signal behind (§5.5)
+- [ ] **(new)** Moving both ends of a crossover together when points are thrown by hand (§5.11)
 
-- [ ] `packages/app/src/renderer/layers/SelectionLayer.ts`:
-  - Hover highlight on elements during select mode (semi-transparent glow)
-  - Selected element highlight (brighter outline/glow)
-  - Click to select, click empty to deselect
-  - Coordinate with the tool system: only active in 'select' mode
+### Trains
+- [ ] Train length in the timetable. Every train is 200 m today
+- [ ] Smooth movement between updates
+- [ ] **(new)** Custom mass and power shares when splitting. Always 50-50 today
+- [ ] **(new)** Derailment on points set the wrong way (§6.4.1). Trains stop short of them today
+- [ ] **(new)** Physics detail: 80% power at the rail, and coasting without power
 
-- [ ] `packages/app/src/components/sim/PropertiesPanel.tsx`:
-  - Right sidebar, contextual based on selected element type
-  - **Track selected** (read-only unless noted):
-    - Kind and subtype (read-only labels)
-    - Main speed (editable number input, default 200)
-    - Main length (editable number input, default 100)
-    - Secondary speed/length (editable, only shown if `hasSecondaryPath`)
-    - Platform 1 / Platform 2 (checkboxes, only for platform-capable kinds)
-    - Level crossing (checkbox, straight only)
-    - Aspect (number, signal only)
-    - Linked track info (linked only, shows paired track location)
-  - Edits update the `Map_` and trigger a render sync
+### Disruptions
+- [ ] Random delays (§9.1)
+- [ ] Train failures and repair (§9.2)
+- [ ] Points and signal failures (§9.3)
+- [ ] Temporary speed restrictions (§9.4)
 
-- [ ] Update `SimLayout.tsx` to include the `PropertiesPanel` in a right sidebar slot
-- [ ] Keyboard: Delete/Backspace removes selected element
+These need a seeded random source held in the engine's state, so that runs stay deterministic and snapshots still resume exactly.
 
-**Verification**: Select a track tile, see its properties in the right panel. Change the speed, verify the value updates. Toggle a platform, verify it appears on the rendered track.
+### Operating tools
+- [ ] Actions Due panel (§11)
+- [ ] Named saved sessions (§14). `lib/db.ts` can already store and list several, but only the autosave is used
+- [ ] **(new)** Overall score and rating (§10.4), counting trains that are late but have not arrived
+- [ ] **(new)** On-screen warnings and sound (§12)
+- [ ] **(new)** Alerts from the timetable's `W` flag. It is imported and stored but nothing reads it
+- [ ] **(new)** Reminders tied to a particular timetable action
+- [ ] **(new)** Jumping the clock forward, ×⅛ and ×1/16 speeds
+- [ ] **(new)** A restart button. It only appears after the simulation fails; otherwise you leave Operate and come back, which starts over
+- [ ] **(new)** Keeping a session when switching modes. Leaving Operate discards it, after a confirmation
+- [ ] **(new)** Downloading the performance log
+- [ ] Train graph (M24)
+- [ ] Recording and replay (M32)
 
----
+### Railway builder
+- [ ] Area selection, cut, copy, paste, mirror, flip and rotate (M30)
+- [ ] Clicking an element to see and edit its properties (M5)
+- [ ] **(new)** Changing a signal's aspects without replacing it
+- [ ] **(new)** Fit to view should frame the railway. It uses a fixed area around the origin
+- [ ] **(new)** A saved home view
+- [ ] **(new)** Clicking a problem in the status bar to go to it
+- [ ] **(new)** Speed and length heatmaps
+- [ ] **(new)** Background images
+- [ ] **(new)** Exporting the map as an image
 
-### E4: Save & Load
+### Timetable editor
+- [ ] `.ttb` export
+- [ ] Weekday and weekend repeat rules (M23)
+- [ ] **(new)** Undo/redo
+- [ ] **(new)** Duplicating, copying and pasting a service
+- [ ] **(new)** Shifting a service's times
+- [ ] **(new)** Sorting by headcode or time
+- [ ] **(new)** Reversing a service for its return working, and expanding repeats into separate services
+- [ ] **(new)** Conflict analysis of platform use
 
-**Deliverable**: Save a session to IndexedDB, reload it later.
+### RailOS import
+These are **dropped without a warning**. The fuzzing plan's promise of no silent drops covers track elements only.
 
-**Files to create:**
+- [ ] **(new)** Text colour and style, both of which our own text supports
+- [ ] **(new)** Which track is on top at a flyover, where two pieces share the same links
+- [ ] **(new)** Split mass and power shares
+- [ ] **(new)** The home view, user graphics and timetable comments
 
-- [ ] `packages/app/src/lib/serialization.ts`:
-  - `serializeMap(map: Map_): SerializedSession` — uses existing `tracksToSaveStrings()` format
-  - `deserializeMap(data: SerializedSession): Map_` — parses save format back into a `Map_`
-  - Serialized session includes: track data by kind, named locations, concourses, parapets, text labels, metadata (name, createdAt)
+At the least, each should add a warning.
 
-- [ ] IndexedDB integration (`lib/db.ts`):
-  - Install `dexie` if not already present
-  - Schema: `sessions` table (`id`, `name`, `description`, `createdAt`, `updatedAt`, `state` blob)
-  - `saveSession()`, `loadSession()`, `listSessions()`, `deleteSession()`
+### Polish
+- [ ] Step-by-step tutorial
+- [ ] Offline use and installing. `manifest.json` exists but no page links to it, and there is no service worker
+- [ ] Home-screen icons. The logo files exist, but only `favicon.ico` is picked up
+- [ ] Layout for small screens
+- [ ] Custom train graphics
+- [ ] **(new)** Remembering display settings after a reload
 
-- [ ] `packages/app/src/components/dialogs/SaveDialog.tsx`:
-  - Name field (required), optional description
-  - Shows overwrite warning if session already saved
-
-- [ ] `packages/app/src/components/dialogs/LoadDialog.tsx`:
-  - List of saved sessions with name, date, track count
-  - Click to load, delete button per session
-
-- [ ] `packages/app/src/hooks/useAutoSave.ts`:
-  - Debounced save every 60s when changes exist
-  - Subtle "Saved" indicator in status bar
-
-- [ ] Keyboard: `Cmd+S` → save dialog, `Cmd+O` → load dialog
-
-**Verification**: Build a layout, save it, reload the page, load the session — layout is identical. Auto-save triggers after editing. Delete a saved session.
-
----
-
-## 4. Files to Create (Summary)
-
-| File | Milestone | Purpose |
-|------|-----------|---------|
-| `packages/app/src/lib/grid.ts` | E1 | Grid coordinate helpers, link directions |
-| `packages/app/src/renderer/sprites/TrackSprite.ts` | E1 | Render one track tile (all 11 kinds) |
-| `packages/app/src/renderer/layers/TrackLayer.ts` | E1 | Manage all track sprites, sync with `Map_` |
-| `packages/app/src/store/ui-store.ts` | E2 | Zustand store for tool/selection state |
-| `packages/app/src/components/sim/ToolPalette.tsx` | E2 | Tool sidebar with kind/subtype selectors |
-| `packages/app/src/renderer/layers/SelectionLayer.ts` | E3 | Selection/hover highlights |
-| `packages/app/src/components/sim/PropertiesPanel.tsx` | E3 | Right sidebar for element properties |
-| `packages/app/src/lib/serialization.ts` | E4 | `Map_` ↔ serialized format |
-| `packages/app/src/lib/db.ts` | E4 | IndexedDB wrapper (Dexie) |
-| `packages/app/src/components/dialogs/SaveDialog.tsx` | E4 | Save dialog |
-| `packages/app/src/components/dialogs/LoadDialog.tsx` | E4 | Load dialog |
-| `packages/app/src/hooks/useAutoSave.ts` | E4 | Periodic auto-save |
-
-### Files to Modify
-
-| File | Milestone | Change |
-|------|-----------|--------|
-| `packages/app/src/hooks/usePixiApp.ts` | E1 | Add TrackLayer to scene graph |
-| `packages/app/src/components/sim/SimLayout.tsx` | E2, E3 | Add tool palette + properties panel sidebars |
-| `packages/app/src/routes/index.tsx` | E1 | Wire up test layout or Map_ state |
+### Later
+- [ ] Multiplayer: a server host and a WebSocket transport behind the existing `SimTransport`
+- [ ] **(new)** A status feed for companion tools, like RailOS's `session.ini`
 
 ---
 
-## 5. Dependencies to Add
+## 4. Suggested order
 
-```bash
-pnpm add zustand --filter @rail-op-sim/app   # UI state (already done above)
-pnpm add dexie --filter @rail-op-sim/app     # IndexedDB wrapper (for E4)
-```
+1. **Finish route setting.** Truncation, approach locking, diagonal fouling and the ground signal fix. They touch the same code, and fouling is a safety gap in the interlocking.
+2. **Stop silent import losses.** Add the warnings first, then import text colour and style.
+3. **Operating feedback.** Actions Due, warnings, the `W` flag, the score, and restart. These make existing sessions easier to play without changing the engine much.
+4. **Named sessions.** The storage layer is ready.
+5. **Disruptions.** The seeded random source first, then delays, failures and speed restrictions. The warnings from step 3 are how the player hears about them.
+6. **Editing speed.** Timetable undo, duplicate and time shift, then area selection and copy/paste in the builder.
 
-PixiJS v8, React 19, Tailwind v4, shadcn/ui already installed. No other new dependencies needed for the editor phase.
+Manual crossings, timed exit signals and train length fit in wherever convenient.
 
----
-
-## 6. Rendering Detail: How Each Track Kind Draws
-
-### Cell geometry
-Each track occupies one grid cell (`CELL_SIZE × CELL_SIZE` px). The sprite container is centered at the cell's world coordinates. All drawing is relative to the cell center (0, 0).
-
-### Link → pixel edge mapping
-For link index `i` with grid offset `(gdx, gdy)` from `LINK_OFFSETS`:
-- Pixel direction from center: `dx = gdx * HALF_CELL`, `dy = -gdy * HALF_CELL` (Y flipped)
-- The cell edge in that direction is at `(dx, dy)` from center
-
-### Rail rendering
-Each path is drawn as two parallel lines (rails) offset perpendicular to the path direction by a gauge constant (~3px each side). Sleeper ties are short perpendicular lines at regular intervals along the path.
-
-### Kind-specific details
-
-**Straight (4 subtypes):** One path between the two active links. Rails, sleepers.
-
-**Directed (8 subtypes):** Same as straight, plus a small arrow head at one end indicating direction.
-
-**Curved (12 subtypes):** One path between the two active links. Tight curves (90°, 4 subtypes) use a quadratic Bezier with control point offset outward from the corner. Wide curves (135°, 8 subtypes) use a shallower Bezier.
-
-**Linked (8 subtypes):** Short rail segment from cell center to the active link edge. Visual marker (small circle or link icon) at the edge.
-
-**Exit (8 subtypes):** Like linked but with an exit marker (small perpendicular bar) at the edge.
-
-**Buffer (8 subtypes):** Like linked but with a buffer stop symbol (thick perpendicular bar with crossing lines) at the edge.
-
-**Signal (8 subtypes):** Straight rail between the two links, plus a signal post (thin line perpendicular to track near one edge) with a colored dot for the aspect (red/yellow/green, default red).
-
-**BridgeUnderpass (4 subtypes):** Straight rail between links, plus a bridge deck marking (two parallel lines on each side of the track) or underpass marking (dashed lines).
-
-**Switch (32 subtypes):** Three active links. One pair forms the "main" path (straight or nearly straight through). The third link is the "diverging" path. Two paths rendered: main path as a straight line, diverging path as a curve that branches off. The point where they diverge is slightly offset toward the diverging direction.
-
-**Crossover (6 subtypes):** Four active links. Two independent paths that cross each other. Each is a straight line between opposite link pairs. At the crossing point, one path is drawn slightly above the other (no physical connection).
-
-**Flyover (12 subtypes):** Four active links. Two independent paths at different elevations. The lower path is drawn normally. The upper path is drawn with a bridge symbol and elevation indicator. No physical connection at crossing.
-
-### Platform indicators
-For platform-capable kinds (`straight`, `directed`, `buffer`, `signal`, `bridgeUnderpass`, `switch`), colored rectangles are drawn alongside the appropriate side of the track based on `platform1` and `platform2` flags.
-
-### Theme support
-All colors read from CSS custom properties (same pattern as `GroundLayer`):
-- Rail color: `--sea-ink` (dark in light mode, light in dark mode)
-- Sleeper/ballast color: derived from rail color with reduced opacity
-- Platform color: `--lagoon` with alpha
-- Signal aspect colors: literal red/yellow/green (contrast needed)
+### To decide
+- **Derailments.** Trains stopping short of wrongly set points is a deliberate choice in PLAN.md M21. RailOS derails them. Do we want parity here?
+- **Block-style features in M25–M27.** Track circuit faults and unrouted running were designed for the old block model and go beyond RailOS. Keep, redesign or drop?
 
 ---
 
-## 7. Verification Plan
+## 5. How it fits together
 
-**After E1:** A hardcoded test layout (oval loop, siding with switches, station with platforms, signals) renders on screen. All 11 track kinds are visible. Pan and zoom work. Theme toggle updates track colors.
+- **Grid, not graph.** Track sits on integer cells and joins by link masks to its eight neighbours (+Y is up). PLAN.md's early milestones assumed a vertex/edge graph; that was not built.
+- **Three modes over one document.** Railway and Timetable edit; Operate runs a copy in a worker. Operate needs a complete railway and a timetable with no errors.
+- **The engine is plain TypeScript** in `packages/shared/src/sim`, with no DOM, React or Pixi. It takes commands and publishes views through `SimTransport`.
+- **Signals are recomputed every step** from routes, trains and crossings, rather than updated piece by piece as RailOS does.
+- **Outside data is parsed with Zod** where it enters.
 
-**After E2:** Select straight horizontal from palette, click to build a line. Switch to curves, close the oval. Switch to switches, add a siding. Delete tool removes tiles. Ghost preview follows the cursor.
+## 6. Keeping this current
 
-**After E3:** Click a track to select it. Properties panel shows kind, subtype, speed, length. Edit speed → track updates. Toggle platform → platform indicator appears/disappears on the canvas.
-
-**After E4:** Build a layout. Save it. Reload the page. Open load dialog. Load the session. Layout is identical. Auto-save triggers after edits.
+When a feature lands, tick it in section 3, move it to section 2, and update the milestone's row and the date at the top. Checks to run: `pnpm test`, `pnpm typecheck`, `pnpm check` and `pnpm guardrails`.
