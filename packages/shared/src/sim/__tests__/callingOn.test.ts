@@ -116,8 +116,11 @@ describe("calling on (§5.13)", () => {
 		expect(second?.wait).toBe("signal");
 		expect(second?.callingOnAllowed).toBe(true);
 
+		engine.drainChanges();
 		const res = engine.handle({ type: "callOn", at: cell(2) });
 		expect(res).toEqual({ ok: true });
+		// The aspect stays at red, so the calling-on light alone must send the signals.
+		expect(engine.drainChanges().signals).toEqual(engine.view().signals);
 
 		const sig = engine.view().signals.find((s) => s.gx === 2);
 		expect(sig?.callingOn).toBe(true);

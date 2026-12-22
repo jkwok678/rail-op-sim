@@ -1,10 +1,12 @@
-import type {
-	Cell,
-	EngineSnapshot,
-	LogLine,
-	RouteKind,
-	SimView,
-	TrainTimetableRow,
+import {
+	applyViewChanges,
+	type Cell,
+	type EngineSnapshot,
+	type LogLine,
+	type RouteKind,
+	type SimView,
+	type SimViewChanges,
+	type TrainTimetableRow,
 } from "@rail-op-sim/shared";
 import { create } from "zustand";
 
@@ -63,6 +65,7 @@ export interface OperateState {
 	setSnapshot: (snapshot: EngineSnapshot) => void;
 	setStatus: (status: SessionStatus, error?: string | null) => void;
 	setView: (view: SimView) => void;
+	applyChanges: (changes: SimViewChanges) => void;
 	appendLog: (lines: LogLine[]) => void;
 	mergeTimetables: (rows: Record<number, TrainTimetableRow[]>) => void;
 	setRouteKind: (kind: RouteKind) => void;
@@ -107,32 +110,34 @@ const initial: OperateData = {
 	snapshot: null,
 };
 
+/** why: a menu, dialog or timetable of a train that has left goes with it. */
+function withView(s: OperateState, view: SimView): Partial<OperateState> {
+	const callOnArmed =
+		s.callOnArmed && (view.trains ?? []).some((t) => t.callingOnAllowed);
+	const live = new Set((view.trains ?? []).map((t) => t.id));
+	const trainMenu =
+		s.trainMenu && !live.has(s.trainMenu.trainId) ? null : s.trainMenu;
+	const trainDialog =
+		s.trainDialog && !live.has(s.trainDialog.trainId) ? null : s.trainDialog;
+	// why: rows of trains that have left would otherwise stay in the tooltip forever.
+	const ids = Object.keys(s.timetables);
+	if (ids.length === 0 || ids.every((id) => live.has(Number(id)))) {
+		return { view, callOnArmed, trainMenu, trainDialog };
+	}
+	const timetables: Record<number, TrainTimetableRow[]> = Object.fromEntries(
+		Object.entries(s.timetables).filter(([id]) => live.has(Number(id))),
+	);
+	return { view, callOnArmed, timetables, trainMenu, trainDialog };
+}
+
 export const useOperateStore = create<OperateState>((set) => ({
 	...initial,
 	setStatus: (status, error = null) => set({ status, error }),
 	setSnapshot: (snapshot) => set({ snapshot }),
-	setView: (view) =>
-		set((s) => {
-			const callOnArmed =
-				s.callOnArmed && (view.trains ?? []).some((t) => t.callingOnAllowed);
-			const live = new Set((view.trains ?? []).map((t) => t.id));
-			const trainMenu =
-				s.trainMenu && !live.has(s.trainMenu.trainId) ? null : s.trainMenu;
-			const trainDialog =
-				s.trainDialog && !live.has(s.trainDialog.trainId)
-					? null
-					: s.trainDialog;
-			// why: rows of trains that have left would otherwise stay in the tooltip forever.
-			const ids = Object.keys(s.timetables);
-			if (ids.length === 0 || ids.every((id) => live.has(Number(id)))) {
-				return { view, callOnArmed, trainMenu, trainDialog };
-			}
-			const timetables: Record<number, TrainTimetableRow[]> =
-				Object.fromEntries(
-					Object.entries(s.timetables).filter(([id]) => live.has(Number(id))),
-				);
-			return { view, callOnArmed, timetables, trainMenu, trainDialog };
-		}),
+	setView: (view) => set((s) => withView(s, view)),
+	applyChanges: (changes) =>
+		// why: changes to a view that was never received describe nothing.
+		set((s) => (s.view ? withView(s, applyViewChanges(s.view, changes)) : s)),
 	mergeTimetables: (rows) =>
 		set((s) => ({ timetables: { ...s.timetables, ...rows } })),
 	appendLog: (lines) =>

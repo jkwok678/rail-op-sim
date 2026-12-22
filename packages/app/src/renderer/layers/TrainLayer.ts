@@ -65,7 +65,8 @@ function drawHeadcodePlate(
 }
 
 export function createTrainLayer(): TrainLayer {
-	const container = new Container();
+	// why: a train moves on nearly every update, so its own group spares the track from being rebuilt with it.
+	const container = new Container({ isRenderGroup: true });
 	container.label = "trains";
 	const bodies = new Graphics();
 	const labels = new Container();

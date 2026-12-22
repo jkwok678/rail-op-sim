@@ -50,6 +50,43 @@ describe("startSimBridge", () => {
 		expect(s.log.map((l) => l.text)).toEqual(["hello"]);
 	});
 
+	it("lays changes over the view and leaves the rest as it was", () => {
+		const { engine } = setUp();
+		engine.send({ type: "state_update", view });
+		const { run, speed, trains, counters } = view;
+		const routes = [{ id: "R1", kind: "auto" as const, segs: [] }];
+		engine.send({
+			type: "state_changes",
+			changes: { time: 2, run, speed, trains, counters, routes },
+		});
+		const next = useOperateStore.getState().view;
+		expect(next).toEqual({ ...view, time: 2, routes });
+		expect(next?.signals).toBe(view.signals);
+		expect(next?.levelCrossings).toBe(view.levelCrossings);
+	});
+
+	it("ignores changes that arrive before any view", () => {
+		const { engine } = setUp();
+		engine.send({ type: "state_changes", changes: view });
+		expect(useOperateStore.getState().view).toBeNull();
+	});
+
+	it("closes the menu and dialog of a train that changes say has left", () => {
+		const { engine } = setUp();
+		engine.send({ type: "state_update", view });
+		useOperateStore.setState({
+			trainMenu: { trainId: 1, screenX: 0, screenY: 0 },
+			trainDialog: { kind: "removeTrain", trainId: 1 },
+			timetables: { 1: [] },
+		});
+		engine.send({ type: "state_changes", changes: { ...view, trains: [] } });
+		expect(useOperateStore.getState()).toMatchObject({
+			trainMenu: null,
+			trainDialog: null,
+			timetables: {},
+		});
+	});
+
 	it("resolves a command with the engine's answer", async () => {
 		const { bridge, engine, fromHost } = setUp();
 		const pending = bridge.command({ type: "run" });

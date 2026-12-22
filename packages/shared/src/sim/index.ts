@@ -40,6 +40,7 @@ export type {
 	SimCommand,
 	SimState,
 	SimView,
+	SimViewChanges,
 	TrainControl,
 	TrainStatus,
 	TrainTimetableEntry,
@@ -49,3 +50,4 @@ export type {
 	ViewSeg,
 	WaitReason,
 } from "./types";
+export { applyViewChanges } from "./view";

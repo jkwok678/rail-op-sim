@@ -822,7 +822,7 @@ Restated, as M20 was, against what the codebase actually is: a grid of cells wit
 - [x] Fixed-step clock: `SIM_DT` = 0.1 s of timetable time. Speeds run ×¼ to ×16; the run state is PreStart → Running ⇄ Paused.
 - [x] Hosted in a Web Worker behind the transport from this plan:
   - `transport/types.ts`, `postmessage-transport.ts`, and Zod schemas for everything the engine accepts;
-  - `host/engine-host.ts`: a wall-clock accumulator with the clock injected, publishing at 20 Hz;
+  - `host/engine-host.ts`: a wall-clock accumulator with the clock injected, publishing at 10 Hz;
   - `store/sim-bridge.ts` and `store/operate-store.ts` on the page side.
 - [x] RailOS route setting: automatic-signals, preferred and unrestricted routes, found by BFS over directed cell segments.
   - A signal stands at the entry edge of its cell. A route starts on its entry signal and stops short of its end signal (a preferred or auto route may pass through signals between), so routes never share a rail.
@@ -849,7 +849,7 @@ Restated, as M20 was, against what the codebase actually is: a grid of cells wit
     - points are drawn with a gap (`<family>Gapped<n>.svg`) plus the rail they lie for (`<family>Straight|Diverging<n>.svg`, or `switchSplitLeftFork|RightFork<n>.svg`);
     - a level crossing with barriers up (closed to trains) keeps its usual `levelCrossingH|V.svg`. Down, the barriers turn to lie along the track: a horizontal track shows `levelCrossingV.svg`, a vertical one `levelCrossingH.svg`, and a crossing over several tracks has `VTop`/`VBottom` (or `HLeft`/`HRight`) end tiles with `Plain` between (`TrackUnit.cpp:6835`). Moving barriers flash between the two. A diagonal crossing has no lowered art and keeps its icon.
   - Keys: `P` run/pause, `,` and `.` for speed, `A`/`S`/`U` for route kind, `C` cancel, `J` log.
-- [ ] Interpolate train positions between published views (they currently step at 20 Hz)
+- [ ] Interpolate train positions between published views (they currently step at 10 Hz)
 
 ### Milestone 22: Timetable Engine — Stops & Dwell
 
@@ -1026,7 +1026,7 @@ Restated, as M20 was, against what the codebase actually is: a grid of cells wit
 - [ ] **Spatial hashing**: grid-based spatial index for hit-testing — O(1) instead of O(n)
 - [ ] **Object pooling**: reuse sprite objects instead of creating/destroying
 - [ ] **Culling**: don't render sprites outside the viewport (PixiJS does some of this, verify)
-- [ ] **Throttled state updates**: only send state to renderer at 20Hz (not 60Hz), interpolate between
+- [ ] **Throttled state updates**: only send state to renderer at 10Hz (not 60Hz), interpolate between
 - [ ] **Dirty tracking**: only re-render changed signals, changed blocks (not the whole TrackLayer)
 - [ ] **LOD at low zoom**: simplified rendering (single lines instead of detailed rails) when zoomed out
 - [ ] **Batch track sprites**: use PixiJS `Graphics` batching or a single large geometry for static track

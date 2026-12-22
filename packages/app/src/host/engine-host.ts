@@ -35,7 +35,7 @@ export function startEngineHost<In>(
 	let timer: Cancel | null = null;
 	let last = 0;
 	let lastView = 0;
-	let lastVersion = -1;
+	let lastVersion = 0;
 	let lastSnapshot = 0;
 	let lastSnapshotVersion = -1;
 
@@ -49,22 +49,29 @@ export function startEngineHost<In>(
 		transport.send({ type: "snapshot", snapshot: engine.snapshot() });
 	};
 
-	const publishView = (): void => {
+	const publishChanges = (): void => {
 		if (!engine) return;
 		lastView = clock.now();
 		if (engine.version === lastVersion) return;
+		lastVersion = engine.version;
+		transport.send({ type: "state_changes", changes: engine.drainChanges() });
+	};
+
+	const publishView = (): void => {
+		if (!engine) return;
+		lastView = clock.now();
 		lastVersion = engine.version;
 		transport.send({ type: "state_update", view: engine.view() });
 	};
 
 	/** why: timetables go ahead of the view, so its trains already have their rows. */
-	const publish = (): void => {
+	const publish = (sendState = publishChanges): void => {
 		if (!engine) return;
 		const rows = engine.drainTimetables();
 		if (Object.keys(rows).length > 0) {
 			transport.send({ type: "timetables", rows });
 		}
-		publishView();
+		sendState();
 		const lines = engine.drainLog();
 		if (lines.length > 0) transport.send({ type: "log", lines });
 	};
@@ -107,7 +114,6 @@ export function startEngineHost<In>(
 	const load = (message: Extract<HostToEngine, { type: "load" }>): void => {
 		const map = new RailMap();
 		deserializeMap(message.map, map);
-		lastVersion = -1;
 		lastSnapshotVersion = -1;
 		engine = createEngine({
 			map,
@@ -115,7 +121,7 @@ export function startEngineHost<In>(
 			snapshot: message.snapshot,
 		});
 		transport.send({ type: "ready" });
-		publish();
+		publish(publishView);
 		stop();
 		last = clock.now();
 		timer = clock.schedule(frame, FRAME_MS);

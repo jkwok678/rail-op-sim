@@ -329,3 +329,16 @@ export interface SimView {
 	arrivals: ExitArrivalView[];
 	counters: Counters;
 }
+
+/** why: these sit still for most of a session, while the clock, trains and counters move on nearly every step. */
+type SteadySection =
+	| "signals"
+	| "points"
+	| "levelCrossings"
+	| "routes"
+	| "pendingRoute"
+	| "arrivals";
+
+/** why: laid over the view it follows, this gives the next one. A steady section that is missing has not changed. */
+export type SimViewChanges = Omit<SimView, SteadySection> &
+	Partial<Pick<SimView, SteadySection>>;

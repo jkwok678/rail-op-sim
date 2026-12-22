@@ -1,7 +1,9 @@
 import {
+	applyViewChanges,
 	createEngine,
 	deserializeMap,
 	Map as RailMap,
+	type SimView,
 } from "@rail-op-sim/shared";
 import { describe, expect, it } from "vitest";
 import { type HostClock, startEngineHost } from "#/host/engine-host";
@@ -49,10 +51,20 @@ function setUp() {
 }
 
 const latestView = (received: EngineToHost[]) => {
-	const updates = received.filter((m) => m.type === "state_update");
-	const last = updates[updates.length - 1];
-	return last?.type === "state_update" ? last.view : null;
+	let view: SimView | null = null;
+	for (const m of received) {
+		if (m.type === "state_update") view = m.view;
+		if (m.type === "state_changes" && view) {
+			view = applyViewChanges(view, m.changes);
+		}
+	}
+	return view;
 };
+
+const stateMessages = (received: EngineToHost[]) =>
+	received.flatMap((m) =>
+		m.type === "state_update" || m.type === "state_changes" ? [m.type] : [],
+	);
 
 describe("engine host", () => {
 	it("loads a railway and publishes its view", () => {
@@ -106,13 +118,36 @@ describe("engine host", () => {
 	it("publishes only changed views", () => {
 		const { host, received, advance } = setUp();
 		host.send({ type: "load", map: lineMap(), timetable: emptyTimetable });
-		const updates = () =>
-			received.filter((m) => m.type === "state_update").length;
+		const updates = () => stateMessages(received).length;
 		const before = updates();
 		advance(1000);
 		expect(updates()).toBe(before);
 		host.send({ type: "command", id: 1, cmd: { type: "setSpeed", speed: 4 } });
 		expect(updates()).toBe(before + 1);
+	});
+
+	it("sends the whole view once, then only changes", () => {
+		const { host, received, advance } = setUp();
+		host.send({ type: "load", map: lineMap(), timetable: emptyTimetable });
+		expect(stateMessages(received)).toEqual(["state_update"]);
+		host.send({ type: "command", id: 1, cmd: { type: "run" } });
+		advance(200);
+		const [first, ...later] = stateMessages(received);
+		expect(first).toBe("state_update");
+		expect(later.length).toBeGreaterThan(1);
+		expect(new Set(later)).toEqual(new Set(["state_changes"]));
+	});
+
+	it("starts again from the whole view when another railway is loaded", () => {
+		const { host, received, advance } = setUp();
+		const load = { type: "load", map: lineMap(), timetable: emptyTimetable };
+		host.send(load);
+		host.send({ type: "command", id: 1, cmd: { type: "run" } });
+		advance(500);
+		received.length = 0;
+		host.send(load);
+		expect(stateMessages(received)).toEqual(["state_update"]);
+		expect(latestView(received)?.run).toBe("prestart");
 	});
 
 	it("sends a snapshot after a command and every few seconds while it changes", () => {

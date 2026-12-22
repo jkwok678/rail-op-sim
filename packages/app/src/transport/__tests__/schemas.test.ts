@@ -119,6 +119,16 @@ describe("engineToHostSchema", () => {
 				view: engine.view(),
 			}).success,
 		).toBe(true);
+		expect(
+			engineToHostSchema.safeParse({
+				type: "state_changes",
+				changes: engine.drainChanges(),
+			}).success,
+		).toBe(true);
+		expect(
+			engineToHostSchema.safeParse({ type: "state_changes", changes: null })
+				.success,
+		).toBe(false);
 		expect(engineToHostSchema.safeParse({ type: "ready" }).success).toBe(true);
 		expect(
 			engineToHostSchema.safeParse({
