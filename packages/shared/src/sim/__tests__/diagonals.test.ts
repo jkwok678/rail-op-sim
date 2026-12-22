@@ -187,15 +187,15 @@ describe("trains at a crossed corner", () => {
 		);
 	});
 
-	it("stops a train short of a corner another train holds", () => {
+	it("does not stop a train short of a corner another train holds, so they crash", () => {
 		const engine = engineFor(crossedDiagonals());
 		const standing = addTrain(engine, cell(4, 0), cell(3, 1));
 		standing.status = "dwelling";
 		const train = addTrain(engine, cell(1, 0), cell(2, 0));
 		engine.handle({ type: "run" });
 		runFor(engine, 60);
-		expect(train).toMatchObject({ speed: 0, status: "waiting", wait: "train" });
-		expect(engine.state.counters.crashedTrains).toBe(0);
+		expect([train.status, standing.status]).toEqual(["crashed", "crashed"]);
+		expect(engine.state.counters).toMatchObject({ spads: 0, crashedTrains: 2 });
 	});
 
 	it("crashes a train that runs past a red signal onto a held corner", () => {

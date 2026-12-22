@@ -17,6 +17,7 @@ import {
 	leavesMap,
 	nodeAt,
 	nodeOf,
+	occKeyOf,
 	pathOf,
 	type RailGraph,
 	type Seg,
@@ -237,7 +238,8 @@ function stopReason(
 	) {
 		return "signal";
 	}
-	if (holderOf(graph, others, next) !== undefined) return "train";
+	// why: RailOS trains do not look out for a train on a diagonal that crosses theirs, so one with no signal in between runs into it.
+	if (others.has(occKeyOf(graph, next))) return "train";
 	if (liesAgainst(graph, state.lies, next)) return "points";
 	return null;
 }

@@ -5,6 +5,7 @@ import { SIM_DT } from "../clock";
 import { createEngine, type Engine } from "../engine";
 import {
 	buildGraph,
+	diagonalKeysOf,
 	isFacingSignal,
 	nodeAt,
 	nodeOf,
@@ -571,10 +572,14 @@ export class SimOp implements fc.Command<object, Harness> {
 	}
 }
 
-function serviceArb(info: MapInfo, i: number): fc.Arbitrary<Service> {
+function serviceArb(
+	info: MapInfo,
+	entries: readonly Entry[],
+	i: number,
+): fc.Arbitrary<Service> {
 	return fc
 		.record({
-			entry: fc.constantFrom(...info.entries),
+			entry: fc.constantFrom(...entries),
 			startMin: fc.integer({ min: 0, max: 8 }),
 			exits: fc.subarray(info.exits, { minLength: 1 }),
 		})
@@ -604,15 +609,19 @@ export function scenarioArb(safe: boolean): fc.Arbitrary<Scenario> {
 		{ weight: 1, arbitrary: fc.constantFrom(...SIGNAL_ROWS) },
 	);
 	return fixtures.chain((fixture) => {
-		const info = mapInfo(fixture.make());
+		const map = fixture.make();
+		const info = mapInfo(map);
+		const entries = safe ? protectedEntries(map, info.entries) : info.entries;
 		const services: fc.Arbitrary<readonly Service[]> =
-			info.entries.length === 0
+			entries.length === 0
 				? fc.constant([])
 				: fc
 						.integer({ min: 0, max: 3 })
 						.chain((n) =>
 							fc.tuple(
-								...Array.from({ length: n }, (_, i) => serviceArb(info, i)),
+								...Array.from({ length: n }, (_, i) =>
+									serviceArb(info, entries, i),
+								),
 							),
 						);
 		return fc.record({
@@ -634,20 +643,35 @@ export function scenarioArb(safe: boolean): fc.Arbitrary<Scenario> {
 }
 
 /**
- * why: a train obeys signals only, so one placed with no facing signal before a
- * level crossing runs through it with the barriers up, however it is signalled.
+ * why: a train obeys signals only, so one with no facing signal before a level
+ * crossing runs through it with the barriers up, and before a crossed diagonal
+ * runs into whatever is on the other, however the rest is signalled.
  */
-function protectedAhead(engine: Engine, segs: readonly Seg[]): boolean {
-	const { graph, state } = engine;
+function protectedAhead(
+	graph: RailGraph,
+	lies: readonly number[],
+	segs: readonly Seg[],
+): boolean {
 	const seen = new Set<number>();
 	for (let seg = segs.at(-1) ?? null; seg && !seen.has(seg.node); ) {
 		seen.add(seg.node);
-		const next = nextSeg(graph, state.lies, seg);
+		const next = nextSeg(graph, lies, seg);
 		if (!next || isFacingSignal(graph, next)) return true;
 		if (nodeOf(graph, next.node).crossing !== null) return false;
+		if (diagonalKeysOf(graph, next).length > 0) return false;
 		seg = next;
 	}
 	return true;
+}
+
+/** why: a service that enters with nothing to stop it can crash by itself, so the safe property leaves that way in out. */
+function protectedEntries(map: Map_, entries: readonly Entry[]): Entry[] {
+	const graph = buildGraph(map);
+	const lies = graph.nodes.map((n) => n.defaultLie);
+	return entries.filter(({ rear, front }) => {
+		const position = startPosition(graph, lies, rear, front);
+		return !position || protectedAhead(graph, lies, position.segs);
+	});
 }
 
 /** why: placements that do not fit, or that would overlap a train already placed, are skipped rather than discarded. */
@@ -663,7 +687,7 @@ function placeTrains(
 		const taken = trainKeys(graph, state.trains);
 		if (position.segs.some((s) => holderOf(graph, taken, s) !== undefined))
 			continue;
-		if (safe && !protectedAhead(engine, position.segs)) continue;
+		if (safe && !protectedAhead(graph, state.lies, position.segs)) continue;
 		const id = state.nextTrainId++;
 		const headcode = `9Z${String(id).padStart(2, "0")}`;
 		const train = trainFromSpec(id, headcode, "", TRAIN, {
