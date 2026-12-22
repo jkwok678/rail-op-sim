@@ -26,6 +26,7 @@ import {
 import type { PerformanceLog } from "./log";
 import { liesAgainst, nextSeg, sameSeg } from "./occupancy";
 import { releaseBehind } from "./routes";
+import type { ServiceIndex } from "./serviceIndex";
 import {
 	cellsInto,
 	safeEntrySpeed,
@@ -56,12 +57,8 @@ const DEFAULT_DWELL = 30;
 export interface RunnerContext {
 	graph: RailGraph;
 	state: SimState;
-	timetable: Timetable;
+	services: ServiceIndex;
 	log: PerformanceLog;
-}
-
-export function serviceByRef(tt: Timetable, ref: string): Service | undefined {
-	return tt.services.find((s) => s.ref === ref);
 }
 
 export function expandRuns(tt: Timetable): ServiceRun[] {
@@ -105,17 +102,17 @@ export function placeName(node: GraphNode): string {
 }
 
 export const actionsOf = (ctx: RunnerContext, w: TrainWorking): Action[] =>
-	serviceByRef(ctx.timetable, w.ref)?.actions ?? [];
+	ctx.services.get(w.ref)?.actions ?? [];
 
 const offsetOf = (ctx: RunnerContext, w: TrainWorking): number => {
-	const service = serviceByRef(ctx.timetable, w.ref);
+	const service = ctx.services.get(w.ref);
 	return service ? repeatOffset(service, w.repeat) : 0;
 };
 
 export function dispatchDue(ctx: RunnerContext): void {
 	for (const run of ctx.state.runs) {
 		if (run.status !== "pending") continue;
-		const service = serviceByRef(ctx.timetable, run.ref);
+		const service = ctx.services.get(run.ref);
 		const start = service?.actions[0];
 		if (
 			!service ||
@@ -134,7 +131,7 @@ export function nextExitArrivals(ctx: RunnerContext): ExitArrivalView[] {
 	const next = new Map<string, ExitArrivalView>();
 	for (const run of ctx.state.runs) {
 		if (run.status !== "pending") continue;
-		const service = serviceByRef(ctx.timetable, run.ref);
+		const service = ctx.services.get(run.ref);
 		const start = service?.actions[0];
 		if (
 			!service ||
@@ -683,7 +680,7 @@ export function becomeService(
 	logMessage?: string,
 	repeat?: number,
 ): boolean {
-	const next = serviceByRef(ctx.timetable, nextRef);
+	const next = ctx.services.get(nextRef);
 	const w = train.working;
 	if (!next) {
 		const current = actionsOf(ctx, w)[w.index];
@@ -789,9 +786,9 @@ function actionDue(ctx: RunnerContext, train: Train, time: number): boolean {
 
 /** why: RailOS takes the headcode increment from the train that is acting, not from the service it names. */
 function linkedHeadcode(ctx: RunnerContext, train: Train, ref: string): string {
-	const service = serviceByRef(ctx.timetable, ref);
+	const service = ctx.services.get(ref);
 	if (!service) return ref.slice(-4);
-	const parent = serviceByRef(ctx.timetable, train.working.ref);
+	const parent = ctx.services.get(train.working.ref);
 	return repeatHeadcode(
 		applyPatch(service, { repeat: parent?.repeat ?? service.repeat }),
 		train.working.repeat,
@@ -995,7 +992,7 @@ function splitTrain(
 		return false;
 	}
 
-	const service = serviceByRef(ctx.timetable, a.newRef);
+	const service = ctx.services.get(a.newRef);
 	if (!service) {
 		reportOnce(train, () =>
 			ctx.log.error(
@@ -1112,8 +1109,7 @@ function runShuttleFinish(
 	if (a.kind === "finishToShuttle") {
 		return becomeService(ctx, train, a.nextRef, where, undefined, 0);
 	}
-	const total =
-		serviceByRef(ctx.timetable, train.working.ref)?.repeat?.count ?? 0;
+	const total = ctx.services.get(train.working.ref)?.repeat?.count ?? 0;
 	if (train.working.repeat < total) {
 		return becomeService(
 			ctx,
@@ -1159,7 +1155,7 @@ export function handoverTarget(
 			a.kind === "finishShuttleRemainHere" ||
 			a.kind === "finishShuttleNewService"
 		) {
-			const total = serviceByRef(ctx.timetable, w.ref)?.repeat?.count ?? 0;
+			const total = ctx.services.get(w.ref)?.repeat?.count ?? 0;
 			if (w.repeat < total) {
 				return { ref: a.otherRef, repeat: w.repeat + 1, actionIndex: i };
 			}

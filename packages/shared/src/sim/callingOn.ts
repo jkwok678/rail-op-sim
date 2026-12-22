@@ -1,4 +1,4 @@
-import type { Cell, Timetable } from "../railway/timetable/types";
+import type { Cell } from "../railway/timetable/types";
 import { lowerCrossingsOn } from "./crossings";
 import {
 	endsAtBuffers,
@@ -20,10 +20,8 @@ import {
 	sameSeg,
 	trainKeys,
 } from "./occupancy";
+import type { ServiceIndex } from "./serviceIndex";
 import type { CommandResult, Route, SimState, Train } from "./types";
-
-const serviceByRef = (tt: Timetable, ref: string) =>
-	tt.services.find((s) => s.ref === ref);
 
 /** why: RailOS only calls on toward a platform within 4 km of the protecting signal. */
 const CALL_ON_RANGE_M = 4000;
@@ -45,11 +43,11 @@ interface CallingOnMatch {
 }
 
 function upcomingStopsBeforeReversal(
-	timetable: Timetable,
+	services: ServiceIndex,
 	train: Train,
 ): Set<string> {
 	const stops = new Set<string>();
-	const service = serviceByRef(timetable, train.working.ref);
+	const service = services.get(train.working.ref);
 	if (!service) return stops;
 	for (const a of service.actions.slice(train.working.index)) {
 		if (a.kind === "changeDirection") break;
@@ -83,14 +81,14 @@ function isFacingOtherTrain(graph: RailGraph, other: Train, seg: Seg): boolean {
 
 function canAcceptBlockingTrain(
 	graph: RailGraph,
-	timetable: Timetable,
+	services: ServiceIndex,
 	other: Train,
 	seg: Seg,
 ): boolean {
 	if (other.segs.length === 0) return false;
 	if (!isFacingOtherTrain(graph, other, seg)) return true;
 	if (other.control.mode === "signaller") return true;
-	const service = serviceByRef(timetable, other.working.ref);
+	const service = services.get(other.working.ref);
 	const action = service?.actions[other.working.index];
 	return action !== undefined && ALLOWED_FACING_ACTIONS.has(action.kind);
 }
@@ -167,14 +165,14 @@ function isStepBlocked(
 
 function matchBlockingPlatform(
 	graph: RailGraph,
-	timetable: Timetable,
+	services: ServiceIndex,
 	blocking: Train,
 	cur: Seg,
 	path: readonly Seg[],
 	platformIndex: number,
 ): Seg[] | null {
 	if (platformIndex < 0) return null;
-	if (!canAcceptBlockingTrain(graph, timetable, blocking, cur)) return null;
+	if (!canAcceptBlockingTrain(graph, services, blocking, cur)) return null;
 	return path.slice(0, platformIndex + 1);
 }
 
@@ -185,7 +183,7 @@ function stepDistanceM(graph: RailGraph, cur: Seg, stepNum: number): number {
 function walkCallingOnRoute(
 	graph: RailGraph,
 	state: SimState,
-	timetable: Timetable,
+	services: ServiceIndex,
 	train: Train,
 	firstAhead: Seg,
 	stops: ReadonlySet<string>,
@@ -211,7 +209,7 @@ function walkCallingOnRoute(
 		if (blocking) {
 			return matchBlockingPlatform(
 				graph,
-				timetable,
+				services,
 				blocking,
 				cur,
 				path,
@@ -237,12 +235,12 @@ function walkCallingOnRoute(
 function callingOnCheck(
 	graph: RailGraph,
 	state: SimState,
-	timetable: Timetable,
+	services: ServiceIndex,
 	train: Train,
 ): CallingOnMatch | null {
 	if (!isEligibleForCallingOn(state, train)) return null;
 
-	const stops = upcomingStopsBeforeReversal(timetable, train);
+	const stops = upcomingStopsBeforeReversal(services, train);
 	if (stops.size === 0) return null;
 
 	const front = train.segs.at(-1);
@@ -252,7 +250,7 @@ function callingOnCheck(
 	const routeSegs = walkCallingOnRoute(
 		graph,
 		state,
-		timetable,
+		services,
 		train,
 		firstAhead,
 		stops,
@@ -319,11 +317,11 @@ function pathAheadHits(
 export function refreshCallingOnFlags(
 	graph: RailGraph,
 	state: SimState,
-	timetable: Timetable,
+	services: ServiceIndex,
 ): void {
 	for (const train of state.trains) {
 		train.callingOnAllowed =
-			callingOnCheck(graph, state, timetable, train) !== null;
+			callingOnCheck(graph, state, services, train) !== null;
 	}
 }
 
@@ -335,7 +333,7 @@ export function clearCallingOnSignal(state: SimState, nodeId: NodeId): void {
 export function callOn(
 	graph: RailGraph,
 	state: SimState,
-	timetable: Timetable,
+	services: ServiceIndex,
 	at: Cell,
 ): CommandResult {
 	if (state.run === "paused") {
@@ -346,7 +344,7 @@ export function callOn(
 		return { ok: false, message: "There is no signal there." };
 	}
 	for (const train of state.trains) {
-		const match = callingOnCheck(graph, state, timetable, train);
+		const match = callingOnCheck(graph, state, services, train);
 		if (!match || match.signalNode !== signalNode) continue;
 
 		if (!state.callingOnSignals.includes(signalNode)) {

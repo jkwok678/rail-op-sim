@@ -10,6 +10,7 @@ import {
 	endsAtBuffers,
 	isFacingSignal,
 	leavesMap,
+	type NodeId,
 	type RailGraph,
 } from "./graph";
 import { beyondRoute } from "./routes";
@@ -28,41 +29,66 @@ const PASSES = 4;
 const behind = (ahead: number): number =>
 	ahead < 0 ? RED : Math.min(GREEN, ahead + 1);
 
-function endValue(
-	graph: RailGraph,
-	state: SimState,
-	route: Route,
-	aspects: readonly number[],
-): number {
-	const last = route.segs.at(-1);
-	if (!last) return BLOCKED;
-	// why: the world beyond an exit is clear. Buffers count as a red signal.
-	if (leavesMap(graph, last)) return GREEN;
-	if (endsAtBuffers(graph, last)) return RED;
-	const next = beyondRoute(graph, state, route);
-	if (next && isFacingSignal(graph, next)) return aspects[next.node] ?? BLOCKED;
-	return BLOCKED;
+interface RouteSignal {
+	node: NodeId;
+	/** why: something stands between this signal and the next one ahead on the route. */
+	blocked: boolean;
 }
 
-function setRouteAspects(
+interface RouteAspects {
+	/** why: far end first, the order the aspects step up in. */
+	signals: RouteSignal[];
+	/** why: a fixed value, or the signal past the end whose own aspect may still be settling. */
+	end: { value: number } | { signal: NodeId };
+}
+
+function routeEnd(
 	graph: RailGraph,
 	state: SimState,
 	route: Route,
-	occupied: (index: number) => boolean,
-	aspects: number[],
-): void {
-	let ahead = endValue(graph, state, route, aspects);
+): RouteAspects["end"] {
+	const last = route.segs.at(-1);
+	if (!last) return { value: BLOCKED };
+	// why: the world beyond an exit is clear. Buffers count as a red signal.
+	if (leavesMap(graph, last)) return { value: GREEN };
+	if (endsAtBuffers(graph, last)) return { value: RED };
+	const next = beyondRoute(graph, state, route);
+	return next && isFacingSignal(graph, next)
+		? { signal: next.node }
+		: { value: BLOCKED };
+}
+
+/** why: trains and crossings do not move while aspects settle, so each route is walked once, not once a pass. */
+function surveyRoute(
+	graph: RailGraph,
+	state: SimState,
+	route: Route,
+	isOccupied: (route: Route, index: number) => boolean,
+): RouteAspects {
+	const signals: RouteSignal[] = [];
+	let blocked = false;
 	for (let i = route.segs.length - 1; i >= 0; i--) {
 		const seg = route.segs[i];
 		if (!seg) continue;
-		if (occupied(i) || !crossingOpen(graph, state, seg.node)) {
-			ahead = BLOCKED;
-		}
-		if (isFacingSignal(graph, seg)) {
-			ahead = behind(ahead);
-			aspects[seg.node] = ahead;
-		}
+		blocked ||= isOccupied(route, i) || !crossingOpen(graph, state, seg.node);
+		if (!isFacingSignal(graph, seg)) continue;
+		signals.push({ node: seg.node, blocked });
+		blocked = false;
 	}
+	return { signals, end: routeEnd(graph, state, route) };
+}
+
+/** why: true when an aspect moved, so a pass that moves none is the last one needed. */
+function stepUp({ signals, end }: RouteAspects, aspects: number[]): boolean {
+	let ahead = "value" in end ? end.value : (aspects[end.signal] ?? BLOCKED);
+	let moved = false;
+	for (const { node, blocked } of signals) {
+		ahead = behind(blocked ? BLOCKED : ahead);
+		if (aspects[node] === ahead) continue;
+		aspects[node] = ahead;
+		moved = true;
+	}
+	return moved;
 }
 
 export function computeAspects(
@@ -71,16 +97,13 @@ export function computeAspects(
 	isOccupied: (route: Route, index: number) => boolean,
 ): number[] {
 	const aspects = graph.nodes.map(() => RED);
+	const routes = state.routes.map((route) =>
+		surveyRoute(graph, state, route, isOccupied),
+	);
 	for (let pass = 0; pass < PASSES; pass++) {
-		for (const route of state.routes) {
-			setRouteAspects(
-				graph,
-				state,
-				route,
-				(i) => isOccupied(route, i),
-				aspects,
-			);
-		}
+		let moved = false;
+		for (const route of routes) moved = stepUp(route, aspects) || moved;
+		if (!moved) break;
 	}
 	return aspects;
 }

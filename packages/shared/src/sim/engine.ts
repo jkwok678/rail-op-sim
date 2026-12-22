@@ -32,6 +32,7 @@ import {
 	setRoute,
 	togglePoints,
 } from "./routes";
+import { indexServices } from "./serviceIndex";
 import { computeAspects } from "./signalling";
 import {
 	checkSnapshotFits,
@@ -263,7 +264,7 @@ function handleMoveEvent(ctx: RunnerContext, event: MoveEvent): void {
 }
 
 function stepEngine(ctx: RunnerContext): void {
-	const { graph, state, timetable } = ctx;
+	const { graph, state, services } = ctx;
 	state.time += SIM_DT;
 	commitPendingRoute(graph, state);
 	workCrossings(graph, state);
@@ -280,11 +281,11 @@ function stepEngine(ctx: RunnerContext): void {
 	}
 	for (const event of events) handleMoveEvent(ctx, event);
 	refreshEngineAspects(graph, state);
-	refreshCallingOnFlags(graph, state, timetable);
+	refreshCallingOnFlags(graph, state, services);
 }
 
 function routeSimCommand(ctx: RunnerContext, cmd: SimCommand): CommandResult {
-	const { graph, state, timetable } = ctx;
+	const { graph, state, services } = ctx;
 	const trainResult = handleTrainCommand(ctx, cmd);
 	if (trainResult !== null) return trainResult;
 	switch (cmd.type) {
@@ -295,7 +296,7 @@ function routeSimCommand(ctx: RunnerContext, cmd: SimCommand): CommandResult {
 		case "setAllAutoRoutes":
 			return setAllAutoRoutes(graph, state);
 		case "callOn":
-			return callOn(graph, state, timetable, cmd.at);
+			return callOn(graph, state, services, cmd.at);
 		case "cancelRoute":
 			return cancelRoute(graph, state, cmd.at, (route) =>
 				state.trains.some((t) => approaching(graph, state, t, route)),
@@ -311,7 +312,7 @@ function handleEngineCommand(
 	ctx: RunnerContext,
 	cmd: SimCommand,
 ): CommandResult {
-	const { graph, state, timetable } = ctx;
+	const { graph, state, services } = ctx;
 	switch (cmd.type) {
 		case "run": {
 			const next = afterRun(state.run);
@@ -334,7 +335,7 @@ function handleEngineCommand(
 			// why: before the clock starts, barriers move at once, so a cancelled route's crossings go straight back up.
 			if (state.run === "prestart") workCrossings(graph, state);
 			refreshEngineAspects(graph, state);
-			refreshCallingOnFlags(graph, state, timetable);
+			refreshCallingOnFlags(graph, state, services);
 			return result;
 		}
 	}
@@ -462,7 +463,12 @@ export function createEngine({
 		: initialState(graph, timetable);
 	const log = new PerformanceLog(state.counters);
 	if (snapshot) log.lines.push(...snapshot.log);
-	const ctx: RunnerContext = { graph, state, timetable, log };
+	const ctx: RunnerContext = {
+		graph,
+		state,
+		services: indexServices(timetable),
+		log,
+	};
 	let drained = 0;
 	let version = 0;
 	/** why: keyed by train id, so a working whose rows have not changed is not sent again. */

@@ -9,8 +9,8 @@ import {
 	stepFrom,
 } from "../graph";
 import { liesAgainst, sameSeg, trainKeys } from "../occupancy";
-import { computeAspects } from "../signalling";
 import type { Route, SimState } from "../types";
+import { referenceAspects } from "./referenceAspects";
 
 export interface InvariantOptions {
 	/** why: the safe property forbids any SPAD or crash; the any-operation one lets the signaller cause them. */
@@ -187,7 +187,7 @@ function checkReferences(state: SimState, out: string[]) {
 
 function checkAspects(graph: RailGraph, state: SimState, out: string[]) {
 	const occupied = trainKeys(graph, state.trains);
-	const fresh = computeAspects(graph, state, (route, i) => {
+	const fresh = referenceAspects(graph, state, (route, i) => {
 		const seg = route.segs[i];
 		return seg !== undefined && occupied.has(occKeyOf(graph, seg));
 	});
@@ -208,7 +208,7 @@ function checkAspects(graph: RailGraph, state: SimState, out: string[]) {
 }
 
 /**
- * why: worked out from the state alone, not with `computeAspects`, so a bug
+ * why: worked out from the state alone, not with `referenceAspects`, so a bug
  * there that clears a signal into a train or an open crossing is still caught.
  * Only the section up to the next signal on the route must be clear; beyond
  * it, that signal's own red protects the train.
