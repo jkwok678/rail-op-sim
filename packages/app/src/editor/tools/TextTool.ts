@@ -177,7 +177,7 @@ export class TextTool implements EditorTool {
 		const trimmed = content.trim();
 		this.ctx.commit(
 			trimmed === "" ? "Delete text" : "Edit text",
-			{ text: true, element: true, track: true },
+			{ text: true, element: true, track: true, status: true },
 			() => {
 				this.ctx.map.changeDeleteText(trimmed, trimmed !== "", text);
 				// why: changeDeleteText removes the text when trimmed is empty, so a restyle only applies to one that survived.
@@ -191,7 +191,7 @@ export class TextTool implements EditorTool {
 	deleteTextObject(text: Text): void {
 		this.ctx.commit(
 			"Delete text",
-			{ text: true, element: true, track: true },
+			{ text: true, element: true, track: true, status: true },
 			() => {
 				this.ctx.map.changeDeleteText("", false, text);
 			},
@@ -219,7 +219,12 @@ export class TextTool implements EditorTool {
 
 		this.ctx.commit(
 			trimmed === "" ? "Remove name" : "Name element",
-			{ text: true, element: true, track: kind === "bridgeUnderpass" },
+			{
+				text: true,
+				element: true,
+				track: kind === "bridgeUnderpass",
+				status: true,
+			},
 			() => {
 				if (element.getNamed()) {
 					const text = element.getText();
@@ -237,6 +242,7 @@ export class TextTool implements EditorTool {
 		layers.element.sync(map);
 		// why: a bridge or underpass base sprite lives in the track layer and swaps Set/Unset with its name.
 		if (kind === "bridgeUnderpass") layers.track.sync(map);
+		this.ctx.publishTrackStatus();
 		debugLog(
 			"placement",
 			`nameElementAt "${trimmed}" kind=${kind} at (${gx},${gy})`,
@@ -283,5 +289,6 @@ export class TextTool implements EditorTool {
 		layers.text.sync(map);
 		layers.element.sync(map);
 		layers.track.sync(map);
+		this.ctx.publishTrackStatus();
 	}
 }
