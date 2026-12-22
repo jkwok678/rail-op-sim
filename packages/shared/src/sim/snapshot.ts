@@ -167,6 +167,8 @@ const counters = z.object({
 	unexpectedExits: count,
 	incorrectExits: count,
 	spads: count,
+	// why: sessions saved before SPAD risks were counted have none.
+	spadRisks: count.default(0),
 	crashedTrains: count,
 	excessLcDownMins: count,
 }) satisfies z.ZodType<Counters>;

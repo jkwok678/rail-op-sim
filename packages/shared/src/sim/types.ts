@@ -191,6 +191,8 @@ export interface Counters {
 	unexpectedExits: number;
 	incorrectExits: number;
 	spads: number;
+	/** why: routes locked in front of a moving train. Each put a signal back to red that the train may not stop at. */
+	spadRisks: number;
 	crashedTrains: number;
 	/**
 	 * why: minutes the barriers were down beyond the traffic. All of a down

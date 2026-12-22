@@ -116,6 +116,7 @@ export function emptyCounters(): Counters {
 		unexpectedExits: 0,
 		incorrectExits: 0,
 		spads: 0,
+		spadRisks: 0,
 		crashedTrains: 0,
 		excessLcDownMins: 0,
 	};
@@ -283,7 +284,7 @@ function routeSimCommand(ctx: RunnerContext, cmd: SimCommand): CommandResult {
 		case "callOn":
 			return callOn(graph, state, services, cmd.at);
 		case "cancelRoute":
-			return cancelRoute(graph, state, cmd.at, cmd.lock);
+			return cancelRoute(ctx, cmd.at, cmd.lock);
 		case "togglePoints":
 			return togglePoints(graph, state, cmd.at);
 		case "toggleCrossing":

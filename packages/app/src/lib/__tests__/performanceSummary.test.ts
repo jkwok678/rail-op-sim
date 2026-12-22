@@ -69,6 +69,7 @@ describe("performanceSummary", () => {
 				unit: "count",
 			},
 			{ label: "SPADs", value: 0, severity: "error", unit: "count" },
+			{ label: "SPAD risks", value: 0, severity: "warning", unit: "count" },
 			{ label: "Crashed trains", value: 0, severity: "error", unit: "count" },
 			{
 				label: "Excess crossing-down time",
@@ -105,6 +106,7 @@ describe("performanceSummary", () => {
 			unexpectedExits: 1,
 			incorrectExits: 0,
 			spads: 1,
+			spadRisks: 1,
 			crashedTrains: 2,
 			excessLcDownMins: 4.5,
 		});
@@ -125,10 +127,10 @@ describe("performanceSummary", () => {
 		});
 
 		// Crashed trains (2) and crossing minutes stay out of the event count.
-		expect(summary.incidentCount).toBe(5);
+		expect(summary.incidentCount).toBe(6);
 		expect(summary.headline).toEqual([
 			{ text: "70% on time", severity: null },
-			{ text: "5 incidents", severity: "error" },
+			{ text: "6 incidents", severity: "error" },
 			{ text: "2 trains crashed", severity: "error" },
 			{ text: "4.5 min excess crossing time", severity: "warning" },
 		]);
@@ -139,12 +141,18 @@ describe("performanceSummary", () => {
 			unit: "count",
 		});
 		expect(summary.incidents[5]).toEqual({
+			label: "SPAD risks",
+			value: 1,
+			severity: "warning",
+			unit: "count",
+		});
+		expect(summary.incidents[6]).toEqual({
 			label: "Crashed trains",
 			value: 2,
 			severity: "error",
 			unit: "count",
 		});
-		expect(summary.incidents[6]).toEqual({
+		expect(summary.incidents[7]).toEqual({
 			label: "Excess crossing-down time",
 			value: 4.5,
 			severity: "warning",

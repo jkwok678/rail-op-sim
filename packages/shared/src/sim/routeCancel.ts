@@ -10,6 +10,7 @@ import {
 	lockRoute,
 } from "./routeLock";
 import { followsPreferred, isJunction } from "./routes";
+import { placeName, type RunnerContext } from "./timetable";
 import type { CommandResult, Route, SimState } from "./types";
 
 const failed = (message: string): { ok: false; message: string } => ({
@@ -76,6 +77,20 @@ function leftoverProblem(
 	return null;
 }
 
+/** why: these hold whether or not a train is near, so a lock cannot get round them. */
+function removalProblem(
+	graph: RailGraph,
+	state: SimState,
+	removed: Route,
+): string | null {
+	if (crossingChanging(graph, state, removed.segs)) {
+		return "The level crossing on that route is still moving.";
+	}
+	return liesAheadOfCalledOnTrain(graph, state, removed)
+		? "A train has been called on over that route."
+		: null;
+}
+
 /**
  * why: the old id stays with the part at the rear, so a route that only loses
  * its front keeps its id. Whatever lies beyond a cut in the middle is a new
@@ -117,11 +132,11 @@ function lookBackFrom(
  * crossing on it is still moving. What stays set must be a valid route, so
  * some cuts are refused. A stopped train on the route does not matter, but one
  * moving on the removed part or towards it may not stop at a signal that turns
- * red, so then only `lock` cancels it, and holds the removed part.
+ * red, so then only `lock` cancels it, and holds the removed part. RailOS
+ * counts that against the signaller as a SPAD risk.
  */
 export function cancelRoute(
-	graph: RailGraph,
-	state: SimState,
+	{ graph, state, log }: Pick<RunnerContext, "graph" | "state" | "log">,
 	at: Cell,
 	lock = false,
 ): CommandResult {
@@ -129,7 +144,7 @@ export function cancelRoute(
 	const [route, another] = state.routes.filter((r) =>
 		r.segs.some((s) => s.node === id),
 	);
-	if (!route) {
+	if (id === null || !route) {
 		return failed(
 			lockedAt(state, id) ? ALREADY_LOCKED_MESSAGE : "There is no route there.",
 		);
@@ -147,15 +162,11 @@ export function cancelRoute(
 			"That would cancel the whole route. Right-click its start to do that.",
 		);
 	}
-	const problem = leftoverProblem(graph, route, cut.from);
-	if (problem) return failed(problem);
 	const removed = { ...route, segs: route.segs.slice(cut.from, cut.to) };
-	if (crossingChanging(graph, state, removed.segs)) {
-		return failed("The level crossing on that route is still moving.");
-	}
-	if (liesAheadOfCalledOnTrain(graph, state, removed)) {
-		return failed("A train has been called on over that route.");
-	}
+	const problem =
+		leftoverProblem(graph, route, cut.from) ??
+		removalProblem(graph, state, removed);
+	if (problem) return failed(problem);
 	const from = lookBackFrom(graph, route, cut);
 	const mustLock = lockRequired(graph, state, route, removed.segs, from);
 	if (mustLock && cut.from > 0 && cut.to < route.segs.length) {
@@ -172,5 +183,11 @@ export function cancelRoute(
 	}
 	for (const seg of removed.segs) clearCallingOnSignal(state, seg.node);
 	splitRoute(state, route, cut);
-	return mustLock ? lockRoute(state, removed) : { ok: true };
+	if (!mustLock) return { ok: true };
+	state.counters.spadRisks++;
+	log.error(
+		state.time,
+		`SPAD RISK: signals reset ahead of a train, route cancelled at ${placeName(nodeOf(graph, id))}`,
+	);
+	return lockRoute(state, removed);
 }

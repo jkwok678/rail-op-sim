@@ -128,6 +128,31 @@ describe("cancelling a route with a moving train coming towards it", () => {
 		expect([aspectAt(engine, 1), aspectAt(engine, 7)]).toEqual([0, 0]);
 	});
 
+	it("counts as a SPAD risk and says where in the log", () => {
+		const { engine } = closeTrain();
+		engine.drainLog();
+		engine.handle({ type: "cancelRoute", at: cell(1) });
+		expect(engine.state.counters.spadRisks).toBe(0);
+		engine.handle({ type: "cancelRoute", at: cell(1), lock: true });
+		expect(engine.view().counters.spadRisks).toBe(1);
+		expect(engine.drainLog().map(({ level, text }) => [level, text])).toEqual([
+			[
+				"error",
+				expect.stringMatching(
+					/ERROR: SPAD RISK: signals reset ahead of a train, route cancelled at \(1, 0\)$/,
+				),
+			],
+		]);
+	});
+
+	it("is not a SPAD risk when an ordinary cancel would do", () => {
+		const engine = engineFor(twoSignals());
+		setRoute(engine, cell(1), cell(13));
+		engine.handle({ type: "cancelRoute", at: cell(1), lock: true });
+		expect(engine.state.counters.spadRisks).toBe(0);
+		expect(engine.drainLog()).toEqual([]);
+	});
+
 	it("holds the track for 120 seconds of timetable time, then lets it go", () => {
 		const { engine, train } = locked();
 		clear(engine, train);
@@ -506,6 +531,7 @@ describe("while a route is locked", () => {
 		runUntilClose(engine, train);
 		engine.handle({ type: "cancelRoute", at: cell(1), lock: true });
 		clear(engine, train);
+		engine.drainLog();
 		engine.advance(60);
 		expect(engine.state.trains).toEqual([]);
 		expect(engine.drainLog().map((l) => l.text)).toEqual([
@@ -699,6 +725,16 @@ describe("a session saved part way through a lock", () => {
 		const { lockedRoutes: _, ...state } = engine.snapshot().state;
 		const old = parseEngineSnapshot({ state, log: [] });
 		expect(old.state.lockedRoutes).toEqual([]);
+	});
+
+	it("loads with no SPAD risks when saved before they were counted", () => {
+		const { state } = engineFor(twoSignals()).snapshot();
+		const { spadRisks: _, ...counters } = state.counters;
+		const old = parseEngineSnapshot({
+			state: { ...state, counters },
+			log: [],
+		});
+		expect(old.state.counters.spadRisks).toBe(0);
 	});
 
 	it("is refused when a locked route names a node the railway does not have", () => {
