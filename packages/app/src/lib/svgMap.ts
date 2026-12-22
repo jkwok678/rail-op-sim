@@ -129,40 +129,6 @@ export const SVG_MAP: Record<string, string> = {
 	TEXT_ENTRY: "namedLocationSet.svg",
 };
 
-function svgUrlFor(subtype: string): string | null {
-	const filename = SVG_MAP[subtype];
-	if (!filename) return null;
-	// why: relative to the configured base, so the app works under a subpath.
-	const base = import.meta.env.BASE_URL ?? "/";
-	return `${base}graphics/${filename}`;
-}
-
-const rawCache = new Map<string, Promise<string>>();
-
-function fetchRawSvg(url: string): Promise<string> {
-	let pending = rawCache.get(url);
-	if (!pending) {
-		pending = fetch(url).then((res) => {
-			if (!res.ok) {
-				throw new Error(`Failed to load SVG ${url}: ${res.status}`);
-			}
-			return res.text();
-		});
-		// why: a rejected fetch is not cached, so a later try can succeed.
-		pending.catch(() => rawCache.delete(url));
-		rawCache.set(url, pending);
-	}
-	return pending;
-}
-
-export function loadRawSvg(subtype: string): Promise<string> {
-	const url = svgUrlFor(subtype);
-	if (!url) {
-		return Promise.reject(new Error(`No SVG mapped for subtype: ${subtype}`));
-	}
-	return fetchRawSvg(url);
-}
-
 /** why: shunt signals use ground position lights, not the main signal posts. */
 export const SHUNT_SVG_MAP: Record<string, string> = {
 	SIGNALLEFT: "shuntLeftRed.svg",
@@ -182,8 +148,25 @@ export const ASPECT_SVG_MAP: Record<SignalAspectValue, string> = {
 	[SignalAspect.SHUNT]: "aspectShunt.svg",
 };
 
-/** why: aspect previews are not subtypes, so they bypass {@link SVG_MAP}. */
-export function loadRawSvgByFilename(filename: string): Promise<string> {
-	const base = import.meta.env.BASE_URL ?? "/";
-	return fetchRawSvg(`${base}graphics/${filename}`);
+/** why: a shunt signal shares its subtype with the main signal, so the aspect picks the file. */
+export function trackArtFile(subtype: string, aspect?: number): string | null {
+	const files = aspect === SignalAspect.SHUNT ? SHUNT_SVG_MAP : SVG_MAP;
+	return files[subtype] ?? null;
+}
+
+export async function loadRawSvg(subtype: string): Promise<string> {
+	const filename = trackArtFile(subtype);
+	if (!filename) throw new Error(`No SVG mapped for subtype: ${subtype}`);
+	return loadRawSvgByFilename(filename);
+}
+
+/**
+ * why: aspect previews are not subtypes, so they bypass {@link SVG_MAP}. The
+ * art is imported on demand so the page itself does not wait for it.
+ */
+export async function loadRawSvgByFilename(filename: string): Promise<string> {
+	const { art } = await import("#/assets/art");
+	const svg = art.get(filename);
+	if (svg === undefined) throw new Error(`No art file called ${filename}`);
+	return svg;
 }

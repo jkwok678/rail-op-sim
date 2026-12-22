@@ -56,7 +56,7 @@ export interface ToolStores {
 	mode: StoreReader<ModeState>;
 }
 
-/** why: a tool only stamps a texture that is already loaded; preload and theme stay on the cache. */
+/** why: a tool only stamps a texture; the theme and its bakes stay on the cache. */
 export interface ToolTextures {
 	get(subtype: string, aspect?: number): Texture | null;
 }

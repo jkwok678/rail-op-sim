@@ -17,6 +17,7 @@ const config = defineConfig({
 		tailwindcss(),
 		tanstackStart(),
 		nitro({
+			compressPublicAssets: { gzip: true, brotli: true },
 			// why: on every response, static assets included. The CSP needs a per-page nonce, so src/start.ts sets it.
 			routeRules: {
 				"/**": {

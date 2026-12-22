@@ -1,5 +1,3 @@
-import { existsSync } from "node:fs";
-import { resolve } from "node:path";
 import {
 	BridgeUnderpassType,
 	BufferType,
@@ -10,12 +8,20 @@ import {
 	FlyoverType,
 	LinkedType,
 	ParapetType,
+	SignalAspect,
 	SignalType,
 	StraightType,
 	SwitchType,
 } from "@rail-op-sim/shared";
 import { describe, expect, it } from "vitest";
-import { SVG_MAP } from "../svgMap";
+import { art } from "#/assets/art";
+import {
+	ASPECT_SVG_MAP,
+	loadRawSvg,
+	SHUNT_SVG_MAP,
+	SVG_MAP,
+	trackArtFile,
+} from "../svgMap";
 import { defined } from "./test-helpers";
 
 const ALL_TRACK_SUBTYPES: string[] = [
@@ -73,18 +79,15 @@ const ELEMENT_KEYS = [
 	"TEXT_ENTRY",
 ];
 
-// Vitest runs with cwd = packages/app.
-const GRAPHICS_DIR = resolve(process.cwd(), "public/graphics");
-
 describe("SVG_MAP completeness", () => {
 	it("maps every track subtype to a filename", () => {
 		const missing = ALL_TRACK_SUBTYPES.filter((s) => !SVG_MAP[s]);
 		expect(missing).toEqual([]);
 	});
 
-	it("points every track mapping at a file that exists on disk", () => {
+	it("points every track mapping at bundled art", () => {
 		const broken = ALL_TRACK_SUBTYPES.map((s) => SVG_MAP[s]).filter(
-			(file) => file && !existsSync(resolve(GRAPHICS_DIR, file)),
+			(file) => file && !art.has(file),
 		);
 		expect(broken).toEqual([]);
 	});
@@ -107,10 +110,46 @@ describe("SVG_MAP completeness", () => {
 		expect(missing).toEqual([]);
 	});
 
-	it("points every element mapping at a file that exists on disk", () => {
+	it("points every element mapping at bundled art", () => {
 		const broken = ELEMENT_KEYS.map((k) => SVG_MAP[k]).filter(
-			(file) => file && !existsSync(resolve(GRAPHICS_DIR, file)),
+			(file) => file && !art.has(file),
 		);
 		expect(broken).toEqual([]);
+	});
+});
+
+describe("shunt and aspect art", () => {
+	it("is all bundled", () => {
+		const files = [
+			...Object.values(SHUNT_SVG_MAP),
+			...Object.values(ASPECT_SVG_MAP),
+		];
+		expect(files.filter((file) => !art.has(file))).toEqual([]);
+	});
+});
+
+describe("trackArtFile", () => {
+	it("picks the ground signal only for the shunt aspect", () => {
+		expect(trackArtFile("SIGNALLEFT")).toBe("signalLeft.svg");
+		expect(trackArtFile("SIGNALLEFT", SignalAspect.FOUR_ASPECT)).toBe(
+			"signalLeft.svg",
+		);
+		expect(trackArtFile("SIGNALLEFT", SignalAspect.SHUNT)).toBe(
+			"shuntLeftRed.svg",
+		);
+	});
+
+	it("is null for a subtype with no art", () => {
+		expect(trackArtFile("NOPE")).toBeNull();
+	});
+});
+
+describe("loadRawSvg", () => {
+	it("reads the subtype's markup", async () => {
+		expect(await loadRawSvg("STRAIGHTH")).toContain("<svg");
+	});
+
+	it("rejects a subtype with no art", async () => {
+		await expect(loadRawSvg("NOPE")).rejects.toThrow("NOPE");
 	});
 });

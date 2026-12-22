@@ -97,7 +97,7 @@ export class AddTool implements EditorTool {
 		if (!texture) {
 			debugLog(
 				"placement",
-				`refreshGhost — no texture for "${selectedSubtype}" aspect=${aspect} (not preloaded yet)`,
+				`refreshGhost — no texture for "${selectedSubtype}" aspect=${aspect}`,
 			);
 			return;
 		}
