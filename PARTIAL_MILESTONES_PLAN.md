@@ -1,6 +1,6 @@
 # Partial Milestones Plan
 
-Goal: finish the 13 milestones that [UPDATED_PLAN.md](UPDATED_PLAN.md) marks 🟡 Partial, and close one safety gap in the interlocking, in 17 PRs that are each quick to review.
+Goal: finish the 13 milestones that [UPDATED_PLAN.md](UPDATED_PLAN.md) marks 🟡 Partial, and close one safety gap in the interlocking, in 17 PRs that are each quick to review. PRs 10a to 10d were added later, to match RailOS more closely.
 
 **Agreed 2026-12-22.** Checked against the code at `69077ad`. § numbers refer to `ts-port/OPERATE-MODE.md` in `railway-dot-exe`.
 
@@ -20,7 +20,10 @@ Size is an estimate of production code, without tests. **S** is under 100 lines,
 | 8 | Approach locking: engine | part of M22 | M | 6, 7 | Merged |
 | 9 | Approach locking: dialog and map | part of M22 | S | 8 | Merged |
 | 10 | Manual level crossings | part of M22 | M | – | Merged |
-| 10a | Match RailOS on routes, locks and crossings | part of M22 | L | 5–10 | In review |
+| 10a | Match RailOS on routes, locks, crossings and import | part of M22 | L | 5–10 | In review |
+| 10b | Match RailOS on how trains run | part of M9, M21 | M | 10a | Agreed, next |
+| 10c | Overall score | – | S | 10a | Proposed |
+| 10d | Warnings, sound and `W` alerts | – | M | – | Proposed |
 | 11 | Actions Due panel | part of M22 | M | – | Not started |
 | 12 | Named saves | M6, M22 | M | 6, 8, 10 | Not started |
 | 13 | Select an element, see and edit it | part of M5 | M | – | Not started |
@@ -171,7 +174,7 @@ A route of ours stops short of its end signal, where RailOS includes it. So the 
 
 **Tests:** a route over a crossing already down by hand doesn't raise it afterwards; raising is refused under a route or train.
 
-## PR 10a: Match RailOS on routes, locks and crossings
+## PR 10a: Match RailOS on routes, locks, crossings and import
 
 PRs 5 to 10 were compared with the RailOS source once they had merged. This closes the differences. It is bigger than the rules below allow, on request, so it is one commit per part.
 
@@ -190,12 +193,47 @@ PRs 5 to 10 were compared with the RailOS source once they had merged. This clos
 
 A train that reverses now loses only the stub of its route up to the next signal.
 
+The first version left some small differences. They were then asked for too, along with what the RailOS import was losing:
+
+| | Before | Now, as RailOS |
+|---|---|---|
+| Cancelling what is left of a route after part of it was locked | Allowed | Refused until the lock ends |
+| Cancelling from a flyover | Refused only with a route on each level | Always refused |
+| Cancelling from a cell that is both a signal and just before one | The signal's rule | The rule for the cell before a signal |
+| An unrestricted cut that leaves a level crossing last | Refused | Allowed, but not one that leaves a single cell |
+| Cancelling a route a train has been called on over | Refused | Allowed. The train keeps its authority |
+| A route down to its last cell | Stays until the train takes it | Dropped, unless it leads to a signal or another route |
+| The signal behind a clear ground signal | One aspect better | The same aspect |
+| Throwing one end of a crossover by hand | Moves that end | Moves both, if both are free and lie the same way |
+| Splitting a train | Always in half | Mass and power shares from the timetable, also in the editor |
+| Importing labels | Plain | Colour, bold, italic, underline and strikeout kept |
+| Importing a flyover | Either track on top | The one RailOS has on top |
+| Importing a home view, pictures or timetable comments | Dropped silently | Dropped with a warning |
+
 **Still different, on purpose or because it is small:**
 
-- RailOS refuses to cut any part of a route that has a locked section, and refuses a click on a bridge or flyover.
-- Which rule wins when two signals are next to each other.
-- RailOS lets an unrestricted cut leave a level crossing last. Ours doesn't, because a route may not end on one.
-- RailOS ends a session with an overall score, which SPAD risks lower. We have no overall score.
+- A route down to one cell on a level crossing stays. RailOS drops it, which would raise the barriers in front of the train.
+- Calling a train on still locks its whole path to the platform.
+- RailOS ends a session with an overall score, which SPAD risks lower. That is PR 10c.
+
+## PR 10b: Match RailOS on how trains run
+
+Agreed on 2026-12-22, to start once 10a has merged. Today our trains protect themselves in ways RailOS trains do not.
+
+- **Derailment** (§6.4.1). A train that trails through points set the other way derails once it is on them. It stops short of them today.
+- **A train ahead on the same track.** A train runs into it, as it already does at a crossed corner, except where it stops behind one at a station. It stops short today.
+- **Physics.** 80% of the power reaches the rail, and a train with no power coasts, slowing by 0.03 m/s² (§6).
+
+**Look at:** which stops still count as the train's own doing. Calling-on and joining both bring a train up to another one, and must still work.
+**Tests:** the safe property must still find no crash when only signalled moves are made. The other one must allow a derailed train.
+
+## PR 10c: Overall score (§10.4)
+
+Not agreed yet. A score and rating at the end of a session, with SPADs, SPAD risks, crashes and trains that are late but have not arrived counted against it.
+
+## PR 10d: Warnings, sound and `W` alerts (§12)
+
+Not agreed yet. On-screen warnings with a sound, and an alert for an action the timetable marks with `W`, which is imported but not used. It should land before failures (M25), because the warnings are how the signaller hears about them. The Actions Due panel stays PR 11.
 
 ## PR 11: Actions Due panel (§11)
 
@@ -255,7 +293,7 @@ It comes last so that it teaches the finished controls.
 Keep at most three open at once.
 
 1. **Quick wins:** 1, 2, 3, 4. All independent.
-2. **Routes and crossings:** 5 first, because it is a live bug. Then 6 and 7, then 8, then 9. 10 can go alongside.
+2. **Routes and crossings:** 5 first, because it is a live bug. Then 6 and 7, then 8, then 9. 10 can go alongside. Then 10a, then 10b.
 3. **Running a session:** 11, 12.
 4. **Editing:** 13 then 14. 15 can go alongside.
 5. **Finish:** 16, 17.
@@ -275,5 +313,4 @@ Keep at most three open at once.
 ## Not in this plan
 
 - **The five milestones not started:** train graph, failures, speed restrictions, copy/paste and replay.
-- **Ground signals stepping up the signal behind** (§5.5). Small, and it only changes which aspect is shown.
-- **RailOS import losses and the other (new) items** in `UPDATED_PLAN.md` section 3.
+- **The other (new) items** in `UPDATED_PLAN.md` section 3.
