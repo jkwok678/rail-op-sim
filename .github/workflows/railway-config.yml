@@ -23,8 +23,9 @@ jobs:
           command: plan
           railway-token: ${{ secrets.RAILWAY_TOKEN }}
 
+  # Only merges into master: a stacked PR merging into its parent must not apply yet.
   apply:
-    if: github.event.action == 'closed' && github.event.pull_request.merged && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event.action == 'closed' && github.event.pull_request.merged && github.event.pull_request.base.ref == 'master' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

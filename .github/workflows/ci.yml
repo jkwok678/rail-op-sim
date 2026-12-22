@@ -1,8 +1,8 @@
 name: CI
 
 on:
+  # No `branches` filter: it matches the PR's base, which would skip stacked PRs.
   pull_request:
-    branches: [master]
     # labeled/unlabeled so toggling `allow-escape-hatch` re-runs the guardrails job.
     types: [opened, synchronize, reopened, labeled, unlabeled]
   push:
