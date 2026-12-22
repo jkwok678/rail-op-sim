@@ -48,6 +48,7 @@ interface CanvasSession {
 function createSceneLayers(
 	scene: SceneModule,
 	world: InstanceType<SceneModule["Container"]>,
+	ticker: Application["ticker"],
 	getColors: () => { gridColor: string; axisColor: string },
 ) {
 	const ground = scene.createGroundLayer({
@@ -85,6 +86,7 @@ function createSceneLayers(
 		world,
 		trackLayer,
 		elementLayer,
+		ticker,
 		{
 			isOperateMode: () => useModeStore.getState().mode === "operate",
 			getView: () => useOperateStore.getState().view,
@@ -144,7 +146,7 @@ function assembleScene(
 			gridColor: cssVar("--sea-ink"),
 			axisColor: cssVar("--lagoon"),
 		};
-		const layers = createSceneLayers(scene, world, () => colors);
+		const layers = createSceneLayers(scene, world, app.ticker, () => colors);
 		cleanups.push(
 			() => layers.textures.destroy(),
 			() => layers.stopOperate(),

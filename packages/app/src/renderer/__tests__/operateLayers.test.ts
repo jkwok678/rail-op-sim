@@ -1,34 +1,17 @@
 import type { SimView, TrainView } from "@rail-op-sim/shared";
-import { Container, Graphics, Text } from "pixi.js";
+import { Container, Graphics, Text, Ticker } from "pixi.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CELL_SIZE, gridToWorld } from "#/lib/grid";
 import {
 	attachOperateLayers,
 	type OperateLayersSource,
 } from "#/renderer/operateLayers";
-import { defined, simView } from "../../lib/__tests__/test-helpers";
+import { defined, simView, trainView } from "../../lib/__tests__/test-helpers";
 
 const seg = (gx: number) => ({ gx, gy: 0, entry: 3, exit: 5, from: 0, to: 1 });
 
-const train = (over: Partial<TrainView> = {}): TrainView => ({
-	id: 1,
-	headcode: "1A01",
-	description: "",
-	status: "running",
-	wait: null,
-	speedKmh: 50,
-	segs: [seg(1), seg(2)],
-	next: "",
-	timetableIndex: 0,
-	workingDone: false,
-	signallerControl: false,
-	signallerMode: "stop",
-	canRestoreTimetable: false,
-	followOnServiceRef: null,
-	reminder: null,
-	callingOnAllowed: false,
-	...over,
-});
+const train = (over: Partial<TrainView> = {}): TrainView =>
+	trainView({ headcode: "1A01", segs: [seg(1), seg(2)], ...over });
 
 const view = (over: Partial<SimView> = {}): SimView =>
 	simView({
@@ -158,6 +141,12 @@ function createTestSource(): {
 
 const testSource = createTestSource();
 let world: Container;
+let ticker: Ticker;
+let frameAt = 0;
+const frame = (ms: number): void => {
+	frameAt += ms;
+	ticker.update(frameAt);
+};
 let detach: () => void;
 const setOverrides = vi.fn();
 const overrides = (): ReadonlyMap<string, readonly string[]> =>
@@ -176,10 +165,14 @@ beforeEach(() => {
 	setOverrides.mockClear();
 	setLevelCrossingArt.mockClear();
 	world = new Container();
+	ticker = new Ticker();
+	frameAt = 0;
+	frame(1);
 	detach = attachOperateLayers(
 		world,
 		{ setOverrides },
 		{ setLevelCrossingArt },
+		ticker,
 		testSource.source,
 	);
 });
@@ -252,6 +245,36 @@ describe("attachOperateLayers", () => {
 		expect(text.rotation).toBeCloseTo(0);
 	});
 
+	it("slides a train between updates, and stops drawing once it is there", () => {
+		const first = view();
+		testSource.setView(first);
+		const [bodies, labels] = [
+			childOf(layer(world, "trains"), 0, Graphics),
+			childOf(layer(world, "trains"), 1, Container),
+		];
+		const x = () => childOf(labels, 0, Text).position.x;
+		const start = x();
+		testSource.setView({
+			...first,
+			time: 0.1,
+			trains: [train({ segs: [seg(2), seg(3)] })],
+		});
+		expect(x()).toBe(start);
+		frame(50);
+		expect(x()).toBeCloseTo(start + CELL_SIZE / 2);
+		frame(50);
+		expect(x()).toBeCloseTo(start + CELL_SIZE);
+		const draw = vi.spyOn(bodies, "clear");
+		frame(16);
+		expect(draw).not.toHaveBeenCalled();
+	});
+
+	it("leaves the ticker when the canvas closes", () => {
+		const before = ticker.count;
+		detach();
+		expect(ticker.count).toBe(before - 1);
+	});
+
 	it("drops a train's label once it has gone", () => {
 		testSource.setView(view());
 		testSource.setView(view({ trains: [] }));
@@ -305,7 +328,12 @@ describe("attachOperateLayers", () => {
 			const bodies = drawings(childOf(layer(world, "trains"), 0, Graphics));
 			setOverrides.mockClear();
 			setLevelCrossingArt.mockClear();
-			testSource.setView({ ...first, time: 1, trains: [train()] });
+			testSource.setView({
+				...first,
+				time: 0.1,
+				trains: [train({ segs: [seg(2), seg(3)] })],
+			});
+			frame(100);
 			expect(bodies).toHaveBeenCalledTimes(1);
 			for (const part of [setRoutes, pending, marks]) {
 				expect(part).not.toHaveBeenCalled();

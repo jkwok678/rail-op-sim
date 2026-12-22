@@ -1,4 +1,4 @@
-import type { SimView, TrainView } from "@rail-op-sim/shared";
+import type { TrainView } from "@rail-op-sim/shared";
 import { Container, Graphics, Text } from "pixi.js";
 import { CELL_SIZE } from "#/lib/grid";
 import {
@@ -16,7 +16,7 @@ const GLYPH_WIDTH = FONT_SIZE * 0.6;
 
 export interface TrainLayer {
 	container: Container;
-	sync(view: SimView | null): void;
+	draw(trains: readonly TrainView[]): void;
 }
 
 function strokePolyline(
@@ -115,10 +115,10 @@ export function createTrainLayer(): TrainLayer {
 
 	return {
 		container,
-		sync(view) {
+		draw(trains) {
 			bodies.clear();
 			const seen = new Set<number>();
-			for (const train of view?.trains ?? []) drawTrain(train, seen);
+			for (const train of trains) drawTrain(train, seen);
 			for (const [id, text] of texts) {
 				if (seen.has(id)) continue;
 				text.destroy();
