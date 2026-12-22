@@ -2,6 +2,7 @@
 import "pixi.js/unsafe-eval";
 import type { ApplicationOptions } from "pixi.js";
 import { Application } from "pixi.js";
+import { drawOnChange } from "./drawOnChange";
 
 const DEFAULT_OPTIONS: Partial<ApplicationOptions> = {
 	backgroundAlpha: 0,
@@ -18,5 +19,6 @@ export async function createPixiApp(
 		...DEFAULT_OPTIONS,
 		...options,
 	});
+	drawOnChange(app);
 	return app;
 }

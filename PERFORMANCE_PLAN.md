@@ -10,7 +10,7 @@ This covers the performance half of PLAN.md's Milestone 33. It adds no features 
 |---|---|---|---|---|
 | 1 | Track art in one file, compressed assets | S | – | In review |
 | 2 | One entry point for Pixi, UI separated from it | M | – | In review |
-| 3 | Draw only when something changed | S | 2 | Not started |
+| 3 | Draw only when something changed | S | 2 | In review |
 | 4 | Engine: service index and settled aspects | S | – | Not started |
 | 5 | Send and draw only what changed | M | 3 | Not started |
 | 6 | Autosave: documents and session stored apart | M | – | Not started |
@@ -97,7 +97,7 @@ The prototype engine's state matched the original at every 10-second check on al
 
 **Design.** `src/editor/drawOnChange.ts` replaces Pixi's own draw callback on the ticker with one that first asks whether the scene changed.
 - **How it knows.** Pixi already records changes on the stage's render group: `structureDidChange`, `childrenToUpdate` and `childrenRenderablesToUpdate`. Read those, including nested render groups, which PR 5 adds.
-- **What Pixi can't see.** Call `invalidate()` on resize and on `webglcontextrestored`. The first frame always draws.
+- **What Pixi can't see.** A resize or a restored graphics context leaves the canvas blank. `drawOnChange` listens for both itself, so no caller has to ask for a redraw. The first frame always draws.
 - The ticker keeps running, so arrow-key panning works as it does now. An idle tick costs almost nothing.
 
 **Why not have each layer ask for a redraw?** There are nine layers, the ghost, the gesture overlay and the viewport. One forgotten call leaves a stale canvas, and every new layer would have to remember it. Reading the scene covers them all.
