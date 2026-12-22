@@ -1,5 +1,9 @@
 import { useEffect } from "react";
-import { autosaveNow, restoreAutosave } from "#/lib/sessionActions";
+import {
+	createAutosave,
+	documentsRevision,
+	sameDocuments,
+} from "#/lib/sessionActions";
 import { after, type Cancel } from "#/lib/timers";
 import { useEditorStore } from "#/store/editor-store";
 import { useModeStore } from "#/store/mode-store";
@@ -18,6 +22,7 @@ export function useAutoSave(ready: boolean): void {
 	useEffect(() => {
 		if (!ready) return;
 
+		const autosave = createAutosave();
 		let cancelled = false;
 		let cancelTimer: Cancel | null = null;
 		let dirty = false;
@@ -30,20 +35,20 @@ export function useAutoSave(ready: boolean): void {
 			dirty = false;
 			let written = false;
 			try {
-				written = await autosaveNow();
+				written = await autosave.save();
 				if (!written) {
 					console.warn("useAutoSave: no session storage to write to");
 				}
 			} catch (err) {
 				console.warn("useAutoSave: autosave failed", err);
 			}
-			const { setAutosave, autosave } = useEditorStore.getState();
+			const { setAutosave, autosave: last } = useEditorStore.getState();
 			if (written) {
 				setAutosave({ lastSavedAt: Date.now(), error: false });
 			} else {
 				// why: still unsaved, so the next hide or close tries again.
 				dirty = true;
-				setAutosave({ lastSavedAt: autosave.lastSavedAt, error: true });
+				setAutosave({ lastSavedAt: last.lastSavedAt, error: true });
 			}
 		};
 
@@ -58,10 +63,10 @@ export function useAutoSave(ready: boolean): void {
 		};
 		const onPageHide = () => void save();
 
-		const before = snapshot();
-		const pristine = () => sameSnapshot(before, snapshot());
+		const before = documentsRevision();
+		const pristine = () => sameDocuments(before, documentsRevision());
 
-		void restoreAutosave(pristine).then((restored) => {
+		void autosave.restore(pristine).then((restored) => {
 			if (cancelled) return;
 			// why: a change during the read is not saved yet, and a restore that did not apply must not count as one.
 			if (!restored && !pristine()) schedule();
@@ -104,21 +109,4 @@ export function useAutoSave(ready: boolean): void {
 			for (const cleanup of cleanups) cleanup();
 		};
 	}, [ready]);
-}
-
-function snapshot() {
-	const { historyRevision, saveFormat } = useEditorStore.getState();
-	const { timetable } = useTimetableStore.getState();
-	return { historyRevision, saveFormat, timetable };
-}
-
-function sameSnapshot(
-	a: ReturnType<typeof snapshot>,
-	b: ReturnType<typeof snapshot>,
-): boolean {
-	return (
-		a.historyRevision === b.historyRevision &&
-		a.saveFormat === b.saveFormat &&
-		a.timetable === b.timetable
-	);
 }

@@ -1,10 +1,10 @@
-import type {
-	EngineSnapshot,
-	SerializedMap,
-	Timetable,
-} from "@rail-op-sim/shared";
+import type { EngineSnapshot } from "@rail-op-sim/shared";
 import Dexie, { type EntityTable } from "dexie";
-import type { DocumentFileFormat } from "#/lib/documentFile";
+import {
+	readLegacySession,
+	type SavedDocuments,
+	type SavedPlace,
+} from "#/lib/savedState";
 import type { AppMode } from "#/store/mode-store";
 
 /**
@@ -12,78 +12,173 @@ import type { AppMode } from "#/store/mode-store";
  * `indexedDB`. With none, every call resolves to nothing rather than throwing.
  */
 
-/** why: bump when {@link SessionState} changes shape, so an old autosave is not read as the new one. */
-export const SESSION_STATE_VERSION = 2;
+/** why: the one save the editor writes itself, distinct from a named one. */
+export const AUTOSAVE_ID = "autosave";
 
-/** why: the one session the editor writes itself, distinct from a named save. */
-export const AUTOSAVE_SESSION_ID = "autosave";
-
-/** why: a refresh must not lose the railway, its timetable, the encoding, or a session part way through. */
-export interface SessionState {
-	version: typeof SESSION_STATE_VERSION;
-	map: SerializedMap;
-	timetable: Timetable;
-	saveFormat: DocumentFileFormat;
-	/** why: resume returns to the mode the user left. */
-	mode: AppMode;
-	/** why: the operate session as it stood, or null when none was open. */
-	operate: EngineSnapshot | null;
-}
-
-export interface SessionRecord {
+export interface SaveRecord {
 	id: string;
 	name: string;
-	description: string;
 	createdAt: number;
 	updatedAt: number;
-	state: SessionState;
+	mode: AppMode;
+	/**
+	 * why: stamps the documents this save goes with. Another tab that replaces
+	 * them changes the stamp, which is how this one knows to write its own again.
+	 */
+	documentsAt: number;
 }
 
-class SessionDatabase extends Dexie {
-	sessions!: EntityTable<SessionRecord, "id">;
+/** why: the documents cannot change during a session, so its frequent saves must not rewrite them. */
+interface DocumentsRecord extends SavedDocuments {
+	id: string;
+}
+
+interface OperateRecord {
+	id: string;
+	documentsAt: number;
+	snapshot: EngineSnapshot;
+}
+
+export interface SaveContents extends SavedPlace {
+	/** why: null when the ones already stored are still right. */
+	documents: SavedDocuments | null;
+}
+
+/** why: an older build may have written `state`, so the caller has to parse it. */
+export interface StoredSave {
+	savedAt: number;
+	documentsAt: number;
+	state: unknown;
+}
+
+class SaveDatabase extends Dexie {
+	/** why: where builds before version 2 kept everything in one record. Only read, to move what it holds. */
+	sessions!: EntityTable<{ id: string }, "id">;
+	saves!: EntityTable<SaveRecord, "id">;
+	documents!: EntityTable<DocumentsRecord, "id">;
+	operate!: EntityTable<OperateRecord, "id">;
 
 	constructor() {
 		super("rail-op-sim");
 		this.version(1).stores({ sessions: "id, updatedAt" });
+		this.version(2).stores({
+			saves: "id, updatedAt",
+			documents: "id",
+			operate: "id",
+		});
 	}
 }
 
-let database: SessionDatabase | null = null;
+let database: SaveDatabase | null = null;
 
-function getDatabase(): SessionDatabase | null {
+function getDatabase(): SaveDatabase | null {
 	if (typeof indexedDB === "undefined") return null;
-	if (!database) database = new SessionDatabase();
+	if (!database) database = new SaveDatabase();
 	return database;
 }
 
-/** why: keep the `createdAt` of a record being replaced. Resolves false when there is no IndexedDB. */
-export async function saveSession(record: SessionRecord): Promise<boolean> {
-	const db = getDatabase();
-	if (!db) return false;
-	await db.transaction("rw", db.sessions, async () => {
-		const existing = await db.sessions.get(record.id);
-		await db.sessions.put({
-			...record,
-			createdAt: existing?.createdAt ?? record.createdAt,
-		});
+type SaveDetails = Pick<SaveRecord, "id" | "name" | "createdAt" | "updatedAt">;
+
+async function putSave(
+	db: SaveDatabase,
+	details: SaveDetails,
+	existing: SaveRecord | undefined,
+	{ mode, operate, documents }: SaveContents,
+): Promise<number> {
+	const { id } = details;
+	const stored = existing?.documentsAt ?? 0;
+	// why: always later than the last stamp, so two tabs saving in one millisecond still differ.
+	const documentsAt = documents
+		? Math.max(details.updatedAt, stored + 1)
+		: stored;
+	if (documents) await db.documents.put({ id, ...documents });
+	await db.saves.put({
+		...details,
+		createdAt: existing?.createdAt ?? details.createdAt,
+		mode,
+		documentsAt,
 	});
-	return true;
+	if (operate) await db.operate.put({ id, documentsAt, snapshot: operate });
+	else await db.operate.delete(id);
+	return documentsAt;
 }
 
-export async function loadSession(id: string): Promise<SessionRecord | null> {
+/**
+ * why: `capture` is given the stamp of the stored documents, or null when
+ * there are none, and decides whether to replace them. It runs inside the
+ * transaction, so no other tab can get in between. Resolves to the stamp now
+ * stored, or null when there is no IndexedDB.
+ */
+export async function writeSave(
+	id: string,
+	name: string,
+	capture: (storedDocumentsAt: number | null) => SaveContents,
+): Promise<number | null> {
 	const db = getDatabase();
 	if (!db) return null;
-	return (await db.sessions.get(id)) ?? null;
+	return db.transaction("rw", db.saves, db.documents, db.operate, async () => {
+		const existing = await db.saves.get(id);
+		const contents = capture(existing?.documentsAt ?? null);
+		const now = Date.now();
+		return putSave(
+			db,
+			{ id, name, createdAt: now, updatedAt: now },
+			existing,
+			contents,
+		);
+	});
 }
 
-export async function listSessions(): Promise<SessionRecord[]> {
+/**
+ * why: checked on every read rather than once in a Dexie upgrade, because a
+ * tab still running an older build, or a rollback, writes here again later.
+ * The newer of the two is the user's latest work.
+ */
+async function adoptLegacySession(db: SaveDatabase, id: string): Promise<void> {
+	const stored = await db.sessions.get(id);
+	if (!stored) return;
+	await db.sessions.delete(id);
+	const legacy = readLegacySession(stored);
+	const existing = await db.saves.get(id);
+	if (!legacy || (existing && existing.updatedAt >= legacy.updatedAt)) return;
+	const { state, ...details } = legacy;
+	await putSave(db, { id, ...details }, existing, state);
+}
+
+export async function readSave(id: string): Promise<StoredSave | null> {
+	const db = getDatabase();
+	if (!db) return null;
+	const tables = [db.sessions, db.saves, db.documents, db.operate];
+	return db.transaction("rw", tables, async () => {
+		await adoptLegacySession(db, id);
+		const save = await db.saves.get(id);
+		if (!save) return null;
+		const documents = await db.documents.get(id);
+		const session = await db.operate.get(id);
+		const { mode, updatedAt, documentsAt } = save;
+		// why: a session is only good on the railway and timetable it was run on.
+		const operate =
+			session?.documentsAt === documentsAt ? session.snapshot : null;
+		return {
+			savedAt: updatedAt,
+			documentsAt,
+			state: { ...documents, mode, operate },
+		};
+	});
+}
+
+/** why: without the railway or the session, so a list of saves stays cheap to read. */
+export async function listSaves(): Promise<SaveRecord[]> {
 	const db = getDatabase();
 	if (!db) return [];
-	return db.sessions.orderBy("updatedAt").reverse().toArray();
+	return db.saves.orderBy("updatedAt").reverse().toArray();
 }
 
-export async function deleteSession(id: string): Promise<void> {
+export async function deleteSave(id: string): Promise<void> {
 	const db = getDatabase();
 	if (!db) return;
-	await db.sessions.delete(id);
+	const tables = [db.saves, db.documents, db.operate];
+	await db.transaction("rw", tables, async () => {
+		for (const table of tables) await table.delete(id);
+	});
 }

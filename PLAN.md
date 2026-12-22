@@ -566,7 +566,7 @@ Each milestone delivers a visible, testable increment. Milestones are ordered by
 - [ ] Build save flow: `Cmd+S` → `SaveDialog` (name, optional description) → write to IndexedDB with timestamp
 - [ ] Build load flow: landing page (`/`) shows list of saved sessions → click to load → navigate to `/sim`
 - [x] Build `useAutoSave.ts` — saves to IndexedDB every 60 seconds with debounce, shows "saved" indicator (1 s debounce instead of 60 s, so a refresh never loses work)
-- [x] IndexedDB schema: `sessions` store keyed by ID, with name, description, createdAt, updatedAt, state blob
+- [x] IndexedDB schema: `saves` (name, dates, mode), `documents` (railway, timetable) and `operate` (session snapshot), each keyed by save ID, so a running session does not rewrite the railway
 
 ### Milestone 7: Transport Architecture & Worker Shell
 
@@ -803,8 +803,8 @@ action-list model; the deliverable is unchanged.
 - [x] Import/export timetable as a JSON *or* YAML file, over the same helpers
       the map uses (`lib/documentFile.ts`)
 - [x] Timetable is saved as part of the session in IndexedDB
-  - The railway is saved in the same `autosave` session (Dexie `sessions` table,
-    `lib/db.ts`), restored on load, debounced ~1 s and flushed on `pagehide`
+  - The railway is saved with it, in the same `autosave` save (Dexie `documents`
+    table, `lib/db.ts`), restored on load, debounced ~1 s and flushed on `pagehide`
 - [x] Shuttle actions and service repeats in the editor (`startNewShuttle`, `startShuttle`, `startFromShuttle`, `finishToShuttle`, `finishShuttleRemainHere`, `finishShuttleNewService`, plus `repeat` interval/increment/count)
 - [ ] `.ttb` import/export (`timetable/ttb.ts`, designed for, not built)
 - [x] RailOS `.rly` / `.ttb` import fuzzing: any file converts to documents the loaders accept, with a warning for every part left out, or is refused with `InvalidRailosFileError` (RAILOS_FUZZING_PLAN.md)
