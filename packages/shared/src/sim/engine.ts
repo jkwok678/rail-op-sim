@@ -183,7 +183,7 @@ function handleEnteredEvent(
 ): void {
 	const { graph, state, log } = ctx;
 	const { train } = event;
-	const cancelled = cancelOnWrongEntry(state, event.seg, event.from);
+	const cancelled = cancelOnWrongEntry(graph, state, event.seg, event.from);
 	if (cancelled) {
 		log.error(
 			state.time,
