@@ -24,7 +24,7 @@ import {
 	togglePoints,
 } from "./routes";
 import { indexServices } from "./serviceIndex";
-import { computeAspects } from "./signalling";
+import { computeAspects, recordDeparture } from "./signalling";
 import {
 	checkSnapshotFits,
 	type EngineSnapshot,
@@ -131,6 +131,7 @@ function initialState(graph: RailGraph, timetable: Timetable): SimState {
 		crossings: initialCrossings(graph),
 		routes: [],
 		pending: null,
+		departures: [],
 		nextRouteId: 1,
 		trains: [],
 		nextTrainId: 1,
@@ -229,6 +230,7 @@ function handleMoveEvent(ctx: RunnerContext, event: MoveEvent): void {
 			releaseBehind(state, event.seg);
 			return;
 		case "left":
+			recordDeparture(ctx.graph, state, event.seg, train.speed);
 			releaseBehind(state, event.seg);
 			state.trains = state.trains.filter((t) => t !== train);
 			onLeftRailway(ctx, train, event.seg);

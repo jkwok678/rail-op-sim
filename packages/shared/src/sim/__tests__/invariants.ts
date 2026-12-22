@@ -255,6 +255,22 @@ function checkNoRouteAgainstTrain(
 	}
 }
 
+function checkDepartures(graph: RailGraph, state: SimState, out: string[]) {
+	const exits = state.departures.map((d) => d.exit);
+	if (new Set(exits).size !== exits.length) {
+		out.push(`I4: two departures are kept for one exit: ${exits.join(", ")}`);
+	}
+	for (const { exit, clearsAt } of state.departures) {
+		if (nodeOf(graph, exit).kind !== "exit") {
+			out.push(`I4: a train left at node ${exit}, which is not an exit`);
+		}
+		const [yellow, doubleYellow, green] = clearsAt;
+		if (!(yellow < doubleYellow && doubleYellow < green)) {
+			out.push(`I4: signals before exit ${exit} clear out of order`);
+		}
+	}
+}
+
 function checkReferences(state: SimState, out: string[]) {
 	const live = new Set(state.trains.map((t) => t.id));
 	const callOnHolders = new Set(
@@ -348,6 +364,7 @@ export function checkInvariants(
 	checkNoLockBehind(state, out);
 	checkNoRouteAgainstTrain(graph, state, out);
 	checkReferences(state, out);
+	checkDepartures(graph, state, out);
 	checkAspects(graph, state, out);
 	if (safe && (state.counters.spads > 0 || state.counters.crashedTrains > 0)) {
 		out.push(

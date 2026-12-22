@@ -1,0 +1,276 @@
+{
+	"state": {
+		"time": 21830.19999999665,
+		"carry": 0.050000000008793954,
+		"run": "running",
+		"speed": 1,
+		"lies": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+		"aspects": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+		"callingOnSignals": [],
+		"crossings": [
+			{
+				"barriers": "down",
+				"changeAt": 21600,
+				"downSince": 21600,
+				"trainSeen": true
+			}
+		],
+		"routes": [
+			{
+				"id": "R1",
+				"kind": "auto",
+				"segs": [
+					{
+						"node": 2,
+						"entry": 3,
+						"exit": 5
+					},
+					{
+						"node": 3,
+						"entry": 3,
+						"exit": 5
+					},
+					{
+						"node": 4,
+						"entry": 3,
+						"exit": 5
+					},
+					{
+						"node": 5,
+						"entry": 3,
+						"exit": 5
+					}
+				]
+			},
+			{
+				"id": "R2",
+				"kind": "preferred",
+				"segs": [
+					{
+						"node": 8,
+						"entry": 3,
+						"exit": 5
+					},
+					{
+						"node": 9,
+						"entry": 3,
+						"exit": 5
+					}
+				]
+			}
+		],
+		"pending": {
+			"route": {
+				"id": "R3",
+				"kind": "auto",
+				"segs": [
+					{
+						"node": 10,
+						"entry": 3,
+						"exit": 5
+					},
+					{
+						"node": 11,
+						"entry": 3,
+						"exit": 5
+					},
+					{
+						"node": 12,
+						"entry": 3,
+						"exit": 5
+					}
+				]
+			},
+			"commitAt": 21830.499999996653,
+			"lies": []
+		},
+		"nextRouteId": 4,
+		"trains": [
+			{
+				"id": 1,
+				"headcode": "1A01",
+				"description": "",
+				"massKg": 200000,
+				"powerW": 2000000,
+				"brakeRate": 4.905,
+				"maxSpeed": 33.333333333333336,
+				"signallerMaxSpeed": null,
+				"lengthM": 200,
+				"segs": [
+					{
+						"node": 8,
+						"entry": 3,
+						"exit": 5
+					},
+					{
+						"node": 9,
+						"entry": 3,
+						"exit": 5
+					}
+				],
+				"frontM": 100,
+				"speed": 0,
+				"status": "waiting",
+				"wait": "signal",
+				"control": {
+					"mode": "signaller",
+					"order": {
+						"kind": "stop"
+					},
+					"restoreLocation": null,
+					"allowedRedSignalNode": null
+				},
+				"reminder": "Waiting for the road",
+				"callingOnAllowed": false,
+				"callingOn": false,
+				"allowedCallOnNode": null,
+				"working": {
+					"ref": "1A01",
+					"repeat": 0,
+					"index": 2,
+					"at": null,
+					"arrivedAt": null,
+					"lastActionAt": 21720.099999998252,
+					"releaseAt": null,
+					"extraDwell": 0,
+					"heldReported": false,
+					"done": false
+				}
+			},
+			{
+				"id": 2,
+				"headcode": "1A02",
+				"description": "",
+				"massKg": 200000,
+				"powerW": 2000000,
+				"brakeRate": 4.905,
+				"maxSpeed": 33.333333333333336,
+				"signallerMaxSpeed": null,
+				"lengthM": 200,
+				"segs": [
+					{
+						"node": 3,
+						"entry": 3,
+						"exit": 5
+					},
+					{
+						"node": 4,
+						"entry": 3,
+						"exit": 5
+					}
+				],
+				"frontM": 100,
+				"speed": 0,
+				"status": "dwelling",
+				"wait": "station",
+				"control": {
+					"mode": "timetable"
+				},
+				"reminder": null,
+				"callingOnAllowed": false,
+				"callingOn": false,
+				"allowedCallOnNode": null,
+				"working": {
+					"ref": "1A02",
+					"repeat": 0,
+					"index": 1,
+					"at": "Ashfield",
+					"arrivedAt": 21819.19999999681,
+					"lastActionAt": 21819.19999999681,
+					"releaseAt": 21960,
+					"extraDwell": 0,
+					"heldReported": false,
+					"done": false
+				}
+			}
+		],
+		"nextTrainId": 3,
+		"runs": [
+			{
+				"ref": "1A01",
+				"repeat": 0,
+				"status": "running",
+				"blockedReported": false,
+				"trainId": 1
+			},
+			{
+				"ref": "1A02",
+				"repeat": 0,
+				"status": "running",
+				"blockedReported": false,
+				"trainId": 2
+			},
+			{
+				"ref": "1A03",
+				"repeat": 0,
+				"status": "pending",
+				"blockedReported": false,
+				"trainId": null
+			}
+		],
+		"counters": {
+			"onTimeArrivals": 1,
+			"lateArrivals": 0,
+			"earlyArrivals": 1,
+			"totLateArrMins": 0,
+			"totEarlyArrMins": 1,
+			"onTimePasses": 0,
+			"latePasses": 0,
+			"earlyPasses": 0,
+			"totLatePassMins": 0,
+			"totEarlyPassMins": 0,
+			"onTimeDeps": 1,
+			"lateDeps": 0,
+			"totLateDepMins": 0,
+			"onTimeExits": 0,
+			"lateExits": 0,
+			"earlyExits": 0,
+			"totLateExitMins": 0,
+			"totEarlyExitMins": 0,
+			"missedStops": 0,
+			"otherMissedEvents": 0,
+			"unexpectedExits": 0,
+			"incorrectExits": 0,
+			"spads": 0,
+			"crashedTrains": 0,
+			"excessLcDownMins": 0
+		}
+	},
+	"log": [
+		{
+			"time": 21600.1,
+			"level": "info",
+			"text": "06:00:00: 1A01 entered railway at (0, 0)"
+		},
+		{
+			"time": 21639.19999999943,
+			"level": "info",
+			"text": "06:00:39: 1A01 arrived at Ashfield on time"
+		},
+		{
+			"time": 21720.099999998252,
+			"level": "info",
+			"text": "06:02:00: 1A01 departed from Ashfield on time"
+		},
+		{
+			"time": 21780.09999999738,
+			"level": "info",
+			"text": "06:03:00: 1A02 entered railway at (0, 0)"
+		},
+		{
+			"time": 21819.19999999681,
+			"level": "info",
+			"text": "06:03:39: 1A02 arrived at Ashfield 1 minute early"
+		},
+		{
+			"time": 21829.999999996653,
+			"level": "info",
+			"text": "06:03:50: 1A01 placed under signaller control"
+		},
+		{
+			"time": 21829.999999996653,
+			"level": "info",
+			"text": "06:03:50: 1A01 reminder set: \"Waiting for the road\""
+		}
+	]
+}

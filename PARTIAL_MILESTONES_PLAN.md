@@ -14,8 +14,8 @@ Size is an estimate of production code, without tests. **S** is under 100 lines,
 | 2 | Timetable undo and redo | M29 | M | – | Merged |
 | 3 | Smooth train movement | M10, M21 | M | – | Merged |
 | 4 | Icons, installing, remembered display settings | part of M34 | S | – | Merged |
-| 5 | Diagonal fouling | safety gap | M | – | In review |
-| 6 | Signals clear in stages behind a train that leaves | part of M22 | S | – | Not started |
+| 5 | Diagonal fouling | safety gap | M | – | Merged |
+| 6 | Signals clear in stages behind a train that leaves | part of M22 | S | – | In review |
 | 7 | Route truncation | part of M22 | M | 5 | Not started |
 | 8 | Approach locking: engine | part of M22 | M | 6, 7 | Not started |
 | 9 | Approach locking: dialog and map | part of M22 | S | 8 | Not started |
@@ -110,8 +110,8 @@ Tried on real railways, by setting both conflicting routes at every corner like 
 
 The world beyond an exit is always clear today, so the last signal goes straight to green.
 
-- When a train leaves on an automatic route, store the exit, the time and three delays worked out from its speed.
-- `routeEnd` in `signalling.ts` reads that instead of always returning green.
+- When a train leaves on an automatic route, store the exit and the three times its signals clear, worked out from its speed.
+- `routeEnd` in `signalling.ts` reads that for automatic routes instead of always returning green. Preferred and unrestricted routes still clear at once, as in RailOS.
 
 **Look at:** this is the first PR to add to the saved session, so it sets the saved-session rule below, with a test.
 **Tests:** red, yellow, double yellow and green at the right times; 60, 120 and 180 seconds at 20 km/h or less.

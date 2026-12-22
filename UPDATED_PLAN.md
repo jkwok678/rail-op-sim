@@ -1,6 +1,6 @@
 # Rail Ops Sim — Status and Next Steps
 
-> **Last checked against the code: 2026-12-22**, at `05a1524` plus diagonal fouling.
+> **Last checked against the code: 2026-12-22**, at `b74fc71` plus signals clearing in stages behind a train that leaves.
 >
 > This file says what is built, what is not, and what comes next. [PLAN.md](PLAN.md) keeps the architecture decisions and the detailed task list for each milestone. Where a checkbox there disagrees with this file, this file is newer.
 >
@@ -47,7 +47,7 @@ Numbers are PLAN.md's. M2–M19 were sketched for a vertex/edge graph; what was 
 | 19 | Route UI | ✅ Done | Set and cancelled on the map; there is no list of set routes |
 | 20 | Timetable editor | 🟡 Partial | `.ttb` import done, export not |
 | 21 | Basic dispatch | ✅ Done | |
-| 22 | Stops and dwell | 🟡 Partial | Truncation, approach locking, timed exit signals, manual crossings, Actions Due, named sessions |
+| 22 | Stops and dwell | 🟡 Partial | Truncation, approach locking, manual crossings, Actions Due, named sessions |
 | 23 | Splits, joins, shuttles, repeats | ✅ Done | |
 | 24 | Train graph | ❌ Not started | |
 | 25 | Failures | ❌ Not started | |
@@ -90,6 +90,7 @@ Numbers are PLAN.md's. M2–M19 were sketched for a vertex/edge graph; what was 
 - [x] Points locked by routes, or thrown by hand when free
 - [x] Routes and trains kept apart where two diagonals cross between cells
 - [x] Signal aspects worked out from routes, trains and crossings
+- [x] Automatic signals that clear in stages behind a train that leaves at an exit
 - [x] Automatic level crossings
 - [x] Calling-on. The whole path to the platform is locked since `f241d44`
 - [x] Entry, stops, passes, dwell, turnarounds, splits, joins, shuttles, exits
@@ -115,7 +116,6 @@ Items marked **(new)** come from the December 2026 comparison with RailOS and ar
 ### Signalling and routes
 - [ ] Route truncation (§5.7). Only whole routes can be cancelled
 - [ ] Approach locking with a 2 minute release (§5.8). Cancelling is refused instead when a train is too close to stop
-- [ ] Timed signals behind a train that leaves at an exit (§5.10). The world beyond an exit is always clear today
 - [ ] Manual level crossings, with a warning while one is left down (§5.12)
 - [ ] **(new)** Ground signals should not step up the aspect of the signal behind (§5.5)
 - [ ] **(new)** Moving both ends of a crossover together when points are thrown by hand (§5.11)

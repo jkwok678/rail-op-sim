@@ -31,6 +31,16 @@ export interface PendingRoute {
 }
 
 /**
+ * why: the latest train to leave at an exit by an automatic route. It still
+ * holds signals back until it has run clear of the ones beyond the railway.
+ */
+export interface Departure {
+	exit: NodeId;
+	/** why: when the last signal before the exit clears to yellow, double yellow and green. */
+	clearsAt: [SimTime, SimTime, SimTime];
+}
+
+/**
  * why: after RailOS, `up` lets the road over and closes the railway, and
  * `down` does the opposite. While `lowering` or `raising`, the railway stays closed.
  */
@@ -207,6 +217,8 @@ export interface SimState {
 	crossings: CrossingState[];
 	routes: Route[];
 	pending: PendingRoute | null;
+	/** why: at most one per exit. One whose times have all passed changes nothing. */
+	departures: Departure[];
 	nextRouteId: number;
 	trains: Train[];
 	nextTrainId: number;
