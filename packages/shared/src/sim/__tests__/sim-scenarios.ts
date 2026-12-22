@@ -10,11 +10,12 @@ import {
 	nodeOf,
 	type RailGraph,
 	type Seg,
+	segLength,
 	stepFrom,
 } from "../graph";
 import { holderOf, nextSeg, trainKeys } from "../occupancy";
 import { approaching, startPosition, trainFromSpec } from "../trains";
-import type { RouteKind, SimCommand, SimState } from "../types";
+import type { RouteKind, SimCommand, SimState, Train } from "../types";
 import {
 	crossedDiagonals,
 	crossingLines,
@@ -400,6 +401,26 @@ function toCommand(
 	}
 }
 
+/** why: true when the next signal ahead is red and full brakes will not stop the train before it. One step's run is added, because brakes only bite from the next step. */
+function cannotStopAtRed(
+	graph: RailGraph,
+	state: SimState,
+	train: Train,
+): boolean {
+	let seg = train.segs.at(-1) ?? null;
+	if (!seg || train.speed <= 0) return false;
+	const { speed, brakeRate } = train;
+	const needed = (speed * speed) / (2 * brakeRate) + speed * SIM_DT;
+	let distance = segLength(graph, seg) - train.frontM;
+	while (distance <= needed) {
+		seg = nextSeg(graph, state.lies, seg);
+		if (!seg) return false;
+		if (isFacingSignal(graph, seg)) return state.aspects[seg.node] === 0;
+		distance += segLength(graph, seg);
+	}
+	return false;
+}
+
 /** why: the property body; it throws with every broken invariant and the step it broke on. */
 export class Harness {
 	readonly engine: Engine;
@@ -407,6 +428,10 @@ export class Harness {
 	/** why: lets a test confirm that random play reaches the crossings it is meant to exercise. */
 	handLowered = false;
 	private ops = 0;
+	/** why: trains that a route cancelled by another train left too close to a red signal to stop. */
+	private readonly excused = new Set<number>();
+	/** why: once an excused train has passed a red signal it is where no route expects it, so later trouble proves nothing. */
+	private disrupted = false;
 
 	constructor(engine: Engine, safe: boolean) {
 		this.engine = engine;
@@ -478,14 +503,36 @@ export class Harness {
 		}
 	}
 
+	/**
+	 * why: a train that runs into a route from the wrong end cancels it, as in
+	 * RailOS, and its signals drop to red at once. A train too close to one then
+	 * passes it, which is the railway's rule and not a fault. Every other SPAD
+	 * still fails the safe property.
+	 */
+	private excuseTrainsCutOff(): void {
+		const { graph, state } = this.engine;
+		const cancelled = this.engine
+			.drainLog()
+			.some((line) => line.text.endsWith("the route was cancelled"));
+		for (const train of state.trains) {
+			if (cancelled && cannotStopAtRed(graph, state, train)) {
+				this.excused.add(train.id);
+			}
+			if (!this.excused.has(train.id)) continue;
+			if (train.status === "spad") this.disrupted = true;
+			else if (train.speed === 0) this.excused.delete(train.id);
+		}
+	}
+
 	private assertClean(
 		prev: SimState | null,
 		toggledNode: number | null,
 		during: string,
 		extra: Pick<InvariantOptions, "toggledCrossing" | "afterCommand"> = {},
 	): void {
+		if (this.safe) this.excuseTrainsCutOff();
 		const broken = checkInvariants(this.engine, prev, {
-			safe: this.safe,
+			safe: this.safe && !this.disrupted,
 			toggledNode,
 			...extra,
 		});
