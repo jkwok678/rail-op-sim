@@ -87,14 +87,14 @@ Numbers are PLAN.md's. M2–M19 were sketched for a vertex/edge graph; what was 
 - [x] Clock from ×¼ to ×16, run and pause, in a Web Worker
 - [x] Automatic, preferred and unrestricted routes, through intermediate signals and via chosen points
 - [x] Setting every automatic route at once
-- [x] Cutting a route with Cancel armed: all of it from its start, or from or up to a signal, as RailOS does it (§5.7)
+- [x] Cutting a route with Cancel armed: all of it from its start, or from or up to a signal, as RailOS does it (§5.7). A route with a train on it can be cancelled ahead of the train
 - [x] Points locked by routes, or thrown by hand when free
-- [x] Approach locking: cancelling too close to a train asks to lock the route for two minutes, and locked track shows on the map (§5.8)
-- [x] Routes and trains kept apart where two diagonals cross between cells
+- [x] Approach locking: cancelling in front of a moving train stops the clock and asks to lock the route for two minutes. Locked track shows on the map, and each lock counts as a SPAD risk (§5.8)
+- [x] Routes kept apart where two diagonals cross between cells, and trains that meet there crash
 - [x] Signal aspects worked out from routes, trains and crossings
 - [x] Automatic signals that clear in stages behind a train that leaves at an exit
 - [x] Automatic level crossings
-- [x] Manual level crossings: left-click to lower or raise one, which then rises only when clicked, with a log warning while one is left down
+- [x] Manual level crossings: left-click to lower or raise one, which then rises only when clicked, with a log warning and a flashing icon while one is left down
 - [x] Calling-on. The whole path to the platform is locked since `f241d44`
 - [x] Entry, stops, passes, dwell, turnarounds, splits, joins, shuttles, exits
 - [x] SPADs, train collisions and level crossing collisions

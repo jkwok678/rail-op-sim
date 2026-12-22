@@ -15,11 +15,12 @@ Size is an estimate of production code, without tests. **S** is under 100 lines,
 | 3 | Smooth train movement | M10, M21 | M | – | Merged |
 | 4 | Icons, installing, remembered display settings | part of M34 | S | – | Merged |
 | 5 | Diagonal fouling | safety gap | M | – | Merged |
-| 6 | Signals clear in stages behind a train that leaves | part of M22 | S | – | In review |
-| 7 | Route truncation | part of M22 | M | 5 | In review |
-| 8 | Approach locking: engine | part of M22 | M | 6, 7 | In review |
-| 9 | Approach locking: dialog and map | part of M22 | S | 8 | In review |
-| 10 | Manual level crossings | part of M22 | M | – | In review |
+| 6 | Signals clear in stages behind a train that leaves | part of M22 | S | – | Merged |
+| 7 | Route truncation | part of M22 | M | 5 | Merged |
+| 8 | Approach locking: engine | part of M22 | M | 6, 7 | Merged |
+| 9 | Approach locking: dialog and map | part of M22 | S | 8 | Merged |
+| 10 | Manual level crossings | part of M22 | M | – | Merged |
+| 10a | Match RailOS on routes, locks and crossings | part of M22 | L | 5–10 | In review |
 | 11 | Actions Due panel | part of M22 | M | – | Not started |
 | 12 | Named saves | M6, M22 | M | 6, 8, 10 | Not started |
 | 13 | Select an element, see and edit it | part of M5 | M | – | Not started |
@@ -98,7 +99,7 @@ Tried on real railways, by setting both conflicting routes at every corner like 
 - `buildGraph` marks each corner where two connected diagonals cross. Buffers, exits and portals pointing at a corner don't count, as in RailOS.
 - A route or train holds a corner when it is on track that touches it. Nothing else may use the other diagonal.
 - One check in `occupancy.ts` (`holderOf`), used wherever a cell is checked today: setting a route, committing it after the delay, calling on, trains coming on, and trains looking ahead.
-- A train stops short of a held corner, as it does for a train ahead. If two still meet there, they crash.
+- A train stops short of a held corner, as it does for a train ahead. If two still meet there, they crash. **Changed in 10a:** it no longer stops for a train there.
 - "Set all automatic routes" skips sections with a crossed corner, as it already skips points and crossings.
 - A train that runs through a corner held by a route cancels that route, as entering from the wrong end does.
 
@@ -134,7 +135,7 @@ A route of ours stops short of its end signal, where RailOS includes it. So the 
 - **Just after a signal.** RailOS keeps the signal as the last element of what is left. Ours would then end on a signal, which no route does. So the cut starts at the signal, and what is left stops short of it. The cell next to the first signal of a route is refused, because that would cancel all of it. Right-click the start for that.
 - **Which row wins** when a cell fits two: the start, then a signal, then the cell before a signal, then the cell after one, then any other cell.
 - **Ids.** The part at the rear keeps the old id. A part left beyond a middle cut gets a new one from `nextRouteId`. Only the view reads ids.
-- The existing refusals stay, but look only at the part being removed. "Too close" measures to the first removed cell, not the start of the route.
+- The existing refusals stay, but look only at the part being removed. "Too close" measures to the first removed cell, not the start of the route. **Changed in 10a.**
 - `view.ts` said a route only loses segments from its rear, and compared lengths. It now also compares the first and last segment, so any cut reaches clients.
 - Cancelling moved out of `routes.ts` into `sim/routeCancel.ts` as its own commit, so the diff shows only what is new.
 
@@ -147,9 +148,9 @@ A route of ours stops short of its end signal, where RailOS includes it. So the 
 - `cancelRoute` gains `lock: true`. Without it, a cancel too close to a train is refused exactly as now, so nothing visible changes yet.
 - With it, the signals go red at once, and the track is released after 120 seconds of timetable time. The route moves out of `state.routes` into `state.lockedRoutes`, so no signal can clear along it.
 - Locked track refuses new routes, points changes, calling on, and trains brought on at an exit over it. A route that would cross a locked diagonal is refused too. "Set all automatic routes" skips it. Cancelling under a train is still refused, not locked. Cancelling locked track again is refused. Cutting part of a route locks only the part removed.
-- A train that runs onto locked track changes nothing. The lock is held for its whole 120 seconds, and its points stay fixed. This differs from RailOS, which drops a lock when a train enters from the wrong end.
+- A train that runs onto locked track changes nothing. The lock is held for its whole 120 seconds, and its points stay fixed. This differs from RailOS, which drops a lock when a train enters from the wrong end. **Changed in 10a.**
 - Barriers on a locked route stay down until the lock ends.
-- "Too close" stays our braking-distance check, not RailOS's three signals. Our trains can always stop from further away.
+- "Too close" stays our braking-distance check, not RailOS's three signals. Our trains can always stop from further away. **Changed in 10a.**
 
 **Tests:** new invariants: no points move and no signal clears on locked track. A save part way through a lock resumes with the right time left.
 
@@ -158,17 +159,43 @@ A route of ours stops short of its end signal, where RailOS includes it. So the 
 - When a cancel is refused because a train is too close, offer to lock the route instead. The dialog says what locking does, and keeping the route is the default. Confirming sends the same cancel again with `lock: true`.
 - The refusal carries `canLock: true`, so the app never reads the message. No other refusal has it.
 - Locked track is on the map as a violet band with a cross on each cell, so it is not told apart by colour alone. The view has a steady `lockedRoutes` section, sent only when a lock is added or released.
-- A session closed or restarted while the dialog is open closes it. If the train has passed by the time the lock is confirmed, the engine's answer to the second command stands.
+- A session closed or restarted while the dialog is open closes it. If the train has passed by the time the lock is confirmed, the engine's answer to the second command stands. **Changed in 10a:** the clock stops while the dialog is open.
 - The time left on a lock is not shown. Track has no hover tooltip in operate mode to put it in.
 
 ## PR 10: Manual level crossings (§5.12)
 
 - Left-click a crossing to lower or raise it. Clicking one does nothing useful today.
 - One lowered by hand never rises by itself, and shows the manual art, which is already in the repo.
-- A warning goes in the performance log, once, when one is down with no route or train. It comes again if that happens again. There is no warnings panel yet, so it moves there later.
-- As in RailOS, clicking a crossing that a route lowered does nothing useful: it says that crossing rises by itself. A route cannot be set over a crossing while it is being lowered or raised by hand.
+- A warning goes in the performance log, once, when one is down with no route or train. It comes again if that happens again. **10a** adds an icon.
+- As in RailOS, clicking a crossing that a route lowered does nothing useful: it says that crossing rises by itself. A route cannot be set over a crossing while it is being lowered or raised by hand. **10a** makes that any moving crossing.
 
 **Tests:** a route over a crossing already down by hand doesn't raise it afterwards; raising is refused under a route or train.
+
+## PR 10a: Match RailOS on routes, locks and crossings
+
+PRs 5 to 10 were compared with the RailOS source once they had merged. This closes the differences. It is bigger than the rules below allow, on request, so it is one commit per part.
+
+| | Before | Now, as RailOS |
+|---|---|---|
+| Cancelling a route with a train on it | Refused | What is left ahead of the train can be cancelled, or locked if the train is moving |
+| Locking a route | Free | Logged as a SPAD risk and counted |
+| When a lock is asked for | The train is within braking distance | A moving train is on the part removed, or coming towards it within three running signals |
+| Cancelling only up to the next signal when that needs a lock | Allowed | Refused |
+| A train running onto a lock | Changes nothing | A preferred or unrestricted one gives way behind the train. Any lock ends if entered from the wrong end |
+| An automatic route cancelled and set again after a departure | The signals still step up | Straight to green |
+| A route over a crossing that is rising by itself | Set, and the barriers turn round | Refused, like any moving crossing |
+| A train nearing a crossed corner another train is on | Stops short | Runs into it. Signals still protect the corner |
+| The clock while asking whether to lock | Runs on | Stops |
+| A hand-lowered crossing nobody uses | A line in the log | Also a flashing icon, and the crossing blinks at half size or less |
+
+A train that reverses now loses only the stub of its route up to the next signal.
+
+**Still different, on purpose or because it is small:**
+
+- RailOS refuses to cut any part of a route that has a locked section, and refuses a click on a bridge or flyover.
+- Which rule wins when two signals are next to each other.
+- RailOS lets an unrestricted cut leave a level crossing last. Ours doesn't, because a route may not end on one.
+- RailOS ends a session with an overall score, which SPAD risks lower. We have no overall score.
 
 ## PR 11: Actions Due panel (§11)
 
