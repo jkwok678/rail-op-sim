@@ -96,6 +96,16 @@ describe("deleteCell", () => {
 		expect(trackAt(map, 1, 0).getText()).toBe(label);
 	});
 
+	it("keeps the name when a concourse goes, and drops it with the last part", () => {
+		const { map, label } = stationMap();
+		expect(deleteCell(map, 1, 1)).toBe(true);
+		expect(trackAt(map, 1, 0).getText()).toBe(label);
+		for (const x of [0, 1, 2]) deleteCell(map, x, 0);
+		expect(map.getTextList()).toEqual([label]);
+		deleteCell(map, 3, 0);
+		expect(map.getTextList()).toEqual([]);
+	});
+
 	it("takes a named location along with the track it sits on", () => {
 		const map = newMap();
 		map.addTrack(straight(), 0, 0);
