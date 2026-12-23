@@ -11,6 +11,8 @@ export interface WorkingLine {
 	time: SimTime;
 	words: string;
 	otherHeadcode: string | null;
+	/** why: a spreadsheet names each row after the first run, so the last run of a shuttle has to say in its own column that it ends. */
+	endsShuttle: boolean;
 }
 
 interface WordsContext {
@@ -136,7 +138,15 @@ function eventLines(
 	return timed.flatMap(([words, time]) =>
 		time === null
 			? []
-			: [{ time, words, otherHeadcode: linked?.headcode ?? null }],
+			: [
+					{
+						time,
+						words,
+						otherHeadcode: linked?.headcode ?? null,
+						endsShuttle:
+							action.kind === "finishShuttleRemainHere" && linked === null,
+					},
+				],
 	);
 }
 

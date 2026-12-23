@@ -4,11 +4,15 @@ import {
 	convertRailosRailway,
 	convertRailosTimetable,
 	describeCell,
+	timetableSpreadsheet,
 	timetableTextList,
 } from "@rail-op-sim/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { downloadBlob } from "#/lib/documentFile";
-import { exportTimetableTextList } from "#/lib/timetableExport";
+import {
+	exportTimetableSpreadsheet,
+	exportTimetableTextList,
+} from "#/lib/timetableExport";
 import { useTimetableStore } from "#/store/timetable-store";
 
 vi.mock("#/lib/documentFile", () => ({ downloadBlob: vi.fn() }));
@@ -19,7 +23,7 @@ const read = (name: string) =>
 		"latin1",
 	);
 
-describe("the Lea Valley text list", () => {
+describe("the Lea Valley exports", () => {
 	const { timetable } = convertRailosTimetable(
 		read("Lea Valley Lines 2022.ttb"),
 		{ title: "Lea Valley" },
@@ -51,9 +55,20 @@ describe("the Lea Valley text list", () => {
 		expect(lines.filter((line) => line.includes("unknown place"))).toEqual([]);
 		expect(lines.some((line) => / Enters at [A-Z]/.test(line))).toBe(true);
 	});
+
+	it("gives the spreadsheet a time for every line of the text list", () => {
+		const csv = timetableSpreadsheet(timetable, (cell) =>
+			describeCell(map, cell),
+		);
+		const times = csv
+			.split("\r\n")
+			.slice(1)
+			.flatMap((row) => row.match(/,([^,]+ at )?\d\d:\d\d(?=,|$)/g) ?? []);
+		expect(times).toHaveLength(lines.length);
+	});
 });
 
-describe("exportTimetableTextList", () => {
+describe("the export files", () => {
 	const before = useTimetableStore.getState().timetable;
 
 	beforeEach(() => {
@@ -82,4 +97,21 @@ describe("exportTimetableTextList", () => {
 			expect(await blob?.text()).toContain("Start time: 06:00\n");
 		},
 	);
+
+	it("downloads the spreadsheet, with the mark Excel needs", async () => {
+		useTimetableStore.setState({
+			timetable: {
+				version: 1,
+				title: "Café",
+				startTime: 6 * 3600,
+				services: [],
+			},
+		});
+		exportTimetableSpreadsheet();
+		const [blob, fileName] = vi.mocked(downloadBlob).mock.lastCall ?? [];
+		expect(fileName).toBe("Timetable 05-12-2026 09.04.07; Café.csv");
+		expect(blob?.type).toBe("text/csv");
+		const bytes = new Uint8Array((await blob?.arrayBuffer()) ?? []);
+		expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+	});
 });

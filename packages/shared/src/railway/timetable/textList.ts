@@ -4,7 +4,7 @@ import { type CellLookup, workingLines } from "./workingLines";
 import { workingsOf } from "./workings";
 
 /** why: RailOS heads both its list and its spreadsheet with this line. Its railway title is left out, as our railways have none. */
-const listHeading = ({ title, startTime }: Timetable): string =>
+export const listHeading = ({ title, startTime }: Timetable): string =>
 	`${title ? `Timetable: ${title};  ` : ""}Start time: ${formatSimTime(startTime)}`;
 
 /** why: the layout of RailOS's chronological timetable. The sort keeps list order for lines at one time. */
