@@ -5,6 +5,7 @@ import {
 	type SimTime,
 	type SimView,
 } from "@rail-op-sim/shared";
+import { fileStamp } from "#/lib/fileStamp";
 import {
 	type EventSummaryRow,
 	summarisePerformance,
@@ -146,14 +147,12 @@ export function performanceLogText({
 	].join("\n");
 }
 
-const pad = (n: number): string => String(n).padStart(2, "0");
-
 /** why: RailOS names it `Log dd-mm-yyyy hh.nn.ss; Railway; Timetable.txt`, and a name cannot hold the characters it avoids. */
 export function performanceLogFileName(
 	at: Date,
 	timetableTitle: string | undefined,
 ): string {
-	const stamp = `${pad(at.getDate())}-${pad(at.getMonth() + 1)}-${at.getFullYear()} ${pad(at.getHours())}.${pad(at.getMinutes())}.${pad(at.getSeconds())}`;
+	const stamp = fileStamp(at);
 	const title = timetableTitle?.replace(/[\\/:*?"<>|]/g, "-").trim();
 	return title ? `Log ${stamp}; ${title}.txt` : `Log ${stamp}.txt`;
 }

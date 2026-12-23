@@ -5,10 +5,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // jsdom has no 2D context, so the drawing is stubbed and the markup it would
 // have drawn is recorded instead.
 const drawn = vi.hoisted((): string[] => []);
+const canvases = vi.hoisted((): { shared: HTMLCanvasElement | null } => ({
+	shared: null,
+}));
 vi.mock("#/lib/svgToCanvas", () => ({
 	svgToCanvas: (svg: string) => {
 		drawn.push(svg);
-		return document.createElement("canvas");
+		return canvases.shared ?? document.createElement("canvas");
 	},
 }));
 
@@ -17,6 +20,7 @@ const { createTextureCache } = await import("#/renderer/textureCache");
 describe("texture cache", () => {
 	beforeEach(() => {
 		drawn.length = 0;
+		canvases.shared = null;
 	});
 
 	it("has the art ready as soon as it is created", () => {
@@ -53,6 +57,15 @@ describe("texture cache", () => {
 		cache.setTheme("dark", {});
 		cache.get("STRAIGHTH");
 		expect(drawn).toHaveLength(2);
+	});
+
+	it("leaves another cache's textures alone when it is destroyed", () => {
+		canvases.shared = document.createElement("canvas");
+		const live = createTextureCache("light", {}).get("STRAIGHTH");
+		const image = createTextureCache("light", {});
+		expect(image.get("STRAIGHTH")).not.toBe(live);
+		image.destroy();
+		expect(live?.destroyed).toBe(false);
 	});
 
 	it("is null for art that does not exist", () => {
