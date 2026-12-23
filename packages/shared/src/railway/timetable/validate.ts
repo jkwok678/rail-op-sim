@@ -929,6 +929,16 @@ function shuttleFinish(
 	return null;
 }
 
+function groupByOwner(references: Reference[]): Map<ServiceRef, Reference[]> {
+	const byOwner = new Map<ServiceRef, Reference[]>();
+	for (const reference of references) {
+		const owned = byOwner.get(reference.serviceRef);
+		if (owned) owned.push(reference);
+		else byOwner.set(reference.serviceRef, [reference]);
+	}
+	return byOwner;
+}
+
 /** why: a leftover is reported on the end that named it, because that is the row the user can fix. */
 function pairUp(
 	out: IssueList,
@@ -938,11 +948,12 @@ function pairUp(
 	labels: { outName: string; inName: string },
 ): void {
 	const unmatchedIn = new Set(incoming);
+	const byOwner = groupByOwner(incoming);
 
 	for (const from of outgoing) {
 		if (!byRef.has(from.target)) continue; // why: already reported as an unknown service.
-		const matches = incoming.filter(
-			(to) => to.serviceRef === from.target && to.target === from.serviceRef,
+		const matches = (byOwner.get(from.target) ?? []).filter(
+			(to) => to.target === from.serviceRef,
 		);
 		const [to] = matches;
 		if (to === undefined) {
