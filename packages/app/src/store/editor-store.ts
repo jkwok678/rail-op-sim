@@ -40,8 +40,7 @@ export type NameableKind =
 
 export type AddKind = TrackKind | ElementKind;
 
-/** why: serialisable, so the tooltip can read it without a pixi or model reference. */
-export type HoveredTrackInfo = {
+export type TrackInfo = {
 	kindLabel: string;
 	subtypeCode: string;
 	mainSpeed: number;
@@ -51,10 +50,24 @@ export type HoveredTrackInfo = {
 	secondaryLength: number | null;
 	/** why: signals of one subtype differ only by aspect. Null for everything else. */
 	aspectLabel: string | null;
+};
+
+/** why: serialisable, so the tooltip can read it without a pixi or model reference. */
+export type HoveredTrackInfo = TrackInfo & {
 	gx: number;
 	gy: number;
 	screenX: number;
 	screenY: number;
+};
+
+/** why: a snapshot of the cell, republished after every map change, because React cannot see the map itself change. */
+export type SelectedElement = {
+	gx: number;
+	gy: number;
+	title: string;
+	track: (TrackInfo & { directionLabel: string }) | null;
+	/** why: null for a piece that cannot have a name, so the panel offers none. */
+	name: { kind: NameableKind; text: string } | null;
 };
 
 /** why: serialisable, so the tooltip can read it without a pixi or model reference. */
@@ -208,6 +221,9 @@ export interface EditorState extends DisplaySettings {
 	setSectionTracks: (tracks: { gx: number; gy: number }[]) => void;
 	clearSectionSelection: () => void;
 
+	selectedElement: SelectedElement | null;
+	setSelectedElement: (element: SelectedElement | null) => void;
+
 	directionStart: { gx: number; gy: number } | null;
 	setDirectionStart: (loc: { gx: number; gy: number } | null) => void;
 
@@ -244,6 +260,7 @@ export const useEditorStore = create<EditorState>((set) => ({
 	sectionStart: null,
 	sectionEnd: null,
 	sectionTracks: [],
+	selectedElement: null,
 	directionStart: null,
 	directionHint: null,
 	directionMode: "set",
@@ -258,6 +275,7 @@ export const useEditorStore = create<EditorState>((set) => ({
 			sectionStart: null,
 			sectionEnd: null,
 			sectionTracks: [],
+			selectedElement: null,
 			directionStart: null,
 			directionHint: null,
 			// why: erase is destructive and should not still be armed when the direction tool is picked up again.
@@ -376,6 +394,14 @@ export const useEditorStore = create<EditorState>((set) => ({
 	clearSectionSelection: () => {
 		debugLog("store", "clearSectionSelection");
 		set({ sectionStart: null, sectionEnd: null, sectionTracks: [] });
+	},
+
+	setSelectedElement: (element) => {
+		debugLog(
+			"store",
+			`setSelectedElement: ${element ? `(${element.gx},${element.gy})` : "null"}`,
+		);
+		set({ selectedElement: element });
 	},
 
 	setDirectionStart: (loc) => {

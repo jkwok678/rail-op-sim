@@ -59,6 +59,8 @@ export function stubLayers() {
 		},
 		linkHighlight: {
 			container: hiddenContainer(),
+			selection: new Container(),
+			setElementSelection: vi.fn(),
 			sync: vi.fn(),
 			syncSelection: vi.fn(),
 			setLinkPreview: vi.fn(),

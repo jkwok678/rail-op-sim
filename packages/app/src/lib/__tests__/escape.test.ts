@@ -8,6 +8,7 @@ const base: EscapeContext = {
 	pendingNameTarget: null,
 	showShortcuts: false,
 	sectionStart: null,
+	selectedElement: null,
 	directionStart: null,
 	timetableCellPick: null,
 };
@@ -55,6 +56,16 @@ describe("resolveEscape", () => {
 			sectionStart: { gx: 2, gy: 3 },
 		});
 		expect(resolveEscape(ctx)).toEqual({ type: "cancelCellPick" });
+	});
+
+	it("clears the selected element, after an open dialog", () => {
+		const selectedElement = { gx: 2, gy: 3 };
+		expect(resolveEscape(at({ selectedElement }))).toEqual({
+			type: "clearSelection",
+		});
+		expect(resolveEscape(at({ selectedElement, showShortcuts: true }))).toEqual(
+			{ type: "none" },
+		);
 	});
 
 	it("cancels a section selection before anything else", () => {

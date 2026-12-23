@@ -8,7 +8,7 @@ import {
 	type TrackKind,
 } from "@rail-op-sim/shared";
 import { describe, expect, it } from "vitest";
-import { buildHoveredTrackInfo } from "#/lib/trackInfo";
+import { buildHoveredTrackInfo, directionLabel } from "#/lib/trackInfo";
 
 function makeTrack(
 	kind: TrackKind,
@@ -122,5 +122,38 @@ describe("buildHoveredTrackInfo", () => {
 			0,
 		);
 		expect(info.aspectLabel).toBeNull();
+	});
+});
+
+describe("directionLabel", () => {
+	it("says so when no direction is set", () => {
+		expect(directionLabel(makeTrack("straight", StraightType.STRAIGHTH))).toBe(
+			"Not set",
+		);
+	});
+
+	it("shows which way a one-way track runs", () => {
+		const track = makeTrack("straight", StraightType.STRAIGHTH);
+		track.addPreferredDirection(3, 5);
+		expect(directionLabel(track)).toBe("left → right");
+	});
+
+	it("shows a two-way track once", () => {
+		const track = makeTrack("straight", StraightType.STRAIGHTV);
+		track.addPreferredDirection(1, 7);
+		track.addPreferredDirection(7, 1);
+		expect(directionLabel(track)).toBe("up ↔ down");
+	});
+
+	it("lists each route of a switch", () => {
+		const track = makeTrack("switch", SwitchType.SWITCH1);
+		for (let entry = 0; entry <= 8; entry++) {
+			for (let exit = 0; exit < entry; exit++) {
+				track.addPreferredDirection(entry, exit);
+			}
+		}
+		expect(directionLabel(track).split(", ")).toHaveLength(
+			track.getPreferredDirections().length,
+		);
 	});
 });

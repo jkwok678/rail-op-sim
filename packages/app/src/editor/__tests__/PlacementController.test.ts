@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { Platform, StraightType } from "@rail-op-sim/shared";
+import { createTrackData, Platform, StraightType } from "@rail-op-sim/shared";
 import { Container, Texture } from "pixi.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -184,6 +184,117 @@ describe("PlacementController dispatch", () => {
 		expect(controller.map.getTrackAt(2, 1)).not.toBeNull();
 		expect(controller.map.getTrackAt(3, 1)).toBeNull();
 		expect(useEditorStore.getState().canUndo).toBe(false);
+	});
+
+	describe("selecting an element", () => {
+		const selected = () => useEditorStore.getState().selectedElement;
+		const edit = (mainSpeed: number, name: string | null = null) =>
+			controller.applyElementEdit({
+				speedAndLength: { mainSpeed, mainLength: 100 },
+				name,
+			});
+
+		beforeEach(() => {
+			selectStraight();
+			press(2, 1);
+			useEditorStore.getState().setTool("select");
+			press(2, 1);
+		});
+
+		it("follows an edit through undo and redo", () => {
+			edit(80);
+			expect(useEditorStore.getState().undoLabel).toBe("Edit element");
+			expect(selected()?.track?.mainSpeed).toBe(80);
+
+			controller.undo();
+			expect(controller.map.getTrackAt(2, 1)?.getTrackMainSpeed()).toBe(200);
+			expect(selected()?.track?.mainSpeed).toBe(200);
+
+			controller.redo();
+			expect(selected()?.track?.mainSpeed).toBe(80);
+		});
+
+		it("adds no undo step when nothing changed", () => {
+			edit(200, "");
+			expect(useEditorStore.getState().undoLabel).toBe("Add straight track");
+		});
+
+		it("undoes a new name and speed together", () => {
+			controller.map.addPlatform(Platform.UP, 2, 1);
+			controller.map.addTrack(
+				createTrackData("straight", StraightType.STRAIGHTH),
+				3,
+				1,
+			);
+			controller.map.addPlatform(Platform.UP, 3, 1);
+			press(2, 1);
+			edit(80, " Alton ");
+			expect(selected()?.name?.text).toBe("Alton");
+			// why: naming one platform names the platforms joined to it, as the Text tool does.
+			expect(
+				controller.map.getTrackAt(3, 1)?.getText()?.getReadableText(),
+			).toBe("Alton");
+
+			controller.undo();
+			expect(selected()).toMatchObject({
+				track: { mainSpeed: 200 },
+				name: { text: "" },
+			});
+
+			controller.redo();
+			edit(80, "Borden");
+			expect(selected()?.name?.text).toBe("Borden");
+			edit(80, "");
+			expect(controller.map.getTrackAt(2, 1)?.getNamed()).toBe(false);
+		});
+
+		it("clears when undo or redo takes the element away", () => {
+			controller.undo();
+			expect(selected()).toBeNull();
+
+			controller.redo();
+			press(2, 1, { button: 2 });
+			expect(selected()).toBeNull();
+			expect(controller.map.getTrackAt(2, 1)).not.toBeNull();
+		});
+
+		it("clears when a railway is loaded, even with track in the same cell", () => {
+			controller.loadFromData(controller.serialize());
+			expect(controller.map.getTrackAt(2, 1)).not.toBeNull();
+			expect(selected()).toBeNull();
+		});
+
+		it("clears on a change of tool and on leaving railway mode", () => {
+			useEditorStore.getState().setTool("text");
+			expect(selected()).toBeNull();
+
+			useEditorStore.getState().setTool("select");
+			press(2, 1);
+			useEditorStore.setState({
+				trackStatus: {
+					total: 1,
+					connected: true,
+					complete: true,
+					dangling: 0,
+					unpairedLinked: 0,
+					unnamed: 0,
+					undirected: 0,
+					brokenRoutes: 0,
+					firstIssue: null,
+				},
+			});
+			expect(useModeStore.getState().setMode("timetable")).toBe(true);
+			expect(selected()).toBeNull();
+		});
+
+		it("does nothing outside railway mode", () => {
+			useEditorStore.getState().setSelectedElement(null);
+			for (const mode of ["timetable", "operate"] as const) {
+				useModeStore.setState({ mode });
+				press(2, 1);
+				expect(selected(), mode).toBeNull();
+			}
+		});
 	});
 
 	describe("text drag", () => {

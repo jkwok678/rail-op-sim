@@ -11,7 +11,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useEditorHotkeys } from "#/hooks/useEditorHotkeys";
 import { loadDocument, saveDocument } from "#/lib/documentActions";
 import { SHORTCUTS, shortcutDisplay } from "#/lib/shortcuts";
-import { type TrackStatus, useEditorStore } from "#/store/editor-store";
+import {
+	type SelectedElement,
+	type TrackStatus,
+	useEditorStore,
+} from "#/store/editor-store";
 import { useModeStore } from "#/store/mode-store";
 import { useOperateStore } from "#/store/operate-store";
 import { useTimetableStore } from "#/store/timetable-store";
@@ -52,6 +56,14 @@ const completeRailway: TrackStatus = {
 	firstIssue: null,
 };
 
+const concourse: SelectedElement = {
+	gx: 1,
+	gy: 1,
+	title: "Concourse",
+	track: null,
+	name: { kind: "concourse", text: "" },
+};
+
 const reset = () => {
 	useModeStore.setState({ mode: "railway" });
 	useTimetableStore.setState({
@@ -70,6 +82,7 @@ const reset = () => {
 		showGrid: true,
 		trackStatus: null,
 		sectionStart: null,
+		selectedElement: null,
 		directionStart: null,
 		directionMode: "set",
 	});
@@ -174,6 +187,13 @@ describe("useEditorHotkeys", () => {
 		);
 
 		expect(useEditorStore.getState().tool).toBe("select");
+	});
+
+	it("Escape clears the selected element", () => {
+		render(<Harness />);
+		useEditorStore.setState({ selectedElement: concourse });
+		press("Escape");
+		expect(useEditorStore.getState().selectedElement).toBeNull();
 	});
 
 	it("backs out of the add palette before leaving the tool", () => {

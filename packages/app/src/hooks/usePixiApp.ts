@@ -82,6 +82,7 @@ function createSceneLayers(
 		textLayer.container,
 		linkHighlightLayer.container,
 		directionLayer.container,
+		linkHighlightLayer.selection,
 	);
 	const stopOperate = scene.attachOperateLayers(
 		world,

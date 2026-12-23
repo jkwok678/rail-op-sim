@@ -26,6 +26,9 @@ const PREVIEW_WIDTH = 3;
 
 export interface LinkHighlightLayer {
 	container: Container;
+	/** why: apart from the container, because showing that also shows the wash over linked track. */
+	selection: Container;
+	setElementSelection(coord: Coord | null): void;
 	sync(map: Map_): void;
 	syncSelection(map: Map_): void;
 	setLinkPreview(map: Map_, hovered: Coord | null): void;
@@ -89,6 +92,10 @@ export function createLinkHighlightLayer(
 	// why: separate outline state means switching tools cannot leave one gesture's endpoints in the other.
 	const sectionOutlines = createEndpointOutlines(sectionOutlineGfx);
 	const linkOutlines = createEndpointOutlines(linkOutlineGfx);
+
+	const elementSelectionGfx = new Graphics();
+	elementSelectionGfx.label = "element-selection";
+	const elementOutline = createEndpointOutlines(elementSelectionGfx);
 
 	const sectionSprites: Sprite[] = [];
 
@@ -258,6 +265,8 @@ export function createLinkHighlightLayer(
 
 	return {
 		container,
+		selection: elementSelectionGfx,
+		setElementSelection: (coord) => elementOutline.setStart(coord),
 		sync,
 		syncSelection,
 		setLinkPreview,

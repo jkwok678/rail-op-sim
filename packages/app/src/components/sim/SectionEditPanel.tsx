@@ -451,6 +451,8 @@ export function SectionEditPanel() {
 				</div>
 			</div>
 			<TrackValueFields
+				idPrefix="section"
+				mainLengthLabel="Main Length — total (m)"
 				values={form.values}
 				hasSecondary={hasSecondary}
 				onChange={(patch) => form.setValues((prev) => ({ ...prev, ...patch }))}

@@ -11,6 +11,7 @@ export type EscapeAction =
 	| { type: "abandonRoute" }
 	| { type: "disarmRouteCancel" }
 	| { type: "cancelSection" }
+	| { type: "clearSelection" }
 	| { type: "cancelDirection" }
 	| { type: "paletteBack" }
 	| { type: "resetTool" };
@@ -22,6 +23,7 @@ export interface EscapeContext {
 	pendingNameTarget: unknown | null;
 	showShortcuts: boolean;
 	sectionStart: { gx: number; gy: number } | null;
+	selectedElement: { gx: number; gy: number } | null;
 	directionStart: { gx: number; gy: number } | null;
 	timetableCellPick: unknown | null;
 	operateRouteStart?: unknown | null;
@@ -49,6 +51,7 @@ export function resolveEscape(ctx: EscapeContext): EscapeAction {
 	if (ctx.operateRouteStart) return { type: "abandonRoute" };
 	if (ctx.operateCancelArmed) return { type: "disarmRouteCancel" };
 	if (ctx.sectionStart) return { type: "cancelSection" };
+	if (ctx.selectedElement) return { type: "clearSelection" };
 	if (ctx.directionStart) return { type: "cancelDirection" };
 	// why: leaving a mode is the switcher's job, so Escape never does it. In timetable mode the tool is pinned to Select and the cascade ends here.
 	if (ctx.tool === "add" && ctx.selectedKind) return { type: "paletteBack" };

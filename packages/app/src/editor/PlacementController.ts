@@ -19,7 +19,7 @@ import { DirectionTool } from "#/editor/tools/DirectionTool";
 import { LinkTool } from "#/editor/tools/LinkTool";
 import { OperateTool } from "#/editor/tools/OperateTool";
 import { type SectionEdit, SectionTool } from "#/editor/tools/SectionTool";
-import { SelectTool } from "#/editor/tools/SelectTool";
+import { type ElementEdit, SelectTool } from "#/editor/tools/SelectTool";
 import { TextTool } from "#/editor/tools/TextTool";
 import {
 	type EditorTool,
@@ -146,6 +146,7 @@ export class PlacementController {
 	private readonly addTool: AddTool;
 	private readonly textTool: TextTool;
 	private readonly sectionTool: SectionTool;
+	private readonly selectTool: SelectTool;
 	private readonly tools: Record<ToolId, EditorTool>;
 	/** why: a pending timetable cell pick borrows the click ahead of the active tool. */
 	private readonly cellPickTool: CellPickTool;
@@ -201,8 +202,9 @@ export class PlacementController {
 		this.addTool = new AddTool(ctx);
 		this.textTool = new TextTool(ctx);
 		this.sectionTool = new SectionTool(ctx);
+		this.selectTool = new SelectTool(ctx);
 		this.tools = {
-			select: new SelectTool(),
+			select: this.selectTool,
 			add: this.addTool,
 			text: this.textTool,
 			link: new LinkTool(ctx),
@@ -695,6 +697,10 @@ export class PlacementController {
 		this.sectionTool.applySectionEdit(values);
 	}
 
+	applyElementEdit(edit: ElementEdit): void {
+		this.selectTool.applyEdit(edit);
+	}
+
 	clearSectionHighlight(): void {
 		this.sectionTool.clearSectionHighlight();
 	}
@@ -729,8 +735,10 @@ export class PlacementController {
 		layers.linkHighlight.sync(map);
 		layers.direction.sync(map);
 
-		// why: the previous section selection names tracks this map does not have.
-		this.stores.editor.getState().clearSectionSelection();
+		// why: the previous selections name elements this map does not have.
+		const editor = this.stores.editor.getState();
+		editor.clearSectionSelection();
+		editor.setSelectedElement(null);
 		// why: clearAll is not invertible, and undoing would show a map the user never had on screen.
 		this.history.clear();
 		this.publishHistoryState();

@@ -33,6 +33,7 @@ const applyEscape: Record<EscapeAction["type"], () => void> = {
 		useEditorStore.getState().clearSectionSelection();
 		placement.current?.clearSectionHighlight();
 	},
+	clearSelection: () => useEditorStore.getState().setSelectedElement(null),
 	cancelDirection: () => useEditorStore.getState().setDirectionStart(null),
 	paletteBack: () => useEditorStore.getState().selectKind(null),
 	resetTool: () => useEditorStore.getState().setTool("select"),
