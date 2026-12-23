@@ -1,5 +1,6 @@
 import {
 	emptyCounters,
+	emptyScoring,
 	type SimView,
 	type TrainView,
 } from "@rail-op-sim/shared";
@@ -35,6 +36,7 @@ export function simView(overrides: Partial<SimView> = {}): SimView {
 			arrivals: [],
 			actionsDue: [],
 			counters: emptyCounters(),
+			scoring: emptyScoring(),
 		},
 		overrides,
 	);

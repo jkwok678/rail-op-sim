@@ -64,6 +64,28 @@ function isFinishAction(a: Action): boolean {
 	);
 }
 
+/**
+ * why: RailOS counts a skipped event unless it is a pass, a departure, a
+ * finish, or a change of direction, description or top speed.
+ */
+function isSignificant(a: Action): boolean {
+	if (isFinishAction(a)) return false;
+	switch (a.kind) {
+		case "pass":
+		case "changeDirection":
+		case "changeDescription":
+		case "changeMaxSpeed":
+			return false;
+		case "stop":
+			return a.arrive !== undefined;
+		default:
+			return true;
+	}
+}
+
+const countSignificant = (actions: readonly Action[]): number =>
+	actions.filter(isSignificant).length;
+
 function findTrain(ctx: RunnerContext, trainId: number): Train | null {
 	return ctx.state.trains.find((t) => t.id === trainId) ?? null;
 }
@@ -116,6 +138,8 @@ export interface FollowOnCandidate {
 	repeat: number;
 	/** why: where in the current service the hand-over is booked. */
 	finishIndex: number;
+	/** why: where the follow-on first calls or passes at the train's stop. */
+	matchIndex: number;
 	/** why: the action in the follow-on the train resumes at, skipping the start it is already past. */
 	resumeIndex: number;
 }
@@ -159,6 +183,7 @@ export function availableFollowOnService(
 		nextRef: repeatHeadcode(next, target.repeat),
 		rawRef: next.ref,
 		finishIndex: target.actionIndex,
+		matchIndex: matchIdx,
 		resumeIndex,
 		repeat: target.repeat,
 	};
@@ -599,6 +624,18 @@ function skipActions(
 	if ("ok" in checked) return checked;
 	const { target } = checked;
 
+	const actions = actionsOf(ctx, train.working);
+	const standing = actions[train.working.index];
+	// why: RailOS leaves out the stop the train is already standing at, since its arrival is done.
+	const arrived =
+		train.status === "dwelling" &&
+		standing?.kind === "stop" &&
+		standing.depart !== undefined &&
+		standing.location === train.working.at;
+	ctx.state.counters.skippedEvents += countSignificant(
+		actions.slice(train.working.index + (arrived ? 1 : 0), toIndex),
+	);
+
 	train.working.index = toIndex;
 	train.working.done = false;
 	train.working.heldReported = false;
@@ -668,6 +705,10 @@ function becomeNewService(ctx: RunnerContext, trainId: number): CommandResult {
 	const actions = actionsOf(ctx, train.working);
 	const oldIndex = train.working.index;
 	const nextActions = ctx.services.get(candidate.rawRef)?.actions ?? [];
+	// why: RailOS counts what is passed over in this service, then what is passed over in the follow-on before it reaches this stop.
+	ctx.state.counters.skippedEvents +=
+		countSignificant(actions.slice(oldIndex, candidate.finishIndex)) +
+		countSignificant(nextActions.slice(1, candidate.matchIndex));
 	const skippedReversals =
 		actions
 			.slice(oldIndex, candidate.finishIndex)

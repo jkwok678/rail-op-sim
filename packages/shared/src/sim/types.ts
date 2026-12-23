@@ -192,6 +192,8 @@ export interface Counters {
 	totEarlyExitMins: number;
 	missedStops: number;
 	otherMissedEvents: number;
+	/** why: RailOS `SkippedTTEvents`, the significant events a train was moved past by a skip or an early follow-on. */
+	skippedEvents: number;
 	unexpectedExits: number;
 	incorrectExits: number;
 	spads: number;
@@ -205,6 +207,29 @@ export interface Counters {
 	 * past the allowance.
 	 */
 	excessLcDownMins: number;
+}
+
+/**
+ * why: what the score needs that moves with the clock. Late locations and
+ * barriers still down are kept as the times they were booked or went down, so
+ * this changes when one is reached or becomes due, and not every second.
+ */
+export interface ScoringBasis {
+	/** why: arrivals booked before now that a running train, or a service not yet started, has not reached. */
+	unreached: {
+		count: number;
+		/** why: seconds, summed, so the minutes late at any clock time are `(count * time - bookedSum) / 60`. */
+		bookedSum: number;
+	};
+	/** why: when each crossing now down went down, as the summary charges a spell still going. */
+	crossingsDownSince: SimTime[];
+	maxLateness: MaxLateness;
+}
+
+/** why: RailOS reads this off the log. `line` is the whole log line, and null while there is none. */
+export interface MaxLateness {
+	mins: number;
+	line: string | null;
 }
 
 /** why: one repeat of a service that creates its own train. A takeover has no run of its own. */
@@ -388,6 +413,7 @@ export interface SimView {
 	/** why: soonest first. */
 	actionsDue: ActionDueView[];
 	counters: Counters;
+	scoring: ScoringBasis;
 }
 
 /** why: these sit still for most of a session, while the clock, trains and counters move on nearly every step. */
@@ -399,7 +425,8 @@ type SteadySection =
 	| "lockedRoutes"
 	| "pendingRoute"
 	| "arrivals"
-	| "actionsDue";
+	| "actionsDue"
+	| "scoring";
 
 /** why: laid over the view it follows, this gives the next one. A steady section that is missing has not changed. */
 export type SimViewChanges = Omit<SimView, SteadySection> &

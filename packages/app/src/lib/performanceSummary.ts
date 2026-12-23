@@ -1,4 +1,10 @@
-import type { Counters } from "@rail-op-sim/shared";
+import {
+	type Counters,
+	type MaxLateness,
+	performanceAt,
+	type Score,
+	type SimView,
+} from "@rail-op-sim/shared";
 
 /** why: pure, so the scorecard tests without the operate panel. */
 
@@ -39,6 +45,54 @@ export interface HeadlinePart {
 	text: string;
 	/** why: null is neutral; a severity only colours a part that needs attention. */
 	severity: IncidentSeverity | null;
+}
+
+/** why: the counters alone say nothing of late locations or the score, which need the clock. */
+export interface ScoredSummary extends PerformanceSummary {
+	score: Score;
+	/** why: null when there are none, as RailOS says nothing then. */
+	unreached: { count: number; averageLateMins: number } | null;
+	maxLateness: MaxLateness;
+}
+
+/**
+ * why: the whole summary from the view, as RailOS writes it on stopping. The
+ * excess crossing time is the one the score used, so the two agree.
+ */
+export function summarisePerformance(
+	view: Pick<SimView, "time" | "counters" | "scoring">,
+): ScoredSummary {
+	const performance = performanceAt(view);
+	const { count, lateMins } = performance.unreached;
+	const base = summariseCounters({
+		...view.counters,
+		excessLcDownMins: performance.excessLcDownMins,
+	});
+	const headline: HeadlinePart[] = [
+		{
+			text: performance.score.scored
+				? `Score ${performance.score.percent}%`
+				: "No score",
+			severity: null,
+		},
+		...base.headline,
+	];
+	return {
+		...base,
+		headline,
+		incidents: [
+			...base.incidents,
+			{
+				label: "Skipped timetable events",
+				value: view.counters.skippedEvents,
+				severity: "warning",
+				unit: "count",
+			},
+		],
+		score: performance.score,
+		unreached: count > 0 ? { count, averageLateMins: lateMins / count } : null,
+		maxLateness: performance.maxLateness,
+	};
 }
 
 export function summariseCounters(c: Counters): PerformanceSummary {
@@ -195,4 +249,9 @@ export function formatMinutes(m: number): string {
 	return Number.isInteger(rounded)
 		? `${rounded} min`
 		: `${rounded.toFixed(1)} min`;
+}
+
+/** why: RailOS says "1 minute" and "2 minutes". */
+export function formatWholeMinutes(m: number): string {
+	return `${m} ${m === 1 ? "minute" : "minutes"}`;
 }

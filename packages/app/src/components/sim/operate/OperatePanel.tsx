@@ -27,8 +27,9 @@ import {
 } from "#/lib/operateText";
 import {
 	formatMinutes,
+	formatWholeMinutes,
 	type IncidentSeverity,
-	summariseCounters,
+	summarisePerformance,
 } from "#/lib/performanceSummary";
 import { showTrain } from "#/lib/showOnMap";
 import { useModeStore } from "#/store/mode-store";
@@ -427,10 +428,15 @@ const SEVERITY_CLASS: Record<IncidentSeverity, string> = {
 
 function PerformanceSummary() {
 	const counters = useOperateStore((s) => s.view?.counters);
+	const scoring = useOperateStore((s) => s.view?.scoring);
+	const time = useOperateStore((s) => s.view?.time);
 	const showSummary = useOperateStore((s) => s.showSummary);
 	const summary = useMemo(
-		() => (counters ? summariseCounters(counters) : null),
-		[counters],
+		() =>
+			counters && scoring && time !== undefined
+				? summarisePerformance({ time, counters, scoring })
+				: null,
+		[counters, scoring, time],
 	);
 	if (!summary) return null;
 
@@ -468,6 +474,22 @@ function PerformanceSummary() {
 					aria-label="Performance summary"
 					className="border-t border-border px-3 py-1.5 text-[10px]"
 				>
+					<p className="mb-1.5">
+						{summary.score.scored ? (
+							<>
+								<span className="text-muted-foreground">Score </span>
+								<span className="font-medium">{summary.score.percent}%</span>
+								<span className="text-muted-foreground">
+									{" "}
+									· {summary.score.rating}
+								</span>
+							</>
+						) : (
+							<span className="text-muted-foreground">
+								{summary.score.message}
+							</span>
+						)}
+					</p>
 					<table className="w-full tabular-nums">
 						<thead className="text-muted-foreground">
 							<tr>
@@ -532,7 +554,27 @@ function PerformanceSummary() {
 								</Fragment>
 							);
 						})}
+						{summary.unreached ? (
+							<>
+								<dt className="text-muted-foreground">
+									Locations trains failed to reach
+								</dt>
+								<dd className="text-right font-medium tabular-nums text-amber-700 dark:text-amber-300">
+									{summary.unreached.count} (average{" "}
+									{formatMinutes(summary.unreached.averageLateMins)} late)
+								</dd>
+							</>
+						) : null}
+						<dt className="text-muted-foreground">Maximum lateness</dt>
+						<dd className="text-right tabular-nums">
+							{formatWholeMinutes(summary.maxLateness.mins)}
+						</dd>
 					</dl>
+					{summary.maxLateness.line ? (
+						<p className="mt-0.5 text-muted-foreground">
+							{summary.maxLateness.line}
+						</p>
+					) : null}
 				</section>
 			) : null}
 		</>

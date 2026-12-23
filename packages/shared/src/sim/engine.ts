@@ -124,6 +124,7 @@ export function emptyCounters(): Counters {
 		totEarlyExitMins: 0,
 		missedStops: 0,
 		otherMissedEvents: 0,
+		skippedEvents: 0,
 		unexpectedExits: 0,
 		incorrectExits: 0,
 		spads: 0,
