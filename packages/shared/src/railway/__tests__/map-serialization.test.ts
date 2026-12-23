@@ -292,4 +292,24 @@ describe("preferred directions serialization", () => {
 		deserializeMap(s, restored);
 		expect(restored.getTrackAt(0, 0)?.getPreferredDirections()).toEqual([]);
 	});
+
+	it("leaves an end unlinked when its partner is plain track or does not link back", () => {
+		const source = new Map_();
+		source.setImageSize(1);
+		source.addTrack({ kind: "linked", subtype: LinkedType.LINKLEFT }, 0, 0);
+		source.addTrack({ kind: "linked", subtype: LinkedType.LINKRIGHT }, 5, 0);
+		const data = serializeMap(source);
+		const [left, right] = data.tracks;
+		if (!left || !right) throw new Error("two tracks expected");
+
+		const linked = () => {
+			const map = new Map_();
+			deserializeMap(data, map);
+			return map.getTracksOfKind("linked").map((track) => track.isLinked());
+		};
+		left.linkedTo = [5, 0];
+		expect(linked()).toEqual([false, false]);
+		right.linkedTo = [0, 0];
+		expect(linked()).toEqual([true, true]);
+	});
 });
