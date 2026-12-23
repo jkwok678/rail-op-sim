@@ -1,6 +1,6 @@
 # Rail Ops Sim — Status and Next Steps
 
-> **Last checked against the code: 2026-12-23**, at `0c30bbc`.
+> **Last checked against the code: 2026-12-23**, after Phase A (A1–A8).
 >
 > This file says what is built, what is not, and what comes next. [PLAN.md](PLAN.md) keeps the architecture decisions and the detailed task list for each milestone. Where a checkbox there disagrees with this file, this file is newer.
 >
@@ -18,7 +18,7 @@ The target is feature parity with the released RailOS (v2.23.4), single-player f
 |---|---|
 | Railway builder | Usable end to end. No area selection, copy/paste or transforms |
 | Timetable editor | All 21 action kinds, live validation, undo. No bulk editing tools |
-| Operate mode | Timetabled running with routes, signals, crossings, calling-on, splits, joins and shuttles. No disruptions, on-screen warnings or score |
+| Operate mode | Timetabled running with routes, signals, crossings, calling-on, splits, joins, shuttles, warnings, reminders, attention lights, score, log export and clock jump. No disruptions |
 | Files | JSON/YAML save and load, RailOS import, one autosave and any number of named saves. RailOS `.ttb` export, but no `.rly` |
 | Multiplayer | Transport interface only |
 
@@ -85,7 +85,7 @@ Numbers are PLAN.md's. M2–M19 were sketched for a vertex/edge graph; what was 
 - [x] JSON and YAML files
 
 ### Operate mode
-- [x] Clock from ×¼ to ×16, run and pause, in a Web Worker
+- [x] Clock from ×1/16 to ×16, run and pause, in a Web Worker, with jumping the clock forward while paused or before the start (A8)
 - [x] Automatic, preferred and unrestricted routes, through intermediate signals and via chosen points
 - [x] Setting every automatic route at once
 - [x] Cutting a route with Cancel armed: all of it from its start, or from or up to a signal, as RailOS does it (§5.7). A route with a train on it can be cancelled ahead of the train
@@ -100,8 +100,9 @@ Numbers are PLAN.md's. M2–M19 were sketched for a vertex/edge graph; what was 
 - [x] Entry, stops, passes, dwell, turnarounds, splits with their own shares of mass and power, joins, shuttles, exits
 - [x] SPADs, train collisions and level crossing collisions
 - [x] Signaller control: take and restore, move, stop, step, reverse, pass a red, join, skip actions, start the follow-on early, remove
-- [x] A free-text reminder on a train
-- [x] Train list, train and exit tooltips, performance log and summary
+- [x] A free-text note on a train, and reminders tied to a particular timetable action (A4)
+- [x] Timetable `W` warnings in the editor and engine (A2), on-screen warning lines with sound (A3), and attention lights for trains and crossings (A5) (§12)
+- [x] Train list, train and exit tooltips, performance log with file export (A7), and summary with overall score and rating (A6) (§10.4)
 - [x] Actions Due panel: the trains that will next need the signaller, soonest first (§11)
 
 ### Files, app and quality
@@ -123,14 +124,6 @@ Numbers are PLAN.md's. M2–M19 were sketched for a vertex/edge graph; what was 
 Codes such as A2 are PRs in [PARITY_PLAN.md](PARITY_PLAN.md).
 
 ### Needed for parity
-
-**Feedback while operating**
-- [ ] Warnings from the timetable's `W` flag. It is imported and stored, but nothing reads it and the editor cannot set it (A2)
-- [ ] On-screen warnings and sound (A3), and lights for trains that need attention (A5) (§12)
-- [ ] Reminders tied to a particular timetable action (A4)
-- [ ] Overall score and rating, counting skipped events and trains that are late but have not arrived (A6) (§10.4)
-- [ ] Saving the performance log to a file (A7)
-- [ ] ×⅛ and ×1/16 speeds, and jumping the clock forward (A8)
 
 **Disruptions**
 - [ ] A seeded random source held in the engine's state, and random delays (B1) (§9.1)
@@ -169,9 +162,8 @@ Codes such as A2 are PRs in [PARITY_PLAN.md](PARITY_PLAN.md).
 
 ## 4. Suggested order
 
-1. **Operating feedback** (A). Warnings come first, because they are how the player hears about disruptions.
-2. **Disruptions** (B). The biggest gap in how the game plays.
-3. **Timetable and building tools** (C, D). Independent of A and B, so they can go alongside.
+1. **Disruptions** (B). The biggest gap in how the game plays.
+2. **Timetable and building tools** (C, D). Independent of B, so they can go alongside.
 
 PARITY_PLAN.md has the detail.
 
