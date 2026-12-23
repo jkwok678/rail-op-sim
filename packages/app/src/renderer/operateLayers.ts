@@ -22,6 +22,8 @@ export interface OperateLayersSource {
 	getView(): SimView | null;
 	subscribeMode(onChange: () => void): () => void;
 	subscribeView(onChange: () => void): () => void;
+	longServiceRefsShown(): boolean;
+	subscribeLongServiceRefs(onChange: () => void): () => void;
 	getRouteMarks(): readonly Cell[];
 	subscribeRouteMarks(onChange: () => void): () => void;
 }
@@ -82,15 +84,19 @@ export function attachOperateLayers(
 	const syncMarks = (): void => {
 		routes.drawMarks(currentView() ? source.getRouteMarks() : []);
 	};
+	const syncLongRefs = (): void =>
+		trains.showLongRefs(source.longServiceRefsShown());
 	const syncMode = (): void => {
 		syncView();
 		syncMarks();
 	};
 
+	syncLongRefs();
 	ticker.add(onTick);
 	const unsubView = source.subscribeView(syncView);
 	const unsubMode = source.subscribeMode(syncMode);
 	const unsubMarks = source.subscribeRouteMarks(syncMarks);
+	const unsubLongRefs = source.subscribeLongServiceRefs(syncLongRefs);
 	const stopFlashing = every(FLASH_MS, () => {
 		const view = source.getView();
 		if (!view?.pendingRoute && !crossingsFlashing(view)) return;
@@ -103,6 +109,7 @@ export function attachOperateLayers(
 		unsubView();
 		unsubMode();
 		unsubMarks();
+		unsubLongRefs();
 		stopFlashing();
 		track.setOverrides(new Map());
 		elements.setLevelCrossingArt(new Map());

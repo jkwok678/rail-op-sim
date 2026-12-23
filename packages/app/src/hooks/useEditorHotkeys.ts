@@ -15,7 +15,7 @@ import {
 import { liveShortcuts, type ShortcutGateState } from "#/lib/shortcutGates";
 import { SHORTCUT_ORDER, SHORTCUTS, type ShortcutId } from "#/lib/shortcuts";
 import { moveActionTo, nextIssueTarget, stepService } from "#/lib/timetableNav";
-import { fitToView, zoomIn, zoomOut } from "#/lib/viewportActions";
+import { fitToView, goHome, zoomIn, zoomOut } from "#/lib/viewportActions";
 import { useEditorStore } from "#/store/editor-store";
 import { useModeStore } from "#/store/mode-store";
 import { useOperateStore } from "#/store/operate-store";
@@ -37,6 +37,7 @@ const applyEscape: Record<EscapeAction["type"], () => void> = {
 	},
 	clearSelection: () => useEditorStore.getState().setSelectedElement(null),
 	cancelDirection: () => useEditorStore.getState().setDirectionStart(null),
+	stopPlacingPicture: () => useEditorStore.getState().setPictureToPlace(null),
 	paletteBack: () => useEditorStore.getState().selectKind(null),
 	resetTool: () => useEditorStore.getState().setTool("select"),
 	none: () => {},
@@ -160,7 +161,9 @@ const run: Record<ShortcutId, () => void> = {
 
 	zoomIn: () => zoomIn(placement.current?.viewport),
 	zoomOut: () => zoomOut(placement.current?.viewport),
-	fitToView: () => fitToView(placement.current?.viewport),
+	fitToView: () => fitToView(placement.current),
+	goHome: () => goHome(placement.current),
+	setHome: () => placement.current?.setHome(),
 
 	save: () => void saveDocument(),
 	load: () => void loadDocument(),

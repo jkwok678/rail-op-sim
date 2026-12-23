@@ -7,6 +7,9 @@
 /** why: world pixels between adjacent cell centres. */
 export const CELL_SIZE = 32;
 
+/** why: RailOS draws its cells 16 pixels wide, and authors size their pictures for that. */
+export const RAILOS_PIXEL = CELL_SIZE / 16;
+
 export function gridToWorld(gx: number, gy: number): { x: number; y: number } {
 	return { x: gx * CELL_SIZE, y: -gy * CELL_SIZE };
 }

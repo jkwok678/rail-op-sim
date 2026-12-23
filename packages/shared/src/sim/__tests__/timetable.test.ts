@@ -250,6 +250,87 @@ describe("a terminus turnaround", () => {
 	});
 });
 
+describe("the long reference sent with a train", () => {
+	const longRefs = (engine: ReturnType<typeof engineFor>) =>
+		engine.view().trains.map((train) => train.longServiceRef);
+
+	const leaving = (ref: string, headcodeIncrement: number) =>
+		runLog(
+			twoStations(),
+			timetable([
+				service(ref, [enter("06:00", 1, 2), { kind: "finishRemainHere" }], {
+					repeat: { intervalMinutes: 10, headcodeIncrement, count: 1 },
+				}),
+			]),
+			5,
+		).engine;
+
+	it("is left out when the headcode is the whole reference", () => {
+		const [train] = leaving("1A01", 1).view().trains;
+		expect(train).toMatchObject({ headcode: "1A01" });
+		expect(train).not.toHaveProperty("longServiceRef");
+	});
+
+	it("is the whole reference when it is longer", () => {
+		expect(longRefs(leaving("5-1A01", 1))).toEqual(["5-1A01"]);
+	});
+
+	it.each([
+		[1, "5-1A02"],
+		[0, "5-1A01"],
+	])("ends with the repeat's own headcode, going up by %i", (step, second) => {
+		const { engine } = runLog(
+			twoStations(),
+			timetable([
+				service(
+					"5-1A01",
+					[
+						enter("06:00"),
+						{ kind: "finishExit", time: t("06:05"), exits: [cell(6)] },
+					],
+					{
+						repeat: {
+							intervalMinutes: 10,
+							headcodeIncrement: step,
+							count: 1,
+						},
+					},
+				),
+			]),
+			10 * 60 + 5,
+		);
+		expect(engine.state.trains[0]?.working.repeat).toBe(1);
+		expect(longRefs(engine)).toEqual([second]);
+	});
+
+	it.each([
+		["7-2B01", "7-2B01"],
+		["2B01", undefined],
+	])("follows a train that becomes %s", (nextRef, after) => {
+		const { engine } = runLog(
+			terminus(),
+			timetable([
+				service("5-1A01", [
+					enter("06:00"),
+					{ kind: "stop", location: "Terminus", arrive: t("06:03") },
+					{ kind: "finishNewService", time: t("06:05"), nextRef },
+				]),
+				{
+					ref: nextRef,
+					actions: [
+						{ kind: "startNewService", time: t("06:05"), fromRef: "5-1A01" },
+						{ kind: "finishRemainHere" },
+					],
+				},
+			]),
+			60,
+		);
+		expect(longRefs(engine)).toEqual(["5-1A01"]);
+		engine.advance(5 * 60);
+		expect(longRefs(engine)).toEqual([after]);
+	});
+});
+
 describe("repeats and blocked entries", () => {
 	it("runs each repeat with its own headcode", () => {
 		const { log } = runLog(

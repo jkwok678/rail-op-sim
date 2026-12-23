@@ -13,6 +13,7 @@ import {
 	downloadDocument,
 	pickFiles,
 } from "#/lib/documentFile";
+import { showHome } from "#/lib/frameRailway";
 import { plural } from "#/lib/plural";
 import { type ReplaceResult, replaceWork } from "#/lib/replaceWork";
 import { useImportNoticeStore } from "#/store/import-notice-store";
@@ -42,7 +43,11 @@ export class RailosImportError extends Error {
 	}
 }
 
-const RAILOS_ACCEPT = ".rly,.ttb";
+const IMAGE_EXTENSIONS = ["bmp", "gif", "jpeg", "jpg", "png"];
+export const RAILOS_IMAGE_ACCEPT = IMAGE_EXTENSIONS.map(
+	(extension) => `.${extension}`,
+).join(",");
+const RAILOS_ACCEPT = `.rly,.ttb,${RAILOS_IMAGE_ACCEPT}`;
 
 /** why: RailOS writes Latin-1. UTF-8 would mangle £ and accents. */
 function decodeLatin1(bytes: Uint8Array): string {
@@ -63,8 +68,11 @@ const baseName = (name: string): string => name.replace(/\.[^.]*$/, "");
 export function convertRailosFiles(files: RailosSourceFile[]): RailosImport {
 	const rly = files.filter((f) => extensionOf(f.name) === "rly");
 	const ttb = files.filter((f) => extensionOf(f.name) === "ttb");
-	const other = files.filter((f) => !rly.includes(f) && !ttb.includes(f));
-	const [stray] = other;
+	const images = files.filter((f) =>
+		IMAGE_EXTENSIONS.includes(extensionOf(f.name)),
+	);
+	const known = new Set([...rly, ...ttb, ...images]);
+	const stray = files.find((f) => !known.has(f));
 	if (stray) {
 		throw new RailosImportError(
 			`${stray.name} is not a RailOS file — pick a .rly railway and/or a .ttb timetable.`,
@@ -79,10 +87,18 @@ export function convertRailosFiles(files: RailosSourceFile[]): RailosImport {
 	const result: RailosImport = { warnings: [] };
 	const [railwayFile] = rly;
 	const [timetableFile] = ttb;
+	if (images.length > 0 && !railwayFile) {
+		throw new RailosImportError(
+			"Pick the .rly railway that uses these pictures along with them.",
+		);
+	}
 
 	if (railwayFile) {
 		const converted = withFileName(railwayFile, () => {
-			const railway = convertRailosRailway(decodeLatin1(railwayFile.bytes));
+			const railway = convertRailosRailway(
+				decodeLatin1(railwayFile.bytes),
+				images,
+			);
 			return {
 				...railway,
 				data: parseSerializedMap(serializeMap(railway.map)),
@@ -182,6 +198,7 @@ export async function openRailosImport(
 		"railosImport",
 	);
 	if (!result.replaced) return result;
+	if (railway) showHome();
 	useImportNoticeStore.getState().dismiss();
 	debugLog("saveload", "opened a RailOS import in the editor");
 	return result;

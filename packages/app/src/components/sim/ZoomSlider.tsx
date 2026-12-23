@@ -1,18 +1,52 @@
-import { Minus, Plus } from "@phosphor-icons/react";
+import { MapPin, MapPinPlus, Minus, Plus } from "@phosphor-icons/react";
 import type React from "react";
+import { placement } from "#/editor/placement";
 import {
 	type ViewportController,
 	zoomViewport,
 } from "#/editor/ViewportController";
+import { useShortcutDisplay } from "#/hooks/useShortcutDisplay";
 import { shortcutDisplay } from "#/lib/shortcuts";
-import { zoomIn, zoomOut } from "#/lib/viewportActions";
+import { goHome, zoomIn, zoomOut } from "#/lib/viewportActions";
 import {
 	DEFAULT_MAX_ZOOM,
 	DEFAULT_MIN_ZOOM,
 	ZOOM_SLIDER_STEP,
 } from "#/lib/zoomConstants";
 import { useEditorStore } from "#/store/editor-store";
+import { useModeStore } from "#/store/mode-store";
 import { Button } from "../ui/button";
+
+function HomeButtons() {
+	const railwayMode = useModeStore((s) => s.mode === "railway");
+	const setHomeKey = useShortcutDisplay("setHome");
+	return (
+		<>
+			<Button
+				variant="ghost"
+				size="icon-xs"
+				onClick={() => goHome(placement.current)}
+				aria-label="Go to the home view"
+				title={`Go to the home view (${shortcutDisplay("goHome")})`}
+				className="rounded-lg"
+			>
+				<MapPin />
+			</Button>
+			{railwayMode ? (
+				<Button
+					variant="ghost"
+					size="icon-xs"
+					onClick={() => placement.current?.setHome()}
+					aria-label="Set the home view"
+					title={`Set the home view (${setHomeKey})`}
+					className="rounded-lg"
+				>
+					<MapPinPlus />
+				</Button>
+			) : null}
+		</>
+	);
+}
 
 interface ZoomSliderProps {
 	viewportRef: React.RefObject<ViewportController | null>;
@@ -32,6 +66,7 @@ export function ZoomSlider({ viewportRef }: ZoomSliderProps) {
 
 	return (
 		<div className="absolute bottom-4 right-4 z-10 flex items-center gap-1 rounded-xl border bg-background/80 backdrop-blur-sm p-1 shadow-sm">
+			<HomeButtons />
 			<Button
 				variant="ghost"
 				size="icon-xs"

@@ -17,6 +17,7 @@ import {
 import { startBuildTutorial } from "#/lib/buildLesson";
 import { BUILD_STEPS } from "#/lib/buildTutorial";
 import { readPracticeLine } from "#/lib/practiceLine";
+import { createHeatmapLayer } from "#/renderer/layers/HeatmapLayer";
 import { type AddKind, useEditorStore } from "#/store/editor-store";
 import { useModeStore } from "#/store/mode-store";
 import { useReplacePromptStore } from "#/store/replace-prompt-store";
@@ -104,8 +105,10 @@ beforeEach(async () => {
 		trackLayer: layers.track,
 		elementLayer: layers.element,
 		textLayer: layers.text,
+		pictureLayer: layers.picture,
 		linkHighlightLayer: layers.linkHighlight,
 		trackColorLayer: layers.trackColor,
+		heatmapLayer: createHeatmapLayer(),
 		directionLayer: layers.direction,
 		textures: stubTextures(),
 		viewport: {
@@ -115,6 +118,7 @@ beforeEach(async () => {
 			fitToView() {},
 			centreOn() {},
 			frame() {},
+			visibleRect: () => null,
 		},
 	});
 	controller.attach();

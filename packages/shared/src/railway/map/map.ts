@@ -14,6 +14,7 @@ import { Track } from "../track/track";
 import type { TrackData, TrackKind } from "../track/track-data";
 import { KIND_META, supportsPlatforms } from "../track/track-data";
 import type { FontInfo, MessageCallback, TextSelectionPrompt } from "../types";
+import { type HomeView, sameHomeView } from "./home-view";
 import {
 	getLinkedTrackReport as getLinkedTrackReportFn,
 	isRailwayComplete as isRailwayCompleteFn,
@@ -33,6 +34,14 @@ import {
 	linkLocalText,
 	linkNewElementToText,
 } from "./map-text-linking";
+import {
+	InvalidPictureError,
+	imagesOf,
+	isSameImage,
+	Picture,
+	type PictureImage,
+	pictureTotalProblem,
+} from "./pictures";
 
 function coordKey(x: number, y: number): string {
 	return `${x},${y}`;
@@ -52,6 +61,7 @@ export class Map_ {
 	private concourseList: Concourse[] = [];
 	private parapetList: Parapet[] = [];
 	private textList: Text[] = [];
+	private pictures: Picture[] = [];
 
 	private trackList: Track[] = [];
 
@@ -59,6 +69,8 @@ export class Map_ {
 	private linkedTrack2: Track | null = null;
 
 	private textToMove: Text | null = null;
+
+	private home: HomeView | null = null;
 
 	private textSelectionPrompt: TextSelectionPrompt | null;
 	private onMessage: MessageCallback | null;
@@ -89,6 +101,19 @@ export class Map_ {
 		this.imageSize = n;
 	}
 
+	/** why: null when none was saved, and the whole railway is shown instead. */
+	getHome(): HomeView | null {
+		return this.home;
+	}
+
+	setHome(home: HomeView | null): void {
+		if (sameHomeView(this.home, home)) return;
+		recordField("home", this.home, home, (h) => {
+			this.home = h;
+		});
+		this.home = home;
+	}
+
 	getTotalTrack(): number {
 		return this.totalTrack;
 	}
@@ -101,11 +126,13 @@ export class Map_ {
 		this.concourseList = [];
 		this.parapetList = [];
 		this.textList = [];
+		this.pictures = [];
 		this.trackList = [];
 		this.totalTrack = 0;
 		this.linkedTrack1 = null;
 		this.linkedTrack2 = null;
 		this.textToMove = null;
+		this.home = null;
 	}
 
 	private getOrCreateKindArray(kind: TrackKind): Track[] {
@@ -416,6 +443,32 @@ export class Map_ {
 
 	deleteText(t: Text): boolean {
 		return this.removeFrom(this.textList, t);
+	}
+
+	/** why: later ones are drawn over earlier ones. */
+	getPictures(): readonly Picture[] {
+		return this.pictures;
+	}
+
+	getPictureImages(): PictureImage[] {
+		return imagesOf(this.pictures);
+	}
+
+	/** why: the same file picked twice is a new object with the same data, and must be kept once. */
+	addPicture(image: PictureImage, x: number, y: number): Picture {
+		const images = this.getPictureImages();
+		const known = images.find((other) => isSameImage(other, image));
+		if (!known) {
+			const problem = pictureTotalProblem([...images, image]);
+			if (problem) throw new InvalidPictureError(problem);
+		}
+		const picture = new Picture(known ?? image, x, y);
+		this.pushTo(this.pictures, picture);
+		return picture;
+	}
+
+	deletePicture(picture: Picture): boolean {
+		return this.removeFrom(this.pictures, picture);
 	}
 
 	/** why: a name with nothing left to name would stay on the map as a label that belongs to nothing. */

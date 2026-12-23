@@ -1,5 +1,6 @@
 import {
 	type MapArea,
+	type PictureImage,
 	SignalAspect,
 	type SignalAspectValue,
 	type TrackKind,
@@ -10,16 +11,21 @@ import { debugLog } from "#/lib/debugLogger";
 import {
 	DEFAULT_DISPLAY_SETTINGS,
 	type DisplaySettings,
+	type HeatmapKind,
 	rememberDisplaySettings,
 } from "#/lib/displaySettings";
 import { preloadFormat } from "#/lib/documentFile";
 import type { MapFileFormat } from "#/lib/mapFile";
+import type { PixelStep } from "#/lib/pixelStep";
 import { DEFAULT_ZOOM } from "#/lib/zoomConstants";
 
 export type Tool = "select" | "add" | "text" | "link" | "section" | "direction";
 
 /** why: erase removes the directions the same gesture would have assigned, the way back from a mis-drawn route. */
 export type DirectionMode = "set" | "erase";
+
+/** why: what a click with the text tool adds. Both kinds can be moved and removed whichever is chosen. */
+export type LabelKind = "text" | "picture";
 
 export type ElementKind =
 	| "namedLocation"
@@ -153,6 +159,17 @@ export interface EditorState extends DisplaySettings {
 	pendingText: PendingText | null;
 	pendingNameTarget: { gx: number; gy: number; kind: NameableKind } | null;
 
+	labelKind: LabelKind;
+	setLabelKind: (kind: LabelKind) => void;
+
+	/** why: null stops the placing, so Escape and a tool change need not know the tool. */
+	pictureToPlace: PictureImage | null;
+	setPictureToPlace: (image: PictureImage | null) => void;
+
+	/** why: null leaves text and pictures exactly where the pointer puts them. */
+	pixelStep: PixelStep | null;
+	setPixelStep: (step: PixelStep | null) => void;
+
 	showLinkHighlights: boolean;
 
 	/** why: remembered from the last load, so Cmd+S does not rewrite YAML as JSON. */
@@ -168,6 +185,9 @@ export interface EditorState extends DisplaySettings {
 
 	/** why: in the store, not layout state, so the Escape cascade can see it and yield. */
 	showShortcuts: boolean;
+
+	/** why: only on while the section tool is, whose panel holds the buttons and the key. */
+	heatmap: HeatmapKind | null;
 
 	hoveredTrackInfo: HoveredTrackInfo | null;
 	hoveredTrainInfo: HoveredTrainInfo | null;
@@ -202,8 +222,12 @@ export interface EditorState extends DisplaySettings {
 	toggleShowTrainInfo: () => void;
 	toggleShowTrainTimetable: () => void;
 	toggleShowGrid: () => void;
+	toggleShowLongServiceRefs: () => void;
 	toggleFlashWarnings: () => void;
 	toggleWarningSound: () => void;
+	toggleHeatmapRedHigh: () => void;
+	toggleHeatmap: (kind: HeatmapKind) => void;
+	toggleSignalsOnRight: () => void;
 	setSaveFormat: (format: MapFileFormat) => void;
 	toggleShortcuts: () => void;
 	setShortcuts: (open: boolean) => void;
@@ -260,6 +284,26 @@ export interface EditorState extends DisplaySettings {
 	setDirectionMode: (mode: DirectionMode) => void;
 }
 
+type TrackInfoSwitches = Pick<EditorState, "showTrackInfo" | "heatmap">;
+
+/** why: colour alone does not work for everyone, so a heatmap brings the numbers with it whatever the setting says. */
+export const isTrackInfoShown = (s: TrackInfoSwitches): boolean =>
+	s.showTrackInfo || s.heatmap !== null;
+
+const withTrackInfoSwitches = (
+	s: EditorState,
+	{
+		showTrackInfo = s.showTrackInfo,
+		heatmap = s.heatmap,
+	}: Partial<TrackInfoSwitches>,
+) => ({
+	showTrackInfo,
+	heatmap,
+	hoveredTrackInfo: isTrackInfoShown({ showTrackInfo, heatmap })
+		? s.hoveredTrackInfo
+		: null,
+});
+
 export const useEditorStore = create<EditorState>((set) => ({
 	tool: "select",
 	selectedKind: null,
@@ -267,11 +311,15 @@ export const useEditorStore = create<EditorState>((set) => ({
 	selectedAspect: SignalAspect.FOUR_ASPECT,
 	pendingText: null,
 	pendingNameTarget: null,
+	labelKind: "text",
+	pictureToPlace: null,
+	pixelStep: null,
 	showLinkHighlights: false,
 	...DEFAULT_DISPLAY_SETTINGS,
 	saveFormat: "json",
 	autosave: { lastSavedAt: null, error: false },
 	showShortcuts: false,
+	heatmap: null,
 	hoveredTrackInfo: null,
 	hoveredTrainInfo: null,
 	hoveredExitInfo: null,
@@ -296,8 +344,9 @@ export const useEditorStore = create<EditorState>((set) => ({
 	setTool: (tool) => {
 		debugLog("store", `setTool: ${tool}`);
 		// why: a half-made gesture, an open dialog, or a section panel would swallow clicks meant for the new tool.
-		set({
+		set((s) => ({
 			tool,
+			...withTrackInfoSwitches(s, tool === "section" ? {} : { heatmap: null }),
 			pendingNameTarget: null,
 			pendingText: null,
 			sectionStart: null,
@@ -306,13 +355,15 @@ export const useEditorStore = create<EditorState>((set) => ({
 			selectedElement: null,
 			selectedArea: null,
 			heldPiece: null,
+			labelKind: "text",
+			pictureToPlace: null,
 			directionStart: null,
 			directionHint: null,
 			// why: erase is destructive and should not still be armed when the direction tool is picked up again.
 			directionMode: "set",
 			// why: the Add palette's selection survives a trip away, so returning resumes with the same piece.
 			...(tool === "add" ? {} : { selectedKind: null, selectedSubtype: null }),
-		});
+		}));
 	},
 
 	selectKind: (kind) => {
@@ -348,6 +399,10 @@ export const useEditorStore = create<EditorState>((set) => ({
 		set({ pendingText: pending });
 	},
 
+	setLabelKind: (kind) => set({ labelKind: kind, pictureToPlace: null }),
+	setPictureToPlace: (image) => set({ pictureToPlace: image }),
+	setPixelStep: (step) => set({ pixelStep: step }),
+
 	setPendingNameTarget: (loc) => {
 		debugLog(
 			"store",
@@ -361,10 +416,7 @@ export const useEditorStore = create<EditorState>((set) => ({
 	toggleShowDirections: () =>
 		set((s) => ({ showDirections: !s.showDirections })),
 	toggleShowTrackInfo: () =>
-		set((s) => ({
-			showTrackInfo: !s.showTrackInfo,
-			hoveredTrackInfo: s.showTrackInfo ? null : s.hoveredTrackInfo,
-		})),
+		set((s) => withTrackInfoSwitches(s, { showTrackInfo: !s.showTrackInfo })),
 	toggleShowTrainInfo: () =>
 		set((s) => {
 			const next = !s.showTrainInfo;
@@ -384,8 +436,20 @@ export const useEditorStore = create<EditorState>((set) => ({
 			};
 		}),
 	toggleShowGrid: () => set((s) => ({ showGrid: !s.showGrid })),
+	toggleShowLongServiceRefs: () =>
+		set((s) => ({ showLongServiceRefs: !s.showLongServiceRefs })),
 	toggleFlashWarnings: () => set((s) => ({ flashWarnings: !s.flashWarnings })),
 	toggleWarningSound: () => set((s) => ({ warningSound: !s.warningSound })),
+	toggleHeatmapRedHigh: () =>
+		set((s) => ({ heatmapRedHigh: !s.heatmapRedHigh })),
+	toggleHeatmap: (kind) => {
+		debugLog("store", `toggleHeatmap: ${kind}`);
+		set((s) =>
+			withTrackInfoSwitches(s, { heatmap: s.heatmap === kind ? null : kind }),
+		);
+	},
+	toggleSignalsOnRight: () =>
+		set((s) => ({ signalsOnRight: !s.signalsOnRight })),
 	setSaveFormat: (format) => {
 		debugLog("store", `setSaveFormat: ${format}`);
 		preloadFormat(format);

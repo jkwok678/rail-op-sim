@@ -5,6 +5,7 @@ import {
 } from "@rail-op-sim/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { clearTimetable, newRailway } from "#/lib/documentActions";
+import { frameRailway, showHome } from "#/lib/frameRailway";
 import { replaceWork } from "#/lib/replaceWork";
 import {
 	type LoadedRailway,
@@ -27,6 +28,10 @@ import { useTimetableStore } from "#/store/timetable-store";
 vi.mock("#/lib/documentActions", () => ({
 	newRailway: vi.fn(async () => ({ replaced: true, problem: null })),
 	clearTimetable: vi.fn(async () => ({ replaced: true, problem: null })),
+}));
+vi.mock("#/lib/frameRailway", () => ({
+	frameRailway: vi.fn(),
+	showHome: vi.fn(),
 }));
 vi.mock("#/lib/replaceWork", () => ({
 	replaceWork: vi.fn(async () => ({ replaced: true, problem: null })),
@@ -116,6 +121,12 @@ describe("resumeSession", () => {
 		expect(mode()).toBe("railway");
 	});
 
+	it("opens on the whole railway, not at its home", () => {
+		resumeSession({ mode: "railway", operate: null, savedAt: 1 });
+		expect(frameRailway).toHaveBeenCalledOnce();
+		expect(showHome).not.toHaveBeenCalled();
+	});
+
 	it("clears any prior import warnings when resuming", () => {
 		useImportNoticeStore.getState().show(["old.rly"], ["old warning"]);
 		resumeSession({ mode: "railway", operate: null, savedAt: 1 });
@@ -164,6 +175,7 @@ describe("startTimetableOn", () => {
 			}),
 			"welcome",
 		);
+		expect(showHome).toHaveBeenCalledOnce();
 		expect(mode()).toBe("timetable");
 	});
 
@@ -180,6 +192,7 @@ describe("startTimetableOn", () => {
 describe("operateWith", () => {
 	it("loads both documents and enters operate", async () => {
 		expect(await operateWith(railway, timetable)).toEqual({ ok: true });
+		expect(showHome).toHaveBeenCalledOnce();
 		expect(replaceWork).toHaveBeenCalledWith(
 			expect.objectContaining({
 				railway: { data: railway.map, format: "json" },
@@ -218,6 +231,21 @@ describe("operateWith", () => {
 });
 
 describe("reading uploaded files", () => {
+	it("reads a RailOS railway with its images, whichever was picked first", async () => {
+		const rly = [
+			...["v2.0", "0", "0", "1", "**Active elements**1"],
+			...["0", "1", "0", "0", "100", "100", "100", "100", "", "", ""],
+			...["0", "**Inactive elements**", "0", "0"],
+			...["1", "logo.bmp", "0", "0"],
+		].join("\n");
+		const read = await readRailwayFile(
+			new File(["BM and the rest"], "logo.bmp"),
+			new File([rly], "line.rly"),
+		);
+		expect(read).toMatchObject({ name: "line.rly", warnings: [] });
+		expect(read.map.pictures?.places).toHaveLength(1);
+	});
+
 	it("reads a saved railway and timetable in their own encoding", async () => {
 		const map = new File([JSON.stringify(railway.map)], "line.json");
 		expect(await readRailwayFile(map)).toEqual({

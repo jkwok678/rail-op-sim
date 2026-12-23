@@ -43,6 +43,7 @@ import {
 	timetableCard,
 } from "#/lib/timetableTutorial";
 import { loadScenario } from "#/lib/welcomeActions";
+import { createHeatmapLayer } from "#/renderer/layers/HeatmapLayer";
 import { TUTORIAL } from "#/scenarios";
 import { type AddKind, useEditorStore } from "#/store/editor-store";
 import { useModeStore } from "#/store/mode-store";
@@ -211,8 +212,10 @@ beforeEach(() => {
 		trackLayer: layers.track,
 		elementLayer: layers.element,
 		textLayer: layers.text,
+		pictureLayer: layers.picture,
 		linkHighlightLayer: layers.linkHighlight,
 		trackColorLayer: layers.trackColor,
+		heatmapLayer: createHeatmapLayer(),
 		directionLayer: layers.direction,
 		textures: stubTextures(),
 		viewport: {
@@ -222,6 +225,7 @@ beforeEach(() => {
 			fitToView() {},
 			centreOn() {},
 			frame: frameView,
+			visibleRect: () => null,
 		},
 	});
 	controller.attach();

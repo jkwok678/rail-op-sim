@@ -112,6 +112,22 @@ describe("liveShortcuts", () => {
 		expect(live.deleteElementBackspace).toBe(false);
 	});
 
+	it("goes home from any mode, but sets home only in railway mode", () => {
+		for (const mode of ["railway", "timetable", "operate"] as const) {
+			const live = liveShortcuts(state({ mode }));
+			expect(live.goHome, mode).toBe(true);
+			expect(live.setHome, mode).toBe(mode === "railway");
+		}
+		for (const blocked of [
+			{ shortcutsOpen: true },
+			{ editDialogOpen: true },
+			{ documentsLocked: true },
+		] satisfies Partial<ShortcutGateState>[]) {
+			const live = liveShortcuts(state(blocked));
+			expect([live.goHome, live.setHome]).toEqual([false, false]);
+		}
+	});
+
 	it("leaves a gated mode's key live so the refusal reaches the notice", () => {
 		const live = liveShortcuts(state());
 		expect(live.modeTimetable).toBe(true);

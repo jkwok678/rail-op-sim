@@ -31,7 +31,8 @@ function covers(p: PixiText, x: number, y: number): boolean {
 	);
 }
 
-export function createTextLayer(): TextLayer {
+/** why: the colour of a label with none of its own is asked for on each sync, so it can follow the theme. */
+export function createTextLayer(defaultColor: () => string): TextLayer {
 	const container = new Container();
 	container.label = "text-layer";
 
@@ -53,8 +54,7 @@ export function createTextLayer(): TextLayer {
 		container,
 
 		sync(map) {
-			// why: Pixi v8 cannot parse the oklch() values shadcn ships, so the token is normalised to #rrggbb first.
-			const textColor = normalizeCssColor("var(--foreground)");
+			const textColor = defaultColor();
 
 			removeAll();
 

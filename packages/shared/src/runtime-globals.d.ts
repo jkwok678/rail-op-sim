@@ -9,6 +9,9 @@ declare function structuredClone<T>(
 	options?: { transfer?: readonly unknown[] },
 ): T;
 
+declare function atob(data: string): string;
+declare function btoa(data: string): string;
+
 interface Console {
 	debug(...data: unknown[]): void;
 	error(...data: unknown[]): void;

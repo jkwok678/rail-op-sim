@@ -369,21 +369,21 @@ describe("convertRailosRailway, how things look", () => {
 		);
 	});
 
-	it("says what it had to leave out", () => {
-		const warningsOf = (opts: {
-			home?: [number, number];
-			graphics?: string[];
-		}) => convertRailosRailway(buildRly({ active: [track], ...opts })).warnings;
-		expect(warningsOf({})).toEqual([]);
-		expect(warningsOf({ home: [-1, 0] })).toEqual([
-			"the home view, at screen offset (-1, 0) in RailOS, was not imported.",
-		]);
-		expect(warningsOf({ graphics: ["logo.bmp"] })).toEqual([
-			"1 picture was not imported; RailOS keeps it in separate files.",
-		]);
-		expect(warningsOf({ graphics: ["logo.bmp", "map.png"] })).toEqual([
-			"2 pictures were not imported; RailOS keeps them in separate files.",
-		]);
+	it("imports the home view, sized to the screen RailOS filled", () => {
+		const homeOf = (home?: [number, number]) =>
+			convertRailosRailway(
+				buildRly({ active: [track], ...(home ? { home } : {}) }),
+			).map.getHome();
+		// Columns 10 to 125 and rows 20 to 74, which RailOS counts downwards.
+		expect(homeOf([10, 20])).toEqual({
+			left: 9.5,
+			top: -19.5,
+			right: 125.5,
+			bottom: -74.5,
+		});
+		expect(homeOf([0, -5])).toMatchObject({ left: -0.5, top: 5.5 });
+		expect(homeOf([0, 0])).toBeNull();
+		expect(homeOf()).toBeNull();
 	});
 
 	it("imports every kind of points with its own rails and figures", () => {

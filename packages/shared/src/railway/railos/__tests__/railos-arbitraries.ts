@@ -3,6 +3,7 @@ import {
 	type ActiveInput,
 	buildRly,
 	type InactiveInput,
+	type PictureInput,
 	type PrefDirInput,
 	type TextInput,
 } from "./railos-builders";
@@ -91,7 +92,7 @@ export interface RlyParts {
 	texts: TextInput[];
 	prefDirs: PrefDirInput[];
 	home: [number, number];
-	graphics: string[];
+	graphics: PictureInput[];
 }
 
 /** why: well-formed files with bad content reach the build stage, where plain random text never gets past the header. */
@@ -103,7 +104,14 @@ export const arbRlyParts: fc.Arbitrary<RlyParts> = fc.record({
 	texts: fc.array(text, { maxLength: 3 }),
 	prefDirs: fc.array(prefDir, { maxLength: 6 }),
 	home: fc.tuple(coord, coord),
-	graphics: fc.array(fc.constantFrom("logo.bmp", "map.png"), { maxLength: 2 }),
+	graphics: fc.array(
+		fc.record({
+			file: fc.constantFrom("logo.bmp", "map.png"),
+			h: coord,
+			v: coord,
+		}),
+		{ maxLength: 2 },
+	),
 });
 
 export const arbRly: fc.Arbitrary<string> = arbRlyParts.map(buildRly);

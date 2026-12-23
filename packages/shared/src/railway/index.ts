@@ -55,6 +55,7 @@ export {
 	turnPiece,
 	turnPoint,
 } from "./map/area";
+export type { HomeView } from "./map/home-view";
 export type {
 	ConnectivityReport,
 	DanglingLink,
@@ -97,12 +98,27 @@ export {
 	deserializeMap,
 	SERIALIZED_MAP_VERSION,
 	serializeMap,
+	withoutPictures,
 } from "./map/map-serialization";
+export { PICTURE_PIXELS_PER_CELL, pictureSize } from "./map/pictureSize";
+export {
+	createPictureImage,
+	InvalidPictureError,
+	isSameImage,
+	PICTURE_TYPES,
+	Picture,
+	type PictureImage,
+	type PictureType,
+	pictureBytes,
+	type SerializedPicturePlace,
+	type SerializedPictures,
+} from "./map/pictures";
 export {
 	convertRailosRailway,
 	convertRailosTimetable,
 	encodeRailosText,
 	InvalidRailosFileError,
+	type RailosImageFile,
 	type RailosRailwayResult,
 	type RailosTimetableResult,
 	type RailosTimetableText,
@@ -209,6 +225,7 @@ export {
 	kindToLabel,
 	kindToPhrase,
 	kindToShortLabel,
+	oppositeLink,
 	SignalAspect,
 	signalFacingExit,
 	subtypeToCode,

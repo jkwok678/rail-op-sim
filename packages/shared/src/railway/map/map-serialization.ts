@@ -3,7 +3,9 @@ import type { ParapetType } from "../enums";
 import type { Track } from "../track/track";
 import type { TrackData } from "../track/track-data";
 import type { FontInfo, Point } from "../types";
+import type { HomeView } from "./home-view";
 import type { Map_ } from "./map";
+import { type SerializedPictures, serializePictures } from "./pictures";
 
 /** why: bump when the on-disk shape changes in a way old readers cannot load. */
 export const SERIALIZED_MAP_VERSION = 1;
@@ -52,6 +54,17 @@ export interface SerializedMap {
 	concourses: SerializedNamedElement[];
 	parapets: SerializedParapet[];
 	texts: SerializedText[];
+	home?: HomeView;
+	/** why: left out when there are none, so a railway without pictures is the file it always was. */
+	pictures?: SerializedPictures;
+}
+
+/** why: pictures can be 10 MB, and neither the simulation nor a save's other documents need them. */
+export function withoutPictures({
+	pictures: _,
+	...map
+}: SerializedMap): SerializedMap {
+	return map;
 }
 
 export function serializeMap(map: Map_): SerializedMap {
@@ -108,6 +121,8 @@ export function serializeMap(map: Map_): SerializedMap {
 		return e;
 	};
 
+	const home = map.getHome();
+	const pictures = map.getPictures();
 	return {
 		version: SERIALIZED_MAP_VERSION,
 		imageSize: map.getImageSize(),
@@ -120,12 +135,15 @@ export function serializeMap(map: Map_): SerializedMap {
 			y: p.getLocationY(),
 		})),
 		texts,
+		...(home ? { home: { ...home } } : {}),
+		...(pictures.length > 0 && { pictures: serializePictures(pictures) }),
 	};
 }
 
 /** why: the caller resets the map first and re-syncs render layers; this only fills the snapshot in. */
 export function deserializeMap(data: SerializedMap, target: Map_): void {
 	target.setImageSize(data.imageSize);
+	target.setHome(data.home ? { ...data.home } : null);
 	addSavedContents(data, target, { x: 0, y: 0 });
 }
 
@@ -225,6 +243,11 @@ export function addSavedContents(
 		}
 		for (const s of data.parapets) {
 			target.addParapet(new Parapet(s.type, s.x + dx, s.y + dy));
+		}
+
+		for (const place of data.pictures?.places ?? []) {
+			const image = data.pictures?.images[place.image];
+			if (image) target.addPicture(image, place.x + dx, place.y + dy);
 		}
 
 		target.makeTrackList();

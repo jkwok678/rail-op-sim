@@ -20,15 +20,22 @@ import {
 	stubLayers,
 	stubTextures,
 } from "#/editor/tools/__tests__/toolHarness";
+import { pngImage } from "#/lib/__tests__/pictures.fixture";
 import { worldToGrid } from "#/lib/grid";
+import { decodePicture } from "#/renderer/decodePicture";
 import {
 	GESTURE_INVALID_COLOR,
 	GESTURE_START_COLOR,
 } from "#/renderer/gestureOverlay";
+import { createHeatmapLayer } from "#/renderer/layers/HeatmapLayer";
 import { useEditorStore } from "#/store/editor-store";
 import { useModeStore } from "#/store/mode-store";
 import { useTimetableStore } from "#/store/timetable-store";
 import { defined } from "../../lib/__tests__/test-helpers";
+
+vi.mock("#/renderer/decodePicture", () => ({
+	decodePicture: vi.fn(() => new Promise(() => {})),
+}));
 
 describe("resolveClickTarget", () => {
 	it("sends every click in operate mode to the signalling", () => {
@@ -67,6 +74,7 @@ describe("PlacementController dispatch", () => {
 		fitToView(): void;
 		centreOn(): void;
 		frame(): void;
+		visibleRect(): null;
 	};
 	let controller: PlacementController;
 
@@ -104,6 +112,7 @@ describe("PlacementController dispatch", () => {
 			fitToView() {},
 			centreOn() {},
 			frame() {},
+			visibleRect: () => null,
 		};
 		controller = new PlacementController({
 			app: { canvas },
@@ -111,8 +120,10 @@ describe("PlacementController dispatch", () => {
 			trackLayer: layers.track,
 			elementLayer: layers.element,
 			textLayer: layers.text,
+			pictureLayer: layers.picture,
 			linkHighlightLayer: layers.linkHighlight,
 			trackColorLayer: layers.trackColor,
+			heatmapLayer: createHeatmapLayer(),
 			directionLayer: layers.direction,
 			textures: stubTextures(),
 			viewport,
@@ -121,6 +132,43 @@ describe("PlacementController dispatch", () => {
 	});
 
 	afterEach(() => controller.detach());
+
+	it("undoes and redoes each step with a picture, and draws it again each time", () => {
+		const { map } = controller;
+		const editor = useEditorStore.getState();
+		editor.setTool("text");
+		editor.setLabelKind("picture");
+		editor.setPictureToPlace(pngImage("station"));
+		const places = () =>
+			map.getPictures().map((p) => [p.getLocationX(), p.getLocationY()]);
+		const redrawn = (step: () => void) => {
+			layers.picture.sync.mockClear();
+			step();
+			expect(layers.picture.sync).toHaveBeenCalledWith(map);
+			return places();
+		};
+
+		press(2, 1);
+		const [picture = null] = map.getPictures();
+		layers.picture.hitTest.mockReturnValue(picture);
+		press(2, 1, { toGx: 5 });
+		press(5, 1, { button: 2 });
+		expect(places()).toEqual([]);
+
+		expect(redrawn(() => controller.undo())).toEqual([[5, 1]]);
+		expect(redrawn(() => controller.undo())).toEqual([[2, 1]]);
+		expect(redrawn(() => controller.undo())).toEqual([]);
+		expect(useEditorStore.getState().canUndo).toBe(false);
+		expect(redrawn(() => controller.redo())).toEqual([[2, 1]]);
+		expect(redrawn(() => controller.redo())).toEqual([[5, 1]]);
+		expect(redrawn(() => controller.redo())).toEqual([]);
+	});
+
+	it("a load stops the placing of a picture of the railway before it", () => {
+		useEditorStore.getState().setPictureToPlace(pngImage("station"));
+		controller.loadFromData(controller.serialize());
+		expect(useEditorStore.getState().pictureToPlace).toBeNull();
+	});
 
 	it("routes a click to the active tool, and undo reverses it", () => {
 		selectStraight();
@@ -918,9 +966,77 @@ describe("PlacementController dispatch", () => {
 			);
 		});
 
+		describe("with a picture", () => {
+			const places = () =>
+				controller.map
+					.getPictures()
+					.map((p) => [p.getLocationX(), p.getLocationY()]);
+
+			beforeEach(() => {
+				vi.mocked(decodePicture).mockClear();
+				controller.map.addPicture(pngImage("station"), 0, 1);
+				controller.map.addPicture(pngImage("far away"), 30, 30);
+			});
+
+			it("moves it in one undo step, and draws the pictures again each time", () => {
+				const step = (act: () => void) => {
+					layers.picture.sync.mockClear();
+					act();
+					expect(layers.picture.sync).toHaveBeenCalledWith(controller.map);
+				};
+				const before = controller.serialize();
+				move(0, 0);
+				controller.cutSelection();
+				step(() => press(10, 5));
+				expect(places()).toEqual([
+					[30, 30],
+					[10, 6],
+				]);
+				step(() => controller.undo());
+				expect(controller.serialize()).toEqual(before);
+				step(() => controller.redo());
+				expect(places()).toContainEqual([10, 6]);
+			});
+
+			it("shows it beneath the held piece, decoded once however it is turned", () => {
+				controller.cutSelection();
+				controller.turnSelection("right");
+				const art = defined(follower().children[0]);
+				expect(art.children[0]?.label).toBe("picture-layer");
+				expect(vi.mocked(decodePicture).mock.calls).toEqual([
+					[expect.objectContaining({ name: "station" })],
+				]);
+			});
+
+			it("deletes it with the area", () => {
+				controller.deleteSelection();
+				expect(places()).toEqual([[30, 30]]);
+			});
+
+			it("refuses a paste that goes over the limit, changing nothing and saying why", () => {
+				controller.copySelection();
+				for (const picture of [...controller.map.getPictures()]) {
+					controller.map.deletePicture(picture);
+				}
+				for (let seed = 1; seed <= 5; seed++) {
+					const image = pngImage(`large${seed}`, seed, 2 * 1024 * 1024);
+					controller.map.addPicture(image, 50 + seed, 50);
+				}
+				const before = controller.serialize();
+				const { historyRevision } = editor();
+				press(10, 10);
+				expect(controller.serialize()).toEqual(before);
+				expect(editor().historyRevision).toBe(historyRevision);
+				expect(useTimetableStore.getState().loadError).toMatch(
+					/“station” takes the railway over 10 MB/,
+				);
+				expect(drawn()).toEqual([]);
+			});
+		});
+
 		it("is drawn again when the theme changes", () => {
 			controller.cutSelection();
-			const art = () => defined(follower().children[0]?.children[1]);
+			const art = () => defined(follower().children[0]?.children[2]);
 			const sprites = () => defined(art().children[0]).children;
 			const [before] = sprites();
 			controller.refreshGhost();

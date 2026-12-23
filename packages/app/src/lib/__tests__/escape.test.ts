@@ -11,6 +11,7 @@ const base: EscapeContext = {
 	selectedElement: null,
 	selectedArea: null,
 	heldPiece: null,
+	pictureToPlace: null,
 	directionStart: null,
 	timetableCellPick: null,
 };
@@ -21,6 +22,12 @@ const at = (over: Partial<EscapeContext>): EscapeContext => ({
 });
 
 describe("resolveEscape", () => {
+	it("stops placing a picture before it leaves the text tool", () => {
+		const placing = at({ tool: "text", pictureToPlace: {} });
+		expect(resolveEscape(placing)).toEqual({ type: "stopPlacingPicture" });
+		expect(resolveEscape(at({ tool: "text" }))).toEqual({ type: "resetTool" });
+	});
+
 	it("does nothing when there is nothing to cancel", () => {
 		expect(resolveEscape(base)).toEqual({ type: "none" });
 	});

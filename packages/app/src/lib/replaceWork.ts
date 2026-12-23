@@ -46,6 +46,7 @@ function railwayAtStake(): string | null {
 		[map.getTotalTrack(), "track element"],
 		[others, "other element"],
 		[map.getTextList().length, "label"],
+		[map.getPictures().length, "picture"],
 	];
 	const parts = counts
 		.filter(([n]) => n > 0)

@@ -9,10 +9,21 @@ export function openOldBuild(): Dexie {
 	return db;
 }
 
+/** Opens the database as a build of version 2 did, before pictures had a table. */
+export function openVersion2(): Dexie {
+	const db = openOldBuild();
+	db.version(2).stores({
+		saves: "id, updatedAt",
+		documents: "id",
+		operate: "id",
+	});
+	return db;
+}
+
 /** Starts a test from no database at all, so the version 1 tables can be made first. */
 export const deleteDatabase = (): Promise<void> => Dexie.delete(NAME);
 
-type Part = "sessions" | "saves" | "documents" | "operate";
+type Part = "sessions" | "saves" | "documents" | "operate" | "pictures";
 
 /** Runs `use` on a connection that takes the tables as it finds them. */
 async function withDatabase<T>(use: (db: Dexie) => Promise<T>): Promise<T> {

@@ -1,4 +1,5 @@
 export { encodeRailosText } from "./characters";
+export type { RailosImageFile } from "./pictures";
 export {
 	convertRailosRailway,
 	InvalidRailosFileError,

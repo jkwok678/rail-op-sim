@@ -22,6 +22,7 @@ import { useEditorStore } from "#/store/editor-store";
 import { useModeStore } from "#/store/mode-store";
 import { useOperateStore } from "#/store/operate-store";
 import { useTimetableStore } from "#/store/timetable-store";
+import { pictureMap, pngImage } from "./pictures.fixture";
 import { alterRow, storedRow } from "./saveStore";
 import { defined } from "./test-helpers";
 
@@ -248,6 +249,112 @@ describe("sessionActions", () => {
 			expect(serialize).toHaveBeenCalledTimes(1);
 			await autosave.save();
 			expect(serialize).toHaveBeenCalledTimes(1);
+		});
+
+		describe("pictures", () => {
+			const [station, bridge] = [
+				pngImage("station.png"),
+				pngImage("bridge.png", 1),
+			];
+			const railway = () => defined(placement.current, "controller").map;
+			const edited = () =>
+				useEditorStore.getState().setHistoryState({
+					canUndo: true,
+					canRedo: false,
+					undoLabel: "Edit",
+					redoLabel: null,
+				});
+			const markPictures = () =>
+				alterRow("pictures", AUTOSAVE_ID, { untouched: true });
+			const pictures = () => storedRow("pictures", AUTOSAVE_ID);
+
+			beforeEach(async () => {
+				defined(placement.current, "controller").loadFromData(
+					pictureMap(station, bridge),
+				);
+				await autosave.save();
+				await markPictures();
+			});
+
+			it("are not written again by an edit, even one that moves them", async () => {
+				defined(railway().getPictures()[0]).moveTo(7, 7);
+				railway().createAddNamedLocation(1, 1);
+				edited();
+				await autosave.save();
+				expect(await pictures()).toMatchObject({ untouched: true });
+				expect(await storedStart()).toMatchObject({
+					map: {
+						namedLocations: [{ x: 1, y: 1 }],
+						pictures: {
+							images: [station, bridge],
+							places: [{ image: 0, x: 7, y: 7 }, { image: 1 }],
+						},
+					},
+				});
+			});
+
+			it("are not written again by an edit after a reload", async () => {
+				const reloaded = createAutosave();
+				await reloaded.restore();
+				edited();
+				await reloaded.save();
+				expect(await pictures()).toMatchObject({ untouched: true });
+			});
+
+			it("are written when one is added or its last use goes", async () => {
+				railway().addPicture(pngImage("new.png", 2), 0, 0);
+				edited();
+				await autosave.save();
+				expect(await pictures()).toMatchObject({ images: { length: 3 } });
+				expect(await pictures()).not.toHaveProperty("untouched");
+
+				// Leaves the image that was second in the first place.
+				railway().deletePicture(defined(railway().getPictures()[0]));
+				edited();
+				await autosave.save();
+				expect(await storedStart()).toMatchObject({
+					map: railwayWithout(station),
+				});
+			});
+
+			it("leave the autosave with the last of them", async () => {
+				for (const picture of [...railway().getPictures()]) {
+					railway().deletePicture(picture);
+				}
+				edited();
+				await autosave.save();
+				expect(await pictures()).toBeUndefined();
+			});
+
+			it("are written again after another tab has saved its own", async () => {
+				const mine = defined(placement.current, "controller").serialize();
+				defined(placement.current).loadFromData(pictureMap(bridge));
+				edited();
+				// The other tab knows nothing of what this one remembers.
+				vi.resetModules();
+				const other = await import("#/lib/db");
+				await other.writeSave(AUTOSAVE_ID, "Autosave", () => ({
+					mode: "railway",
+					operate: null,
+					documents: {
+						map: pictureMap(bridge),
+						timetable: createEmptyTimetable(),
+						saveFormat: "json",
+					},
+				}));
+				defined(placement.current).loadFromData(mine);
+				await autosave.save();
+				expect(await storedStart()).toMatchObject({ map: mine });
+			});
+
+			const railwayWithout = (gone: typeof station) => {
+				const { pictures: kept } = defined(
+					placement.current,
+					"controller",
+				).serialize();
+				expect(kept?.images).not.toContainEqual(gone);
+				return { pictures: kept };
+			};
 		});
 
 		it("tries the documents again after a save that failed", async () => {

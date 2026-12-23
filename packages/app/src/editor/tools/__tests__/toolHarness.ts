@@ -2,6 +2,7 @@ import {
 	createTrackData,
 	ExitType,
 	Map as Map_,
+	type Picture,
 	StraightType,
 	type Text,
 } from "@rail-op-sim/shared";
@@ -63,6 +64,16 @@ export function stubLayers() {
 			moveTo: vi.fn(),
 			destroy: vi.fn(),
 		},
+		picture: {
+			container: new Container(),
+			sync: vi.fn(),
+			hitTest: vi.fn((): Picture | null => null),
+			moveTo: vi.fn(),
+			setGhost: vi.fn(),
+			moveGhost: vi.fn(),
+			settled: vi.fn(async () => {}),
+			destroy: vi.fn(),
+		},
 		linkHighlight: {
 			container: hiddenContainer(),
 			selection: new Container(),
@@ -74,6 +85,7 @@ export function stubLayers() {
 			highlightSection: vi.fn(),
 			setSectionPreview: vi.fn(),
 			setSectionRouteVisible: vi.fn(),
+			redrawSectionRoute: vi.fn(),
 			clearSectionHighlight: vi.fn(),
 		},
 		trackColor: {
@@ -81,6 +93,7 @@ export function stubLayers() {
 			show: vi.fn(),
 			sync: vi.fn(),
 			hide: vi.fn(),
+			setCovered: vi.fn(),
 			destroy: vi.fn(),
 		},
 		direction: {

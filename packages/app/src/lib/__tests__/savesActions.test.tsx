@@ -4,6 +4,7 @@ import {
 	createEngine,
 	deserializeMap,
 	type EngineSnapshot,
+	type HomeView,
 	Map as RailMap,
 	serializeMap,
 	type Timetable,
@@ -29,6 +30,7 @@ import { startEngineHost } from "#/host/engine-host";
 import { AUTOSAVE_ID, listSaves, readSave } from "#/lib/db";
 import { openSave as openSaveRecord } from "#/lib/savesActions";
 import { createAutosave } from "#/lib/sessionActions";
+import { FIT_PADDING } from "#/lib/viewportActions";
 import { useModeStore } from "#/store/mode-store";
 import { useOperateStore } from "#/store/operate-store";
 import { useReplacePromptStore } from "#/store/replace-prompt-store";
@@ -38,6 +40,7 @@ import { useTimetableStore } from "#/store/timetable-store";
 import { useWelcomeStore } from "#/store/welcome-store";
 import { installBrowserStubs } from "#/test/browser-stubs";
 import type { EngineToHost, SimTransport } from "#/transport/types";
+import { pictureMap, pngImage } from "./pictures.fixture";
 import { alterRow, deleteDatabase, storedRow } from "./saveStore";
 import { defined } from "./test-helpers";
 
@@ -382,8 +385,9 @@ describe("saving", () => {
 
 describe("opening", () => {
 	/** Saves a session a minute in as "Run", then clears the editor. */
-	async function saveRun() {
+	async function saveRun(home: HomeView | null = null) {
 		build();
+		controller.map.setHome(home);
 		render(
 			<>
 				<Session />
@@ -403,12 +407,32 @@ describe("opening", () => {
 			useTimetableStore.setState({ timetable: emptyTimetable });
 		});
 
+	it("brings back the pictures", async () => {
+		const map = pictureMap(pngImage("a.png"), pngImage("b.png", 1));
+		controller.loadFromData(map);
+		render(
+			<>
+				<StatusBar />
+				<SavesDialog />
+			</>,
+		);
+		await openDialog();
+		await saveAs("Pictures");
+		await clearEditor();
+		await openSave("Pictures");
+		await idle();
+		expect(controller.serialize()).toEqual(map);
+	});
+
 	it("brings back the documents, mode and session, and never changes the save", async () => {
 		await saveRun();
 		const before = [await saveNamed("Run"), await stored("Run")];
 		await clearEditor();
+		const frame = vi.spyOn(controller.viewport, "frame");
 		await openSave("Run");
 		await idle();
+		await settle(() => expect(frame).toHaveBeenCalled());
+		expect(frame).toHaveBeenCalledOnce();
 		expect(tracks()).toBe(6);
 		expect(useTimetableStore.getState().timetable).toEqual(timetable);
 		expect(mode()).toBe("operate");
@@ -432,6 +456,18 @@ describe("opening", () => {
 		});
 		expect(sessionTime()).toBeGreaterThan(6 * 3600 + 65);
 		expect([await saveNamed("Run"), await stored("Run")]).toEqual(before);
+	});
+
+	it("opens at the railway's home", async () => {
+		await saveRun({ left: 1, bottom: 1, right: 5, top: 3 });
+		await clearEditor();
+		const frame = vi.spyOn(controller.viewport, "frame");
+		await openSave("Run");
+		await settle(() => expect(frame).toHaveBeenCalledOnce());
+		expect(frame).toHaveBeenCalledWith(
+			{ left: 32, top: -96, right: 160, bottom: -32 },
+			FIT_PADDING,
+		);
 	});
 
 	it("asks once over a running session, and cancelling changes nothing", async () => {

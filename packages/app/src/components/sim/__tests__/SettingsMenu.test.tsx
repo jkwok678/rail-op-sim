@@ -34,6 +34,33 @@ describe("SettingsMenu", () => {
 		expect(useEditorStore.getState().warningSound).toBe(false);
 	});
 
+	it("switches long service references on and off", () => {
+		useEditorStore.setState({ showLongServiceRefs: false });
+		render(<SettingsMenu />);
+		fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+		const item = screen.getByRole("menuitemcheckbox", {
+			name: "Long service references",
+		});
+		expect(item.getAttribute("aria-checked")).toBe("false");
+		fireEvent.click(item);
+		expect(useEditorStore.getState().showLongServiceRefs).toBe(true);
+		fireEvent.click(item);
+		expect(useEditorStore.getState().showLongServiceRefs).toBe(false);
+	});
+
+	it("switches signals to the right of the track, off to begin with", () => {
+		render(<SettingsMenu />);
+		fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+		const item = screen.getByRole("menuitemcheckbox", {
+			name: "Signals on the right",
+		});
+		expect(item.getAttribute("aria-checked")).toBe("false");
+		fireEvent.click(item);
+		expect(item.getAttribute("aria-checked")).toBe("true");
+		fireEvent.click(item);
+		expect(useEditorStore.getState().signalsOnRight).toBe(false);
+	});
+
 	it("toggles Show track info, Show train info, and Show train timetable", () => {
 		render(<SettingsMenu />);
 		fireEvent.click(screen.getByRole("button", { name: "Settings" }));
@@ -52,5 +79,15 @@ describe("SettingsMenu", () => {
 			screen.getByRole("menuitemcheckbox", { name: /Show train timetable/ }),
 		);
 		expect(useEditorStore.getState().showTrainTimetable).toBe(true);
+	});
+
+	it("swaps the ends of the heatmaps", () => {
+		useEditorStore.setState({ heatmapRedHigh: false });
+		render(<SettingsMenu />);
+		fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+		fireEvent.click(
+			screen.getByRole("menuitemcheckbox", { name: "Heatmaps: red is high" }),
+		);
+		expect(useEditorStore.getState().heatmapRedHigh).toBe(true);
 	});
 });

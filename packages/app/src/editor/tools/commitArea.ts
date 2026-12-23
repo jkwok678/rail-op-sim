@@ -21,6 +21,7 @@ export function commitArea<T>(
 			track: true,
 			element: true,
 			text: true,
+			picture: true,
 			linkHighlight: true,
 			trackColor: true,
 			direction: true,
@@ -29,6 +30,7 @@ export function commitArea<T>(
 		edit,
 	);
 	ctx.layers.track.sync(ctx.map);
+	ctx.layers.picture.sync(ctx.map);
 	syncLayersOverTrack(ctx);
 	ctx.publishTrackStatus();
 	return result;

@@ -1,3 +1,4 @@
+import type { Renderer } from "pixi.js";
 import type { PlacementController } from "./PlacementController";
 
 /**
@@ -9,3 +10,6 @@ import type { PlacementController } from "./PlacementController";
 export const placement: { current: PlacementController | null } = {
 	current: null,
 };
+
+/** why: an image of the map is drawn by the renderer already running, because browsers allow only a few. Null while there is none. */
+export const mapRenderer: { current: Renderer | null } = { current: null };

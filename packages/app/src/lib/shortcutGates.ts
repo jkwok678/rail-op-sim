@@ -53,6 +53,7 @@ function railwayExceptions(
 		paste: toolsLive,
 		deleteElement: canDelete,
 		deleteElementBackspace: canDelete,
+		setHome: toolsLive,
 		toggleEraseMode: toolsLive && state.tool === "direction",
 	};
 }

@@ -4,6 +4,7 @@ import type { RefreshFlags } from "#/editor/EditHistory";
 import type { DirectionLayer } from "#/renderer/layers/DirectionLayer";
 import type { ElementLayer } from "#/renderer/layers/ElementLayer";
 import type { LinkHighlightLayer } from "#/renderer/layers/LinkHighlightLayer";
+import type { PictureLayer } from "#/renderer/layers/PictureLayer";
 import type { TextLayer } from "#/renderer/layers/TextLayer";
 import type { TrackColorLayer } from "#/renderer/layers/TrackColorLayer";
 import type { TrackLayer } from "#/renderer/layers/TrackLayer";
@@ -76,6 +77,7 @@ export interface ToolLayers {
 	track: TrackLayer;
 	element: ElementLayer;
 	text: TextLayer;
+	picture: PictureLayer;
 	linkHighlight: LinkHighlightLayer;
 	trackColor: TrackColorLayer;
 	direction: DirectionLayer;

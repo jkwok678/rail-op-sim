@@ -3,7 +3,6 @@ import {
 	type SerializedMap,
 	type Timetable,
 } from "@rail-op-sim/shared";
-import { placement } from "#/editor/placement";
 import { debugLog } from "#/lib/debugLogger";
 import { clearTimetable, newRailway } from "#/lib/documentActions";
 import {
@@ -11,13 +10,12 @@ import {
 	inferDocumentFormat,
 	preloadFormat,
 } from "#/lib/documentFile";
+import { frameRailway, showHome } from "#/lib/frameRailway";
 import { parseMapText } from "#/lib/mapFile";
-import { convertRailosFiles } from "#/lib/railosImport";
+import { convertRailosFiles, RAILOS_IMAGE_ACCEPT } from "#/lib/railosImport";
 import { replaceWork } from "#/lib/replaceWork";
 import type { RestoredSession } from "#/lib/sessionActions";
-import { after } from "#/lib/timers";
 import { parseTimetableText } from "#/lib/timetableFile";
-import { frameCells } from "#/lib/viewportActions";
 import type { Scenario } from "#/scenarios";
 import { useEditorStore } from "#/store/editor-store";
 import { useImportNoticeStore } from "#/store/import-notice-store";
@@ -38,8 +36,8 @@ export type WelcomeResult =
 const OK: WelcomeResult = { ok: true };
 const CANCELLED: WelcomeResult = { ok: false, message: null };
 
-export const RAILWAY_FILE_ACCEPT =
-	".rly,.json,.yaml,.yml,application/json,application/yaml,text/yaml";
+/** why: images too, because a RailOS railway only names its pictures. */
+export const RAILWAY_FILE_ACCEPT = `.rly,.json,.yaml,.yml,application/json,application/yaml,text/yaml,${RAILOS_IMAGE_ACCEPT}`;
 export const TIMETABLE_FILE_ACCEPT =
 	".ttb,.json,.yaml,.yml,application/json,application/yaml,text/yaml";
 
@@ -66,12 +64,18 @@ async function railosBytes(file: File) {
 }
 
 /** why: a RailOS railway keeps the encoding the user already saves in, since it has none of its own. */
-export async function readRailwayFile(file: File): Promise<LoadedRailway> {
-	if (isRailos(file.name, "rly")) {
-		const { railway, warnings } = convertRailosFiles([await railosBytes(file)]);
+export async function readRailwayFile(
+	file: File,
+	...others: File[]
+): Promise<LoadedRailway> {
+	const files = [file, ...others];
+	if (files.some(({ name }) => isRailos(name, "rly"))) {
+		const { railway, warnings } = convertRailosFiles(
+			await Promise.all(files.map(railosBytes)),
+		);
 		if (!railway) throw new Error(`${file.name} is not a RailOS railway.`);
 		return {
-			name: file.name,
+			name: railway.name,
 			map: railway.data,
 			format: useEditorStore.getState().saveFormat,
 			warnings,
@@ -118,32 +122,20 @@ export async function readTimetableFile(file: File): Promise<LoadedTimetable> {
 	}
 }
 
-/**
- * why: after the mode change has laid out its side panel, so the railway is
- * framed in the space left for it rather than under the panel.
- */
-export function frameRailway(): void {
-	after(0, () => {
-		const controller = placement.current;
-		if (!controller) return;
-		const cells: { gx: number; gy: number }[] = [];
-		controller.map.forEachTrack((t) => {
-			cells.push({ gx: t.getLocationX(), gy: t.getLocationY() });
-		});
-		frameCells(controller.viewport, cells);
-	});
-}
-
 export const errorText = (err: unknown) =>
 	err instanceof Error ? err.message : String(err);
 
 /** why: the operate snapshot is handed over before the mode changes, because entering operate opens the session. */
-export function resumeSession(session: RestoredSession): void {
+export function restoreMode(session: RestoredSession): void {
 	useImportNoticeStore.getState().dismiss();
 	if (session.mode === "operate") resumeNextSession(session.operate);
 	if (!useModeStore.getState().setMode(session.mode)) resumeNextSession(null);
+	debugLog("store", `restored ${session.mode} mode`);
+}
+
+export function resumeSession(session: RestoredSession): void {
+	restoreMode(session);
 	frameRailway();
-	debugLog("store", `welcome: resumed in ${session.mode} mode`);
 }
 
 export async function startNewRailway(
@@ -192,7 +184,7 @@ export async function startTimetableOn(
 	);
 	if (!replaced) return CANCELLED;
 	showImportWarnings([railway]);
-	frameRailway();
+	showHome();
 	return enterTimetable();
 }
 
@@ -214,7 +206,7 @@ export async function operateWith(
 		"welcome",
 	);
 	if (!result.replaced) return CANCELLED;
-	frameRailway();
+	showHome();
 	showImportWarnings([railway, timetable]);
 	if (useModeStore.getState().setMode("operate")) return OK;
 	return {

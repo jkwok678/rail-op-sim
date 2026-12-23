@@ -5,6 +5,7 @@ import {
 	SERIALIZED_MAP_VERSION,
 	type SerializedMap,
 } from "./map-serialization";
+import { PICTURE_TYPES, pictureProblem, pictureTotalProblem } from "./pictures";
 
 /** why: its own class so callers can tell a bad map file from a bug. */
 export class InvalidMapError extends Error {
@@ -16,6 +17,42 @@ export class InvalidMapError extends Error {
 
 const cell = { x: z.number(), y: z.number() };
 const textIndex = z.exactOptional(z.int().nonnegative());
+
+const homeSchema = z
+	.object({
+		left: z.number(),
+		bottom: z.number(),
+		right: z.number(),
+		top: z.number(),
+	})
+	.refine((home) => home.left < home.right && home.bottom < home.top, {
+		error: "The home view has no area.",
+	});
+
+const pictureImage = z
+	.object({ name: z.string(), type: z.enum(PICTURE_TYPES), data: z.string() })
+	.superRefine((image, ctx) => {
+		const message = pictureProblem(image);
+		if (message) ctx.addIssue({ code: "custom", message });
+	});
+
+const pictures = z
+	.object({
+		images: z.array(pictureImage),
+		places: z.array(z.object({ image: z.int().nonnegative(), ...cell })),
+	})
+	.superRefine(({ images, places }, ctx) => {
+		const message = pictureTotalProblem(images);
+		if (message) ctx.addIssue({ code: "custom", message });
+		places.forEach(({ image }, i) => {
+			if (image < images.length) return;
+			ctx.addIssue({
+				code: "custom",
+				path: ["places", i, "image"],
+				message: "There is no such image.",
+			});
+		});
+	});
 
 const serializedMapSchema = z.object({
 	version: z.literal(SERIALIZED_MAP_VERSION),
@@ -53,6 +90,8 @@ const serializedMapSchema = z.object({
 			}),
 		}),
 	),
+	home: z.exactOptional(homeSchema),
+	pictures: z.exactOptional(pictures),
 }) satisfies z.ZodType<SerializedMap>;
 
 /** why: a broken file can have thousands of bad tracks; the first few say enough. */

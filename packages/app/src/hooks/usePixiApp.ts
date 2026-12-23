@@ -2,10 +2,12 @@ import type { Application } from "pixi.js";
 import { useEffect, useRef, useState } from "react";
 import { guardTicker } from "#/editor/guardTicker";
 import type { PlacementController } from "#/editor/PlacementController";
+import { mapRenderer } from "#/editor/placement";
 import { ViewportController } from "#/editor/ViewportController";
 import { debugLog } from "#/lib/debugLogger";
+import { longServiceRefsShown } from "#/lib/displaySettings";
 import { CELL_SIZE } from "#/lib/grid";
-import { buildThemeColorMap } from "#/lib/svgColors";
+import { buildThemeColorMap, normalizeCssColor } from "#/lib/svgColors";
 import { FIT_EXTENT, FIT_PADDING } from "#/lib/viewportActions";
 import { useEditorStore } from "#/store/editor-store";
 import { useModeStore } from "#/store/mode-store";
@@ -64,20 +66,28 @@ function createSceneLayers(
 	const textures: TextureCache = scene.createTextureCache(
 		themeKey(),
 		buildThemeColorMap(),
+		useEditorStore.getState().signalsOnRight,
 	);
 	const trackLayer = scene.createTrackLayer(textures);
 	const trackColorLayer = scene.createTrackColorLayer(trackLayer);
+	const heatmapLayer = scene.createHeatmapLayer();
 	const elementLayer = scene.createElementLayer(textures);
-	const textLayer = scene.createTextLayer();
+	const textLayer = scene.createTextLayer(() =>
+		// why: Pixi v8 cannot parse the oklch() values shadcn ships.
+		normalizeCssColor("var(--foreground)"),
+	);
+	const pictureLayer = scene.createPictureLayer();
 	const linkHighlightLayer = scene.createLinkHighlightLayer(textures);
 	const directionLayer = scene.createDirectionLayer();
 	directionLayer.container.visible = useEditorStore.getState().showDirections;
 
 	world.addChild(
 		ground.container,
+		pictureLayer.container,
 		trackColorLayer.container,
 		elementLayer.underlay,
 		trackLayer.container,
+		heatmapLayer.container,
 		elementLayer.container,
 		textLayer.container,
 		linkHighlightLayer.container,
@@ -100,6 +110,14 @@ function createSceneLayers(
 				useOperateStore.subscribe((state, prev) => {
 					if (state.view !== prev.view) onChange();
 				}),
+			longServiceRefsShown: () =>
+				longServiceRefsShown(useEditorStore.getState()),
+			subscribeLongServiceRefs: (onChange) =>
+				useEditorStore.subscribe((state, prev) => {
+					if (longServiceRefsShown(state) !== longServiceRefsShown(prev)) {
+						onChange();
+					}
+				}),
 			getRouteMarks: () => {
 				const { routeStart, routeVia } = useOperateStore.getState();
 				return routeStart ? [routeStart, ...routeVia] : [];
@@ -120,8 +138,10 @@ function createSceneLayers(
 		textures,
 		trackLayer,
 		trackColorLayer,
+		heatmapLayer,
 		elementLayer,
 		textLayer,
+		pictureLayer,
 		linkHighlightLayer,
 		directionLayer,
 		stopOperate,
@@ -151,6 +171,7 @@ function assembleScene(
 		const layers = createSceneLayers(scene, world, app.ticker, () => colors);
 		cleanups.push(
 			() => layers.textures.destroy(),
+			() => layers.pictureLayer.destroy(),
 			() => layers.stopOperate(),
 		);
 		app.stage.addChild(world);
@@ -193,8 +214,10 @@ function assembleScene(
 			trackLayer: layers.trackLayer,
 			elementLayer: layers.elementLayer,
 			textLayer: layers.textLayer,
+			pictureLayer: layers.pictureLayer,
 			linkHighlightLayer: layers.linkHighlightLayer,
 			trackColorLayer: layers.trackColorLayer,
+			heatmapLayer: layers.heatmapLayer,
 			directionLayer: layers.directionLayer,
 			textures: layers.textures,
 			viewport,
@@ -202,14 +225,27 @@ function assembleScene(
 		world.addChild(placement.ghost);
 		placement.attach();
 		cleanups.push(() => placement.detach());
+		mapRenderer.current = app.renderer;
+		cleanups.push(() => {
+			mapRenderer.current = null;
+		});
 
 		const syncAllLayers = () => {
 			layers.trackLayer.sync(placement.map);
 			layers.trackColorLayer.sync(placement.map);
 			layers.elementLayer.sync(placement.map);
 			layers.textLayer.sync(placement.map);
+			layers.pictureLayer.sync(placement.map);
 			layers.directionLayer.sync(placement.map);
 			placement.refreshGhost();
+		};
+
+		const redrawArt = () => {
+			layers.trackLayer.clear();
+			layers.elementLayer.clear();
+			layers.textLayer.clear();
+			syncAllLayers();
+			layers.linkHighlightLayer.redrawSectionRoute();
 		};
 
 		const stopObservers = attachCanvasObservers({
@@ -220,14 +256,15 @@ function assembleScene(
 				colors.gridColor = cssVar("--sea-ink");
 				colors.axisColor = cssVar("--lagoon");
 				layers.textures.setTheme(themeKey(), buildThemeColorMap());
-				layers.trackLayer.clear();
-				layers.elementLayer.clear();
-				layers.textLayer.clear();
-				syncAllLayers();
+				redrawArt();
 				redrawGrid();
 			},
 			onGridVisibilityChange: (visible) => {
 				layers.ground.container.visible = visible;
+			},
+			onSignalSideChange: (onRight) => {
+				layers.textures.setSignalsOnRight(onRight);
+				redrawArt();
 			},
 		});
 		cleanups.push(stopObservers);
@@ -245,12 +282,14 @@ function attachCanvasObservers({
 	redrawGrid,
 	onThemeChange,
 	onGridVisibilityChange,
+	onSignalSideChange,
 }: {
 	app: Application;
 	container: HTMLDivElement;
 	redrawGrid: () => void;
 	onThemeChange: () => void;
 	onGridVisibilityChange: (visible: boolean) => void;
+	onSignalSideChange: (onRight: boolean) => void;
 }): () => void {
 	const themeObserver = new MutationObserver(onThemeChange);
 	themeObserver.observe(document.documentElement, {
@@ -258,9 +297,12 @@ function attachCanvasObservers({
 		attributeFilter: ["class"],
 	});
 
-	const unsubGrid = useEditorStore.subscribe((state, prev) => {
+	const unsubDisplay = useEditorStore.subscribe((state, prev) => {
 		if (state.showGrid !== prev.showGrid) {
 			onGridVisibilityChange(state.showGrid);
+		}
+		if (state.signalsOnRight !== prev.signalsOnRight) {
+			onSignalSideChange(state.signalsOnRight);
 		}
 	});
 
@@ -276,7 +318,7 @@ function attachCanvasObservers({
 	return () => {
 		observer.disconnect();
 		themeObserver.disconnect();
-		unsubGrid();
+		unsubDisplay();
 	};
 }
 

@@ -23,16 +23,18 @@ export function ToolbarCrash({
 }
 
 export function PaletteCrash({
+	name,
 	error,
 	reset,
 }: {
+	name: string;
 	error: Error;
 	reset: () => void;
 }) {
 	const pos = useEditorStore((s) => s.toolbarPos);
 	return (
 		<PanelCrash
-			name="The add palette"
+			name={name}
 			error={error}
 			reset={reset}
 			className="absolute z-10 w-[220px] rounded-xl border shadow-sm"

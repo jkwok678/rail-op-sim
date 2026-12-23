@@ -4,8 +4,10 @@ import { createStore } from "zustand/vanilla";
 import {
 	DEFAULT_DISPLAY_SETTINGS,
 	type DisplaySettings,
+	longServiceRefsShown,
 	rememberDisplaySettings,
 } from "#/lib/displaySettings";
+import { DEFAULT_ZOOM, ZOOMED_OUT } from "#/lib/zoomConstants";
 
 const KEY = "display-settings";
 
@@ -75,6 +77,33 @@ describe("rememberDisplaySettings", () => {
 		expect(shown().warningSound).toBe(false);
 	});
 
+	it("remembers the long service references, off by default", () => {
+		expect(DEFAULT_DISPLAY_SETTINGS.showLongServiceRefs).toBe(false);
+		const { store } = open();
+		store.setState({ showLongServiceRefs: true });
+		expect(shown().showLongServiceRefs).toBe(true);
+	});
+
+	it.each([
+		[true, DEFAULT_ZOOM, true],
+		[true, ZOOMED_OUT, false],
+		[false, DEFAULT_ZOOM, false],
+	])(
+		"with long service references %s at zoom %d, shows them: %s",
+		(showLongServiceRefs, zoom, expected) => {
+			expect(longServiceRefsShown({ showLongServiceRefs, zoom })).toBe(
+				expected,
+			);
+		},
+	);
+
+	it("remembers signals on the right, off by default", () => {
+		expect(DEFAULT_DISPLAY_SETTINGS.signalsOnRight).toBe(false);
+		const { store } = open();
+		store.setState({ signalsOnRight: true });
+		expect(shown().signalsOnRight).toBe(true);
+	});
+
 	it("keeps the good values when one is damaged or missing", () => {
 		localStorage.setItem(
 			KEY,
@@ -109,5 +138,12 @@ describe("rememberDisplaySettings", () => {
 		const { store } = open();
 		store.setState({ showGrid: false });
 		expect(localStorage.getItem(KEY)).toBeNull();
+	});
+
+	it("remembers which end of a heatmap is red, the low one by default", () => {
+		expect(DEFAULT_DISPLAY_SETTINGS.heatmapRedHigh).toBe(false);
+		const { store } = open();
+		store.setState({ heatmapRedHigh: true });
+		expect(shown().heatmapRedHigh).toBe(true);
 	});
 });

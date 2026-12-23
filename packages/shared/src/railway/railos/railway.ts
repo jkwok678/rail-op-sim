@@ -2,6 +2,7 @@
 
 import { NamedElement, Text } from "../element";
 import { ParapetType, Platform } from "../enums";
+import type { HomeView } from "../map/home-view";
 import { Map_ } from "../map/map";
 import { cellToLocation } from "../timetable/locations";
 import type { Cell } from "../timetable/types";
@@ -16,6 +17,11 @@ import {
 	type TrackKind,
 } from "../track/track-data";
 import { createTrackData } from "../track/track-factory";
+import {
+	placeRailosPictures,
+	type RailosImageFile,
+	type RlyPicture,
+} from "./pictures";
 import {
 	flyoverSubtype,
 	linkOf,
@@ -73,7 +79,7 @@ interface Rly {
 	texts: RlyText[];
 	prefDirs: RlyPrefDir[];
 	home: [number, number];
-	graphics: number;
+	pictures: RlyPicture[];
 }
 
 export interface RailosRailwayResult {
@@ -200,8 +206,12 @@ function readRly(text: string): Rly {
 		lines.skipStrs(["marker"]);
 		prefDirs.push({ tv, entryCompass: eLink, exitCompass: xLink });
 	}
-	const graphics = hasGraphics ? lines.int() : 0;
-	return { active, inactive, texts, prefDirs, home, graphics };
+	const pictures: RlyPicture[] = [];
+	const nPictures = hasGraphics ? lines.int() : 0;
+	for (let k = 0; k < nPictures; k++) {
+		pictures.push({ file: lines.str(), h: lines.int(), v: lines.int() });
+	}
+	return { active, inactive, texts, prefDirs, home, pictures };
 }
 
 /** why: RailOS (H, V) counts screen y downward; our cell counts +Y up. */
@@ -671,33 +681,39 @@ function applyFigures(track: Track, el: ActiveElement): void {
 	}
 }
 
-/** why: these have no place in our model, so the author is told what to put back by hand. */
-function droppedWarnings({ home, graphics }: Rly): string[] {
-	const dropped: string[] = [];
-	if (home.some((offset) => offset !== 0)) {
-		dropped.push(
-			`the home view, at screen offset (${home.join(", ")}) in RailOS, was not imported.`,
-		);
-	}
-	if (graphics > 0) {
-		dropped.push(
-			`${graphics} picture${graphics === 1 ? " was" : "s were"} not imported; RailOS keeps ${graphics === 1 ? "it" : "them"} in separate files.`,
-		);
-	}
-	return dropped;
+/** why: RailOS saves only the top left cell of its home view, so the size is what it shows on a 1920 × 1080 screen. */
+const RAILOS_SCREEN = { columns: 116, rows: 55 };
+
+/** why: (0, 0) is what RailOS writes when no home was ever set. */
+function homeViewOf([h, v]: Rly["home"]): HomeView | null {
+	if (h === 0 && v === 0) return null;
+	const { gx, gy } = railosCell(h, v);
+	const left = gx - 0.5;
+	const top = gy + 0.5;
+	return {
+		left,
+		bottom: top - RAILOS_SCREEN.rows,
+		right: left + RAILOS_SCREEN.columns,
+		top,
+	};
 }
 
 /** why: the caller decodes Latin-1; this throws InvalidRailosFileError when the text is not a railway. */
-export function convertRailosRailway(text: string): RailosRailwayResult {
+export function convertRailosRailway(
+	text: string,
+	images: readonly RailosImageFile[] = [],
+): RailosRailwayResult {
 	const rly = readRly(text);
 	if (rly.active.length === 0) {
 		throw new InvalidRailosFileError("The RailOS railway has no track.");
 	}
 	const builder = new RailwayBuilder(rly);
 	const map = builder.build();
+	map.setHome(homeViewOf(rly.home));
+	const pictureWarnings = placeRailosPictures(map, rly.pictures, images);
 	return {
 		map,
-		warnings: [...builder.warnings, ...droppedWarnings(rly)],
+		warnings: [...builder.warnings, ...pictureWarnings],
 		counts: {
 			trackElements: rly.active.length,
 			otherElements: rly.inactive.length,

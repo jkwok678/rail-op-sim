@@ -41,15 +41,23 @@ import { buildHoveredExitInfo } from "#/lib/exitInfo";
 import { worldToGrid } from "#/lib/grid";
 import { buildHoveredTrackInfo } from "#/lib/trackInfo";
 import { buildHoveredTrainInfo, findTrainAt } from "#/lib/trainInfo";
-import type { WorldRect, ZoomableViewport } from "#/lib/viewportActions";
+import {
+	FIT_PADDING,
+	type FramingViewport,
+	type ZoomableViewport,
+} from "#/lib/viewportActions";
+import { rectHomeView, type WorldRect } from "#/lib/worldRect";
 import type { DirectionLayer } from "#/renderer/layers/DirectionLayer";
 import type { ElementLayer } from "#/renderer/layers/ElementLayer";
+import type { HeatmapLayer } from "#/renderer/layers/HeatmapLayer";
 import type { LinkHighlightLayer } from "#/renderer/layers/LinkHighlightLayer";
+import type { PictureLayer } from "#/renderer/layers/PictureLayer";
 import type { TextLayer } from "#/renderer/layers/TextLayer";
 import type { TrackColorLayer } from "#/renderer/layers/TrackColorLayer";
 import type { TrackLayer } from "#/renderer/layers/TrackLayer";
 import {
 	type EditorState,
+	isTrackInfoShown,
 	type NameableKind,
 	useEditorStore,
 } from "#/store/editor-store";
@@ -78,10 +86,11 @@ export interface PlacementSurface {
 }
 
 /** why: presses are classified against the pan, and the rest of the UI moves this same view. */
-export interface PlacementViewport extends ZoomableViewport {
+export interface PlacementViewport extends ZoomableViewport, FramingViewport {
 	readonly isPanning: boolean;
 	centreOn(wx: number, wy: number): void;
-	frame(rect: WorldRect, padding: number): void;
+	/** why: what `frame` would fit to the present view, or null when the window is too small to hold any. */
+	visibleRect(padding: number): WorldRect | null;
 }
 
 const DEFAULT_STORES: PlacementStores = {
@@ -97,8 +106,10 @@ export interface PlacementControllerOptions {
 	trackLayer: TrackLayer;
 	elementLayer: ElementLayer;
 	textLayer: TextLayer;
+	pictureLayer: PictureLayer;
 	linkHighlightLayer: LinkHighlightLayer;
 	trackColorLayer: TrackColorLayer;
+	heatmapLayer: HeatmapLayer;
 	directionLayer: DirectionLayer;
 	textures: ToolTextures;
 	viewport: PlacementViewport;
@@ -139,6 +150,7 @@ export class PlacementController {
 	private readonly app: PlacementSurface;
 	private readonly world: Container;
 	private readonly layers: ToolLayers;
+	private readonly heatmapLayer: HeatmapLayer;
 	private readonly stores: PlacementStores;
 	/**
 	 * why: React reaches the viewport through {@link placement}, the same seam
@@ -173,10 +185,12 @@ export class PlacementController {
 		this.world = opts.world;
 		this.viewport = opts.viewport;
 		this.stores = opts.stores ?? DEFAULT_STORES;
+		this.heatmapLayer = opts.heatmapLayer;
 		this.layers = {
 			track: opts.trackLayer,
 			element: opts.elementLayer,
 			text: opts.textLayer,
+			picture: opts.pictureLayer,
 			linkHighlight: opts.linkHighlightLayer,
 			trackColor: opts.trackColorLayer,
 			direction: opts.directionLayer,
@@ -301,6 +315,7 @@ export class PlacementController {
 		if (refresh.track) layers.track.sync(map);
 		if (refresh.element) layers.element.sync(map);
 		if (refresh.text) layers.text.sync(map);
+		if (refresh.picture) layers.picture.sync(map);
 		if (refresh.linkHighlight) {
 			layers.linkHighlight.sync(map);
 			layers.linkHighlight.syncSelection(map);
@@ -382,12 +397,21 @@ export class PlacementController {
 				this.tools[state.tool].activate?.();
 			}
 
+			// why: every edit, undo, redo and load moves the revision, so no tool has to know about the heatmap.
+			if (
+				state.heatmap !== prevState.heatmap ||
+				state.heatmapRedHigh !== prevState.heatmapRedHigh ||
+				state.historyRevision !== prevState.historyRevision
+			) {
+				this.syncHeatmap(state, prevState.heatmap !== null);
+			}
+
 			for (const t of Object.values(this.tools)) {
 				t.editorChanged?.(state, prevState);
 			}
 
 			if (
-				(state.showTrackInfo !== prevState.showTrackInfo ||
+				(isTrackInfoShown(state) !== isTrackInfoShown(prevState) ||
 					state.showTrainInfo !== prevState.showTrainInfo ||
 					state.showTrainTimetable !== prevState.showTrainTimetable) &&
 				this.lastPointer
@@ -462,6 +486,15 @@ export class PlacementController {
 				layers.direction.container.visible = false;
 			}
 		}
+	}
+
+	private syncHeatmap(
+		{ heatmap, heatmapRedHigh }: EditorState,
+		wasOn: boolean,
+	): void {
+		if (heatmap) this.heatmapLayer.draw(this.map, heatmap, heatmapRedHigh);
+		else if (wasOn) this.heatmapLayer.clear();
+		this.layers.trackColor.setCovered(heatmap !== null);
 	}
 
 	detach(): void {
@@ -668,8 +701,9 @@ export class PlacementController {
 		clientY: number,
 		cell?: { gx: number; gy: number },
 	): void {
-		const { showTrackInfo, showTrainInfo, showTrainTimetable } =
-			this.stores.editor.getState();
+		const editor = this.stores.editor.getState();
+		const { showTrainInfo, showTrainTimetable } = editor;
+		const showTrackInfo = isTrackInfoShown(editor);
 		const wantTrainHover = showTrainInfo || showTrainTimetable;
 		if (!showTrackInfo && !wantTrainHover) return;
 
@@ -756,6 +790,14 @@ export class PlacementController {
 		return selectedArea !== null && this.addTool.fillArea(selectedArea, piece);
 	}
 
+	setHome(): void {
+		const view = this.viewport.visibleRect(FIT_PADDING);
+		if (!view) return;
+		this.commit("Set home view", {}, () =>
+			this.map.setHome(rectHomeView(view)),
+		);
+	}
+
 	applyAreaValues(values: AreaValues): void {
 		this.selectTool.applyAreaValues(values);
 	}
@@ -800,6 +842,7 @@ export class PlacementController {
 		layers.trackColor.hide();
 		layers.element.sync(map);
 		layers.text.sync(map);
+		layers.picture.sync(map);
 		layers.linkHighlight.clearSectionHighlight();
 		layers.linkHighlight.sync(map);
 		layers.direction.sync(map);
@@ -808,6 +851,8 @@ export class PlacementController {
 		const editor = this.stores.editor.getState();
 		editor.clearSectionSelection();
 		editor.setSelectedElement(null);
+		// why: it may be a picture of the railway that has just gone.
+		editor.setPictureToPlace(null);
 		// why: clearAll is not invertible, and undoing would show a map the user never had on screen.
 		this.history.clear();
 		this.publishHistoryState();

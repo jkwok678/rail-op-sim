@@ -11,81 +11,136 @@ import {
 	type ToolContext,
 	type ToolPointer,
 } from "#/editor/tools/Tool";
+import {
+	PICTURE_ORIGIN,
+	pictureItem,
+	placePicture,
+	TEXT_ORIGIN,
+	type TextToolItem,
+	type WorldPoint,
+} from "#/editor/tools/textToolItems";
 import { debugLog } from "#/lib/debugLogger";
 import { CELL_SIZE, gridToWorld } from "#/lib/grid";
-import type { NameableKind } from "#/store/editor-store";
+import { snapToStep } from "#/lib/pixelStep";
+import type { EditorState, NameableKind } from "#/store/editor-store";
 
 /** why: the dialogs call back into these methods, so the text model changes in one place. */
 export class TextTool implements EditorTool {
 	/**
-	 * why: the offset keeps the grab point under the cursor. Only the sprite
+	 * why: the offset keeps the grab point under the cursor. Only the drawing
 	 * follows the pointer; the model is written on release, so a cancel is a re-sync.
 	 */
-	private drag: { text: Text; offsetX: number; offsetY: number } | null = null;
+	private drag: {
+		item: TextToolItem;
+		offsetX: number;
+		offsetY: number;
+	} | null = null;
 
 	constructor(private readonly ctx: ToolContext) {}
 
 	cursor(): string {
-		return "text";
+		const { labelKind, pictureToPlace } = this.ctx.stores.editor.getState();
+		if (labelKind === "text") return "text";
+		return pictureToPlace ? "crosshair" : "default";
 	}
 
 	preview(p: ToolPointer): void {
-		const hit = this.ctx.layers.text.hitTest(p.world.x, p.world.y);
-		this.ctx.setCursor(hit ? "move" : "text");
+		this.ctx.setCursor(this.itemAt(p) ? "move" : this.cursor());
+		this.ctx.layers.picture.moveGhost(this.snap(p.world, PICTURE_ORIGIN));
+	}
+
+	editorChanged(state: EditorState, prev: EditorState): void {
+		if (state.pictureToPlace !== prev.pictureToPlace) {
+			this.ctx.layers.picture.setGhost(state.pictureToPlace);
+		}
+	}
+
+	private snap(at: WorldPoint, origin: number): WorldPoint {
+		const { pixelStep } = this.ctx.stores.editor.getState();
+		return {
+			x: snapToStep(at.x, pixelStep, origin),
+			y: snapToStep(at.y, pixelStep, origin),
+		};
+	}
+
+	/** why: text is drawn over pictures, so it is found first. */
+	private itemAt({ world }: ToolPointer): TextToolItem | null {
+		const { text: texts, picture: pictures } = this.ctx.layers;
+		const text = texts.hitTest(world.x, world.y);
+		if (text) return this.textItem(text);
+		const picture = pictures.hitTest(world.x, world.y);
+		return picture && pictureItem(this.ctx, picture);
+	}
+
+	private textItem(text: Text): TextToolItem {
+		const { layers, map } = this.ctx;
+		return {
+			position: gridToWorld(text.getLocationX(), text.getLocationY()),
+			origin: TEXT_ORIGIN,
+			show: ({ x, y }) => layers.text.moveTo(text, x, y),
+			moveTo: ({ x, y }) => this.moveTextTo(text, x, y),
+			restore: () => layers.text.sync(map),
+			remove: () => this.deleteTextObject(text),
+		};
+	}
+
+	/** why: null when nothing is being dragged. */
+	private dropPoint({ world }: ToolPointer): WorldPoint | null {
+		if (!this.drag) return null;
+		const { item, offsetX, offsetY } = this.drag;
+		const at = { x: world.x - offsetX, y: world.y - offsetY };
+		return this.snap(at, item.origin);
 	}
 
 	pointerDown(p: ToolPointer): void {
 		this.drag = null;
 		if (p.button !== PRIMARY_BUTTON || this.ctx.isPanning()) return;
-		const hit = this.ctx.layers.text.hitTest(p.world.x, p.world.y);
-		if (!hit) return;
-		const anchor = gridToWorld(hit.getLocationX(), hit.getLocationY());
+		const item = this.itemAt(p);
+		if (!item) return;
 		this.drag = {
-			text: hit,
-			offsetX: p.world.x - anchor.x,
-			offsetY: p.world.y - anchor.y,
+			item,
+			offsetX: p.world.x - item.position.x,
+			offsetY: p.world.y - item.position.y,
 		};
-		debugLog(
-			"placement",
-			`text drag armed at grid(${hit.getLocationX()},${hit.getLocationY()})`,
-		);
 	}
 
 	pointerMove(p: ToolPointer): boolean {
-		if (!this.drag) return false;
-		this.ctx.layers.text.moveTo(
-			this.drag.text,
-			p.world.x - this.drag.offsetX,
-			p.world.y - this.drag.offsetY,
-		);
+		const at = this.dropPoint(p);
+		if (!this.drag || !at) return false;
+		this.ctx.layers.picture.moveGhost(null);
+		this.drag.item.show(at);
 		return true;
 	}
 
 	/**
 	 * why: a drag past the threshold commits the move and swallows the click.
-	 * Below it the text never moved, so the release falls through to the click
-	 * and opens the edit dialog.
+	 * Below it nothing has moved, so the release falls through to the click.
 	 */
 	release(p: ToolPointer, kind: ReleaseKind): boolean {
-		const drag = this.drag;
+		const at = this.dropPoint(p);
+		const item = this.drag?.item;
 		this.drag = null;
-		if (!drag) return false;
+		if (!item || !at) return false;
 		if (kind === "drag") {
-			this.moveTextTo(
-				drag.text,
-				p.world.x - drag.offsetX,
-				p.world.y - drag.offsetY,
-			);
+			item.moveTo(at);
 			return true;
 		}
 		// why: a cancel or a sub-threshold wobble must drop the preview drift.
-		this.ctx.layers.text.sync(this.ctx.map);
+		item.restore();
 		return kind === "cancelled";
 	}
 
 	click(p: ToolPointer): void {
 		const { layers, stores } = this.ctx;
 		const editor = stores.editor.getState();
+
+		if (editor.labelKind === "picture") {
+			const at = this.snap(p.world, PICTURE_ORIGIN);
+			if (editor.pictureToPlace) {
+				placePicture(this.ctx, editor.pictureToPlace, at);
+			}
+			return;
+		}
 
 		const hit = layers.text.hitTest(p.world.x, p.world.y);
 		if (hit) {
@@ -108,23 +163,24 @@ export class TextTool implements EditorTool {
 			return;
 		}
 
-		editor.setPendingText({ mode: "place", x: p.world.x, y: p.world.y });
+		const { x, y } = this.snap(p.world, TEXT_ORIGIN);
+		editor.setPendingText({ mode: "place", x, y });
 		debugLog(
 			"placement",
-			`text click → place at world(${p.world.x.toFixed(1)},${p.world.y.toFixed(1)})`,
+			`text click → place at world(${x.toFixed(1)},${y.toFixed(1)})`,
 		);
 	}
 
 	rightClick(p: ToolPointer): void {
-		const hit = this.ctx.layers.text.hitTest(p.world.x, p.world.y);
-		if (hit) this.deleteTextObject(hit);
+		this.itemAt(p)?.remove();
 	}
 
 	clear(): void {
+		this.ctx.layers.picture.moveGhost(null);
 		if (!this.drag) return;
+		this.drag.item.restore();
 		this.drag = null;
-		this.ctx.layers.text.sync(this.ctx.map);
-		debugLog("placement", "text drag cancelled");
+		debugLog("placement", "text tool drag cancelled");
 	}
 
 	reset(): void {

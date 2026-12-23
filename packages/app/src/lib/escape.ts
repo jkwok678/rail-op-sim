@@ -20,6 +20,7 @@ export type EscapeAction =
 	| { type: "cancelSection" }
 	| { type: "clearSelection" }
 	| { type: "cancelDirection" }
+	| { type: "stopPlacingPicture" }
 	| { type: "paletteBack" }
 	| { type: "resetTool" };
 
@@ -33,6 +34,7 @@ export interface EscapeContext {
 	selectedElement: { gx: number; gy: number } | null;
 	selectedArea: MapArea | null;
 	heldPiece: HeldPieceInfo | null;
+	pictureToPlace: unknown | null;
 	directionStart: { gx: number; gy: number } | null;
 	timetableCellPick: unknown | null;
 	operateRouteStart?: unknown | null;
@@ -61,6 +63,7 @@ export function resolveEscape(ctx: EscapeContext): EscapeAction {
 	if (ctx.operateCancelArmed) return { type: "disarmRouteCancel" };
 	// why: before the selection, which stays for another try.
 	if (ctx.heldPiece) return { type: "dropPiece" };
+	if (ctx.pictureToPlace) return { type: "stopPlacingPicture" };
 	if (ctx.sectionStart) return { type: "cancelSection" };
 	if (ctx.selectedElement || ctx.selectedArea) {
 		return { type: "clearSelection" };

@@ -10,9 +10,12 @@ import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mountPlacementController } from "#/editor/__tests__/mountController";
 import type { PlacementController } from "#/editor/PlacementController";
+import { placement } from "#/editor/placement";
+import { addLine } from "#/editor/tools/__tests__/toolHarness";
 import { useEditorHotkeys } from "#/hooks/useEditorHotkeys";
 import { loadDocument, saveDocument } from "#/lib/documentActions";
 import { SHORTCUTS, shortcutDisplay } from "#/lib/shortcuts";
+import { FIT_PADDING } from "#/lib/viewportActions";
 import {
 	type SelectedElement,
 	type TrackStatus,
@@ -456,6 +459,47 @@ describe("useEditorHotkeys", () => {
 		expect(useOperateStore.getState().showActionsDue).toBe(false);
 		press("k");
 		expect(useOperateStore.getState().showActionsDue).toBe(true);
+	});
+
+	it("frames the railway with F", () => {
+		const { controller } = mountPlacementController();
+		addLine(controller.map, 101, 103);
+		const frame = vi.spyOn(controller.viewport, "frame");
+		render(<Harness />);
+		press("f");
+		expect(frame).toHaveBeenCalledWith(
+			{ left: 3184, top: -16, right: 3344, bottom: 16 },
+			FIT_PADDING,
+		);
+		placement.current = null;
+	});
+
+	it("sets the home view with Shift+H and returns to it with Home", () => {
+		const { controller } = mountPlacementController();
+		const view = { left: 32, top: -64, right: 96, bottom: 16 };
+		vi.spyOn(controller.viewport, "visibleRect").mockReturnValue(view);
+		const frame = vi.spyOn(controller.viewport, "frame");
+		const trainInfo = useEditorStore.getState().showTrainInfo;
+		const { rerender } = render(<Harness />);
+		press("H", { shiftKey: true });
+		expect(controller.map.getHome()).toEqual({
+			left: 1,
+			bottom: -0.5,
+			right: 3,
+			top: 2,
+		});
+		expect(useEditorStore.getState().showTrainInfo).toBe(trainInfo);
+
+		useModeStore.setState({ mode: "operate" });
+		controller.map.setHome(null);
+		rerender(<Harness />);
+		press("H", { shiftKey: true });
+		expect(controller.map.getHome()).toBeNull();
+
+		controller.map.setHome({ left: 1, bottom: -0.5, right: 3, top: 2 });
+		press("Home");
+		expect(frame).toHaveBeenCalledExactlyOnceWith(view, FIT_PADDING);
+		placement.current = null;
 	});
 
 	it("suppresses save and load hotkeys in operate mode without letting browser defaults through", () => {
