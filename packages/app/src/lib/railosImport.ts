@@ -13,6 +13,7 @@ import {
 	downloadDocument,
 	pickFiles,
 } from "#/lib/documentFile";
+import { showHome } from "#/lib/frameRailway";
 import { plural } from "#/lib/plural";
 import { type ReplaceResult, replaceWork } from "#/lib/replaceWork";
 import { useImportNoticeStore } from "#/store/import-notice-store";
@@ -182,6 +183,7 @@ export async function openRailosImport(
 		"railosImport",
 	);
 	if (!result.replaced) return result;
+	if (railway) showHome();
 	useImportNoticeStore.getState().dismiss();
 	debugLog("saveload", "opened a RailOS import in the editor");
 	return result;

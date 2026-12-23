@@ -41,7 +41,12 @@ import { buildHoveredExitInfo } from "#/lib/exitInfo";
 import { worldToGrid } from "#/lib/grid";
 import { buildHoveredTrackInfo } from "#/lib/trackInfo";
 import { buildHoveredTrainInfo, findTrainAt } from "#/lib/trainInfo";
-import type { WorldRect, ZoomableViewport } from "#/lib/viewportActions";
+import {
+	FIT_PADDING,
+	type FramingViewport,
+	type ZoomableViewport,
+} from "#/lib/viewportActions";
+import { rectHomeView, type WorldRect } from "#/lib/worldRect";
 import type { DirectionLayer } from "#/renderer/layers/DirectionLayer";
 import type { ElementLayer } from "#/renderer/layers/ElementLayer";
 import type { LinkHighlightLayer } from "#/renderer/layers/LinkHighlightLayer";
@@ -78,10 +83,11 @@ export interface PlacementSurface {
 }
 
 /** why: presses are classified against the pan, and the rest of the UI moves this same view. */
-export interface PlacementViewport extends ZoomableViewport {
+export interface PlacementViewport extends ZoomableViewport, FramingViewport {
 	readonly isPanning: boolean;
 	centreOn(wx: number, wy: number): void;
-	frame(rect: WorldRect, padding: number): void;
+	/** why: what `frame` would fit to the present view, or null when the window is too small to hold any. */
+	visibleRect(padding: number): WorldRect | null;
 }
 
 const DEFAULT_STORES: PlacementStores = {
@@ -752,6 +758,14 @@ export class PlacementController {
 
 	allowBothDirections(): void {
 		this.selectTool.allowBothDirections();
+	}
+
+	setHome(): void {
+		const view = this.viewport.visibleRect(FIT_PADDING);
+		if (!view) return;
+		this.commit("Set home view", {}, () =>
+			this.map.setHome(rectHomeView(view)),
+		);
 	}
 
 	clearSectionHighlight(): void {

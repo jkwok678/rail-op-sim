@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { downloadDocument } from "#/lib/documentFile";
+import { showHome } from "#/lib/frameRailway";
 import {
 	convertRailosFiles,
 	downloadRailosImport,
@@ -14,6 +15,7 @@ import { replaceWork } from "#/lib/replaceWork";
 import { useImportNoticeStore } from "#/store/import-notice-store";
 
 vi.mock("#/lib/documentFile", () => ({ downloadDocument: vi.fn() }));
+vi.mock("#/lib/frameRailway", () => ({ showHome: vi.fn() }));
 vi.mock("#/lib/replaceWork", () => ({
 	replaceWork: vi.fn(async () => ({ replaced: true, problem: null })),
 }));
@@ -131,6 +133,13 @@ describe("openRailosImport", () => {
 			},
 			"railosImport",
 		);
+		expect(showHome).toHaveBeenCalledOnce();
+	});
+
+	it("leaves the view alone when only a timetable was imported", async () => {
+		await openRailosImport(convertRailosFiles([source(TTB)]));
+		expect(replaceWork).toHaveBeenCalledOnce();
+		expect(showHome).not.toHaveBeenCalled();
 	});
 
 	it("leaves the timetable alone when only a railway was imported", async () => {
@@ -153,5 +162,6 @@ describe("openRailosImport", () => {
 		useImportNoticeStore.getState().show(["old.rly"], ["old warning"]);
 		await openRailosImport(convertRailosFiles([source(RLY)]));
 		expect(useImportNoticeStore.getState().warnings).toEqual(["old warning"]);
+		expect(showHome).not.toHaveBeenCalled();
 	});
 });

@@ -44,6 +44,8 @@ export const SHORTCUT_IDS = [
 	"zoomIn",
 	"zoomOut",
 	"fitToView",
+	"goHome",
+	"setHome",
 	"save",
 	"load",
 	"undo",
@@ -292,6 +294,18 @@ export const SHORTCUTS: Record<ShortcutId, Shortcut> = {
 		label: "Fit to view",
 		group: "View",
 	},
+	goHome: {
+		id: "goHome",
+		hotkey: "Home",
+		label: "Go to the home view",
+		group: "View",
+	},
+	setHome: {
+		id: "setHome",
+		hotkey: "Shift+H",
+		label: "Set the home view",
+		group: "View",
+	},
 
 	// why: the current mode's document — the map in railway mode, the timetable in timetable mode.
 	save: { id: "save", hotkey: "Mod+S", label: "Save", group: "File" },
@@ -382,6 +396,8 @@ export const SHORTCUT_ORDER: ShortcutId[] = [
 	"zoomIn",
 	"zoomOut",
 	"fitToView",
+	"goHome",
+	"setHome",
 	"save",
 	"load",
 	"undo",

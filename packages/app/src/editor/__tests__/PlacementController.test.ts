@@ -67,6 +67,7 @@ describe("PlacementController dispatch", () => {
 		fitToView(): void;
 		centreOn(): void;
 		frame(): void;
+		visibleRect(): null;
 	};
 	let controller: PlacementController;
 
@@ -104,6 +105,7 @@ describe("PlacementController dispatch", () => {
 			fitToView() {},
 			centreOn() {},
 			frame() {},
+			visibleRect: () => null,
 		};
 		controller = new PlacementController({
 			app: { canvas },

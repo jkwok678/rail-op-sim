@@ -14,6 +14,7 @@ import { Track } from "../track/track";
 import type { TrackData, TrackKind } from "../track/track-data";
 import { KIND_META, supportsPlatforms } from "../track/track-data";
 import type { FontInfo, MessageCallback, TextSelectionPrompt } from "../types";
+import { type HomeView, sameHomeView } from "./home-view";
 import {
 	getLinkedTrackReport as getLinkedTrackReportFn,
 	isRailwayComplete as isRailwayCompleteFn,
@@ -60,6 +61,8 @@ export class Map_ {
 
 	private textToMove: Text | null = null;
 
+	private home: HomeView | null = null;
+
 	private textSelectionPrompt: TextSelectionPrompt | null;
 	private onMessage: MessageCallback | null;
 
@@ -89,6 +92,19 @@ export class Map_ {
 		this.imageSize = n;
 	}
 
+	/** why: null when none was saved, and the whole railway is shown instead. */
+	getHome(): HomeView | null {
+		return this.home;
+	}
+
+	setHome(home: HomeView | null): void {
+		if (sameHomeView(this.home, home)) return;
+		recordField("home", this.home, home, (h) => {
+			this.home = h;
+		});
+		this.home = home;
+	}
+
 	getTotalTrack(): number {
 		return this.totalTrack;
 	}
@@ -106,6 +122,7 @@ export class Map_ {
 		this.linkedTrack1 = null;
 		this.linkedTrack2 = null;
 		this.textToMove = null;
+		this.home = null;
 	}
 
 	private getOrCreateKindArray(kind: TrackKind): Track[] {

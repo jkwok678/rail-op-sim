@@ -10,6 +10,7 @@ import {
 	inferDocumentFormat,
 	pickAndReadDocuments,
 } from "#/lib/documentFile";
+import { showHome } from "#/lib/frameRailway";
 import { applyLoadedMap } from "#/lib/mapActions";
 import { type TrackStatus, useEditorStore } from "#/store/editor-store";
 import { useModeStore } from "#/store/mode-store";
@@ -24,6 +25,7 @@ vi.mock("#/lib/mapActions", () => ({
 	applyLoadedMap: vi.fn(),
 	saveMap: vi.fn(),
 }));
+vi.mock("#/lib/frameRailway", () => ({ showHome: vi.fn() }));
 // A map file is any object with `tracks`; the real parser needs a full map.
 vi.mock("#/lib/mapFile", () => ({
 	parseMapText: async (text: string, format: DocumentFileFormat) => {
@@ -141,20 +143,23 @@ describe("loadDocument in railway mode", () => {
 			expect(order).toEqual(["map", "timetable"]);
 			expect(useTimetableStore.getState().timetable.services).toHaveLength(1);
 			expect(useTimetableStore.getState().loadError).toBeNull();
+			expect(showHome).toHaveBeenCalledOnce();
 		},
 	);
 
-	it("loads a lone timetable without touching the railway", async () => {
+	it("loads a lone timetable without touching the railway or the view", async () => {
 		choose(timetable);
 		await loadDocument();
 		expect(apply).not.toHaveBeenCalled();
+		expect(showHome).not.toHaveBeenCalled();
 		expect(useTimetableStore.getState().timetable.services).toHaveLength(1);
 	});
 
-	it("loads a lone railway", async () => {
+	it("loads a lone railway and frames it", async () => {
 		choose(railway);
 		await loadDocument();
 		expect(apply).toHaveBeenCalledOnce();
+		expect(showHome).toHaveBeenCalledOnce();
 	});
 
 	it("names the files when asking, and applies nothing when refused", async () => {
@@ -166,6 +171,7 @@ describe("loadDocument in railway mode", () => {
 			"dialog",
 		);
 		expect(apply).not.toHaveBeenCalled();
+		expect(showHome).not.toHaveBeenCalled();
 		expect(useTimetableStore.getState().timetable.services).toHaveLength(0);
 	});
 

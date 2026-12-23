@@ -17,6 +17,17 @@ export class InvalidMapError extends Error {
 const cell = { x: z.number(), y: z.number() };
 const textIndex = z.exactOptional(z.int().nonnegative());
 
+const homeSchema = z
+	.object({
+		left: z.number(),
+		bottom: z.number(),
+		right: z.number(),
+		top: z.number(),
+	})
+	.refine((home) => home.left < home.right && home.bottom < home.top, {
+		error: "The home view has no area.",
+	});
+
 const serializedMapSchema = z.object({
 	version: z.literal(SERIALIZED_MAP_VERSION),
 	imageSize: z.number(),
@@ -53,6 +64,7 @@ const serializedMapSchema = z.object({
 			}),
 		}),
 	),
+	home: z.exactOptional(homeSchema),
 }) satisfies z.ZodType<SerializedMap>;
 
 /** why: a broken file can have thousands of bad tracks; the first few say enough. */

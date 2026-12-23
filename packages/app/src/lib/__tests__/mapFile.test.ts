@@ -108,6 +108,16 @@ describe("encodeMap / parseMapText", () => {
 		);
 	});
 
+	it.each(["json", "yaml"] as const)(
+		"keeps the home view through %s, and adds none to a file without it",
+		async (format) => {
+			const home = { left: -3.25, bottom: -2, right: 8.125, top: 4.5 };
+			const text = await encodeMap({ ...sample, home }, format);
+			expect(await parseMapText(text, format)).toEqual({ ...sample, home });
+			expect(await encodeMap(sample, format)).not.toContain("home");
+		},
+	);
+
 	it("rejects malformed JSON and YAML", async () => {
 		await expect(parseMapText("{", "json")).rejects.toThrow(
 			InvalidMapFileError,

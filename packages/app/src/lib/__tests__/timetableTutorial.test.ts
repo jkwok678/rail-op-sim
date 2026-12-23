@@ -222,6 +222,7 @@ beforeEach(() => {
 			fitToView() {},
 			centreOn() {},
 			frame: frameView,
+			visibleRect: () => null,
 		},
 	});
 	controller.attach();

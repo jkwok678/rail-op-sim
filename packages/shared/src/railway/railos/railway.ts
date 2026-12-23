@@ -2,6 +2,7 @@
 
 import { NamedElement, Text } from "../element";
 import { ParapetType, Platform } from "../enums";
+import type { HomeView } from "../map/home-view";
 import { Map_ } from "../map/map";
 import { cellToLocation } from "../timetable/locations";
 import type { Cell } from "../timetable/types";
@@ -671,14 +672,26 @@ function applyFigures(track: Track, el: ActiveElement): void {
 	}
 }
 
+/** why: RailOS saves only the top left cell of its home view, so the size is what it shows on a 1920 × 1080 screen. */
+const RAILOS_SCREEN = { columns: 116, rows: 55 };
+
+/** why: (0, 0) is what RailOS writes when no home was ever set. */
+function homeViewOf([h, v]: Rly["home"]): HomeView | null {
+	if (h === 0 && v === 0) return null;
+	const { gx, gy } = railosCell(h, v);
+	const left = gx - 0.5;
+	const top = gy + 0.5;
+	return {
+		left,
+		bottom: top - RAILOS_SCREEN.rows,
+		right: left + RAILOS_SCREEN.columns,
+		top,
+	};
+}
+
 /** why: these have no place in our model, so the author is told what to put back by hand. */
-function droppedWarnings({ home, graphics }: Rly): string[] {
+function droppedWarnings({ graphics }: Rly): string[] {
 	const dropped: string[] = [];
-	if (home.some((offset) => offset !== 0)) {
-		dropped.push(
-			`the home view, at screen offset (${home.join(", ")}) in RailOS, was not imported.`,
-		);
-	}
 	if (graphics > 0) {
 		dropped.push(
 			`${graphics} picture${graphics === 1 ? " was" : "s were"} not imported; RailOS keeps ${graphics === 1 ? "it" : "them"} in separate files.`,
@@ -695,6 +708,7 @@ export function convertRailosRailway(text: string): RailosRailwayResult {
 	}
 	const builder = new RailwayBuilder(rly);
 	const map = builder.build();
+	map.setHome(homeViewOf(rly.home));
 	return {
 		map,
 		warnings: [...builder.warnings, ...droppedWarnings(rly)],
