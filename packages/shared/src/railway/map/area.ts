@@ -1,6 +1,13 @@
-import type { NamedElement } from "../element";
-import type { Track } from "../track/track";
+import type { NamedElement, Text } from "../element";
+import { Track } from "../track/track";
+import type { Point } from "../types";
 import type { Map_ } from "./map";
+import {
+	addSavedContents,
+	type SerializedMap,
+	type SerializedNamedElement,
+	serializeMap,
+} from "./map-serialization";
 
 /** why: whole cells with every edge included, so an area of one cell has equal edges. +Y is up. */
 export interface MapArea {
@@ -8,6 +15,14 @@ export interface MapArea {
 	bottom: number;
 	right: number;
 	top: number;
+}
+
+/** why: plain data that shares nothing with a map, so it outlives edits and can be sent as JSON. */
+export interface MapPiece {
+	width: number;
+	height: number;
+	/** why: a whole saved map, so the loader and the file schema take it as it is; positions count from the bottom left cell. */
+	contents: SerializedMap;
 }
 
 export function areaBetween(
@@ -81,4 +96,160 @@ export function deleteArea(map: Map_, area: MapArea): void {
 			map.deleteText(text);
 		}
 	}
+}
+
+function savedNamedElements(saved: SerializedMap): SerializedNamedElement[] {
+	return [...saved.tracks, ...saved.namedLocations, ...saved.concourses];
+}
+
+function textIndexes(
+	elements: readonly SerializedNamedElement[],
+): Set<number | undefined> {
+	return new Set(elements.map((element) => element.textIndex));
+}
+
+export function copyArea(
+	map: Map_,
+	area: MapArea,
+	{ names }: { names: boolean },
+): MapPiece {
+	const saved = serializeMap(map);
+	const inside = ({ x, y }: Point) => isInArea(area, x, y);
+	const contents: SerializedMap = {
+		version: saved.version,
+		imageSize: saved.imageSize,
+		tracks: saved.tracks.filter(inside),
+		namedLocations: saved.namedLocations.filter(inside),
+		concourses: saved.concourses.filter(inside),
+		parapets: saved.parapets.filter(inside),
+		texts: [],
+	};
+	const elements = savedNamedElements(contents);
+
+	const namesOnMap = textIndexes(savedNamedElements(saved));
+	const namesInside = textIndexes(elements);
+	const newTextIndex = new Map<number | undefined, number>();
+	saved.texts.forEach((text, index) => {
+		const kept = namesOnMap.has(index)
+			? names && namesInside.has(index)
+			: inside(text);
+		if (kept) newTextIndex.set(index, contents.texts.push(text) - 1);
+	});
+
+	for (const element of elements) {
+		const textIndex = newTextIndex.get(element.textIndex);
+		if (textIndex === undefined) delete element.textIndex;
+		else element.textIndex = textIndex;
+	}
+	for (const track of contents.tracks) {
+		if (!track.linkedTo) continue;
+		const [x, y] = track.linkedTo;
+		if (inside({ x, y })) track.linkedTo = [x - area.left, y - area.bottom];
+		else delete track.linkedTo;
+	}
+	for (const item of [...elements, ...contents.parapets, ...contents.texts]) {
+		item.x -= area.left;
+		item.y -= area.bottom;
+	}
+
+	return {
+		width: area.right - area.left + 1,
+		height: area.top - area.bottom + 1,
+		contents,
+	};
+}
+
+function stationNames({ contents }: MapPiece): Set<string> {
+	const used = textIndexes(savedNamedElements(contents));
+	return new Set(
+		contents.texts
+			.filter((_, index) => used.has(index))
+			.map((text) => text.readableText),
+	);
+}
+
+function takeNamesOff(
+	map: Map_,
+	names: ReadonlySet<string>,
+): Map<NamedElement, string> {
+	const nameTaken = new Map<NamedElement, string>();
+	for (const element of nameableElements(map)) {
+		const text = element.getText();
+		if (!text || !names.has(text.getReadableText())) continue;
+		nameTaken.set(element, text.getReadableText());
+		element.setText(null);
+		map.deleteText(text);
+	}
+	return nameTaken;
+}
+
+/** why: a name goes from cell to cell, so each element named may let the next one be named too. */
+function spreadNames(
+	elements: readonly NamedElement[],
+	tryToName: (element: NamedElement) => void,
+): void {
+	let unnamed = elements.filter((element) => !element.getNamed());
+	for (;;) {
+		unnamed.forEach(tryToName);
+		const left = unnamed.filter((element) => !element.getNamed());
+		if (left.length === unnamed.length) return;
+		unnamed = left;
+	}
+}
+
+/** why: the element's own cell too, because a named location and the track under it can both hold the name. */
+const TOUCHING_CELLS = [
+	[0, 0],
+	[0, 1],
+	[0, -1],
+	[1, 0],
+	[-1, 0],
+] as const;
+
+function touchingLabel(
+	map: Map_,
+	element: NamedElement,
+	name: string | undefined,
+): Text | null {
+	for (const [dx, dy] of TOUCHING_CELLS) {
+		const x = element.getLocationX() + dx;
+		const y = element.getLocationY() + dy;
+		for (const near of [map.getNamedElementAt(x, y), map.getTrackAt(x, y)]) {
+			const text = near?.getText();
+			if (text && text.getReadableText() === name) return text;
+		}
+	}
+	return null;
+}
+
+function takesNameOfNeighbour(element: NamedElement): boolean {
+	return !(element instanceof Track) || element.hasPlatform();
+}
+
+/** why: a move must delete and place inside one deferPreferredDirectionRevalidation, or the track around the gap loses its directions before the piece fills it. */
+export function placePiece(map: Map_, piece: MapPiece, at: Point): void {
+	const area: MapArea = {
+		left: at.x,
+		bottom: at.y,
+		right: at.x + piece.width - 1,
+		top: at.y + piece.height - 1,
+	};
+	map.deferPreferredDirectionRevalidation(() => {
+		deleteArea(map, area);
+		const nameTaken = takeNamesOff(map, stationNames(piece));
+		addSavedContents(piece.contents, map, at);
+
+		// why: two places cannot share a name, but the rest of a station that the piece still touches is the same place.
+		spreadNames([...nameTaken.keys()], (element) => {
+			element.setText(touchingLabel(map, element, nameTaken.get(element)));
+		});
+		const placed = nameableElements(map).filter(
+			(element) =>
+				takesNameOfNeighbour(element) &&
+				isInArea(area, element.getLocationX(), element.getLocationY()),
+		);
+		spreadNames(placed, (element) => {
+			map.linkNewElementToText(element.getLocationX(), element.getLocationY());
+		});
+	});
 }
