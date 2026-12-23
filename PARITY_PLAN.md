@@ -25,14 +25,14 @@ Size is an estimate of production code, without tests. **S** is under 100 lines,
 
 | PR | What | Size | Depends on | Status |
 |---|---|---|---|---|
-| A1 | Keep the RailOS notes in this repo (docs only) | S | – | In review |
-| A2 | `W` warnings: tick them in the editor, log them in the engine | S | – | In review |
-| A3 | Warnings on the screen, with sound | M | A2 | In review |
-| A4 | Reminders on a chosen action | S | A3 | In review |
-| A5 | Lights for trains that need attention | S | – | In review |
-| A6 | Overall score and rating | M | – | In review |
-| A7 | Save the performance log to a file | S | A6 | In review |
-| A8 | Slower clock speeds, and jumping the clock forward | S | – | In review |
+| A1 | Keep the RailOS notes in this repo (docs only) | S | – | Merged |
+| A2 | `W` warnings: tick them in the editor, log them in the engine | S | – | Merged |
+| A3 | Warnings on the screen, with sound | M | A2 | Merged |
+| A4 | Reminders on a chosen action | S | A3 | Merged |
+| A5 | Lights for trains that need attention | S | – | Merged |
+| A6 | Overall score and rating | M | – | Merged |
+| A7 | Save the performance log to a file | S | A6 | Merged |
+| A8 | Slower clock speeds, and jumping the clock forward | S | – | Merged |
 | B1 | Seeded random numbers, and random delays | M | A3, A6 | Proposed |
 | B2 | Train failures, repair and rescue | M | A5, B1 | Proposed |
 | B3 | Points failures | M | B1 | Proposed |
