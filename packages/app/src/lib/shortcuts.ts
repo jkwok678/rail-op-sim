@@ -41,6 +41,8 @@ export const SHORTCUT_IDS = [
 	"nextIssue",
 	"moveActionUp",
 	"moveActionDown",
+	"moveServiceUp",
+	"moveServiceDown",
 	"zoomIn",
 	"zoomOut",
 	"fitToView",
@@ -284,6 +286,18 @@ export const SHORTCUTS: Record<ShortcutId, Shortcut> = {
 		label: "Move action down",
 		group: "Timetable",
 	},
+	moveServiceUp: {
+		id: "moveServiceUp",
+		hotkey: "Alt+Shift+ArrowUp",
+		label: "Move service up",
+		group: "Timetable",
+	},
+	moveServiceDown: {
+		id: "moveServiceDown",
+		hotkey: "Alt+Shift+ArrowDown",
+		label: "Move service down",
+		group: "Timetable",
+	},
 
 	// why: unmodified. Ctrl/Cmd +/-/0 are browser zoom, and preventDefault does not reliably cancel them.
 	zoomIn: { id: "zoomIn", hotkey: "=", label: "Zoom in", group: "View" },
@@ -393,6 +407,8 @@ export const SHORTCUT_ORDER: ShortcutId[] = [
 	"nextIssue",
 	"moveActionUp",
 	"moveActionDown",
+	"moveServiceUp",
+	"moveServiceDown",
 	"zoomIn",
 	"zoomOut",
 	"fitToView",

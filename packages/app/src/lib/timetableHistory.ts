@@ -99,11 +99,6 @@ export interface TimetableSelection {
 	selectedActionIndex: number | null;
 }
 
-const NOTHING_SELECTED: TimetableSelection = {
-	selectedServiceRef: null,
-	selectedActionIndex: null,
-};
-
 /** why: an action keeps its identity when it moves, and its place when it is edited. */
 function actionAfter(
 	from: Service,
@@ -117,26 +112,39 @@ function actionAfter(
 	return from.actions.length === to.actions.length ? index : null;
 }
 
+/** why: the one above, as a cut leaves it, so a paste after undoing a paste goes back to the same place. */
+function selectionAfterRemoval(
+	to: Timetable,
+	changed: number,
+	selection: TimetableSelection,
+): TimetableSelection {
+	const { selectedServiceRef: ref } = selection;
+	if (ref === null || to.services.some((s) => s.ref === ref)) return selection;
+	const at = changed < 0 ? to.services.length : changed;
+	const above = to.services[Math.max(0, at - 1)];
+	return { selectedServiceRef: above?.ref ?? null, selectedActionIndex: null };
+}
+
 /** why: the step may be in a service that is off screen, so the editor goes to it, or the user cannot see what changed. */
 export function selectionAfter(
 	from: Timetable,
 	to: Timetable,
-	selection: TimetableSelection,
+	{ selectedServiceRef, selectedActionIndex }: TimetableSelection,
 ): TimetableSelection {
-	const { selectedServiceRef: ref, selectedActionIndex: index } = selection;
-	const at = from.services.findIndex((s) => s.ref === ref);
-	const removed = to.services.length < from.services.length;
+	const selection = { selectedServiceRef, selectedActionIndex };
+	const grown = to.services.length - from.services.length;
 	const changed = to.services.findIndex((s, i) => s !== from.services[i]);
-	if (removed || changed < 0) {
-		return to.services.some((s) => s.ref === ref)
-			? { selectedServiceRef: ref, selectedActionIndex: index }
-			: NOTHING_SELECTED;
-	}
+	if (grown < 0) return selectionAfterRemoval(to, changed, selection);
 	const target = to.services[changed];
-	if (!target) return NOTHING_SELECTED;
-	const source = at === changed ? from.services[at] : undefined;
+	const before = new Set(from.services);
+	// why: after a move, the first difference may be the neighbour that was passed, not the service that moved.
+	if (!target || to.services.every((s) => before.has(s))) return selection;
+	const source = grown === 0 ? from.services[changed] : undefined;
 	return {
 		selectedServiceRef: target.ref,
-		selectedActionIndex: source ? actionAfter(source, target, index) : null,
+		selectedActionIndex:
+			source?.ref === selectedServiceRef && source
+				? actionAfter(source, target, selectedActionIndex)
+				: null,
 	};
 }

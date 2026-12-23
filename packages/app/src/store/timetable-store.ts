@@ -4,7 +4,9 @@ import {
 	createDefaultTrainSpec,
 	createEmptyTimetable,
 	createsTrain,
+	insertServiceBelow,
 	type Map as Map_,
+	moveService,
 	type Patch,
 	type Service,
 	type ServiceRef,
@@ -50,6 +52,8 @@ export interface TimetableState {
 	pendingCellPick: PendingCellPick | null;
 	loadError: string | null;
 	history: TimetableHistory;
+	/** why: outside the history and kept through a load, so a service can be carried from one timetable to another. */
+	copiedService: Service | null;
 
 	selectService: (ref: ServiceRef | null) => void;
 	selectAction: (index: number | null) => void;
@@ -62,6 +66,13 @@ export interface TimetableState {
 		patch: Patch<Omit<Service, "actions">>,
 		map: Map_ | null,
 	) => void;
+
+	/** why: every tool that makes a service comes through here, so all of them place it, name it and select it alike. */
+	insertService: (service: Service, map: Map_ | null) => ServiceRef;
+	cutService: (map: Map_ | null) => void;
+	copyService: () => void;
+	pasteService: (map: Map_ | null) => void;
+	moveService: (direction: -1 | 1, map: Map_ | null) => void;
 
 	addAction: (
 		ref: ServiceRef,
@@ -163,6 +174,7 @@ export const useTimetableStore = create<TimetableState>((set, get) => {
 		pendingCellPick: null,
 		loadError: null,
 		history: EMPTY_HISTORY,
+		copiedService: null,
 
 		selectService: (ref) => {
 			set({
@@ -222,6 +234,48 @@ export const useTimetableStore = create<TimetableState>((set, get) => {
 						: {},
 				);
 			}
+		},
+
+		insertService: (service, map) => {
+			const { timetable, selectedServiceRef } = get();
+			const added = insertServiceBelow(timetable, selectedServiceRef, service);
+			commit(map, () => added.timetable);
+			get().selectService(added.ref);
+			debugLog("store", `timetable insertService: ${added.ref}`);
+			return added.ref;
+		},
+
+		cutService: (map) => {
+			const { timetable, selectedServiceRef } = get();
+			const at = timetable.services.findIndex(
+				(s) => s.ref === selectedServiceRef,
+			);
+			const service = timetable.services[at];
+			if (!service) return;
+			set({ copiedService: service });
+			get().removeService(service.ref, map, at);
+			// why: the one above, so that pasting straight away puts it back.
+			const above = get().timetable.services[Math.max(0, at - 1)];
+			get().selectService(above?.ref ?? null);
+		},
+
+		copyService: () => {
+			const { timetable, selectedServiceRef } = get();
+			const service = timetable.services.find(
+				(s) => s.ref === selectedServiceRef,
+			);
+			if (service) set({ copiedService: service });
+		},
+
+		pasteService: (map) => {
+			const { copiedService, insertService } = get();
+			if (copiedService) insertService(copiedService, map);
+		},
+
+		moveService: (direction, map) => {
+			const ref = get().selectedServiceRef;
+			if (ref === null) return;
+			commit(map, (timetable) => moveService(timetable, ref, direction));
 		},
 
 		addAction: (ref, action, map, index) => {

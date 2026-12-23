@@ -226,6 +226,136 @@ describe("actions", () => {
 	});
 });
 
+describe("cutting, copying, pasting and moving services", () => {
+	const refs = () => store().timetable.services.map((s) => s.ref);
+	const selected = () => store().selectedServiceRef;
+
+	beforeEach(() => {
+		useTimetableStore.setState({ copiedService: null });
+		const two = twoServices();
+		store().replaceTimetable(
+			{ ...two, services: [...two.services, { ref: "3C01", actions: [] }] },
+			null,
+		);
+	});
+
+	it("pastes below the selected service, again and again", () => {
+		store().copyService();
+		store().pasteService(null);
+		expect(selected()).toBe("1A02");
+		store().pasteService(null);
+		expect(selected()).toBe("1A03");
+		expect(refs()).toEqual(["1A01", "1A02", "1A03", "2B01", "3C01"]);
+		const [original, copy] = store().timetable.services;
+		expect(copy).toEqual({ ...original, ref: "1A02" });
+	});
+
+	it("pastes at the end with nothing selected", () => {
+		store().copyService();
+		store().selectService(null);
+		store().pasteService(null);
+		expect(refs()).toEqual(["1A01", "2B01", "3C01", "1A02"]);
+	});
+
+	it.each(["2B01", "3C01"])("puts back a cut %s", (ref) => {
+		const before = store().timetable;
+		store().selectService(ref);
+		store().cutService(null);
+		expect(refs()).not.toContain(ref);
+		store().pasteService(null);
+		expect(store().timetable).toEqual(before);
+		expect(selected()).toBe(ref);
+	});
+
+	it("selects the new first service after cutting the first, and nothing after the last", () => {
+		store().cutService(null);
+		expect(selected()).toBe("2B01");
+		store().cutService(null);
+		store().cutService(null);
+		expect(refs()).toEqual([]);
+		expect(selected()).toBeNull();
+	});
+
+	it("does nothing without a service to act on", () => {
+		const { timetable, history } = store();
+		store().pasteService(null);
+		store().moveService(-1, null);
+		store().selectService(null);
+		store().cutService(null);
+		store().copyService();
+		store().moveService(1, null);
+		expect(store().timetable).toBe(timetable);
+		expect(store().history).toBe(history);
+		expect(store().copiedService).toBeNull();
+	});
+
+	it("keeps the copied service through edits, undo and a load", () => {
+		store().copyService();
+		const copied = store().copiedService;
+		store().updateService("1A01", { description: "Changed" }, null);
+		store().undo(null);
+		store().replaceTimetable(createEmptyTimetable(), null);
+		expect(store().copiedService).toBe(copied);
+		store().pasteService(null);
+		expect(refs()).toEqual(["1A01"]);
+	});
+
+	it.each([
+		["up", -1, ["2B01", "1A01", "3C01"]],
+		["down", 1, ["1A01", "3C01", "2B01"]],
+	] as const)(
+		"keeps a service moved %s selected through undo and redo",
+		(_, direction, after) => {
+			store().selectService("2B01");
+			store().selectAction(1);
+			store().moveService(direction, null);
+			expect(refs()).toEqual(after);
+			store().undo(null);
+			expect(refs()).toEqual(["1A01", "2B01", "3C01"]);
+			expect(selected()).toBe("2B01");
+			store().redo(null);
+			expect(refs()).toEqual(after);
+			expect(selected()).toBe("2B01");
+			expect(store().selectedActionIndex).toBe(1);
+		},
+	);
+
+	it.each([
+		["1A01", "2B01"],
+		["2B01", "1A01"],
+		["3C01", "2B01"],
+	])("undoes and redoes a cut of %s", (ref, neighbour) => {
+		store().selectService(ref);
+		store().cutService(null);
+		expect(selected()).toBe(neighbour);
+		store().selectAction(0);
+		store().undo(null);
+		expect(refs()).toEqual(["1A01", "2B01", "3C01"]);
+		expect(selected()).toBe(ref);
+		expect(store().selectedActionIndex).toBeNull();
+		store().redo(null);
+		expect(selected()).toBe(neighbour);
+	});
+
+	it("undoes and redoes a paste", () => {
+		store().selectService("2B01");
+		store().copyService();
+		store().pasteService(null);
+		store().undo(null);
+		expect(refs()).toEqual(["1A01", "2B01", "3C01"]);
+		expect(selected()).toBe("2B01");
+		store().redo(null);
+		expect(refs()).toEqual(["1A01", "2B01", "2B02", "3C01"]);
+		expect(selected()).toBe("2B02");
+	});
+
+	it("still goes to an edit made in another service", () => {
+		store().updateService("2B01", { description: "Changed" }, null);
+		store().undo(null);
+		expect(selected()).toBe("2B01");
+	});
+});
+
 describe("undo and redo", () => {
 	const kinds = () => store().timetable.services[0]?.actions.map((a) => a.kind);
 
@@ -244,7 +374,7 @@ describe("undo and redo", () => {
 
 		store().redo(null);
 		expect(store().timetable.services).toHaveLength(1);
-		expect(store().selectedServiceRef).toBeNull();
+		expect(store().selectedServiceRef).toBe("1A01");
 	});
 
 	it("keeps the service on screen when the step removes another", () => {
