@@ -10,6 +10,8 @@ export interface WorkAtStake {
 export interface ReplacePrompt {
 	title: string;
 	confirm: string;
+	/** why: takes the place of the warning that undo cannot bring the work back, for a change that it can. */
+	description?: string;
 	atStake: WorkAtStake;
 }
 

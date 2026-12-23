@@ -12,12 +12,43 @@ import { Map_ } from "../map";
 import {
 	addLevelCrossing,
 	addPlatform,
+	checkCanAddPlatform,
 	removeLevelCrossing,
 	removePlatform,
 } from "../map/map-platform";
+import { createTrackData } from "../track";
 import { trackAt } from "./test-helpers";
 
 const FONT = { family: "JetBrains Mono", pointSize: 12 };
+
+describe("checkCanAddPlatform", () => {
+	const mapWithStraight = () => {
+		const map = new Map_();
+		map.addTrack(createTrackData("straight", StraightType.STRAIGHTH), 0, 0);
+		return map;
+	};
+
+	it("needs track that has that side, without its platform yet", () => {
+		const map = mapWithStraight();
+		expect(checkCanAddPlatform(map, Platform.UP, 1, 0)).toBe(false);
+		expect(checkCanAddPlatform(map, Platform.LEFT, 0, 0)).toBe(false);
+		expect(checkCanAddPlatform(map, Platform.UP, 0, 0)).toBe(true);
+
+		addPlatform(map, Platform.UP, 0, 0);
+		expect(checkCanAddPlatform(map, Platform.UP, 0, 0)).toBe(false);
+		expect(checkCanAddPlatform(map, Platform.DOWN, 0, 0)).toBe(true);
+	});
+
+	it("refuses track with a crossing or a named location", () => {
+		const crossing = mapWithStraight();
+		addLevelCrossing(crossing, 0, 0);
+		expect(checkCanAddPlatform(crossing, Platform.UP, 0, 0)).toBe(false);
+
+		const named = mapWithStraight();
+		named.createAddNamedLocation(0, 0);
+		expect(checkCanAddPlatform(named, Platform.UP, 0, 0)).toBe(false);
+	});
+});
 
 // ============================================================================
 // addPlatform

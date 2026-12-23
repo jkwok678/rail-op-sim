@@ -15,6 +15,7 @@ import {
 	resetStores,
 } from "./toolHarness";
 
+const area = () => useEditorStore.getState().selectedArea;
 const selected = () => useEditorStore.getState().selectedElement;
 
 describe("SelectTool", () => {
@@ -99,6 +100,113 @@ describe("SelectTool", () => {
 			null,
 		);
 		stop();
+	});
+
+	describe("dragging out an area", () => {
+		const drag = (from: [number, number], to: [number, number]) => {
+			tool.pointerDown(at(...from));
+			tool.pointerMove(at(...to));
+			return tool.release(at(...to), "drag");
+		};
+
+		it.each<[[number, number], [number, number]]>([
+			[
+				[0, 0],
+				[3, 2],
+			],
+			[
+				[3, 2],
+				[0, 0],
+			],
+			[
+				[0, 2],
+				[3, 0],
+			],
+			[
+				[3, 0],
+				[0, 2],
+			],
+		])("from %j to %j selects the same cells", (from, to) => {
+			expect(drag(from, to)).toBe(true);
+			expect(area()).toEqual({ left: 0, bottom: 0, right: 3, top: 2 });
+		});
+
+		it("grows as the pointer moves, and holds the pointer", () => {
+			tool.pointerDown(at(0, 0));
+			expect(area()).toBeNull();
+			expect(tool.pointerMove(at(1, 0))).toBe(true);
+			expect(area()?.right).toBe(1);
+			tool.pointerMove(at(4, 0));
+			expect(area()?.right).toBe(4);
+			tool.pointerMove(at(2, 0));
+			expect(area()?.right).toBe(2);
+		});
+
+		it("takes the last position from the release", () => {
+			tool.pointerDown(at(0, 0));
+			tool.pointerMove(at(1, 0));
+			tool.release(at(5, 1), "drag");
+			expect(area()).toEqual({ left: 0, bottom: 0, right: 5, top: 1 });
+		});
+
+		it("leaves the selection alone until the press is more than a click", () => {
+			tool.click(at(1, 0));
+			tool.pointerDown(at(1, 0));
+			// why: two pixels can cross into the next cell.
+			const wobble = { ...at(2, 0), clientX: 12 };
+			expect(tool.pointerMove(wobble)).toBe(false);
+			expect(tool.release(wobble, "click")).toBe(false);
+			expect(area()).toBeNull();
+			expect(selected()).not.toBeNull();
+		});
+
+		it("keeps an area dragged back to where it began", () => {
+			tool.pointerDown(at(1, 0));
+			tool.pointerMove(at(3, 0));
+			tool.pointerMove(at(1, 0));
+			expect(tool.release(at(1, 0), "click")).toBe(true);
+			expect(area()).toEqual({ left: 1, bottom: 0, right: 1, top: 0 });
+		});
+
+		it("clears a selected element, and a click clears the area", () => {
+			tool.click(at(1, 0));
+			drag([0, 0], [2, 1]);
+			expect(selected()).toBeNull();
+			tool.click(at(1, 0));
+			expect(area()).toBeNull();
+			expect(selected()).not.toBeNull();
+
+			drag([0, 0], [2, 1]);
+			tool.click(at(9, 9));
+			expect(area()).toBeNull();
+		});
+
+		it("is not begun by the right button or during a pan", () => {
+			tool.pointerDown(at(0, 0, 2));
+			expect(tool.pointerMove(at(3, 0))).toBe(false);
+			h.panning.value = true;
+			tool.pointerDown(at(0, 0));
+			expect(tool.pointerMove(at(3, 0))).toBe(false);
+			expect(area()).toBeNull();
+		});
+
+		it("stops when the area is cleared under it", () => {
+			const stop = useEditorStore.subscribe((s, prev) =>
+				tool.editorChanged(s, prev),
+			);
+			tool.pointerDown(at(0, 0));
+			tool.pointerMove(at(3, 0));
+			expect(h.layers.linkHighlight.setAreaSelection).toHaveBeenLastCalledWith(
+				area(),
+			);
+			useEditorStore.getState().setSelectedElement(null);
+			expect(tool.pointerMove(at(4, 0))).toBe(false);
+			expect(area()).toBeNull();
+			expect(h.layers.linkHighlight.setAreaSelection).toHaveBeenLastCalledWith(
+				null,
+			);
+			stop();
+		});
 	});
 
 	it("does nothing on Apply with nothing selected", () => {

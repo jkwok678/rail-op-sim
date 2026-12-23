@@ -5,11 +5,15 @@ import {
 	StraightType,
 	SwitchType,
 } from "@rail-op-sim/shared";
-import { Container, Texture } from "pixi.js";
+import { Container } from "pixi.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PlacementController } from "#/editor/PlacementController";
 import { placement } from "#/editor/placement";
-import { resetStores, stubLayers } from "#/editor/tools/__tests__/toolHarness";
+import {
+	resetStores,
+	stubLayers,
+	stubTextures,
+} from "#/editor/tools/__tests__/toolHarness";
 import { startBuildTutorial } from "#/lib/buildLesson";
 import { BUILD_STEPS } from "#/lib/buildTutorial";
 import { readPracticeLine } from "#/lib/practiceLine";
@@ -103,7 +107,7 @@ beforeEach(async () => {
 		linkHighlightLayer: layers.linkHighlight,
 		trackColorLayer: layers.trackColor,
 		directionLayer: layers.direction,
-		textures: { get: () => Texture.WHITE },
+		textures: stubTextures(),
 		viewport: {
 			isPanning: false,
 			state: { zoom: 1 },

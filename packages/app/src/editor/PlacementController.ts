@@ -1,4 +1,5 @@
 import {
+	type AreaValues,
 	beginRecording,
 	deserializeMap,
 	endRecording,
@@ -9,6 +10,7 @@ import {
 	type SerializedMap,
 	serializeMap,
 	type Text,
+	type Turn,
 	undoEntries,
 } from "@rail-op-sim/shared";
 import { Container } from "pixi.js";
@@ -18,11 +20,13 @@ import { CellPickTool } from "#/editor/tools/CellPickTool";
 import { DirectionTool } from "#/editor/tools/DirectionTool";
 import { LinkTool } from "#/editor/tools/LinkTool";
 import { OperateTool } from "#/editor/tools/OperateTool";
+import type { Piece } from "#/editor/tools/placePiece";
 import { type SectionEdit, SectionTool } from "#/editor/tools/SectionTool";
 import { type ElementEdit, SelectTool } from "#/editor/tools/SelectTool";
 import { TextTool } from "#/editor/tools/TextTool";
 import {
 	type EditorTool,
+	isDrag,
 	PRIMARY_BUTTON,
 	SECONDARY_BUTTON,
 	type ToolContext,
@@ -56,9 +60,6 @@ import { placement } from "./placement";
 
 /** why: image size 1 makes a neighbour step of ±1 match the integer grid the app stores. */
 const UNIT_GRID = 1;
-
-// why: CSS pixels; travel below this is still a click.
-const DRAG_THRESHOLD = 3;
 
 interface SubscribableStore<S> {
 	getState(): S;
@@ -156,7 +157,7 @@ export class PlacementController {
 	/** why: operate mode hands over every click, because nothing there edits the map. */
 	private readonly operateTool: OperateTool;
 
-	private downPos: { x: number; y: number } | null = null;
+	private downPos: { clientX: number; clientY: number } | null = null;
 	private downWasPanning = false;
 	/** why: cached from pointerdown so pointermove does not force a layout. */
 	private downRect: DOMRect | null = null;
@@ -193,10 +194,14 @@ export class PlacementController {
 			layers: this.layers,
 			stores: this.stores,
 			ghost: this.ghost,
+			world: this.world,
 			textures: opts.textures,
 			commit: (label, refresh, fn) => this.commit(label, refresh, fn),
 			publishTrackStatus: () => this.publishTrackStatus(),
 			isPanning: () => this.viewport.isPanning,
+			pointerCell: () =>
+				this.lastPointer &&
+				this.screenToGrid(this.lastPointer.clientX, this.lastPointer.clientY),
 			setCursor: (cursor) => {
 				this.app.canvas.style.cursor = cursor;
 			},
@@ -310,7 +315,16 @@ export class PlacementController {
 	 * about to remove.
 	 */
 	private resetTools(): void {
-		for (const tool of Object.values(this.tools)) tool.reset?.();
+		for (const tool of Object.values(this.tools)) this.resetTool(tool);
+	}
+
+	private resetTool(tool: EditorTool): void {
+		tool.reset?.();
+	}
+
+	private leaveTool(tool: EditorTool): void {
+		if (tool.deactivate) tool.deactivate();
+		else tool.clear();
 	}
 
 	undo(): void {
@@ -364,9 +378,7 @@ export class PlacementController {
 
 			// why: the old tool goes first, or its teardown would undo an overlay the new one just showed.
 			if (toolChanged) {
-				const prevTool = this.tools[prevState.tool];
-				if (prevTool.deactivate) prevTool.deactivate();
-				else prevTool.clear();
+				this.leaveTool(this.tools[prevState.tool]);
 				this.tools[state.tool].activate?.();
 			}
 
@@ -414,7 +426,10 @@ export class PlacementController {
 		});
 
 		this.unsubMode = this.stores.mode.subscribe((state, prevState) => {
-			if (state.mode !== prevState.mode && state.mode !== "operate") {
+			if (state.mode === prevState.mode) return;
+			// why: a press begun on an editable map must not finish on a read-only one.
+			this.resetTools();
+			if (state.mode !== "operate") {
 				const editor = this.stores.editor.getState();
 				editor.setHoveredTrainInfo(null);
 				editor.setHoveredExitInfo(null);
@@ -453,6 +468,7 @@ export class PlacementController {
 		if (placement.current === this) {
 			placement.current = null;
 		}
+		this.selectTool.dropPiece();
 		this.abort?.abort();
 		this.unsubStore?.();
 		this.unsubOperate?.();
@@ -469,7 +485,7 @@ export class PlacementController {
 	// why: an arrow keeps `this` when the canvas calls the field as a listener.
 	private onPointerDown = (e: PointerEvent): void => {
 		if (e.button !== PRIMARY_BUTTON && e.button !== SECONDARY_BUTTON) return;
-		this.downPos = { x: e.clientX, y: e.clientY };
+		this.downPos = { clientX: e.clientX, clientY: e.clientY };
 		this.downRect = this.app.canvas.getBoundingClientRect();
 		this.downWasPanning = this.viewport.isPanning;
 		// why: a drag armed here would edit a read-only map, or take a press a cell pick has borrowed.
@@ -499,24 +515,24 @@ export class PlacementController {
 			return;
 		}
 
-		const dx = e.clientX - down.x;
-		const dy = e.clientY - down.y;
-		const dragged =
-			Math.abs(dx) > DRAG_THRESHOLD || Math.abs(dy) > DRAG_THRESHOLD;
+		const dragged = isDrag(down, e);
 		if (tool.release?.(p, dragged ? "drag" : "click")) return;
 		if (dragged) {
 			debugLog(
 				"placement",
-				`pointerup ignored — drag distance (${dx.toFixed(1)}, ${dy.toFixed(1)}) > threshold`,
+				`pointerup ignored — drag distance (${(e.clientX - down.clientX).toFixed(1)}, ${(e.clientY - down.clientY).toFixed(1)}) > threshold`,
 			);
 			return;
 		}
 
 		const target = this.clickTarget(e.button);
-		if (!target) return;
-		if (e.button === SECONDARY_BUTTON) target.rightClick?.(p);
-		else target.click?.(p);
+		if (target) this.clickWith(target, e.button, p);
 	};
+
+	private clickWith(tool: EditorTool, button: number, p: ToolPointer): void {
+		if (button === SECONDARY_BUTTON) tool.rightClick?.(p);
+		else tool.click?.(p);
+	}
 
 	private clickTarget(button: number): EditorTool | null {
 		const target = resolveClickTarget(
@@ -537,6 +553,8 @@ export class PlacementController {
 	}
 
 	private onPointerMove = (e: PointerEvent): void => {
+		if (this.downPos && e.buttons === 0) this.abandonPress(e);
+		this.lastPointer = { clientX: e.clientX, clientY: e.clientY };
 		const p = this.toPointer(e);
 		const tool = this.activeTool();
 
@@ -549,9 +567,15 @@ export class PlacementController {
 		tool.preview?.(p);
 
 		// why: track and train hover belong to the canvas, not the active tool, so they work in select and operate too.
-		this.lastPointer = { clientX: e.clientX, clientY: e.clientY };
 		this.updateHoverTooltips(e.clientX, e.clientY, p.cell);
 	};
+
+	/** why: a button let go outside the canvas sends no pointerup here, and the tool would go on dragging when the pointer comes back. */
+	private abandonPress(e: PointerEvent): void {
+		this.activeTool().release?.(this.toPointer(e), "cancelled");
+		this.downPos = null;
+		this.downRect = null;
+	}
 
 	private onPointerLeave = (): void => {
 		this.lastPointer = null;
@@ -703,9 +727,41 @@ export class PlacementController {
 		this.selectTool.applyEdit(edit);
 	}
 
-	deleteSelectedElement(): void {
-		const selected = this.stores.editor.getState().selectedElement;
-		if (selected) this.addTool.deleteCell(selected.gx, selected.gy);
+	cutSelection(): void {
+		this.selectTool.pickUpArea("cut");
+	}
+
+	copySelection(): void {
+		this.selectTool.pickUpArea("copy");
+	}
+
+	paste(): void {
+		this.selectTool.paste();
+	}
+
+	turnSelection(turn: Turn): void {
+		this.selectTool.turn(turn);
+	}
+
+	deleteSelection(): void {
+		const { selectedArea, selectedElement } = this.stores.editor.getState();
+		if (selectedArea) this.selectTool.deleteArea(selectedArea);
+		else if (selectedElement) {
+			this.addTool.deleteCell(selectedElement.gx, selectedElement.gy);
+		}
+	}
+
+	fillSelection(piece: Piece): boolean {
+		const { selectedArea } = this.stores.editor.getState();
+		return selectedArea !== null && this.addTool.fillArea(selectedArea, piece);
+	}
+
+	applyAreaValues(values: AreaValues): void {
+		this.selectTool.applyAreaValues(values);
+	}
+
+	allowBothDirections(): void {
+		this.selectTool.allowBothDirections();
 	}
 
 	clearSectionHighlight(): void {
@@ -714,6 +770,10 @@ export class PlacementController {
 
 	restoreSection(): void {
 		this.sectionTool.restoreSection();
+	}
+
+	restoreAllDefaults(): void {
+		this.sectionTool.restoreAllDefaults();
 	}
 
 	serialize(): SerializedMap {

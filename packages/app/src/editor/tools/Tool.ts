@@ -1,5 +1,5 @@
 import type { Map as Map_ } from "@rail-op-sim/shared";
-import type { Container, Texture } from "pixi.js";
+import type { Container } from "pixi.js";
 import type { RefreshFlags } from "#/editor/EditHistory";
 import type { DirectionLayer } from "#/renderer/layers/DirectionLayer";
 import type { ElementLayer } from "#/renderer/layers/ElementLayer";
@@ -7,6 +7,7 @@ import type { LinkHighlightLayer } from "#/renderer/layers/LinkHighlightLayer";
 import type { TextLayer } from "#/renderer/layers/TextLayer";
 import type { TrackColorLayer } from "#/renderer/layers/TrackColorLayer";
 import type { TrackLayer } from "#/renderer/layers/TrackLayer";
+import type { TextureCache } from "#/renderer/textureCache";
 import type { EditorState, Tool as ToolId } from "#/store/editor-store";
 import type { ModeState } from "#/store/mode-store";
 import type { OperateState } from "#/store/operate-store";
@@ -43,6 +44,18 @@ export interface ToolPointer {
  */
 export type ReleaseKind = "cancelled" | "drag" | "click";
 
+// why: CSS pixels; travel below this is still a click.
+const DRAG_THRESHOLD = 3;
+
+type ScreenPoint = Pick<ToolPointer, "clientX" | "clientY">;
+
+export function isDrag(from: ScreenPoint, to: ScreenPoint): boolean {
+	return (
+		Math.abs(to.clientX - from.clientX) > DRAG_THRESHOLD ||
+		Math.abs(to.clientY - from.clientY) > DRAG_THRESHOLD
+	);
+}
+
 /** why: a tool only reads the store, which is what makes a fake trivial. */
 export interface StoreReader<S> {
 	getState(): S;
@@ -57,9 +70,7 @@ export interface ToolStores {
 }
 
 /** why: a tool only stamps a texture; the theme and its bakes stay on the cache. */
-export interface ToolTextures {
-	get(subtype: string, aspect?: number): Texture | null;
-}
+export type ToolTextures = Pick<TextureCache, "get" | "getColored" | "getFile">;
 
 export interface ToolLayers {
 	track: TrackLayer;
@@ -80,6 +91,8 @@ export interface ToolContext {
 	readonly stores: ToolStores;
 	/** why: world space, so the ghost pans and zooms with the map. */
 	readonly ghost: Container;
+	/** why: a tool adds an overlay of its own here, on top of all the layers. */
+	readonly world: Container;
 	readonly textures: ToolTextures;
 	/**
 	 * why: recorded only when `fn` changed something. See
@@ -89,6 +102,8 @@ export interface ToolContext {
 	publishTrackStatus(): void;
 	/** why: a press during a pan belongs to the pan, not the tool. */
 	isPanning(): boolean;
+	/** why: keys and view changes come with no pointer event. Null while the pointer is off the map. */
+	pointerCell(): GridCell | null;
 	setCursor(cursor: string): void;
 }
 

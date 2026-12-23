@@ -1,11 +1,14 @@
-import type { Map as Map_ } from "@rail-op-sim/shared";
+import type { Map as Map_, MapArea } from "@rail-op-sim/shared";
 import { Container, Graphics, type Sprite } from "pixi.js";
 import { gridToWorld } from "#/lib/grid";
 import {
 	type Coord,
 	createEndpointOutlines,
+	dashedAreaOutline,
 	dashedLine,
+	GESTURE_OUTLINE_WIDTH,
 	GESTURE_PREVIEW_COLOR,
+	GESTURE_START_COLOR,
 	queueCellRect,
 	STATE_CONNECTOR_ALPHA,
 	STATE_CONNECTOR_WIDTH,
@@ -29,6 +32,7 @@ export interface LinkHighlightLayer {
 	/** why: apart from the container, because showing that also shows the wash over linked track. */
 	selection: Container;
 	setElementSelection(coord: Coord | null): void;
+	setAreaSelection(area: MapArea | null): void;
 	sync(map: Map_): void;
 	syncSelection(map: Map_): void;
 	setLinkPreview(map: Map_, hovered: Coord | null): void;
@@ -96,6 +100,13 @@ export function createLinkHighlightLayer(
 	const elementSelectionGfx = new Graphics();
 	elementSelectionGfx.label = "element-selection";
 	const elementOutline = createEndpointOutlines(elementSelectionGfx);
+
+	const areaSelectionGfx = new Graphics();
+	areaSelectionGfx.label = "area-selection";
+
+	const selection = new Container();
+	selection.label = "selection";
+	selection.addChild(elementSelectionGfx, areaSelectionGfx);
 
 	const sectionSprites: Sprite[] = [];
 
@@ -263,10 +274,21 @@ export function createLinkHighlightLayer(
 		clearSectionSprites();
 	}
 
+	function setAreaSelection(area: MapArea | null): void {
+		areaSelectionGfx.clear();
+		if (!area) return;
+		dashedAreaOutline(areaSelectionGfx, area);
+		areaSelectionGfx.stroke({
+			color: GESTURE_START_COLOR,
+			width: GESTURE_OUTLINE_WIDTH,
+		});
+	}
+
 	return {
 		container,
-		selection: elementSelectionGfx,
+		selection,
 		setElementSelection: (coord) => elementOutline.setStart(coord),
+		setAreaSelection,
 		sync,
 		syncSelection,
 		setLinkPreview,

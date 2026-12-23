@@ -3,18 +3,28 @@
 import {
 	createTrackData,
 	ExitType,
+	isInArea,
 	Platform,
 	SignalAspect,
 	SignalType,
 	StraightType,
 } from "@rail-op-sim/shared";
-import { Container, Texture } from "pixi.js";
+import { Container, Graphics } from "pixi.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	PlacementController,
 	resolveClickTarget,
 } from "#/editor/PlacementController";
-import { resetStores, stubLayers } from "#/editor/tools/__tests__/toolHarness";
+import {
+	resetStores,
+	stubLayers,
+	stubTextures,
+} from "#/editor/tools/__tests__/toolHarness";
+import { worldToGrid } from "#/lib/grid";
+import {
+	GESTURE_INVALID_COLOR,
+	GESTURE_START_COLOR,
+} from "#/renderer/gestureOverlay";
 import { useEditorStore } from "#/store/editor-store";
 import { useModeStore } from "#/store/mode-store";
 import { useTimetableStore } from "#/store/timetable-store";
@@ -48,6 +58,7 @@ const cy = (gy: number) => -gy * 32;
 
 describe("PlacementController dispatch", () => {
 	let canvas: HTMLCanvasElement;
+	let world: Container;
 	let layers: ReturnType<typeof stubLayers>;
 	let viewport: {
 		isPanning: boolean;
@@ -82,8 +93,10 @@ describe("PlacementController dispatch", () => {
 
 	beforeEach(() => {
 		resetStores();
+		localStorage.clear();
 		canvas = document.createElement("canvas");
 		layers = stubLayers();
+		world = new Container();
 		viewport = {
 			isPanning: false,
 			state: { zoom: 1 },
@@ -94,14 +107,14 @@ describe("PlacementController dispatch", () => {
 		};
 		controller = new PlacementController({
 			app: { canvas },
-			world: new Container(),
+			world,
 			trackLayer: layers.track,
 			elementLayer: layers.element,
 			textLayer: layers.text,
 			linkHighlightLayer: layers.linkHighlight,
 			trackColorLayer: layers.trackColor,
 			directionLayer: layers.direction,
-			textures: { get: () => Texture.WHITE },
+			textures: stubTextures(),
 			viewport,
 		});
 		controller.attach();
@@ -309,7 +322,7 @@ describe("PlacementController dispatch", () => {
 			controller.nameElementAt(2, 1, "Alton", "platform");
 			const before = controller.serialize();
 
-			controller.deleteSelectedElement();
+			controller.deleteSelection();
 			expect(controller.map.getTrackAt(2, 1)).toBeNull();
 			expect(selected()).toBeNull();
 			expect(
@@ -325,7 +338,7 @@ describe("PlacementController dispatch", () => {
 		it("deletes a track along with the named location on it", () => {
 			controller.map.createAddNamedLocation(2, 1);
 			expect(controller.map.getNamedLocationAt(2, 1)).not.toBeNull();
-			controller.deleteSelectedElement();
+			controller.deleteSelection();
 			expect(controller.map.getElementAt(2, 1)).toBeNull();
 			expect(controller.map.getNamedLocationAt(2, 1)).toBeNull();
 
@@ -336,7 +349,7 @@ describe("PlacementController dispatch", () => {
 
 		it("deletes nothing with nothing selected", () => {
 			useEditorStore.getState().setSelectedElement(null);
-			controller.deleteSelectedElement();
+			controller.deleteSelection();
 			expect(controller.map.getTrackAt(2, 1)).not.toBeNull();
 		});
 
@@ -386,6 +399,534 @@ describe("PlacementController dispatch", () => {
 				press(2, 1);
 				expect(selected(), mode).toBeNull();
 			}
+		});
+	});
+
+	describe("selecting an area", () => {
+		const area = () => useEditorStore.getState().selectedArea;
+		const fire = (type: string, gx: number, gy: number, buttons = 1) =>
+			canvas.dispatchEvent(
+				new MouseEvent(type, { clientX: cx(gx), clientY: cy(gy), buttons }),
+			);
+
+		beforeEach(() => {
+			selectStraight();
+			for (const gx of [0, 1, 2, 3]) press(gx, 0);
+			useEditorStore.getState().setTool("select");
+		});
+
+		it("deletes it in one step, which undo and redo reverse", () => {
+			const before = controller.serialize();
+			press(1, -1, { toGx: 2, toGy: 1 });
+			expect(area()).toEqual({ left: 1, bottom: -1, right: 2, top: 1 });
+
+			controller.deleteSelection();
+			expect(controller.map.getTotalTrack()).toBe(2);
+			expect(area()).toBeNull();
+			expect(useEditorStore.getState().undoLabel).toBe("Delete area");
+
+			controller.undo();
+			expect(controller.serialize()).toEqual(before);
+			controller.redo();
+			expect(controller.map.getTotalTrack()).toBe(2);
+		});
+
+		it("is filled in one step, which undo and redo reverse, and stays selected", () => {
+			const before = controller.serialize();
+			press(1, -1, { toGx: 2, toGy: 1 });
+			const selectedArea = area();
+			const concourse = {
+				kind: "concourse",
+				subtype: "CONCOURSE_SET",
+				aspect: SignalAspect.FOUR_ASPECT,
+			} as const;
+
+			expect(controller.fillSelection(concourse)).toBe(true);
+			expect(controller.map.getConcourseList()).toHaveLength(4);
+			expect(area()).toBe(selectedArea);
+			expect(useEditorStore.getState().undoLabel).toBe("Fill area");
+
+			const { historyRevision } = useEditorStore.getState();
+			expect(controller.fillSelection(concourse)).toBe(false);
+			expect(useEditorStore.getState().historyRevision).toBe(historyRevision);
+
+			const filled = controller.serialize();
+			controller.undo();
+			expect(controller.serialize()).toEqual(before);
+			controller.redo();
+			expect(controller.serialize()).toEqual(filled);
+			expect(controller.fillSelection(concourse)).toBe(false);
+		});
+
+		it("adds no undo step when the area is empty", () => {
+			press(5, 5, { toGx: 8 });
+			controller.deleteSelection();
+			expect(useEditorStore.getState().undoLabel).toBe("Add straight track");
+		});
+
+		it("is not drawn with the right button", () => {
+			press(0, 0, { toGx: 3, button: 2 });
+			expect(area()).toBeNull();
+		});
+
+		it("is not drawn while the view is panned", () => {
+			viewport.isPanning = true;
+			press(0, 0, { toGx: 3 });
+			expect(area()).toBeNull();
+		});
+
+		it("is not drawn outside railway mode", () => {
+			for (const mode of ["timetable", "operate"] as const) {
+				useModeStore.setState({ mode });
+				press(0, 0, { toGx: 3 });
+				expect(area(), mode).toBeNull();
+			}
+		});
+
+		it("is not finished in a mode entered during the press", () => {
+			fire("pointerdown", 0, 0);
+			useModeStore.setState({ mode: "timetable" });
+			fire("pointermove", 3, 0);
+			fire("pointerup", 3, 0, 0);
+			expect(area()).toBeNull();
+		});
+
+		it("stops at the edge of the canvas and carries on when the pointer comes back", () => {
+			fire("pointerdown", 0, 0);
+			fire("pointermove", 2, 0);
+			fire("pointerleave", 9, 0);
+			expect(area()?.right).toBe(2);
+			fire("pointermove", 3, 0);
+			expect(area()?.right).toBe(3);
+			fire("pointerup", 3, 0, 0);
+			expect(area()?.right).toBe(3);
+		});
+
+		it("ends at the edge when the button is let go outside", () => {
+			fire("pointerdown", 0, 0);
+			fire("pointermove", 2, 0);
+			fire("pointerleave", 9, 0);
+			fire("pointermove", 3, 0, 0);
+			expect(area()?.right).toBe(2);
+			fire("pointermove", 1, 0, 0);
+			expect(area()?.right).toBe(2);
+		});
+
+		it("clears on undo, redo, a load, and a change of tool", () => {
+			const select = () => {
+				useEditorStore.getState().setTool("select");
+				press(0, 0, { toGx: 3 });
+				expect(area()).not.toBeNull();
+			};
+			for (const act of [
+				() => controller.undo(),
+				() => controller.redo(),
+				() => controller.loadFromData(controller.serialize()),
+				() => useEditorStore.getState().setTool("add"),
+			]) {
+				select();
+				act();
+				expect(area()).toBeNull();
+			}
+		});
+	});
+
+	describe("holding a piece", () => {
+		const editor = () => useEditorStore.getState();
+		const held = () => editor().heldPiece;
+		const move = (gx: number, gy: number) =>
+			canvas.dispatchEvent(
+				new MouseEvent("pointermove", { clientX: cx(gx), clientY: cy(gy) }),
+			);
+		const leave = () => canvas.dispatchEvent(new MouseEvent("pointerleave"));
+		const drawn = () =>
+			world.children.filter((child) => child.label === "held-piece");
+		const follower = () => defined(defined(drawn()[0]).children.at(-1));
+		const shownAt = () => {
+			const { x, y } = follower().position;
+			const { gx, gy } = worldToGrid(x, y);
+			return `${gx},${gy}`;
+		};
+		const outlineColor = () =>
+			new Set(
+				follower()
+					.children.filter((child) => child instanceof Graphics)
+					.flatMap((gfx) => gfx.context.instructions)
+					.flatMap(({ action, data }) =>
+						action === "stroke" ? [data.style.color] : [],
+					),
+			);
+		const nameAt = (gx: number, gy: number) =>
+			controller.map.getTrackAt(gx, gy)?.getText()?.getReadableText();
+		const trackAt = (cells: [number, number][]) =>
+			cells.map(([gx, gy]) => controller.map.hasTrackAt(gx, gy));
+
+		/** A named station on (0,0) to (2,0), selected with the row above it. */
+		beforeEach(() => {
+			selectStraight();
+			for (const gx of [0, 1, 2]) {
+				press(gx, 0);
+				controller.map.addPlatform(Platform.UP, gx, 0);
+			}
+			controller.nameElementAt(0, 0, "Alton", "platform");
+			editor().setTool("select");
+			press(0, 0, { toGx: 2, toGy: 1 });
+			leave();
+		});
+
+		it("shows a cut where the original is until the pointer is on the map", () => {
+			const before = controller.serialize();
+			controller.cutSelection();
+			expect(held()).toEqual({
+				moving: true,
+				width: 3,
+				height: 2,
+				replaced: 0,
+			});
+			expect(shownAt()).toBe("0,0");
+			move(10, 5);
+			// why: held by its middle, the cell at (1, 1) from its bottom left.
+			expect(shownAt()).toBe("9,4");
+			expect(controller.serialize()).toEqual(before);
+		});
+
+		it("is held by the cell the pointer is over", () => {
+			move(2, 0);
+			controller.copySelection();
+			move(12, 5);
+			press(12, 5);
+			expect(editor().selectedArea).toEqual({
+				left: 10,
+				bottom: 5,
+				right: 12,
+				top: 6,
+			});
+		});
+
+		it("follows a view that moves under a still pointer", () => {
+			move(0, 0);
+			controller.cutSelection();
+			world.position.set(-64, 0);
+			editor().setZoom(1);
+			expect(shownAt()).toBe("2,0");
+		});
+
+		it("moves in one undo step, with the name, and selects the new place", () => {
+			const before = controller.serialize();
+			move(0, 0);
+			controller.cutSelection();
+			move(20, 5);
+			press(20, 5);
+
+			expect(held()).toBeNull();
+			expect(drawn()).toEqual([]);
+			expect(controller.map.getTotalTrack()).toBe(3);
+			expect(nameAt(20, 5)).toBe("Alton");
+			expect(editor().undoLabel).toBe("Move area");
+			expect(editor().selectedArea).toEqual({
+				left: 20,
+				bottom: 5,
+				right: 22,
+				top: 6,
+			});
+
+			const after = controller.serialize();
+			controller.undo();
+			expect(controller.serialize()).toEqual(before);
+			controller.redo();
+			expect(controller.serialize()).toEqual(after);
+		});
+
+		it("moves onto part of itself, replacing nothing", () => {
+			move(0, 0);
+			controller.cutSelection();
+			move(1, 0);
+			expect(held()?.replaced).toBe(0);
+			press(1, 0);
+			expect(controller.map.getTotalTrack()).toBe(3);
+			expect(
+				trackAt([
+					[0, 0],
+					[1, 0],
+					[3, 0],
+				]),
+			).toEqual([false, true, true]);
+			expect(nameAt(3, 0)).toBe("Alton");
+		});
+
+		it("put back where it was adds no undo step", () => {
+			const { historyRevision, selectedArea } = editor();
+			move(0, 0);
+			controller.cutSelection();
+			press(0, 0);
+			expect(held()).toBeNull();
+			expect(editor().historyRevision).toBe(historyRevision);
+			expect(editor().selectedArea).toEqual(selectedArea);
+		});
+
+		it.each(["cutSelection", "copySelection"] as const)(
+			"pastes a second time without names after %s",
+			(pickUp) => {
+				move(0, 0);
+				controller[pickUp]();
+				press(0, 5);
+				expect(nameAt(0, 5)).toBe(
+					pickUp === "cutSelection" ? "Alton" : undefined,
+				);
+				for (const gy of [10, 15]) {
+					move(1, gy);
+					controller.paste();
+					expect(held()?.moving).toBe(false);
+					press(1, gy);
+					expect(editor().undoLabel).toBe("Paste area");
+				}
+				expect(controller.map.getTotalTrack()).toBe(
+					pickUp === "cutSelection" ? 9 : 12,
+				);
+				expect(nameAt(0, 9)).toBeUndefined();
+				expect(controller.map.getTextList()).toHaveLength(1);
+				controller.undo();
+				expect(controller.map.getTotalTrack()).toBe(
+					pickUp === "cutSelection" ? 6 : 9,
+				);
+			},
+		);
+
+		it("stays a move when paste is pressed while a cut is held", () => {
+			controller.cutSelection();
+			controller.paste();
+			expect(held()?.moving).toBe(true);
+		});
+
+		it("counts what it would replace, and turns the outline red", () => {
+			move(0, 0);
+			controller.copySelection();
+			expect(held()?.replaced).toBe(3);
+			expect(outlineColor()).toEqual(new Set([GESTURE_INVALID_COLOR]));
+			move(2, 0);
+			expect(held()?.replaced).toBe(1);
+			move(3, 0);
+			expect(held()?.replaced).toBe(0);
+			expect(outlineColor()).toEqual(new Set([GESTURE_START_COLOR]));
+		});
+
+		it("is not picked up from an area with nothing in it", () => {
+			press(10, 10, { toGx: 12 });
+			controller.cutSelection();
+			controller.copySelection();
+			controller.paste();
+			expect(held()).toBeNull();
+			expect(drawn()).toEqual([]);
+		});
+
+		it("is dropped by a right click, leaving nothing to undo", () => {
+			const { historyRevision, selectedArea } = editor();
+			const before = controller.serialize();
+			controller.cutSelection();
+			move(10, 10);
+			press(10, 10, { button: 2 });
+			expect(held()).toBeNull();
+			expect(drawn()).toEqual([]);
+			expect(editor().selectedArea).toBe(selectedArea);
+			expect(editor().historyRevision).toBe(historyRevision);
+			expect(controller.serialize()).toEqual(before);
+		});
+
+		it.each<[string, () => void]>([
+			["undo", () => controller.undo()],
+			[
+				"redo",
+				() => {
+					controller.undo();
+					press(0, 0, { toGx: 2 });
+					controller.copySelection();
+					expect(held()).not.toBeNull();
+					controller.redo();
+				},
+			],
+			["a load", () => controller.loadFromData(controller.serialize())],
+			["another tool", () => editor().setTool("add")],
+			["the select tool again", () => editor().setTool("select")],
+			["another mode", () => useModeStore.setState({ mode: "timetable" })],
+			["Escape", () => editor().setHeldPiece(null)],
+			["the canvas going", () => controller.detach()],
+		])("is dropped by %s, and can be pasted again", (name, drop) => {
+			controller.cutSelection();
+			expect(drawn()).toHaveLength(1);
+			drop();
+			expect(held()).toBeNull();
+			expect(drawn()).toEqual([]);
+			if (name === "the canvas going") return;
+			useModeStore.setState({ mode: "railway" });
+			controller.paste();
+			expect(held()?.moving).toBe(false);
+		});
+
+		it("is pasted from another tool, which gives way to Select", () => {
+			controller.copySelection();
+			selectStraight();
+			controller.paste();
+			expect(editor().tool).toBe("select");
+			expect(held()).not.toBeNull();
+			press(10, 10);
+			expect(controller.map.getTotalTrack()).toBe(6);
+		});
+
+		it("takes the place of the panel of a selected element", () => {
+			controller.copySelection();
+			editor().setHeldPiece(null);
+			press(1, 0);
+			expect(editor().selectedElement).not.toBeNull();
+			controller.paste();
+			expect(editor().selectedElement).toBeNull();
+		});
+
+		it("stays held through a pan and a drag", () => {
+			controller.cutSelection();
+			viewport.isPanning = true;
+			press(5, 5);
+			viewport.isPanning = false;
+			press(5, 5, { toGx: 8 });
+			expect(held()).not.toBeNull();
+			expect(editor().selectedArea?.right).toBe(2);
+		});
+
+		describe("turning", () => {
+			const subtypeAt = (gx: number, gy: number) =>
+				controller.map.getTrackAt(gx, gy)?.data.subtype;
+			const drawnSubtypes = () =>
+				controller.map.getTrackList().map((track) => track.data.subtype);
+
+			it("flips an area where it lies in one undo step, and keeps it selected", () => {
+				const before = controller.serialize();
+				const { selectedArea } = editor();
+				controller.turnSelection("flip");
+				expect(held()).toBeNull();
+				expect(
+					trackAt([
+						[0, 0],
+						[0, 1],
+						[2, 1],
+					]),
+				).toEqual([false, true, true]);
+				expect(nameAt(0, 1)).toBe("Alton");
+				expect(editor().selectedArea).toEqual(selectedArea);
+				expect(editor().undoLabel).toBe("Turn area");
+
+				const after = controller.serialize();
+				controller.undo();
+				expect(controller.serialize()).toEqual(before);
+				expect(editor().canUndo).toBe(true);
+				controller.redo();
+				expect(controller.serialize()).toEqual(after);
+			});
+
+			it("rotates a square where it lies", () => {
+				press(0, 0, { toGx: 2, toGy: 2 });
+				controller.turnSelection("right");
+				expect(held()).toBeNull();
+				expect([0, 1, 2].map((gy) => subtypeAt(0, gy))).toEqual(
+					Array(3).fill(StraightType.STRAIGHTV),
+				);
+				expect(controller.map.getTotalTrack()).toBe(3);
+			});
+
+			it("picks up an area that is not square, already rotated, and moves it in one step", () => {
+				const before = controller.serialize();
+				controller.turnSelection("right");
+				expect(held()).toMatchObject({ moving: true, width: 2, height: 3 });
+				expect(controller.serialize()).toEqual(before);
+
+				move(20, 5);
+				press(20, 5);
+				const area = defined(editor().selectedArea);
+				expect(isInArea(area, 20, 5)).toBe(true);
+				expect([area.right - area.left, area.top - area.bottom]).toEqual([
+					1, 2,
+				]);
+				expect(drawnSubtypes()).toEqual(Array(3).fill(StraightType.STRAIGHTV));
+				expect(nameAt(area.left, area.bottom)).toBe("Alton");
+				expect(editor().undoLabel).toBe("Move area");
+				controller.undo();
+				expect(controller.serialize()).toEqual(before);
+			});
+
+			it("keeps the grabbed track under the pointer in the hand", () => {
+				move(2, 0);
+				controller.copySelection();
+				move(10, 5);
+				controller.turnSelection("left");
+				press(10, 5);
+				// why: grabbed by the right end of the line, which a left turn makes the top.
+				expect([3, 4, 5, 6].map((gy) => subtypeAt(10, gy))).toEqual([
+					...Array(3).fill(StraightType.STRAIGHTV),
+					undefined,
+				]);
+			});
+
+			it("gives the turned copy, without names, when pasted again", () => {
+				controller.cutSelection();
+				controller.turnSelection("right");
+				move(20, 5);
+				press(20, 5);
+				move(30, 5);
+				controller.paste();
+				expect(held()).toMatchObject({ moving: false, width: 2, height: 3 });
+				press(30, 5);
+				const { left, bottom } = defined(editor().selectedArea);
+				expect(subtypeAt(left, bottom)).toBe(StraightType.STRAIGHTV);
+				expect(nameAt(left, bottom)).toBeUndefined();
+				expect(controller.map.getTextList()).toHaveLength(1);
+			});
+
+			it("changes the map when a turned cut is put back where it was", () => {
+				move(1, 0);
+				controller.cutSelection();
+				controller.turnSelection("flip");
+				move(1, 1);
+				press(1, 1);
+				expect(editor().selectedArea?.bottom).toBe(0);
+				expect(editor().undoLabel).toBe("Move area");
+				expect(trackAt([[1, 1]])).toEqual([true]);
+			});
+
+			it("draws the turned piece", () => {
+				controller.cutSelection();
+				const outline = () =>
+					defined(follower().children.at(-1)).getLocalBounds();
+				expect(outline().width).toBeGreaterThan(outline().height);
+				controller.turnSelection("left");
+				expect(outline().width).toBeLessThan(outline().height);
+			});
+
+			it("is cancelled with nothing to undo", () => {
+				const { historyRevision } = editor();
+				controller.turnSelection("left");
+				editor().setHeldPiece(null);
+				expect(editor().historyRevision).toBe(historyRevision);
+			});
+
+			it.each(["flip", "right"] as const)(
+				"does nothing to an area with nothing in it, %s",
+				(turn) => {
+					press(10, 10, { toGx: 12 });
+					const { historyRevision } = editor();
+					controller.turnSelection(turn);
+					expect(held()).toBeNull();
+					expect(editor().historyRevision).toBe(historyRevision);
+				},
+			);
+		});
+
+		it("is drawn again when the theme changes", () => {
+			controller.cutSelection();
+			const art = () => defined(follower().children[0]?.children[1]);
+			const sprites = () => defined(art().children[0]).children;
+			const [before] = sprites();
+			controller.refreshGhost();
+			expect(sprites()).toHaveLength(3);
+			expect(sprites()[0]).not.toBe(before);
+			expect(before?.destroyed).toBe(true);
 		});
 	});
 

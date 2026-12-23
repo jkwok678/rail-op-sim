@@ -6,3 +6,4 @@ export {
 	timetableArb,
 } from "./arbitraries";
 export { numRuns } from "./num-runs";
+export { unorderedMap } from "./unordered-map";

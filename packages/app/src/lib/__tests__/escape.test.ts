@@ -9,6 +9,8 @@ const base: EscapeContext = {
 	showShortcuts: false,
 	sectionStart: null,
 	selectedElement: null,
+	selectedArea: null,
+	heldPiece: null,
 	directionStart: null,
 	timetableCellPick: null,
 };
@@ -47,6 +49,17 @@ describe("resolveEscape", () => {
 		}
 	});
 
+	it("drops a held piece before the area it came from", () => {
+		const selectedArea = { left: 0, bottom: 0, right: 1, top: 1 };
+		const heldPiece = { moving: true, width: 2, height: 2, replaced: 0 };
+		expect(resolveEscape(at({ selectedArea, heldPiece }))).toEqual({
+			type: "dropPiece",
+		});
+		expect(resolveEscape(at({ selectedArea }))).toEqual({
+			type: "clearSelection",
+		});
+	});
+
 	it("cancels an armed map pick before anything else", () => {
 		// The canvas is waiting for one specific click; everything underneath
 		// can wait its turn.
@@ -66,6 +79,16 @@ describe("resolveEscape", () => {
 		expect(resolveEscape(at({ selectedElement, showShortcuts: true }))).toEqual(
 			{ type: "none" },
 		);
+	});
+
+	it("clears the selected area before it leaves the tool", () => {
+		const selectedArea = { left: 0, bottom: 0, right: 2, top: 1 };
+		expect(resolveEscape(at({ selectedArea, tool: "link" }))).toEqual({
+			type: "clearSelection",
+		});
+		expect(resolveEscape(at({ selectedArea, showShortcuts: true }))).toEqual({
+			type: "none",
+		});
 	});
 
 	it("cancels a section selection before anything else", () => {

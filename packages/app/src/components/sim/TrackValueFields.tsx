@@ -9,7 +9,13 @@ export interface TrackValues {
 
 function parsePositiveNumber(raw: string): number | null {
 	const n = Number(raw);
-	return !Number.isNaN(n) && n > 0 ? n : null;
+	return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+/** why: null for a blank, which means no change, and undefined for a bad number. */
+export function parsePositiveOrBlank(raw: string): number | null | undefined {
+	if (raw.trim() === "") return null;
+	return parsePositiveNumber(raw) ?? undefined;
 }
 
 export function parsePositivePair(
@@ -21,19 +27,26 @@ export function parsePositivePair(
 	return first !== null && second !== null ? [first, second] : null;
 }
 
-function NumberField({
+export function NumberField({
 	id,
 	label,
 	value,
 	showInvalid,
+	blankMeans,
 	onChange,
 }: {
 	id: string;
 	label: string;
 	value: string;
 	showInvalid: boolean;
+	/** why: only a field given this may be left blank. */
+	blankMeans?: string;
 	onChange: (value: string) => void;
 }) {
+	const invalid =
+		blankMeans === undefined
+			? parsePositiveNumber(value) === null
+			: parsePositiveOrBlank(value) === undefined;
 	return (
 		<>
 			<label htmlFor={id} className="block mb-1 text-muted-foreground">
@@ -41,10 +54,13 @@ function NumberField({
 			</label>
 			<Input
 				id={id}
-				type="number"
+				// why: a number input reports a half-typed number as blank, which would pass for one left blank on purpose.
+				type={blankMeans === undefined ? "number" : "text"}
+				inputMode="decimal"
+				placeholder={blankMeans}
 				min={1}
 				value={value}
-				aria-invalid={showInvalid && parsePositiveNumber(value) === null}
+				aria-invalid={showInvalid && invalid}
 				onChange={(e) => onChange(e.target.value)}
 				className="mb-2"
 			/>

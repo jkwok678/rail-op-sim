@@ -59,7 +59,7 @@ export function ReplaceWorkPrompt() {
 	const [copy, setCopy] = useState<{ of: ReplacePrompt; status: string }>();
 	if (!prompt) return null;
 
-	const { title, confirm, atStake } = prompt;
+	const { title, confirm, description, atStake } = prompt;
 	const lost = KINDS.filter(({ key }) => atStake[key] !== null);
 	const canSave = atStake.railway !== null || atStake.timetable !== null;
 
@@ -84,13 +84,13 @@ export function ReplaceWorkPrompt() {
 			<DialogHeader>
 				<DialogTitle id={TITLE_ID}>{title}</DialogTitle>
 				<DialogDescription id={DESCRIPTION_ID}>
-					You will lose the work below. Undo cannot bring it back, and the
-					autosaved copy is overwritten too.
+					{description ??
+						"You will lose the work below. Undo cannot bring it back, and the autosaved copy is overwritten too."}
 				</DialogDescription>
 			</DialogHeader>
 			<ul
 				aria-label="Work you will lose"
-				className="grid gap-1 border border-destructive/30 bg-destructive/5 p-3"
+				className="grid gap-1 border border-destructive/30 bg-destructive/5 p-3 empty:hidden"
 			>
 				{lost.map(({ key, label }) => (
 					<li key={key}>

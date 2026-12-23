@@ -1,7 +1,7 @@
 import { Container } from "pixi.js";
 import { vi } from "vitest";
 import { PlacementController } from "#/editor/PlacementController";
-import { stubLayers } from "#/editor/tools/__tests__/toolHarness";
+import { stubLayers, stubTextures } from "#/editor/tools/__tests__/toolHarness";
 
 export function mountPlacementController() {
 	const layers = stubLayers();
@@ -14,7 +14,7 @@ export function mountPlacementController() {
 		linkHighlightLayer: layers.linkHighlight,
 		trackColorLayer: layers.trackColor,
 		directionLayer: layers.direction,
-		textures: { get: () => null },
+		textures: stubTextures(() => null),
 		viewport: {
 			isPanning: false,
 			state: { zoom: 1 },

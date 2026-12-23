@@ -1,3 +1,4 @@
+import type { MapArea } from "@rail-op-sim/shared";
 import type { Graphics } from "pixi.js";
 import { CELL_SIZE, gridToWorld } from "#/lib/grid";
 
@@ -7,19 +8,19 @@ import { CELL_SIZE, gridToWorld } from "#/lib/grid";
  * same palette at a quieter tier, so a pick reads on top of it.
  */
 
-const GESTURE_START_COLOR = 0x3b82f6;
+export const GESTURE_START_COLOR = 0x3b82f6;
 const GESTURE_START_ERASE_COLOR = 0xef4444;
 const GESTURE_END_COLOR = 0xf59e0b;
 /**
  * why: a shade darker than the red of unpaired standing state, so hovering an
  * unpaired portal that still cannot be paired does not read as red-on-red.
  */
-const GESTURE_INVALID_COLOR = 0xdc2626;
+export const GESTURE_INVALID_COLOR = 0xdc2626;
 export const GESTURE_PREVIEW_COLOR = 0x3b82f6;
 export const GESTURE_PREVIEW_ERASE_COLOR = 0xef4444;
 
 /** why: gesture picks are the heavier tier, so they win over standing state. */
-const GESTURE_OUTLINE_WIDTH = 3;
+export const GESTURE_OUTLINE_WIDTH = 3;
 /** why: adjacent cell outlines stay distinct instead of merging. */
 const GESTURE_OUTLINE_INSET = 2;
 
@@ -101,6 +102,18 @@ export function dashedLine(
 		gfx.moveTo(ax + ux * d, ay + uy * d);
 		gfx.lineTo(ax + ux * end, ay + uy * end);
 	}
+}
+
+export function dashedAreaOutline(gfx: Graphics, area: MapArea): void {
+	const { x: left, y: bottom } = gridToWorld(
+		area.left - 0.5,
+		area.bottom - 0.5,
+	);
+	const { x: right, y: top } = gridToWorld(area.right + 0.5, area.top + 0.5);
+	dashedLine(gfx, left, top, right, top);
+	dashedLine(gfx, right, top, right, bottom);
+	dashedLine(gfx, right, bottom, left, bottom);
+	dashedLine(gfx, left, bottom, left, top);
 }
 
 /**
