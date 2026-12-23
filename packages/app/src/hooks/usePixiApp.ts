@@ -2,10 +2,11 @@ import type { Application } from "pixi.js";
 import { useEffect, useRef, useState } from "react";
 import { guardTicker } from "#/editor/guardTicker";
 import type { PlacementController } from "#/editor/PlacementController";
+import { mapRenderer } from "#/editor/placement";
 import { ViewportController } from "#/editor/ViewportController";
 import { debugLog } from "#/lib/debugLogger";
 import { CELL_SIZE } from "#/lib/grid";
-import { buildThemeColorMap } from "#/lib/svgColors";
+import { buildThemeColorMap, normalizeCssColor } from "#/lib/svgColors";
 import { FIT_EXTENT, FIT_PADDING } from "#/lib/viewportActions";
 import { useEditorStore } from "#/store/editor-store";
 import { useModeStore } from "#/store/mode-store";
@@ -68,7 +69,10 @@ function createSceneLayers(
 	const trackLayer = scene.createTrackLayer(textures);
 	const trackColorLayer = scene.createTrackColorLayer(trackLayer);
 	const elementLayer = scene.createElementLayer(textures);
-	const textLayer = scene.createTextLayer();
+	const textLayer = scene.createTextLayer(() =>
+		// why: Pixi v8 cannot parse the oklch() values shadcn ships.
+		normalizeCssColor("var(--foreground)"),
+	);
 	const linkHighlightLayer = scene.createLinkHighlightLayer(textures);
 	const directionLayer = scene.createDirectionLayer();
 	directionLayer.container.visible = useEditorStore.getState().showDirections;
@@ -202,6 +206,10 @@ function assembleScene(
 		world.addChild(placement.ghost);
 		placement.attach();
 		cleanups.push(() => placement.detach());
+		mapRenderer.current = app.renderer;
+		cleanups.push(() => {
+			mapRenderer.current = null;
+		});
 
 		const syncAllLayers = () => {
 			layers.trackLayer.sync(placement.map);

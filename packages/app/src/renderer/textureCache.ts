@@ -26,7 +26,8 @@ export interface TextureCache {
 
 function bake(svg: string, colorMap: ColorMap): Texture {
 	const canvas = svgToCanvas(recolorSvg(svg, colorMap), 2);
-	const texture = Texture.from(canvas);
+	// why: Pixi would hand every cache the same texture for a canvas, and the first cache destroyed would blank the others.
+	const texture = Texture.from(canvas, true);
 	texture.source.scaleMode = "nearest";
 	return texture;
 }

@@ -13,6 +13,7 @@ import { useWelcomeStore } from "#/store/welcome-store";
 import { NewDocumentControl } from "./NewDocumentControl";
 import { RailosExportControl } from "./RailosExportControl";
 import { RailosImportControl } from "./RailosImportControl";
+import { SaveImageControl } from "./SaveImageControl";
 import { SaveLoadControls } from "./SaveLoadControls";
 import { SettingsMenu } from "./SettingsMenu";
 
@@ -81,6 +82,7 @@ export function StatusBar() {
 				</Button>
 				<NewDocumentControl />
 				<SaveLoadControls />
+				<SaveImageControl />
 				<RailosExportControl />
 				<RailosImportControl />
 				<SettingsMenu />

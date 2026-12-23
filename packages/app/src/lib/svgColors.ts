@@ -79,14 +79,29 @@ function rgbToHex(rgb: string): string | null {
 	return `#${hex(r)}${hex(g)}${hex(b)}`;
 }
 
+/** why: styles.css's light colours, which cannot be read from the page while it is dark. */
+export const LIGHT_THEME = {
+	foreground: "#0a0a0a",
+	mutedForeground: "#737373",
+	grid: "#173a40",
+} as const;
+
+export const themeColorMap = (theme: {
+	foreground: string;
+	mutedForeground: string;
+}): ColorMap => ({
+	[SOURCE_FILLS.rail]: theme.foreground,
+	[SOURCE_FILLS.platform]: theme.mutedForeground,
+});
+
 /** why: reds stay literal so signals and bridges stay legible on either theme. */
 export function buildThemeColorMap(): ColorMap {
 	// why: otherwise a caller reuses the previous theme's hex for the same variable.
 	normalizedCache.clear();
-	return {
-		[SOURCE_FILLS.rail]: normalizeCssColor("var(--foreground)"),
-		[SOURCE_FILLS.platform]: normalizeCssColor("var(--muted-foreground)"),
-	};
+	return themeColorMap({
+		foreground: normalizeCssColor("var(--foreground)"),
+		mutedForeground: normalizeCssColor("var(--muted-foreground)"),
+	});
 }
 
 /** why: `currentColor` and CSS variables track the theme through the cascade, so no re-bake is needed. */

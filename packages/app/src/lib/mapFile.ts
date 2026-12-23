@@ -26,8 +26,10 @@ export class InvalidMapFileError extends Error {
 	}
 }
 
+export const MAP_FILE_STEM = "railway";
+
 export function mapFileName(format: MapFileFormat): string {
-	return format === "yaml" ? "railway.yaml" : "railway.json";
+	return `${MAP_FILE_STEM}.${format}`;
 }
 
 export function inferMapFileFormat(
