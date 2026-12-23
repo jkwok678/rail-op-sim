@@ -1,5 +1,9 @@
 // @vitest-environment jsdom
-import { createEmptyTimetable, parseSimTime } from "@rail-op-sim/shared";
+import {
+	checkAllTracksConnected,
+	createEmptyTimetable,
+	parseSimTime,
+} from "@rail-op-sim/shared";
 import {
 	act,
 	cleanup,
@@ -107,6 +111,19 @@ describe("replacing work", () => {
 		});
 		await newRailway();
 		expect(useWelcomeStore.getState().resume).toBeNull();
+	});
+
+	it("starts a railway whose pieces join up", async () => {
+		await newRailway();
+		addLine(controller.map, 1, 3);
+		expect(checkAllTracksConnected(controller.map)).toBe(true);
+	});
+
+	it("repairs a railway saved with the wrong grid step", () => {
+		addLine(controller.map, 1, 3);
+		controller.loadFromData({ ...controller.serialize(), imageSize: 16 });
+		expect(checkAllTracksConnected(controller.map)).toBe(true);
+		expect(controller.serialize().imageSize).toBe(1);
 	});
 
 	it("ends a tutorial, but only once the work is replaced", async () => {
