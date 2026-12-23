@@ -197,6 +197,53 @@ describe("workingsOf", () => {
 		]);
 	});
 
+	it("reads the first stop of a train taken over elsewhere as an arrival", () => {
+		const services: Service[] = [
+			{
+				ref: "1A01",
+				actions: [
+					{ kind: "startNew", time: 0, ...cells },
+					{ kind: "stop", location: "Alpha", arrive: 60, depart: 60 },
+					{ kind: "finishNewService", time: 120, nextRef: "2B01" },
+				],
+			},
+			{
+				ref: "2B01",
+				actions: [
+					{ kind: "startNewService", time: 120, fromRef: "1A01" },
+					{ kind: "stop", location: "Beta", arrive: 180 },
+					{ kind: "finishRemainHere" },
+				],
+			},
+		];
+		expect(placesOf(services, "2B01")).toEqual(["Alpha", "Beta", "Beta"]);
+		expect(eventsOf(services, "2B01")[1]?.stopTimes).toEqual({
+			arrive: 180,
+			depart: null,
+		});
+	});
+
+	it("takes the first stop a train leaves over the cell the service before began at", () => {
+		const services: Service[] = [
+			{
+				ref: "1A01",
+				actions: [
+					{ kind: "startNew", time: 0, ...cells },
+					{ kind: "finishNewService", time: 120, nextRef: "2B01" },
+				],
+			},
+			{
+				ref: "2B01",
+				actions: [
+					{ kind: "startNewService", time: 120, fromRef: "1A01" },
+					{ kind: "stop", location: "Alpha", depart: 180 },
+					{ kind: "stop", location: "Beta", arrive: 240 },
+				],
+			},
+		];
+		expect(placesOf(services, "2B01")).toEqual(["Alpha", "Alpha", "Beta"]);
+	});
+
 	it("finds a divided portion where its train divided, not where that ended", () => {
 		const parent: Action[] = [
 			{ kind: "startNew", time: 0, ...cells },

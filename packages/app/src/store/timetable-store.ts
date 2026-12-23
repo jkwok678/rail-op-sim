@@ -26,6 +26,7 @@ import {
 import { create } from "zustand";
 import { debugLog } from "#/lib/debugLogger";
 import {
+	actionPlaceAfter,
 	EMPTY_HISTORY,
 	type HistoryStep,
 	recordEdit,
@@ -69,7 +70,8 @@ export interface TimetableState extends TimetableSelection {
 	/** why: only how the list is shown. The stored order decides which waiting train comes on first, so sorting must not touch it. */
 	serviceOrder: ServiceOrder;
 
-	selectService: (ref: ServiceRef | null) => void;
+	/** why: the action comes along, so that one never lands in the service chosen before. A service that is gone changes nothing, as a list made earlier can still name it. */
+	selectService: (ref: ServiceRef | null, actionIndex?: number | null) => void;
 	selectComment: (at: number) => void;
 	selectAction: (index: number | null) => void;
 
@@ -158,6 +160,24 @@ function withTrainFor(action: Action, service: Service): Service {
 	return { ...service, train: createDefaultTrainSpec() };
 }
 
+/** why: the edit may take away the action the pick was for, or change it to a kind with no such cell. */
+function pickAfter(
+	pick: PendingCellPick | null,
+	from: Timetable,
+	to: Timetable,
+): PendingCellPick | null {
+	if (!pick) return null;
+	const { serviceRef, actionIndex } = pick;
+	const at = actionPlaceAfter(from, to, serviceRef, actionIndex);
+	const kindAt = ({ services }: Timetable, index: number | null) =>
+		index === null
+			? undefined
+			: services.find((s) => s.ref === serviceRef)?.actions[index]?.kind;
+	const kind = kindAt(to, at);
+	if (at === null || !kind || kind !== kindAt(from, actionIndex)) return null;
+	return at === actionIndex ? pick : { ...pick, actionIndex: at };
+}
+
 export const useTimetableStore = create<TimetableState>((set, get) => {
 	/** why: every mutator goes through here, so the issue list cannot describe a timetable that is gone. */
 	const commit = (
@@ -170,6 +190,17 @@ export const useTimetableStore = create<TimetableState>((set, get) => {
 				timetable,
 				issues: validateTimetable(timetable, map),
 				history: recordEdit(state.history, state.timetable, timetable),
+				selectedActionIndex: actionPlaceAfter(
+					state.timetable,
+					timetable,
+					state.selectedServiceRef,
+					state.selectedActionIndex,
+				),
+				pendingCellPick: pickAfter(
+					state.pendingCellPick,
+					state.timetable,
+					timetable,
+				),
 			};
 		});
 	};
@@ -241,12 +272,14 @@ export const useTimetableStore = create<TimetableState>((set, get) => {
 		copiedEntry: null,
 		serviceOrder: "timetable",
 
-		selectService: (ref) => {
+		selectService: (ref, actionIndex = null) => {
+			const service = get().timetable.services.find((s) => s.ref === ref);
+			if (ref !== null && !service) return;
+			const found = actionIndex !== null && service?.actions[actionIndex];
 			set({
 				selectedServiceRef: ref,
 				selectedCommentIndex: null,
-				// why: the action index belongs to the service being left.
-				selectedActionIndex: null,
+				selectedActionIndex: found ? actionIndex : null,
 				pendingCellPick: null,
 			});
 		},
@@ -275,11 +308,12 @@ export const useTimetableStore = create<TimetableState>((set, get) => {
 
 		removeService: (ref, map, at) => {
 			const { services } = get().timetable;
-			const index = at ?? services.findIndex((s) => s.ref === ref);
+			const shown = services.findIndex((s) => s.ref === ref);
+			const index = at ?? shown;
 			removeEntry("service", index, map);
-			// why: deleting some other service must not throw the user out of the one they are editing.
+			// why: deleting some other service must not throw the user out of the one they are editing, even when the two share a headcode.
 			set((state) =>
-				state.selectedServiceRef === ref
+				state.selectedServiceRef === ref && index === shown
 					? { selectedServiceRef: null, selectedActionIndex: null }
 					: {},
 			);
@@ -437,11 +471,6 @@ export const useTimetableStore = create<TimetableState>((set, get) => {
 					actions: service.actions.filter((_, i) => i !== index),
 				})),
 			);
-			set((state) =>
-				state.selectedActionIndex === index
-					? { selectedActionIndex: null }
-					: {},
-			);
 		},
 
 		moveAction: (ref, from, to, map) => {
@@ -454,10 +483,6 @@ export const useTimetableStore = create<TimetableState>((set, get) => {
 					actions.splice(target, 0, ...moved);
 					return { ...service, actions };
 				}),
-			);
-			// why: follow the action just moved, not the row it vacated.
-			set((state) =>
-				state.selectedActionIndex === from ? { selectedActionIndex: to } : {},
 			);
 		},
 

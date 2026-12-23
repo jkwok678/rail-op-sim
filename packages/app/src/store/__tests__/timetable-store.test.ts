@@ -856,3 +856,82 @@ describe("picking a cell on the map", () => {
 		expect(store().timetable).toBe(before);
 	});
 });
+
+describe("what is selected, and picked for, after an edit", () => {
+	const time = parseSimTime("06:10");
+	const pick = { serviceRef: "1A01", actionIndex: 0, field: "rear" } as const;
+
+	beforeEach(() => {
+		store().replaceTimetable(twoServices(), null);
+		store().addAction("1A01", { kind: "changeDirection", time }, null, 1);
+	});
+
+	it("stays with the chosen action when one before it goes or comes", () => {
+		store().selectService("1A01", 2);
+		store().removeAction("1A01", 1, null);
+		expect(store().selectedActionIndex).toBe(1);
+		store().addAction("1A01", { kind: "changeDirection", time }, null, 0);
+		expect(store().selectedActionIndex).toBe(2);
+		store().moveAction("1A01", 0, 99, null);
+		expect(store().selectedActionIndex).toBe(1);
+		store().removeAction("1A01", 1, null);
+		expect(store().selectedActionIndex).toBeNull();
+	});
+
+	it("keeps a pick through an edit elsewhere, and moves it with its action", () => {
+		store().beginCellPick(pick);
+		store().setTitle("Weekday", null);
+		expect(store().pendingCellPick).toEqual(pick);
+		store().moveAction("1A01", 0, 1, null);
+		expect(store().pendingCellPick).toEqual({ ...pick, actionIndex: 1 });
+	});
+
+	it.each([
+		["its service is deleted", () => store().removeService("1A01", null)],
+		[
+			"its service is renamed",
+			() => store().updateService("1A01", { ref: "1A09" }, null),
+		],
+		["its action is removed", () => store().removeAction("1A01", 0, null)],
+		[
+			"its action changes kind",
+			() =>
+				store().updateAction(
+					"1A01",
+					0,
+					{ kind: "startNewService", time, fromRef: "2B01" },
+					null,
+				),
+		],
+	])("drops a pick when %s", (_, edit) => {
+		store().beginCellPick(pick);
+		edit();
+		expect(store().pendingCellPick).toBeNull();
+	});
+
+	it("ignores a service that is gone, and an action past the end", () => {
+		store().selectService("2B01", 1);
+		store().selectService("9Z99", 0);
+		expect(store()).toMatchObject({
+			selectedServiceRef: "2B01",
+			selectedActionIndex: 1,
+		});
+		store().selectService("2B01", 7);
+		expect(store().selectedActionIndex).toBeNull();
+	});
+});
+
+it("goes to the entry above when a new empty comment is undone, not to another empty one", () => {
+	store().replaceTimetable(
+		{ ...twoServices(), comments: [{ text: "", above: 0 }] },
+		null,
+	);
+	store().selectService("2B01");
+	store().addComment(null);
+	expect(store().selectedCommentIndex).toBe(1);
+	store().undo(null);
+	expect(store()).toMatchObject({
+		selectedServiceRef: "2B01",
+		selectedCommentIndex: null,
+	});
+});

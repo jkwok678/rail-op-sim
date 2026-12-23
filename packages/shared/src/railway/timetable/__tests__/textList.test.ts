@@ -266,4 +266,20 @@ describe("timetableTextList", () => {
 			"07:55 5T00 New service at Alpha from 2S11",
 		]);
 	});
+
+	it("ends a train that stays after its last departure, not before it", () => {
+		expect(
+			linesOf({
+				ref: "1A01",
+				actions: [
+					{ kind: "startNew", time: t("06:00"), ...from(0) },
+					at("Alpha", "06:10", "06:15"),
+					{ kind: "finishRemainHere" },
+				],
+			}).slice(-2),
+		).toEqual([
+			"06:15 1A01 Departs from Alpha",
+			"06:15 1A01 Terminates at Alpha",
+		]);
+	});
 });

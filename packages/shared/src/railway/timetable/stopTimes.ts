@@ -33,11 +33,19 @@ export interface StopTimes {
  * it none. As in the engine, a lone time where the train already stands is its
  * departure, and anywhere else its arrival. In step with `actions`, and null
  * for an action that is not a stop.
+ *
+ * `takenOverAt` is where the service before left the train. Without it, a train
+ * that starts standing is taken to be at its first stop.
  */
-export function readStopTimes(service: Service): (StopTimes | null)[] {
+export function readStopTimes(
+	service: Service,
+	takenOverAt: string | null = null,
+): (StopTimes | null)[] {
 	const firstStop = service.actions.find((action) => action.kind === "stop");
 	let standingAt =
-		firstStop && startsStanding(service) ? firstStop.location : null;
+		firstStop && startsStanding(service)
+			? (takenOverAt ?? firstStop.location)
+			: null;
 	return service.actions.map((action) => {
 		if (action.kind === "pass") standingAt = null;
 		if (action.kind !== "stop") return null;

@@ -52,20 +52,19 @@ export function ExpandRepeats({ service }: { service: Service }) {
 
 	return (
 		<>
-			{/* why: a disabled button ignores the pointer, so its own title would never show. */}
-			<span title={hint}>
-				<Button
-					ref={button}
-					variant="outline"
-					size="xs"
-					title={hint}
-					disabled={refusal !== null}
-					aria-expanded={asking}
-					onClick={() => setAsking(!asking)}
-				>
-					Expand repeats
-				</Button>
-			</span>
+			<Button
+				ref={button}
+				variant="outline"
+				size="xs"
+				title={hint}
+				// why: a disabled button takes neither the pointer, so its title would never show, nor the focus it is given once the repeats are gone.
+				aria-disabled={refusal !== null}
+				className="aria-disabled:opacity-50"
+				aria-expanded={asking}
+				onClick={refusal === null ? () => setAsking(!asking) : undefined}
+			>
+				Expand repeats
+			</Button>
 			{asking && group && refusal === null ? (
 				<div className="flex basis-full items-center gap-1.5">
 					<p
@@ -90,7 +89,10 @@ export function ExpandRepeats({ service }: { service: Service }) {
 						size="xs"
 						title="Undo brings the repeats back"
 						aria-describedby={questionId}
-						onClick={() => expandRepeats(service.ref, map)}
+						onClick={() => {
+							expandRepeats(service.ref, map);
+							button.current?.focus();
+						}}
 					>
 						Expand
 					</Button>

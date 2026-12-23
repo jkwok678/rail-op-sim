@@ -80,11 +80,8 @@ function jumpToNextIssue(): void {
 		timetable.selectedServiceRef,
 		timetable.selectedActionIndex,
 	);
-	if (!target) return;
-	if (target.serviceRef && target.serviceRef !== timetable.selectedServiceRef) {
-		timetable.selectService(target.serviceRef);
-	}
-	useTimetableStore.getState().selectAction(target.actionIndex);
+	if (target === null || target.serviceRef === null) return;
+	timetable.selectService(target.serviceRef, target.actionIndex);
 }
 
 function moveSelectedAction(direction: -1 | 1): void {
