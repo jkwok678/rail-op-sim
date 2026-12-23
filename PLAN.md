@@ -554,6 +554,8 @@ Each milestone delivers a visible, testable increment. Milestones are ordered by
 
 ### Milestone 5: Selection & Property Editing
 
+**Status:** ✅ Done, for one element at a time. Selecting several moved to M30. Gradient and electrification are dropped: RailOS has neither.
+
 **Deliverable**: Click to select track elements, see and edit their properties in a panel.
 
 - [ ] Build `SelectionLayer.ts` — highlight selected vertices (circle) and edges (glow/color change)

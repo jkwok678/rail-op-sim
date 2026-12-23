@@ -32,7 +32,7 @@ Numbers are PLAN.md's. M2–M19 were sketched for a vertex/edge graph; what was 
 | 2 | Track data model | ✅ Done | Grid of cells, not a graph. The engine derives its graph on entry (`sim/graph.ts`) |
 | 3 | Track rendering | ✅ Done | |
 | 4 | Track building tools | ✅ Done | |
-| 5 | Selection and properties | 🟡 Partial | The Select tool shows an element and edits its name, speed and length. A signal's aspects cannot be changed |
+| 5 | Selection and properties | ✅ Done | One element at a time. Selecting several belongs to M30 |
 | 6 | Save and load | ✅ Done | Files, one autosave and named saves |
 | 7 | Transport and worker | ✅ Done | |
 | 8 | Simulation loop | ✅ Done | |
@@ -73,7 +73,7 @@ Numbers are PLAN.md's. M2–M19 were sketched for a vertex/edge graph; what was 
 - [x] Setting speed and length over a section, with a colour overlay and a unit converter (km/h ↔ mph, metres ↔ imperial)
 - [x] Preferred directions: set, erase, arrows
 - [x] Naming elements; styled, draggable free text
-- [x] Clicking an element with Select to see it and edit its name, speed and length
+- [x] Clicking an element with Select to see it and edit its name, speed and length, and a signal's aspects. Delete removes it
 - [x] Undo/redo
 - [x] Completeness checks: open ends, unpaired portals, unnamed or undirected track, broken directions
 - [x] Pan, zoom, grid, theme, track info on hover
@@ -141,7 +141,6 @@ These need a seeded random source held in the engine's state, so that runs stay 
 
 ### Railway builder
 - [ ] Area selection, cut, copy, paste, mirror, flip and rotate (M30)
-- [ ] **(new)** Changing a signal's aspects without replacing it
 - [ ] **(new)** Fit to view should frame the railway. It uses a fixed area around the origin
 - [ ] **(new)** A saved home view
 - [ ] **(new)** Clicking a problem in the status bar to go to it

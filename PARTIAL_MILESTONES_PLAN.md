@@ -27,7 +27,7 @@ Size is an estimate of production code, without tests. **S** is under 100 lines,
 | 11 | Actions Due panel | part of M22 | M | – | In review |
 | 12 | Named saves | M6, M22 | M | 6, 8, 10 | In review |
 | 13 | Select an element, see and edit it | part of M5 | M | – | In review |
-| 14 | Change a signal's aspects; Delete key | M5 | S | 13 | Not started |
+| 14 | Change a signal's aspects; Delete key | M5 | S | 13 | In review |
 | 15 | `.ttb` export | M20 | M | – | Not started |
 | 16 | Side panels on narrow screens | part of M34 | S | – | Not started |
 | 17 | Step-by-step tutorial | M34 | M | 16 | Not started |
