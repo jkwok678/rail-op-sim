@@ -74,9 +74,10 @@ const LIGHTS: Record<AttentionLight, LightInfo> = {
 };
 
 /**
- * why: RailOS §12. The lights flash while a train needs the signaller, and a
- * switch stops the flashing but leaves them lit. The switch shows only while a
- * light does, as in RailOS. Flashing is CSS, so reduced motion keeps them steady.
+ * why: RailOS §12 (InterfaceUnit.cpp:11034). The lights flash while a train needs
+ * the signaller and the clock is running; pausing or the switch stops the
+ * flashing but leaves them lit. The switch shows only while a light does, as in
+ * RailOS. Flashing is CSS, so reduced motion keeps them steady.
  */
 export function AttentionLights() {
 	const view = useOperateStore((s) => s.view);
@@ -84,6 +85,7 @@ export function AttentionLights() {
 	const toggleFlash = useEditorStore((s) => s.toggleFlashWarnings);
 	const lit = useMemo(() => attentionLights(view), [view]);
 	if (lit.size === 0) return null;
+	const pulsing = flash && view?.run === "running";
 	return (
 		<div className="pointer-events-auto absolute left-4 top-16 z-10 flex flex-col items-center gap-1 rounded-xl border bg-background/90 p-1 shadow-sm backdrop-blur-sm">
 			{ATTENTION_LIGHTS.filter((id) => lit.has(id)).map((id) => {
@@ -94,7 +96,11 @@ export function AttentionLights() {
 						role="img"
 						aria-label={label}
 						title={hint}
-						className={cn("p-1", colour, flash && "motion-safe:animate-pulse")}
+						className={cn(
+							"p-1",
+							colour,
+							pulsing && "motion-safe:animate-pulse",
+						)}
 					>
 						<LightIcon aria-hidden weight="fill" className="size-5" />
 					</span>

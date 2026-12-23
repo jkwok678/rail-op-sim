@@ -101,9 +101,12 @@ describe("AttentionLights", () => {
 		expect(warning()).toBeNull();
 	});
 
-	it("flashes, and the switch stops the flashing but keeps the lights", () => {
+	it("flashes while running, and the switch stops the flashing but keeps the lights", () => {
 		useOperateStore.setState({
-			view: simView({ trains: [trainView({ status: "crashed" })] }),
+			view: simView({
+				run: "running",
+				trains: [trainView({ status: "crashed" })],
+			}),
 		});
 		render(<AttentionLights />);
 		const light = () => screen.getByRole("img", { name: "Train crashed" });
@@ -115,5 +118,21 @@ describe("AttentionLights", () => {
 		expect(light().className).not.toContain("animate-pulse");
 		fireEvent.click(screen.getByRole("button", { name: "Flash lights" }));
 		expect(light().className).toContain("animate-pulse");
+	});
+
+	it("stays lit without flashing while the simulation is paused or prestart", () => {
+		const trains = [trainView({ status: "crashed" })];
+		useOperateStore.setState({ view: simView({ run: "running", trains }) });
+		render(<AttentionLights />);
+		const light = () => screen.getByRole("img", { name: "Train crashed" });
+		expect(light().className).toContain("animate-pulse");
+		act(() =>
+			useOperateStore.setState({ view: simView({ run: "paused", trains }) }),
+		);
+		expect(light().className).not.toContain("animate-pulse");
+		act(() =>
+			useOperateStore.setState({ view: simView({ run: "prestart", trains }) }),
+		);
+		expect(light().className).not.toContain("animate-pulse");
 	});
 });
