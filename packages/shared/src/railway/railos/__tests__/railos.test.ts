@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { flyoverTopLinks } from "../../track/track-data";
+import { defined } from "../../__tests__/test-helpers";
+import { flyoverTopLinks, getRails } from "../../track/track-data";
 import {
 	convertRailosRailway,
 	convertRailosTimetable,
 	InvalidRailosFileError,
 } from "..";
-import { linkOf, linksOfTag } from "../pieces";
+import { linkOf, linksOfTag, pieceOf } from "../pieces";
 import { buildRly, ttb } from "./railos-builders";
 
 // Whole-file conversions of the Lea Valley pair in test-data, compared field
@@ -383,6 +384,43 @@ describe("convertRailosRailway, how things look", () => {
 		expect(warningsOf({ graphics: ["logo.bmp", "map.png"] })).toEqual([
 			"2 pictures were not imported; RailOS keeps them in separate files.",
 		]);
+	});
+
+	it("imports every kind of points with its own rails and figures", () => {
+		const tags = Array.from({ length: 147 }, (_, tag) => tag).filter(
+			(tag) => pieceOf(tag) === "points",
+		);
+		const { map, warnings } = convertRailosRailway(
+			buildRly({
+				active: tags.map((tag, tv) => ({
+					tv,
+					tag,
+					h: tv * 2,
+					v: 0,
+					lengths: [150, 250],
+				})),
+			}),
+		);
+		expect(tags).toHaveLength(32);
+		expect(warnings).toEqual([]);
+		for (const [i, tag] of tags.entries()) {
+			const track = defined(map.getTrackAt(i * 2, 0));
+			const [a, b, c, d] = linksOfTag(tag).map(linkOf);
+			const lengths = getRails("switch", track.data.subtype).map((rail) => [
+				[rail.a, rail.b],
+				rail.secondary
+					? track.getTrackSecondaryLength()
+					: track.getTrackMainLength(),
+			]);
+			const sorted = (x = -1, y = -1) => [Math.min(x, y), Math.max(x, y)];
+			expect(lengths, `piece ${tag}`).toHaveLength(2);
+			expect(lengths, `piece ${tag}`).toEqual(
+				expect.arrayContaining([
+					[sorted(a, b), 150],
+					[sorted(c, d), 250],
+				]),
+			);
+		}
 	});
 });
 
