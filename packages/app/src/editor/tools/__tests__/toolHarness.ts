@@ -63,6 +63,11 @@ export function stubLayers() {
 			moveTo: vi.fn(),
 			destroy: vi.fn(),
 		},
+		picture: {
+			container: new Container(),
+			sync: vi.fn(),
+			destroy: vi.fn(),
+		},
 		linkHighlight: {
 			container: hiddenContainer(),
 			selection: new Container(),

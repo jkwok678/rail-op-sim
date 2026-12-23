@@ -69,12 +69,14 @@ function createSceneLayers(
 	const trackColorLayer = scene.createTrackColorLayer(trackLayer);
 	const elementLayer = scene.createElementLayer(textures);
 	const textLayer = scene.createTextLayer();
+	const pictureLayer = scene.createPictureLayer();
 	const linkHighlightLayer = scene.createLinkHighlightLayer(textures);
 	const directionLayer = scene.createDirectionLayer();
 	directionLayer.container.visible = useEditorStore.getState().showDirections;
 
 	world.addChild(
 		ground.container,
+		pictureLayer.container,
 		trackColorLayer.container,
 		elementLayer.underlay,
 		trackLayer.container,
@@ -122,6 +124,7 @@ function createSceneLayers(
 		trackColorLayer,
 		elementLayer,
 		textLayer,
+		pictureLayer,
 		linkHighlightLayer,
 		directionLayer,
 		stopOperate,
@@ -151,6 +154,7 @@ function assembleScene(
 		const layers = createSceneLayers(scene, world, app.ticker, () => colors);
 		cleanups.push(
 			() => layers.textures.destroy(),
+			() => layers.pictureLayer.destroy(),
 			() => layers.stopOperate(),
 		);
 		app.stage.addChild(world);
@@ -193,6 +197,7 @@ function assembleScene(
 			trackLayer: layers.trackLayer,
 			elementLayer: layers.elementLayer,
 			textLayer: layers.textLayer,
+			pictureLayer: layers.pictureLayer,
 			linkHighlightLayer: layers.linkHighlightLayer,
 			trackColorLayer: layers.trackColorLayer,
 			directionLayer: layers.directionLayer,
@@ -208,6 +213,7 @@ function assembleScene(
 			layers.trackColorLayer.sync(placement.map);
 			layers.elementLayer.sync(placement.map);
 			layers.textLayer.sync(placement.map);
+			layers.pictureLayer.sync(placement.map);
 			layers.directionLayer.sync(placement.map);
 			placement.refreshGhost();
 		};

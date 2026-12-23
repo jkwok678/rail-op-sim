@@ -44,6 +44,7 @@ import type { WorldRect, ZoomableViewport } from "#/lib/viewportActions";
 import type { DirectionLayer } from "#/renderer/layers/DirectionLayer";
 import type { ElementLayer } from "#/renderer/layers/ElementLayer";
 import type { LinkHighlightLayer } from "#/renderer/layers/LinkHighlightLayer";
+import type { PictureLayer } from "#/renderer/layers/PictureLayer";
 import type { TextLayer } from "#/renderer/layers/TextLayer";
 import type { TrackColorLayer } from "#/renderer/layers/TrackColorLayer";
 import type { TrackLayer } from "#/renderer/layers/TrackLayer";
@@ -96,6 +97,7 @@ export interface PlacementControllerOptions {
 	trackLayer: TrackLayer;
 	elementLayer: ElementLayer;
 	textLayer: TextLayer;
+	pictureLayer: PictureLayer;
 	linkHighlightLayer: LinkHighlightLayer;
 	trackColorLayer: TrackColorLayer;
 	directionLayer: DirectionLayer;
@@ -176,6 +178,7 @@ export class PlacementController {
 			track: opts.trackLayer,
 			element: opts.elementLayer,
 			text: opts.textLayer,
+			picture: opts.pictureLayer,
 			linkHighlight: opts.linkHighlightLayer,
 			trackColor: opts.trackColorLayer,
 			direction: opts.directionLayer,
@@ -777,6 +780,7 @@ export class PlacementController {
 		layers.trackColor.hide();
 		layers.element.sync(map);
 		layers.text.sync(map);
+		layers.picture.sync(map);
 		layers.linkHighlight.clearSectionHighlight();
 		layers.linkHighlight.sync(map);
 		layers.direction.sync(map);

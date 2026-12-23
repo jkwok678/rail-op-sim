@@ -10,6 +10,7 @@ export { PlacementController } from "#/editor/PlacementController";
 export { createDirectionLayer } from "#/renderer/layers/DirectionLayer";
 export { createElementLayer } from "#/renderer/layers/ElementLayer";
 export { createLinkHighlightLayer } from "#/renderer/layers/LinkHighlightLayer";
+export { createPictureLayer } from "#/renderer/layers/PictureLayer";
 export { createTextLayer } from "#/renderer/layers/TextLayer";
 export { createTrackColorLayer } from "#/renderer/layers/TrackColorLayer";
 export { createTrackLayer } from "#/renderer/layers/TrackLayer";
