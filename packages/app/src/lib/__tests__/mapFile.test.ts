@@ -15,6 +15,7 @@ import {
 	mapFileName,
 	parseMapText,
 } from "#/lib/mapFile";
+import { pictureMap, pngImage } from "./pictures.fixture";
 
 const sample: SerializedMap = {
 	version: SERIALIZED_MAP_VERSION,
@@ -162,4 +163,19 @@ describe("mapFileName", () => {
 		expect(mapFileName("json")).toBe("railway.json");
 		expect(mapFileName("yaml")).toBe("railway.yaml");
 	});
+});
+
+describe("pictures in a file", () => {
+	it.each(["json", "yaml"] as const)(
+		"round-trip through %s",
+		async (format) => {
+			const map = pictureMap(
+				pngImage("a.png", 0, 300_000),
+				pngImage("b.png", 1),
+			);
+			expect(await parseMapText(await encodeMap(map, format), format)).toEqual(
+				map,
+			);
+		},
+	);
 });
