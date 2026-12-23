@@ -67,6 +67,7 @@ export function stubLayers() {
 			highlightSection: vi.fn(),
 			setSectionPreview: vi.fn(),
 			setSectionRouteVisible: vi.fn(),
+			redrawSectionRoute: vi.fn(),
 			clearSectionHighlight: vi.fn(),
 		},
 		trackColor: {

@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useState } from "react";
 import { buildDomColorMap, recolorSvg } from "#/lib/svgColors";
+import { useEditorStore } from "#/store/editor-store";
 
 const DOM_COLOR_MAP = buildDomColorMap();
 
 export function useRecoloredSvg(
 	key: string,
-	load: (key: string) => Promise<string>,
+	load: (key: string, signalsOnRight: boolean) => Promise<string>,
 ): string | null {
+	const signalsOnRight = useEditorStore((s) => s.signalsOnRight);
 	const [markup, setMarkup] = useState<string | null>(null);
 
 	useEffect(() => {
 		let active = true;
-		load(key)
+		load(key, signalsOnRight)
 			.then((svg) => {
 				if (active) setMarkup(recolorSvg(svg, DOM_COLOR_MAP));
 			})
@@ -21,7 +23,7 @@ export function useRecoloredSvg(
 		return () => {
 			active = false;
 		};
-	}, [key, load]);
+	}, [key, load, signalsOnRight]);
 
 	return markup;
 }

@@ -64,6 +64,7 @@ function createSceneLayers(
 	const textures: TextureCache = scene.createTextureCache(
 		themeKey(),
 		buildThemeColorMap(),
+		useEditorStore.getState().signalsOnRight,
 	);
 	const trackLayer = scene.createTrackLayer(textures);
 	const trackColorLayer = scene.createTrackColorLayer(trackLayer);
@@ -212,6 +213,14 @@ function assembleScene(
 			placement.refreshGhost();
 		};
 
+		const redrawArt = () => {
+			layers.trackLayer.clear();
+			layers.elementLayer.clear();
+			layers.textLayer.clear();
+			syncAllLayers();
+			layers.linkHighlightLayer.redrawSectionRoute();
+		};
+
 		const stopObservers = attachCanvasObservers({
 			app,
 			container,
@@ -220,14 +229,15 @@ function assembleScene(
 				colors.gridColor = cssVar("--sea-ink");
 				colors.axisColor = cssVar("--lagoon");
 				layers.textures.setTheme(themeKey(), buildThemeColorMap());
-				layers.trackLayer.clear();
-				layers.elementLayer.clear();
-				layers.textLayer.clear();
-				syncAllLayers();
+				redrawArt();
 				redrawGrid();
 			},
 			onGridVisibilityChange: (visible) => {
 				layers.ground.container.visible = visible;
+			},
+			onSignalSideChange: (onRight) => {
+				layers.textures.setSignalsOnRight(onRight);
+				redrawArt();
 			},
 		});
 		cleanups.push(stopObservers);
@@ -245,12 +255,14 @@ function attachCanvasObservers({
 	redrawGrid,
 	onThemeChange,
 	onGridVisibilityChange,
+	onSignalSideChange,
 }: {
 	app: Application;
 	container: HTMLDivElement;
 	redrawGrid: () => void;
 	onThemeChange: () => void;
 	onGridVisibilityChange: (visible: boolean) => void;
+	onSignalSideChange: (onRight: boolean) => void;
 }): () => void {
 	const themeObserver = new MutationObserver(onThemeChange);
 	themeObserver.observe(document.documentElement, {
@@ -258,9 +270,12 @@ function attachCanvasObservers({
 		attributeFilter: ["class"],
 	});
 
-	const unsubGrid = useEditorStore.subscribe((state, prev) => {
+	const unsubDisplay = useEditorStore.subscribe((state, prev) => {
 		if (state.showGrid !== prev.showGrid) {
 			onGridVisibilityChange(state.showGrid);
+		}
+		if (state.signalsOnRight !== prev.signalsOnRight) {
+			onSignalSideChange(state.signalsOnRight);
 		}
 	});
 
@@ -276,7 +291,7 @@ function attachCanvasObservers({
 	return () => {
 		observer.disconnect();
 		themeObserver.disconnect();
-		unsubGrid();
+		unsubDisplay();
 	};
 }
 

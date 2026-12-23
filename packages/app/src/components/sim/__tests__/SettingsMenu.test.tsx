@@ -34,6 +34,19 @@ describe("SettingsMenu", () => {
 		expect(useEditorStore.getState().warningSound).toBe(false);
 	});
 
+	it("switches signals to the right of the track, off to begin with", () => {
+		render(<SettingsMenu />);
+		fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+		const item = screen.getByRole("menuitemcheckbox", {
+			name: "Signals on the right",
+		});
+		expect(item.getAttribute("aria-checked")).toBe("false");
+		fireEvent.click(item);
+		expect(item.getAttribute("aria-checked")).toBe("true");
+		fireEvent.click(item);
+		expect(useEditorStore.getState().signalsOnRight).toBe(false);
+	});
+
 	it("toggles Show track info, Show train info, and Show train timetable", () => {
 		render(<SettingsMenu />);
 		fireEvent.click(screen.getByRole("button", { name: "Settings" }));

@@ -55,6 +55,27 @@ describe("texture cache", () => {
 		expect(drawn).toHaveLength(2);
 	});
 
+	it("flips every signal bake when signals move to the right, and nothing else", () => {
+		const cache = createTextureCache("light", {});
+		const straight = cache.get("STRAIGHTH");
+		const left = cache.get("SIGNALLEFT");
+		cache.setSignalsOnRight(true);
+		expect(cache.get("STRAIGHTH")).toBe(straight);
+		expect(cache.get("SIGNALLEFT")).not.toBe(left);
+		cache.getFile("signalLeftGreen.svg");
+		cache.get("SIGNALLEFT", SignalAspect.SHUNT);
+		cache.getColored("SIGNALLEFT", "#3b82f6");
+		// The level track stays on rows 7 and 8, so only a flipped signal is above it.
+		for (const svg of drawn.slice(-3)) expect(svg).toMatch(/ y="0"/);
+		cache.setSignalsOnRight(false);
+		expect(cache.get("SIGNALLEFT")).toBe(left);
+	});
+
+	it("starts on the side it is given", () => {
+		createTextureCache("light", {}, true).get("SIGNALLEFT");
+		expect(drawn[0]).toMatch(/ y="0"/);
+	});
+
 	it("is null for art that does not exist", () => {
 		const cache = createTextureCache("light", {});
 		expect(cache.get("NOPE")).toBeNull();

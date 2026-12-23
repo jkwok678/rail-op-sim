@@ -57,6 +57,8 @@ export function SettingsMenu() {
 	);
 	const showGrid = useEditorStore((s) => s.showGrid);
 	const toggleShowGrid = useEditorStore((s) => s.toggleShowGrid);
+	const signalsOnRight = useEditorStore((s) => s.signalsOnRight);
+	const toggleSignalsOnRight = useEditorStore((s) => s.toggleSignalsOnRight);
 	const warningSound = useEditorStore((s) => s.warningSound);
 	const toggleWarningSound = useEditorStore((s) => s.toggleWarningSound);
 	const saveFormat = useEditorStore((s) => s.saveFormat);
@@ -101,6 +103,11 @@ export function SettingsMenu() {
 						checked={showGrid}
 						onToggle={toggleShowGrid}
 						shortcut="toggleGrid"
+					/>
+					<SettingToggle
+						label="Signals on the right"
+						checked={signalsOnRight}
+						onToggle={toggleSignalsOnRight}
 					/>
 					<SettingToggle
 						label="Warning sound"
