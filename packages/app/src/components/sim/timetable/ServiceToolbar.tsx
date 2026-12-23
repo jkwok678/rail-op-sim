@@ -46,10 +46,10 @@ function ToolButton({
 }
 
 export function ServiceToolbar() {
-	const { sorted, canCopy, canPaste, canMoveUp, canMoveDown } =
+	const { noun, pasteNoun, sorted, canCopy, canPaste, canMoveUp, canMoveDown } =
 		useServiceToolbar();
 	const noMove = sorted
-		? "Services can only be moved in timetable order"
+		? `${noun === "comment" ? "Comments" : "Services"} can only be moved in timetable order`
 		: undefined;
 	const store = useTimetableStore.getState;
 	const map = placement.current?.map ?? null;
@@ -57,44 +57,44 @@ export function ServiceToolbar() {
 	return (
 		<div className="flex border-b border-border p-1">
 			<ToolButton
-				label="Cut service"
+				label={`Cut ${noun}`}
 				shortcut="cut"
 				enabled={canCopy}
-				onClick={() => store().cutService(map)}
+				onClick={() => store().cutEntry(map)}
 			>
 				<Scissors />
 			</ToolButton>
 			<ToolButton
-				label="Copy service"
+				label={`Copy ${noun}`}
 				shortcut="copy"
 				enabled={canCopy}
-				onClick={() => store().copyService()}
+				onClick={() => store().copyEntry()}
 			>
 				<Copy />
 			</ToolButton>
 			<ToolButton
-				label="Paste service"
+				label={`Paste ${pasteNoun}`}
 				shortcut="paste"
 				enabled={canPaste}
-				onClick={() => store().pasteService(map)}
+				onClick={() => store().pasteEntry(map)}
 			>
 				<Clipboard />
 			</ToolButton>
 			<ToolButton
-				label="Move service up"
+				label={`Move ${noun} up`}
 				shortcut="moveServiceUp"
 				enabled={canMoveUp}
 				reason={noMove}
-				onClick={() => store().moveService(-1, map)}
+				onClick={() => store().moveEntry(-1, map)}
 			>
 				<ArrowUp />
 			</ToolButton>
 			<ToolButton
-				label="Move service down"
+				label={`Move ${noun} down`}
 				shortcut="moveServiceDown"
 				enabled={canMoveDown}
 				reason={noMove}
-				onClick={() => store().moveService(1, map)}
+				onClick={() => store().moveEntry(1, map)}
 			>
 				<ArrowDown />
 			</ToolButton>

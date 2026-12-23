@@ -125,6 +125,12 @@ export {
 	writeRailosTimetable,
 } from "./railos";
 export {
+	entriesOf,
+	type PlacedEntry,
+	type TimetableEntry,
+	withEntries,
+} from "./timetable/entries";
+export {
 	cellToLocation,
 	getExitCells,
 	getLocationNames,
@@ -140,8 +146,9 @@ export {
 	type SerializedTimetable,
 } from "./timetable/serialization";
 export {
-	insertServiceBelow,
-	moveService,
+	entriesInOrder,
+	insertEntryBelow,
+	moveEntry,
 	type ServiceOrder,
 	servicesInOrder,
 } from "./timetable/serviceOrder";

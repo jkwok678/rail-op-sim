@@ -123,27 +123,27 @@ function cut(): void {
 	if (!inTimetable()) placement.current?.cutSelection();
 	// why: someone cutting selected text did not mean the whole service.
 	else if (!textSelected()) {
-		useTimetableStore.getState().cutService(placement.current?.map ?? null);
+		useTimetableStore.getState().cutEntry(placement.current?.map ?? null);
 	}
 }
 
 function copyUnlessTextSelected(): void {
 	if (textSelected()) return;
-	if (inTimetable()) useTimetableStore.getState().copyService();
+	if (inTimetable()) useTimetableStore.getState().copyEntry();
 	else placement.current?.copySelection();
 }
 
 function paste(): void {
 	const controller = placement.current;
 	if (inTimetable()) {
-		useTimetableStore.getState().pasteService(controller?.map ?? null);
+		useTimetableStore.getState().pasteEntry(controller?.map ?? null);
 	} else controller?.paste();
 }
 
 function moveSelectedService(direction: -1 | 1): void {
 	useTimetableStore
 		.getState()
-		.moveService(direction, placement.current?.map ?? null);
+		.moveEntry(direction, placement.current?.map ?? null);
 }
 
 /** why: keys live in the registry, so badges and the overlay cannot disagree with what fires. */

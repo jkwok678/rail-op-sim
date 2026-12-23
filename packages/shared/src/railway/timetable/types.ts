@@ -303,10 +303,18 @@ export interface Service {
 	repeat?: Repeat;
 }
 
+export interface TimetableComment {
+	/** why: without RailOS's leading star. */
+	text: string;
+	/** why: how many services come before it. A comment belongs to its place in the list, so deleting the first service under a heading keeps the heading. */
+	above: number;
+}
+
 export interface Timetable {
 	version: 1;
 	title?: string;
 	/** why: no service may start before this. It is RailOS's first `.ttb` line. */
 	startTime: SimTime;
 	services: Service[];
+	comments?: TimetableComment[];
 }

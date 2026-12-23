@@ -1,3 +1,9 @@
+import {
+	entriesOf,
+	type PlacedEntry,
+	type TimetableEntry,
+	withEntries,
+} from "./entries";
 import { uniqueRef } from "./serviceRefs";
 import {
 	actionTime,
@@ -23,38 +29,42 @@ function nextFreeRef(
 	return uniqueRef(ref, taken);
 }
 
-export interface InsertedService {
+export interface InsertedEntry {
 	timetable: Timetable;
-	/** why: it differs from the one asked for when that was taken. */
-	ref: ServiceRef;
+	/** why: where it went in the whole list. */
+	at: number;
 }
 
-export function insertServiceBelow(
-	timetable: Timetable,
-	above: ServiceRef | null,
-	service: Service,
-): InsertedService {
-	const services = [...timetable.services];
-	const ref = nextFreeRef(service.ref, new Set(services.map((s) => s.ref)));
-	const found = services.findIndex((s) => s.ref === above);
-	services.splice(found < 0 ? services.length : found + 1, 0, {
-		...service,
-		ref,
-	});
-	return { timetable: { ...timetable, services }, ref };
+function withFreeRef(entry: TimetableEntry, services: Service[]) {
+	if (entry.kind === "comment") return entry;
+	const taken = new Set(services.map((s) => s.ref));
+	const ref = nextFreeRef(entry.service.ref, taken);
+	return { ...entry, service: { ...entry.service, ref } };
 }
 
-export function moveService(
+/** why: `above` is a place in the whole list, where a heading counts too. Null puts the entry at the end. */
+export function insertEntryBelow(
 	timetable: Timetable,
-	ref: ServiceRef,
+	above: number | null,
+	entry: TimetableEntry,
+): InsertedEntry {
+	const entries: TimetableEntry[] = entriesOf(timetable);
+	const at = above === null ? entries.length : above + 1;
+	entries.splice(at, 0, withFreeRef(entry, timetable.services));
+	return { timetable: withEntries(timetable, entries), at };
+}
+
+/** why: an entry swaps with whatever is next to it, so passing a heading moves a service into another section. */
+export function moveEntry(
+	timetable: Timetable,
+	from: number,
 	direction: -1 | 1,
 ): Timetable {
-	const services = [...timetable.services];
-	const from = services.findIndex((s) => s.ref === ref);
+	const entries = entriesOf(timetable);
 	const to = from + direction;
-	if (from < 0 || to < 0 || to >= services.length) return timetable;
-	services.splice(to, 0, ...services.splice(from, 1));
-	return { ...timetable, services };
+	if (from < 0 || to < 0 || to >= entries.length) return timetable;
+	entries.splice(to, 0, ...entries.splice(from, 1));
+	return withEntries(timetable, entries);
 }
 
 export type ServiceOrder = "timetable" | "reference" | "time";
@@ -89,4 +99,20 @@ export function servicesInOrder(
 	return services
 		.map((service, at) => ({ service, at }))
 		.sort((a, b) => COMPARE[order](a.service, b.service));
+}
+
+/** why: RailOS shows comments first in a sorted list, since a heading means nothing once its services have moved. */
+export function entriesInOrder(
+	timetable: Timetable,
+	order: ServiceOrder,
+): PlacedEntry[] {
+	const entries = entriesOf(timetable);
+	if (order === "timetable") return entries;
+	return [
+		...entries.filter((entry) => entry.kind === "comment"),
+		...servicesInOrder(timetable.services, order).map((placed) => ({
+			kind: "service" as const,
+			...placed,
+		})),
+	];
 }

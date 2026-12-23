@@ -4,19 +4,23 @@ import {
 	createDefaultTrainSpec,
 	createEmptyTimetable,
 	createsTrain,
-	insertServiceBelow,
+	entriesInOrder,
+	entriesOf,
+	insertEntryBelow,
 	type Map as Map_,
-	moveService,
+	moveEntry,
 	type Patch,
+	type PlacedEntry,
 	type Service,
 	type ServiceOrder,
 	type ServiceRef,
 	type SimTime,
-	servicesInOrder,
 	shiftService,
 	type Timetable,
+	type TimetableEntry,
 	type TimetableIssue,
 	validateTimetable,
+	withEntries,
 } from "@rail-op-sim/shared";
 import { create } from "zustand";
 import { debugLog } from "#/lib/debugLogger";
@@ -29,6 +33,11 @@ import {
 	stepForward,
 	type TimetableHistory,
 } from "#/lib/timetableHistory";
+import {
+	isSelected,
+	selectionOf,
+	type TimetableSelection,
+} from "#/lib/timetableSelection";
 
 /**
  * why: its own store. The map store places things; this is the document laid
@@ -44,10 +53,8 @@ export interface PendingCellPick {
 	exitIndex?: number | undefined;
 }
 
-export interface TimetableState {
+export interface TimetableState extends TimetableSelection {
 	timetable: Timetable;
-	selectedServiceRef: ServiceRef | null;
-	selectedActionIndex: number | null;
 	issues: TimetableIssue[];
 	/**
 	 * why: the placement controller checks this before tool dispatch, so
@@ -56,12 +63,13 @@ export interface TimetableState {
 	pendingCellPick: PendingCellPick | null;
 	loadError: string | null;
 	history: TimetableHistory;
-	/** why: outside the history and kept through a load, so a service can be carried from one timetable to another. */
-	copiedService: Service | null;
+	/** why: outside the history and kept through a load, so an entry can be carried from one timetable to another. */
+	copiedEntry: TimetableEntry | null;
 	/** why: only how the list is shown. The stored order decides which waiting train comes on first, so sorting must not touch it. */
 	serviceOrder: ServiceOrder;
 
 	selectService: (ref: ServiceRef | null) => void;
+	selectComment: (at: number) => void;
 	selectAction: (index: number | null) => void;
 
 	addService: (map: Map_ | null, ref?: ServiceRef) => ServiceRef;
@@ -80,11 +88,14 @@ export interface TimetableState {
 	) => SimTime | null;
 
 	/** why: every tool that makes a service comes through here, so all of them place it, name it and select it alike. */
-	insertService: (service: Service, map: Map_ | null) => ServiceRef;
-	cutService: (map: Map_ | null) => void;
-	copyService: () => void;
-	pasteService: (map: Map_ | null) => void;
-	moveService: (direction: -1 | 1, map: Map_ | null) => void;
+	insertService: (service: Service, map: Map_ | null) => void;
+	addComment: (map: Map_ | null) => void;
+	updateComment: (at: number, text: string, map: Map_ | null) => void;
+	removeComment: (at: number, map: Map_ | null) => void;
+	cutEntry: (map: Map_ | null) => void;
+	copyEntry: () => void;
+	pasteEntry: (map: Map_ | null) => void;
+	moveEntry: (direction: -1 | 1, map: Map_ | null) => void;
 	setServiceOrder: (order: ServiceOrder) => void;
 	keepServiceOrder: (map: Map_ | null) => void;
 
@@ -186,21 +197,60 @@ export const useTimetableStore = create<TimetableState>((set, get) => {
 		};
 	};
 
+	const selectedPlace = (entries: readonly PlacedEntry[]): number | null => {
+		const at = entries.findIndex((entry) => isSelected(entry, get()));
+		return at < 0 ? null : at;
+	};
+
+	const select = (entry: PlacedEntry | undefined): void =>
+		set({ ...selectionOf(entry), pendingCellPick: null });
+
+	const insertEntry = (entry: TimetableEntry, map: Map_ | null): void => {
+		const { timetable } = get();
+		const above = selectedPlace(entriesOf(timetable));
+		const added = insertEntryBelow(timetable, above, entry);
+		commit(map, () => added.timetable);
+		select(entriesOf(added.timetable)[added.at]);
+		debugLog("store", `timetable insert ${entry.kind} at ${added.at}`);
+	};
+
+	const removeEntry = (
+		kind: TimetableEntry["kind"],
+		at: number,
+		map: Map_ | null,
+	): void =>
+		commit(map, (timetable) =>
+			withEntries(
+				timetable,
+				entriesOf(timetable).filter((e) => e.kind !== kind || e.at !== at),
+			),
+		);
+
 	return {
 		timetable: createEmptyTimetable(),
 		selectedServiceRef: null,
+		selectedCommentIndex: null,
 		selectedActionIndex: null,
 		issues: [],
 		pendingCellPick: null,
 		loadError: null,
 		history: EMPTY_HISTORY,
-		copiedService: null,
+		copiedEntry: null,
 		serviceOrder: "timetable",
 
 		selectService: (ref) => {
 			set({
 				selectedServiceRef: ref,
+				selectedCommentIndex: null,
 				// why: the action index belongs to the service being left.
+				selectedActionIndex: null,
+				pendingCellPick: null,
+			});
+		},
+		selectComment: (at) => {
+			set({
+				selectedServiceRef: null,
+				selectedCommentIndex: at,
 				selectedActionIndex: null,
 				pendingCellPick: null,
 			});
@@ -209,11 +259,13 @@ export const useTimetableStore = create<TimetableState>((set, get) => {
 
 		addService: (map, ref) => {
 			const newRef = ref ?? nextServiceRef(get().timetable);
-			commit(map, (timetable) => ({
-				...timetable,
-				services: [...timetable.services, { ref: newRef, actions: [] }],
-			}));
-			set({ selectedServiceRef: newRef, selectedActionIndex: null });
+			commit(map, (timetable) =>
+				withEntries(timetable, [
+					...entriesOf(timetable),
+					{ kind: "service", service: { ref: newRef, actions: [] } },
+				]),
+			);
+			get().selectService(newRef);
 			debugLog("store", `timetable addService: ${newRef}`);
 			return newRef;
 		},
@@ -221,10 +273,7 @@ export const useTimetableStore = create<TimetableState>((set, get) => {
 		removeService: (ref, map, at) => {
 			const { services } = get().timetable;
 			const index = at ?? services.findIndex((s) => s.ref === ref);
-			commit(map, (timetable) => ({
-				...timetable,
-				services: timetable.services.filter((_, i) => i !== index),
-			}));
+			removeEntry("service", index, map);
 			// why: deleting some other service must not throw the user out of the one they are editing.
 			set((state) =>
 				state.selectedServiceRef === ref
@@ -257,58 +306,82 @@ export const useTimetableStore = create<TimetableState>((set, get) => {
 			}
 		},
 
-		insertService: (service, map) => {
-			const { timetable, selectedServiceRef } = get();
-			const added = insertServiceBelow(timetable, selectedServiceRef, service);
-			commit(map, () => added.timetable);
-			get().selectService(added.ref);
-			debugLog("store", `timetable insertService: ${added.ref}`);
-			return added.ref;
+		insertService: (service, map) =>
+			insertEntry({ kind: "service", service }, map),
+
+		addComment: (map) => insertEntry({ kind: "comment", text: "" }, map),
+
+		updateComment: (at, text, map) => {
+			commit(map, (timetable) =>
+				withEntries(
+					timetable,
+					entriesOf(timetable).map((entry) =>
+						entry.kind === "comment" && entry.at === at
+							? { ...entry, text }
+							: entry,
+					),
+				),
+			);
 		},
 
-		cutService: (map) => {
-			const { timetable, selectedServiceRef } = get();
-			const at = timetable.services.findIndex(
-				(s) => s.ref === selectedServiceRef,
+		removeComment: (at, map) => {
+			removeEntry("comment", at, map);
+			set(({ selectedCommentIndex: selected }) => {
+				if (selected === null || selected < at) return {};
+				return { selectedCommentIndex: selected === at ? null : selected - 1 };
+			});
+			debugLog("store", `timetable removeComment: ${at}`);
+		},
+
+		cutEntry: (map) => {
+			const entries = entriesOf(get().timetable);
+			const at = selectedPlace(entries);
+			const entry = at === null ? undefined : entries[at];
+			if (at === null || !entry) return;
+			set({ copiedEntry: entry });
+			commit(map, (timetable) =>
+				withEntries(
+					timetable,
+					entries.filter((_, i) => i !== at),
+				),
 			);
-			const service = timetable.services[at];
-			if (!service) return;
-			set({ copiedService: service });
-			get().removeService(service.ref, map, at);
 			// why: the one stored above, even in a sorted list, so that pasting straight away puts it back.
-			const above = get().timetable.services[Math.max(0, at - 1)];
-			get().selectService(above?.ref ?? null);
+			select(entriesOf(get().timetable)[Math.max(0, at - 1)]);
 		},
 
-		copyService: () => {
-			const { timetable, selectedServiceRef } = get();
-			const service = timetable.services.find(
-				(s) => s.ref === selectedServiceRef,
-			);
-			if (service) set({ copiedService: service });
+		copyEntry: () => {
+			const entries = entriesOf(get().timetable);
+			const at = selectedPlace(entries);
+			const entry = at === null ? undefined : entries[at];
+			if (entry) set({ copiedEntry: entry });
 		},
 
-		pasteService: (map) => {
-			const { copiedService, insertService } = get();
-			if (copiedService) insertService(copiedService, map);
+		pasteEntry: (map) => {
+			const { copiedEntry } = get();
+			if (copiedEntry) insertEntry(copiedEntry, map);
 		},
 
-		moveService: (direction, map) => {
-			const ref = get().selectedServiceRef;
-			if (ref === null) return;
-			commit(map, (timetable) => moveService(timetable, ref, direction));
+		moveEntry: (direction, map) => {
+			const { timetable } = get();
+			const from = selectedPlace(entriesOf(timetable));
+			if (from === null) return;
+			const moved = moveEntry(timetable, from, direction);
+			if (moved === timetable) return;
+			// why: passing a heading changes one number, which looks like typing, so without these a second move would join the first.
+			get().endFieldEdit();
+			commit(map, () => moved);
+			get().endFieldEdit();
+			const entry = entriesOf(moved)[from + direction];
+			if (entry?.kind === "comment") set({ selectedCommentIndex: entry.at });
 		},
 
 		setServiceOrder: (order) => set({ serviceOrder: order }),
 
 		keepServiceOrder: (map) => {
 			const { serviceOrder } = get();
-			commit(map, (timetable) => ({
-				...timetable,
-				services: servicesInOrder(timetable.services, serviceOrder).map(
-					({ service }) => service,
-				),
-			}));
+			commit(map, (timetable) =>
+				withEntries(timetable, entriesInOrder(timetable, serviceOrder)),
+			);
 			set({ serviceOrder: "timetable" });
 			debugLog("store", `timetable keepServiceOrder: ${serviceOrder}`);
 		},
@@ -393,6 +466,7 @@ export const useTimetableStore = create<TimetableState>((set, get) => {
 				timetable,
 				issues: validateTimetable(timetable, map),
 				selectedServiceRef: timetable.services[0]?.ref ?? null,
+				selectedCommentIndex: null,
 				selectedActionIndex: null,
 				pendingCellPick: null,
 				loadError: null,

@@ -1,9 +1,11 @@
 import {
 	createEmptyTimetable,
+	entriesOf,
 	parseSimTime,
 	type Timetable,
 } from "@rail-op-sim/shared";
 import { beforeEach, describe, expect, it } from "vitest";
+import { isSelected } from "#/lib/timetableSelection";
 import { useTimetableStore } from "#/store/timetable-store";
 import { defined } from "../../lib/__tests__/test-helpers";
 
@@ -60,6 +62,7 @@ beforeEach(() => {
 	useTimetableStore.setState({
 		timetable: createEmptyTimetable(),
 		selectedServiceRef: null,
+		selectedCommentIndex: null,
 		selectedActionIndex: null,
 		issues: [],
 		pendingCellPick: null,
@@ -231,7 +234,7 @@ describe("cutting, copying, pasting and moving services", () => {
 	const selected = () => store().selectedServiceRef;
 
 	beforeEach(() => {
-		useTimetableStore.setState({ copiedService: null });
+		useTimetableStore.setState({ copiedEntry: null });
 		const two = twoServices();
 		store().replaceTimetable(
 			{ ...two, services: [...two.services, { ref: "3C01", actions: [] }] },
@@ -240,10 +243,10 @@ describe("cutting, copying, pasting and moving services", () => {
 	});
 
 	it("pastes below the selected service, again and again", () => {
-		store().copyService();
-		store().pasteService(null);
+		store().copyEntry();
+		store().pasteEntry(null);
 		expect(selected()).toBe("1A02");
-		store().pasteService(null);
+		store().pasteEntry(null);
 		expect(selected()).toBe("1A03");
 		expect(refs()).toEqual(["1A01", "1A02", "1A03", "2B01", "3C01"]);
 		const [original, copy] = store().timetable.services;
@@ -251,52 +254,52 @@ describe("cutting, copying, pasting and moving services", () => {
 	});
 
 	it("pastes at the end with nothing selected", () => {
-		store().copyService();
+		store().copyEntry();
 		store().selectService(null);
-		store().pasteService(null);
+		store().pasteEntry(null);
 		expect(refs()).toEqual(["1A01", "2B01", "3C01", "1A02"]);
 	});
 
 	it.each(["2B01", "3C01"])("puts back a cut %s", (ref) => {
 		const before = store().timetable;
 		store().selectService(ref);
-		store().cutService(null);
+		store().cutEntry(null);
 		expect(refs()).not.toContain(ref);
-		store().pasteService(null);
+		store().pasteEntry(null);
 		expect(store().timetable).toEqual(before);
 		expect(selected()).toBe(ref);
 	});
 
 	it("selects the new first service after cutting the first, and nothing after the last", () => {
-		store().cutService(null);
+		store().cutEntry(null);
 		expect(selected()).toBe("2B01");
-		store().cutService(null);
-		store().cutService(null);
+		store().cutEntry(null);
+		store().cutEntry(null);
 		expect(refs()).toEqual([]);
 		expect(selected()).toBeNull();
 	});
 
 	it("does nothing without a service to act on", () => {
 		const { timetable, history } = store();
-		store().pasteService(null);
-		store().moveService(-1, null);
+		store().pasteEntry(null);
+		store().moveEntry(-1, null);
 		store().selectService(null);
-		store().cutService(null);
-		store().copyService();
-		store().moveService(1, null);
+		store().cutEntry(null);
+		store().copyEntry();
+		store().moveEntry(1, null);
 		expect(store().timetable).toBe(timetable);
 		expect(store().history).toBe(history);
-		expect(store().copiedService).toBeNull();
+		expect(store().copiedEntry).toBeNull();
 	});
 
 	it("keeps the copied service through edits, undo and a load", () => {
-		store().copyService();
-		const copied = store().copiedService;
+		store().copyEntry();
+		const copied = store().copiedEntry;
 		store().updateService("1A01", { description: "Changed" }, null);
 		store().undo(null);
 		store().replaceTimetable(createEmptyTimetable(), null);
-		expect(store().copiedService).toBe(copied);
-		store().pasteService(null);
+		expect(store().copiedEntry).toBe(copied);
+		store().pasteEntry(null);
 		expect(refs()).toEqual(["1A01"]);
 	});
 
@@ -308,7 +311,7 @@ describe("cutting, copying, pasting and moving services", () => {
 		(_, direction, after) => {
 			store().selectService("2B01");
 			store().selectAction(1);
-			store().moveService(direction, null);
+			store().moveEntry(direction, null);
 			expect(refs()).toEqual(after);
 			store().undo(null);
 			expect(refs()).toEqual(["1A01", "2B01", "3C01"]);
@@ -326,7 +329,7 @@ describe("cutting, copying, pasting and moving services", () => {
 		["3C01", "2B01"],
 	])("undoes and redoes a cut of %s", (ref, neighbour) => {
 		store().selectService(ref);
-		store().cutService(null);
+		store().cutEntry(null);
 		expect(selected()).toBe(neighbour);
 		store().selectAction(0);
 		store().undo(null);
@@ -339,8 +342,8 @@ describe("cutting, copying, pasting and moving services", () => {
 
 	it("undoes and redoes a paste", () => {
 		store().selectService("2B01");
-		store().copyService();
-		store().pasteService(null);
+		store().copyEntry();
+		store().pasteEntry(null);
 		store().undo(null);
 		expect(refs()).toEqual(["1A01", "2B01", "3C01"]);
 		expect(selected()).toBe("2B01");
@@ -353,6 +356,195 @@ describe("cutting, copying, pasting and moving services", () => {
 		store().updateService("2B01", { description: "Changed" }, null);
 		store().undo(null);
 		expect(selected()).toBe("2B01");
+	});
+});
+
+describe("comments in the list", () => {
+	const entries = (): string[] =>
+		entriesOf(store().timetable).map((entry) =>
+			entry.kind === "service" ? entry.service.ref : `*${entry.text}`,
+		);
+	const selected = () => {
+		const chosen = entriesOf(store().timetable).filter((entry) =>
+			isSelected(entry, store()),
+		);
+		return chosen.map((entry) =>
+			entry.kind === "service" ? entry.service.ref : `*${entry.text}`,
+		);
+	};
+	const steps = () => store().history.past.length;
+	const START = ["*Up", "1A01", "*Down", "2B01", "3C01"];
+
+	beforeEach(() => {
+		useTimetableStore.setState({ copiedEntry: null });
+		store().replaceTimetable(
+			{
+				...createEmptyTimetable(),
+				services: ["1A01", "2B01", "3C01"].map((ref) => ({ ref, actions: [] })),
+				comments: [
+					{ text: "Up", above: 0 },
+					{ text: "Down", above: 1 },
+				],
+			},
+			null,
+		);
+	});
+
+	/** why: every list operation must be one step that undo takes back whole and redo repeats. */
+	const expectOneStep = (after: string[], chosen: string[]) => {
+		expect(entries()).toEqual(after);
+		expect(selected()).toEqual(chosen);
+		expect(steps()).toBe(1);
+		store().undo(null);
+		expect(entries()).toEqual(START);
+		store().redo(null);
+		expect(entries()).toEqual(after);
+	};
+
+	it("keeps a heading when the first service below it is deleted", () => {
+		store().removeService("2B01", null);
+		expectOneStep(["*Up", "1A01", "*Down", "3C01"], ["1A01"]);
+	});
+
+	it("adds a service after the last comment", () => {
+		store().removeService("3C01", null);
+		store().removeService("2B01", null);
+		store().addService(null, "9Z99");
+		expect(entries()).toEqual(["*Up", "1A01", "*Down", "9Z99"]);
+	});
+
+	it("pastes a service directly below the selected one, before a heading", () => {
+		store().copyEntry();
+		store().pasteEntry(null);
+		expectOneStep(["*Up", "1A01", "1A02", "*Down", "2B01", "3C01"], ["1A02"]);
+		expect(selected()).toEqual(["1A02"]);
+	});
+
+	it("moves a service past a heading, one undo step each time", () => {
+		store().selectService("2B01");
+		store().moveEntry(-1, null);
+		expect(entries()).toEqual(["*Up", "1A01", "2B01", "*Down", "3C01"]);
+		store().moveEntry(1, null);
+		expect(entries()).toEqual(START);
+		expect(steps()).toBe(2);
+		store().undo(null);
+		expect(entries()).toEqual(["*Up", "1A01", "2B01", "*Down", "3C01"]);
+		expect(selected()).toEqual(["2B01"]);
+		store().undo(null);
+		expect(entries()).toEqual(START);
+		expect(selected()).toEqual(["2B01"]);
+	});
+
+	it("moves a heading past services and other headings, and keeps it selected", () => {
+		store().selectComment(1);
+		store().moveEntry(-1, null);
+		store().moveEntry(-1, null);
+		expect(entries()).toEqual(["*Down", "*Up", "1A01", "2B01", "3C01"]);
+		expect(selected()).toEqual(["*Down"]);
+		expect(steps()).toBe(2);
+		store().undo(null);
+		expect(selected()).toEqual(["*Down"]);
+		store().undo(null);
+		expect(entries()).toEqual(START);
+		expect(selected()).toEqual(["*Down"]);
+		store().redo(null);
+		store().redo(null);
+		expect(selected()).toEqual(["*Down"]);
+	});
+
+	it("puts a cut heading back in its place", () => {
+		store().selectComment(1);
+		store().cutEntry(null);
+		expect(selected()).toEqual(["1A01"]);
+		store().pasteEntry(null);
+		expect(entries()).toEqual(START);
+		expect(selected()).toEqual(["*Down"]);
+		store().undo(null);
+		expect(selected()).toEqual(["1A01"]);
+		store().undo(null);
+		expect(selected()).toEqual(["*Down"]);
+	});
+
+	it("puts back a service cut from directly below a heading", () => {
+		store().selectService("2B01");
+		store().cutEntry(null);
+		expect(selected()).toEqual(["*Down"]);
+		store().pasteEntry(null);
+		expect(entries()).toEqual(START);
+	});
+
+	it("copies a heading as it is, any number of times", () => {
+		store().selectComment(0);
+		store().copyEntry();
+		store().selectService("3C01");
+		store().pasteEntry(null);
+		store().pasteEntry(null);
+		expect(entries()).toEqual([...START, "*Up", "*Up"]);
+		expect(store().selectedCommentIndex).toBe(3);
+		expect(store().selectedServiceRef).toBeNull();
+	});
+
+	it("adds a comment below the selected entry, or at the end", () => {
+		store().addComment(null);
+		expectOneStep(["*Up", "1A01", "*", "*Down", "2B01", "3C01"], ["*"]);
+		store().selectService(null);
+		store().addComment(null);
+		expect(entries().at(-1)).toBe("*");
+	});
+
+	it("takes typing in one comment as one step, apart from adding it", () => {
+		store().addComment(null);
+		for (const text of ["N", "Ne", "New"]) store().updateComment(1, text, null);
+		expect(selected()).toEqual(["*New"]);
+		expect(steps()).toBe(2);
+		store().selectService("3C01");
+		store().undo(null);
+		expect(selected()).toEqual(["*"]);
+		store().redo(null);
+		expect(selected()).toEqual(["*New"]);
+	});
+
+	it("does not join typing to a move of the same comment", () => {
+		store().selectComment(1);
+		store().updateComment(1, "Down trains", null);
+		store().moveEntry(1, null);
+		store().updateComment(1, "Down", null);
+		expect(steps()).toBe(3);
+	});
+
+	it.each([
+		["the one selected", 1, 1, []],
+		["one before it", 1, 0, ["*Down"]],
+		["one after it", 0, 1, ["*Up"]],
+	])("deletes a comment: %s", (_, chosen, at, left) => {
+		store().selectComment(chosen);
+		store().removeComment(at, null);
+		expect(selected()).toEqual(left);
+		expect(store().timetable.comments).toHaveLength(1);
+		store().undo(null);
+		expect(entries()).toEqual(START);
+	});
+
+	it("leaves no field behind with the last comment", () => {
+		store().removeComment(1, null);
+		store().removeComment(0, null);
+		expect(store().timetable).not.toHaveProperty("comments");
+	});
+
+	it("stores comments first when a sorted order is kept", () => {
+		store().selectComment(1);
+		store().setServiceOrder("reference");
+		store().keepServiceOrder(null);
+		expectOneStep(["*Up", "*Down", "1A01", "2B01", "3C01"], ["*Down"]);
+	});
+
+	it("clears the comment when a service is selected, or a file is loaded", () => {
+		store().selectComment(0);
+		store().selectService("2B01");
+		expect(selected()).toEqual(["2B01"]);
+		store().selectComment(0);
+		store().replaceTimetable(twoServices(), null);
+		expect(store().selectedCommentIndex).toBeNull();
 	});
 });
 
@@ -394,8 +586,8 @@ describe("sorting the list", () => {
 	it("puts a cut service back in its stored place", () => {
 		store().setServiceOrder("reference");
 		store().selectService("2B01");
-		store().cutService(null);
-		store().pasteService(null);
+		store().cutEntry(null);
+		store().pasteEntry(null);
 		expect(refs()).toEqual(["3C01", "1A01", "2B01"]);
 	});
 
