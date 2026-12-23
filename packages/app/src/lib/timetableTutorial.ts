@@ -263,11 +263,19 @@ function runText(session: TimetableSession): string {
 }
 
 function watchText(session: TimetableSession): string {
-	const { railway, progress } = session;
-	const start = findStart(activeService(session))?.action;
+	const { railway, progress, operate } = session;
+	const service = activeService(session);
+	const start = findStart(service)?.action;
 	if (!progress.trainSeen) {
 		const when = formatSimTime(start?.time ?? session.timetable.startTime);
 		return `Your train enters at the west exit at ${when}.`;
+	}
+	const depart = findStop(service)?.action.depart;
+	if (
+		depart !== undefined &&
+		operate.view?.trains.some(({ status }) => status === "dwelling")
+	) {
+		return `Your train is standing at ${railway.station}. It leaves at ${formatSimTime(depart)}, or as soon as it can if it is late.`;
 	}
 	return progress.called
 		? `Your train called at ${railway.station} and is heading out at the east exit.`

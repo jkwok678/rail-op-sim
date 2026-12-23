@@ -65,6 +65,7 @@ const { railway: tutorialRailway } = await loadScenario(
 let canvas: HTMLCanvasElement;
 let controller: PlacementController;
 let now = 0;
+const frameView = vi.fn();
 let frame: () => void = () => {};
 
 const editor = () => useEditorStore.getState();
@@ -195,6 +196,7 @@ const OAKRIDGE: PracticeRailway = {
 
 beforeEach(() => {
 	resetStores();
+	frameView.mockClear();
 	now = 0;
 	frame = () => {};
 	canvas = document.createElement("canvas");
@@ -215,7 +217,7 @@ beforeEach(() => {
 			zoomTo() {},
 			fitToView() {},
 			centreOn() {},
-			frame() {},
+			frame: frameView,
 		},
 	});
 	controller.attach();
@@ -388,6 +390,12 @@ describe("doing what the timetable tutorial says", () => {
 		expect(step()).toBe(8);
 		expect(card().canRestart).toBe(true);
 		record();
+		runUntil(() => /standing at Oakridge/.test(card().text));
+		expect(card().text).toMatch(/It leaves at 06:02/);
+		runUntil(() => /heading out/.test(card().text));
+		expect(
+			defined(useOperateStore.getState().view, "view").time,
+		).toBeGreaterThanOrEqual(6 * 3600 + 120);
 		runUntil(() => step() === 9, 60);
 
 		// Step 9: That's it
@@ -732,6 +740,27 @@ describe("error and recovery states", () => {
 });
 
 describe("starting from both railways and finishing", () => {
+	it("frames the railway again for the panel of each mode, until the lesson ends", async () => {
+		vi.useFakeTimers();
+		try {
+			buildPracticeLine(-4, 2, "Oakridge");
+			await continueToTimetableTutorial();
+			vi.runAllTimers();
+			expect(frameView).toHaveBeenCalledTimes(1);
+			for (const [mode, times] of [
+				["operate", 2],
+				["timetable", 3],
+				["railway", 3],
+			] as const) {
+				useModeStore.setState({ mode });
+				vi.runAllTimers();
+				expect(frameView).toHaveBeenCalledTimes(times);
+			}
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it("loads the ready-made tutorial railway with an empty timetable and begins the lesson", async () => {
 		expect(await startTimetableTutorial()).toEqual({ ok: true });
 		expect(useModeStore.getState().mode).toBe("timetable");

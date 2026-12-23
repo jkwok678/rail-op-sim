@@ -59,7 +59,11 @@ function createTimetableLesson(railway: PracticeRailway): Lesson {
 			const stops = [
 				useTimetableStore.subscribe(update),
 				useModeStore.subscribe(({ mode }, { mode: before }) => {
-					if (mode !== before && mode !== "operate") progress = NOTHING_RUN;
+					if (mode !== before) {
+						if (mode !== "operate") progress = NOTHING_RUN;
+						// why: each mode's side panel leaves a different width for the map.
+						if (mode !== "railway") frameRailway();
+					}
 					update();
 				}),
 				useOperateStore.subscribe(({ view }, { view: before }) => {
@@ -97,7 +101,7 @@ export async function startTimetableTutorial(
 	return result;
 }
 
-/** why: keeps the railway the user just built in PR 19 instead of replacing it with the ready-made one. */
+/** why: keeps the railway the user just built instead of replacing it with the ready-made one. */
 export async function continueToTimetableTutorial(): Promise<WelcomeResult> {
 	const practice = readCurrentRailway();
 	if (!practice) return startTimetableTutorial("dialog");
