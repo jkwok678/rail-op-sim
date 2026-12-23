@@ -150,119 +150,170 @@ export function PieceList({
 	onAspectChange,
 	onClose,
 }: PieceListProps) {
+	const subtypes = kind ? SUBTYPE_VALUES[kind] : undefined;
+
+	return (
+		<>
+			<PieceListHeader
+				title={kind ? (ALL_LABELS[kind] ?? kind) : title}
+				onBack={kind ? () => onKindChange(null) : null}
+				onClose={onClose}
+			/>
+			{kind && subtypes ? (
+				<SubtypePage
+					kind={kind}
+					subtypes={subtypes}
+					selectedSubtype={selectedSubtype}
+					aspect={aspect}
+					onPieceChosen={onPieceChosen}
+					onAspectChange={onAspectChange}
+				/>
+			) : (
+				<KindPage
+					without={without}
+					onKindChange={onKindChange}
+					onPieceChosen={onPieceChosen}
+				/>
+			)}
+		</>
+	);
+}
+
+function PieceListHeader({
+	title,
+	onBack,
+	onClose,
+}: {
+	title: string;
+	onBack: (() => void) | null;
+	onClose: () => void;
+}) {
+	return (
+		<div className="mb-2 flex items-center justify-between gap-2">
+			{onBack ? (
+				<Button
+					variant="ghost"
+					size="icon-sm"
+					aria-label="Back to categories"
+					onClick={onBack}
+				>
+					<ArrowLeft size={16} />
+				</Button>
+			) : (
+				<div className="size-7" />
+			)}
+			<span className="text-sm font-medium">{title}</span>
+			<Button
+				variant="ghost"
+				size="icon-sm"
+				aria-label="Close palette"
+				onClick={onClose}
+			>
+				<X size={16} />
+			</Button>
+		</div>
+	);
+}
+
+function SubtypePage({
+	kind,
+	subtypes,
+	selectedSubtype,
+	aspect,
+	onPieceChosen,
+	onAspectChange,
+}: Pick<
+	PieceListProps,
+	"selectedSubtype" | "aspect" | "onPieceChosen" | "onAspectChange"
+> & { kind: AddKind; subtypes: string[] }) {
 	// why: only a signal's art changes with aspect, and a shunt must show the shunt drawing.
 	const previewAspect = kind === "signal" ? aspect : undefined;
+	return (
+		<>
+			{subtypes.length === 1 ? (
+				<div className="py-2 text-center text-xs text-muted-foreground">
+					Click on canvas to place.
+				</div>
+			) : (
+				<div className="grid grid-cols-3 gap-1">
+					{subtypes.map((subtype) => (
+						<Button
+							key={subtype}
+							variant={selectedSubtype === subtype ? "secondary" : "ghost"}
+							size="icon-lg"
+							// why: the accessible name matches the tile's hover title, so the two cannot disagree about the aspect.
+							aria-label={subtypeWithAspect(subtype, previewAspect)}
+							aria-pressed={selectedSubtype === subtype}
+							onClick={() => onPieceChosen(kind, subtype)}
+						>
+							<TrackPreview subtype={subtype} aspect={previewAspect} />
+						</Button>
+					))}
+				</div>
+			)}
 
-	const handleElementClick = (element: ElementKind) => {
+			{kind === "signal" && (
+				<>
+					<Separator className="my-2" />
+					<AspectPicker value={aspect} onChange={onAspectChange} />
+				</>
+			)}
+		</>
+	);
+}
+
+function KindPage({
+	without,
+	onKindChange,
+	onPieceChosen,
+}: Pick<PieceListProps, "onKindChange" | "onPieceChosen"> & {
+	without: ElementKind | undefined;
+}) {
+	const chooseElement = (element: ElementKind) => {
 		if (isDirectPlacementKind(element)) {
 			onPieceChosen(element, DIRECT_PLACEMENT_SUBTYPE[element]);
 		} else onKindChange(element);
 	};
-
-	const subtypeValues = kind ? (SUBTYPE_VALUES[kind] ?? []) : [];
-	const hasSubtypeGrid = subtypeValues.length > 0;
-	const isSingleSubtype = subtypeValues.length === 1;
-
-	const headerTitle = kind ? (ALL_LABELS[kind] ?? kind) : title;
-
 	return (
 		<>
-			<div className="mb-2 flex items-center justify-between gap-2">
-				{kind ? (
-					<Button
-						variant="ghost"
-						size="icon-sm"
-						aria-label="Back to categories"
-						onClick={() => onKindChange(null)}
-					>
-						<ArrowLeft size={16} />
-					</Button>
-				) : (
-					<div className="size-7" />
-				)}
-				<span className="text-sm font-medium">{headerTitle}</span>
-				<Button
-					variant="ghost"
-					size="icon-sm"
-					aria-label="Close palette"
-					onClick={onClose}
-				>
-					<X size={16} />
-				</Button>
+			<KindGrid title="Tracks" entries={CATEGORIES} onChoose={onKindChange} />
+			<Separator className="my-2" />
+			<KindGrid
+				title="Elements"
+				entries={ELEMENT_TYPES.filter(({ kind }) => kind !== without)}
+				onChoose={chooseElement}
+			/>
+		</>
+	);
+}
+
+function KindGrid<K extends string>({
+	title,
+	entries,
+	onChoose,
+}: {
+	title: string;
+	entries: { kind: K; label: string }[];
+	onChoose: (kind: K) => void;
+}) {
+	return (
+		<>
+			<div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+				{title}
 			</div>
-
-			{kind && hasSubtypeGrid ? (
-				<>
-					{isSingleSubtype ? (
-						<div className="py-2 text-center text-xs text-muted-foreground">
-							Click on canvas to place.
-						</div>
-					) : (
-						<div className="grid grid-cols-3 gap-1">
-							{subtypeValues.map((subtype) => (
-								<Button
-									key={subtype}
-									variant={selectedSubtype === subtype ? "secondary" : "ghost"}
-									size="icon-lg"
-									// why: the accessible name matches the tile's hover title, so the two cannot disagree about the aspect.
-									aria-label={subtypeWithAspect(subtype, previewAspect)}
-									aria-pressed={selectedSubtype === subtype}
-									onClick={() => onPieceChosen(kind, subtype)}
-								>
-									<TrackPreview subtype={subtype} aspect={previewAspect} />
-								</Button>
-							))}
-						</div>
-					)}
-
-					{kind === "signal" && (
-						<>
-							<Separator className="my-2" />
-							<AspectPicker value={aspect} onChange={onAspectChange} />
-						</>
-					)}
-				</>
-			) : (
-				<>
-					<div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-						Tracks
-					</div>
-					<div className="grid grid-cols-2 gap-1">
-						{CATEGORIES.map(({ kind, label }) => (
-							<Button
-								key={kind}
-								variant="ghost"
-								size="sm"
-								className="justify-start"
-								onClick={() => onKindChange(kind)}
-							>
-								{label}
-							</Button>
-						))}
-					</div>
-
-					<Separator className="my-2" />
-
-					<div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-						Elements
-					</div>
-					<div className="grid grid-cols-2 gap-1">
-						{ELEMENT_TYPES.filter(({ kind }) => kind !== without).map(
-							({ kind, label }) => (
-								<Button
-									key={kind}
-									variant="ghost"
-									size="sm"
-									className="justify-start"
-									onClick={() => handleElementClick(kind)}
-								>
-									{label}
-								</Button>
-							),
-						)}
-					</div>
-				</>
-			)}
+			<div className="grid grid-cols-2 gap-1">
+				{entries.map(({ kind, label }) => (
+					<Button
+						key={kind}
+						variant="ghost"
+						size="sm"
+						className="justify-start"
+						onClick={() => onChoose(kind)}
+					>
+						{label}
+					</Button>
+				))}
+			</div>
 		</>
 	);
 }
