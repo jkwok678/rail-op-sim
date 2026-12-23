@@ -16,6 +16,7 @@ import { WelcomeDialog } from "#/components/sim/WelcomeDialog";
 import { defined } from "#/lib/__tests__/test-helpers";
 import { pickFiles } from "#/lib/documentFile";
 import type { RestoredSession } from "#/lib/sessionActions";
+import { startTutorial } from "#/lib/tutorialActions";
 import {
 	type LoadedRailway,
 	type LoadedTimetable,
@@ -41,6 +42,9 @@ vi.mock("#/lib/welcomeActions", async (importActual) => ({
 	loadScenario: vi.fn(),
 	readRailwayFile: vi.fn(),
 	readTimetableFile: vi.fn(),
+}));
+vi.mock("#/lib/tutorialActions", () => ({
+	startTutorial: vi.fn(async () => ({ ok: true })),
 }));
 vi.mock("#/lib/documentFile", async (importActual) => ({
 	...(await importActual<typeof import("#/lib/documentFile")>()),
@@ -131,6 +135,22 @@ describe("WelcomeDialog", () => {
 		boot();
 		fireEvent.click(button(/Build a railway/));
 		expect(startNewRailway).toHaveBeenCalled();
+		await vi.waitFor(() => expect(useWelcomeStore.getState().open).toBe(false));
+	});
+
+	it("starts the tutorial, or stays open when the user keeps their work", async () => {
+		vi.mocked(startTutorial).mockResolvedValueOnce({
+			ok: false,
+			message: null,
+		});
+		render(<WelcomeDialog />);
+		boot();
+		fireEvent.click(button("Tutorial"));
+		await vi.waitFor(() =>
+			expect(button("Tutorial").hasAttribute("disabled")).toBe(false),
+		);
+		expect(useWelcomeStore.getState().open).toBe(true);
+		fireEvent.click(button("Tutorial"));
 		await vi.waitFor(() => expect(useWelcomeStore.getState().open).toBe(false));
 	});
 

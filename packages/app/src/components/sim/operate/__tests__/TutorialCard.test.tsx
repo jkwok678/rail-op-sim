@@ -1,0 +1,140 @@
+// @vitest-environment jsdom
+import {
+	act,
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { TutorialCard } from "#/components/sim/operate/TutorialCard";
+import { simView, trainView } from "#/lib/__tests__/test-helpers";
+import { startTutorial } from "#/lib/tutorialActions";
+import { operateWith } from "#/lib/welcomeActions";
+import { useModeStore } from "#/store/mode-store";
+import { useOperateStore } from "#/store/operate-store";
+import { restartSimSession } from "#/store/sim-bridge";
+import {
+	beginTutorial,
+	endTutorial,
+	useTutorialStore,
+} from "#/store/tutorial-store";
+import { useWelcomeStore } from "#/store/welcome-store";
+
+vi.mock("#/store/sim-bridge", async (importActual) => ({
+	...(await importActual<typeof import("#/store/sim-bridge")>()),
+	restartSimSession: vi.fn(),
+}));
+vi.mock("#/lib/welcomeActions", async (importActual) => ({
+	...(await importActual<typeof import("#/lib/welcomeActions")>()),
+	operateWith: vi.fn(async () => ({ ok: true })),
+}));
+
+const status = () => screen.getByRole("status");
+const press = (name: string) =>
+	fireEvent.click(screen.getByRole("button", { name }));
+const show = (view = simView()) =>
+	act(() => useOperateStore.getState().setView(view));
+
+beforeEach(() => {
+	useModeStore.setState({ mode: "operate" });
+	useOperateStore.getState().reset();
+	useWelcomeStore.setState({ open: false });
+});
+
+afterEach(() => {
+	cleanup();
+	endTutorial();
+	vi.clearAllMocks();
+});
+
+describe("TutorialCard", () => {
+	it("keeps an empty live region until the tutorial starts, then speaks each step in it", () => {
+		render(<TutorialCard />);
+		const region = status();
+		expect(region.textContent).toBe("");
+		act(beginTutorial);
+		expect(status()).toBe(region);
+		expect(region.textContent).toMatch(/^Step 1 of 7Welcome/);
+		press("Next");
+		expect(region.textContent).toMatch(/^Step 2 of 7Set a route/);
+	});
+
+	it("does not take the focus when a step changes", () => {
+		render(<TutorialCard />);
+		act(beginTutorial);
+		show(simView({ run: "running" }));
+		expect(status().textContent).toMatch(/Step 2/);
+		expect(document.activeElement).toBe(document.body);
+	});
+
+	it("can always be ended", () => {
+		render(<TutorialCard />);
+		act(beginTutorial);
+		press("End tutorial");
+		expect(status().textContent).toBe("");
+		expect(screen.queryByRole("button")).toBeNull();
+	});
+
+	it("starts the session again when it can no longer finish", () => {
+		render(<TutorialCard />);
+		act(beginTutorial);
+		expect(screen.queryByRole("button", { name: "Start again" })).toBeNull();
+		show(simView({ trains: [trainView({ status: "crashed" })] }));
+		press("Start again");
+		expect(restartSimSession).toHaveBeenCalled();
+	});
+
+	it("leads on to the ready-made railways", () => {
+		render(<TutorialCard />);
+		act(beginTutorial);
+		const counters = { ...simView().counters, onTimeArrivals: 1 };
+		show(simView({ run: "running", trains: [trainView()], counters }));
+		const segs = [5, 6, 7].map((gx) => ({
+			gx,
+			gy: 0,
+			entry: 3,
+			exit: 5,
+			from: 0,
+			to: 1,
+		}));
+		act(() =>
+			useTutorialStore.setState(({ progress }) => ({
+				progress: progress && { ...progress, passedSignal1: true },
+			})),
+		);
+		show(
+			simView({
+				run: "running",
+				counters,
+				routes: [{ id: "R1", kind: "preferred", segs }],
+			}),
+		);
+		expect(status().textContent).toMatch(/right-click the start of the route/);
+		show(simView({ run: "running", counters }));
+		press("Choose a railway");
+		expect(useTutorialStore.getState().progress).toBeNull();
+		expect(useWelcomeStore.getState()).toMatchObject({
+			open: true,
+			step: "operate",
+		});
+	});
+});
+
+describe("startTutorial", () => {
+	it("opens its railway and begins", async () => {
+		expect(await startTutorial()).toEqual({ ok: true });
+		expect(operateWith).toHaveBeenCalledWith(
+			expect.objectContaining({ name: "the tutorial" }),
+			expect.objectContaining({ name: "Tutorial" }),
+		);
+		expect(useTutorialStore.getState().progress).not.toBeNull();
+	});
+
+	it("does not begin when the user keeps their work", async () => {
+		const kept = { ok: false, message: null } as const;
+		vi.mocked(operateWith).mockResolvedValueOnce(kept);
+		expect(await startTutorial()).toEqual(kept);
+		expect(useTutorialStore.getState().progress).toBeNull();
+	});
+});

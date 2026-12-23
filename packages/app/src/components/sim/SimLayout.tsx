@@ -17,6 +17,7 @@ import { LockRouteDialog } from "./operate/LockRouteDialog";
 import { OperatePanel } from "./operate/OperatePanel";
 import { TrainContextMenu } from "./operate/TrainContextMenu";
 import { TrainDialogs } from "./operate/TrainDialogs";
+import { TutorialCard } from "./operate/TutorialCard";
 import { PaletteCrash, ToolbarCrash } from "./PanelFallbacks";
 import { ReplaceWorkDialog } from "./ReplaceWorkDialog";
 import { SavesDialog } from "./SavesDialog";
@@ -172,6 +173,9 @@ export function SimLayout() {
 						</ErrorBoundary>
 						<CellPickNotice />
 					</div>
+					<ErrorBoundary name="The tutorial" fallback={() => null}>
+						<TutorialCard />
+					</ErrorBoundary>
 					{mode === "railway" ? (
 						<RailwayOverlays loadError={loadError} />
 					) : null}
