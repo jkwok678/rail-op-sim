@@ -23,6 +23,7 @@ import {
 import {
 	addLevelCrossing as addLevelCrossingFn,
 	addPlatform as addPlatformFn,
+	checkCanAddPlatform as checkCanAddPlatformFn,
 	removeLevelCrossing as removeLevelCrossingFn,
 	removePlatform as removePlatformFn,
 } from "./map-platform";
@@ -634,6 +635,10 @@ export class Map_ {
 
 	changeDeleteText(readableBit: string, ok: boolean, text: Text): void {
 		changeDeleteText(this, readableBit, ok, text);
+	}
+
+	checkCanAddPlatform(side: Platform, x: number, y: number): boolean {
+		return checkCanAddPlatformFn(this, side, x, y);
 	}
 
 	addPlatform(side: Platform, x: number, y: number): void {

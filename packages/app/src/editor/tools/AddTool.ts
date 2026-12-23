@@ -2,12 +2,15 @@ import {
 	deleteCell,
 	ElementAlreadyExistsError,
 	kindToPhrase,
+	type MapArea,
 	type TrackKind,
 } from "@rail-op-sim/shared";
 import type { Sprite } from "pixi.js";
+import { commitArea } from "#/editor/tools/commitArea";
 import {
 	type Piece,
 	placeElementPiece,
+	placePieceIfRoom,
 	placeTrackPiece,
 } from "#/editor/tools/placePiece";
 import type { EditorTool, ToolContext, ToolPointer } from "#/editor/tools/Tool";
@@ -130,6 +133,24 @@ export class AddTool implements EditorTool {
 	/** why: Delete names the whole cell, so it does in one undo step what right-clicking until the cell is empty does in several. */
 	deleteCell(gx: number, gy: number): void {
 		this.deleteWholeElement(gx, gy, () => deleteCell(this.ctx.map, gx, gy));
+	}
+
+	/** why: says whether anything was placed, because the panel is the one to tell the author that nothing was. */
+	fillArea(area: MapArea, piece: Piece): boolean {
+		const { map } = this.ctx;
+		let placed = 0;
+		commitArea(this.ctx, "Fill area", () =>
+			// why: checking every preferred direction after each new track makes a large area far too slow.
+			map.deferPreferredDirectionRevalidation(() => {
+				for (let gx = area.left; gx <= area.right; gx++) {
+					for (let gy = area.bottom; gy <= area.top; gy++) {
+						if (placePieceIfRoom(map, piece, gx, gy)) placed++;
+					}
+				}
+			}),
+		);
+		debugLog("placement", `fillArea — ${placed} × ${piece.subtype}`);
+		return placed > 0;
 	}
 
 	private removeLevelCrossing(gx: number, gy: number): boolean {

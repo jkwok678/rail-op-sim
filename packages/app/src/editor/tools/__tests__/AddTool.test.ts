@@ -1,6 +1,15 @@
-import { ParapetType, Platform, StraightType } from "@rail-op-sim/shared";
+import {
+	createTrackData,
+	ParapetType,
+	Platform,
+	SignalAspect,
+	SignalType,
+	StraightType,
+	serializeMap,
+} from "@rail-op-sim/shared";
 import { beforeEach, describe, expect, it } from "vitest";
 import { AddTool } from "#/editor/tools/AddTool";
+import type { Piece } from "#/editor/tools/placePiece";
 import { gridToWorld } from "#/lib/grid";
 import { useEditorStore } from "#/store/editor-store";
 import { at, type Harness, makeHarness, resetStores } from "./toolHarness";
@@ -14,6 +23,9 @@ function pick(
 	editor.selectKind(kind);
 	editor.selectSubtype(subtype);
 }
+
+const FONT = { family: "Arial", pointSize: 12 };
+const STRAIGHT_H = () => createTrackData("straight", StraightType.STRAIGHTH);
 
 describe("AddTool", () => {
 	let h: Harness;
@@ -145,5 +157,125 @@ describe("AddTool", () => {
 		tool.deactivate();
 		expect(h.ghost.children).toHaveLength(0);
 		expect(h.ghost.visible).toBe(false);
+	});
+
+	it("places a signal with the chosen aspect", () => {
+		const editor = useEditorStore.getState();
+		editor.setTool("add");
+		editor.selectKind("signal");
+		editor.setAspect(SignalAspect.TWO_ASPECT);
+		editor.selectSubtype(SignalType.SIGNALLEFT);
+		tool.click(at(0, 0));
+
+		expect(h.map.getTrackAt(0, 0)?.getAspect()).toBe(SignalAspect.TWO_ASPECT);
+		expect(h.layers.track.upsertCell).toHaveBeenCalledWith(
+			SignalType.SIGNALLEFT,
+			0,
+			0,
+			SignalAspect.TWO_ASPECT,
+		);
+	});
+
+	describe("filling an area", () => {
+		const AREA = { left: 0, bottom: 0, right: 2, top: 1 };
+		const piece = (kind: Piece["kind"], subtype: string): Piece => ({
+			kind,
+			subtype,
+			aspect: SignalAspect.THREE_ASPECT,
+		});
+		const STRAIGHT = piece("straight", StraightType.STRAIGHTH);
+
+		it("fills every empty cell in one commit, and leaves the rest alone", () => {
+			h.map.addTrack(createTrackData("straight", StraightType.STRAIGHTV), 0, 0);
+			h.map.createAddConcourse(1, 1);
+
+			expect(tool.fillArea(AREA, STRAIGHT)).toBe(true);
+			expect(h.map.getTotalTrack()).toBe(5);
+			expect(h.map.getTrackAt(0, 0)?.data.subtype).toBe(StraightType.STRAIGHTV);
+			expect(h.map.getTrackAt(1, 1)).toBeNull();
+			expect(h.map.getConcourseAt(1, 1)).not.toBeNull();
+			expect(h.commits.map((c) => c.label)).toEqual(["Fill area"]);
+			expect(h.layers.track.sync).toHaveBeenCalledTimes(1);
+			expect(h.publishTrackStatus).toHaveBeenCalledTimes(1);
+		});
+
+		it("gives signals the chosen aspect", () => {
+			tool.fillArea(AREA, piece("signal", SignalType.SIGNALUP));
+			const signals = h.map.getTracksOfKind("signal");
+			expect(signals).toHaveLength(6);
+			for (const signal of signals) {
+				expect(signal.getAspect()).toBe(SignalAspect.THREE_ASPECT);
+			}
+		});
+
+		it("puts platforms only where the track takes them", () => {
+			h.map.addTrack(STRAIGHT_H(), 0, 0);
+			h.map.addTrack(createTrackData("straight", StraightType.STRAIGHTV), 1, 0);
+			h.map.addTrack(STRAIGHT_H(), 2, 0);
+			h.map.addLevelCrossing(2, 0);
+
+			expect(tool.fillArea(AREA, piece("platform", "PLATFORM_UP_SET"))).toBe(
+				true,
+			);
+			expect(h.map.getTrackAt(0, 0)?.hasPlatform()).toBe(true);
+			expect(h.map.getTrackAt(1, 0)?.hasPlatform()).toBe(false);
+			expect(h.map.getTrackAt(2, 0)?.hasPlatform()).toBe(false);
+			expect(h.map.getTotalTrack()).toBe(3);
+		});
+
+		it("puts named locations on empty cells and on track that takes them", () => {
+			h.map.addTrack(STRAIGHT_H(), 0, 0);
+			h.map.addPlatform(Platform.UP, 0, 0);
+			h.map.addTrack(STRAIGHT_H(), 1, 0);
+
+			tool.fillArea(AREA, piece("namedLocation", "NAMEDLOCATION_SET"));
+			expect(h.map.getNamedLocationAt(0, 0)).toBeNull();
+			expect(h.map.getNamedLocationAt(1, 0)).not.toBeNull();
+			expect(h.map.getNamedLocationList()).toHaveLength(5);
+		});
+
+		it("does the same to each cell as a click", () => {
+			const clicked = makeHarness();
+			const clickTool = new AddTool(clicked.ctx);
+			for (const map of [h.map, clicked.map]) {
+				map.createAddConcourse(3, 0);
+				map.createAddLinkText(3, 0, "Ayton", true, FONT);
+			}
+			const editor = useEditorStore.getState();
+			editor.setTool("add");
+			editor.selectKind("concourse");
+			editor.selectSubtype("CONCOURSE_SET");
+			for (const gx of [0, 1, 2]) {
+				for (const gy of [0, 1]) clickTool.click(at(gx, gy));
+			}
+
+			tool.fillArea(AREA, piece("concourse", "CONCOURSE_SET"));
+			expect(serializeMap(h.map)).toEqual(serializeMap(clicked.map));
+			expect(h.map.getConcourseAt(0, 1)?.getNamed()).toBe(true);
+		});
+
+		it("reports that nothing could be placed, and changes nothing", () => {
+			h.map.createAddConcourse(0, 0);
+			const before = serializeMap(h.map);
+			const cell = { left: 0, bottom: 0, right: 0, top: 0 };
+			for (const refused of [
+				STRAIGHT,
+				piece("concourse", "CONCOURSE_SET"),
+				piece("parapet", ParapetType.PARAPET1),
+				piece("namedLocation", "NAMEDLOCATION_SET"),
+				piece("platform", "PLATFORM_UP_SET"),
+			]) {
+				expect(tool.fillArea(cell, refused), refused.kind).toBe(false);
+			}
+			expect(serializeMap(h.map)).toEqual(before);
+		});
+
+		it("never fills with level crossings", () => {
+			h.map.addTrack(STRAIGHT_H(), 0, 0);
+			expect(tool.fillArea(AREA, piece("levelCrossing", "LEVELCROSSING"))).toBe(
+				false,
+			);
+			expect(h.map.getTrackAt(0, 0)?.hasLevelCrossing()).toBe(false);
+		});
 	});
 });

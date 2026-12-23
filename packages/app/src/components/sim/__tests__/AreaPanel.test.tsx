@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { SignalAspect } from "@rail-op-sim/shared";
 import {
 	act,
 	cleanup,
@@ -67,5 +68,63 @@ describe("AreaPanel", () => {
 			});
 		});
 		expect(screen.getByText("3 track pieces")).toBeTruthy();
+	});
+
+	describe("Fill", () => {
+		const click = (name: string) =>
+			fireEvent.click(screen.getByRole("button", { name }));
+
+		beforeEach(() => {
+			select();
+			click("Fill");
+		});
+
+		it("offers the pieces of the Add tool but level crossings", () => {
+			for (const name of ["Straight", "Signal", "Platform", "Concourse"]) {
+				expect(screen.getByRole("button", { name })).toBeTruthy();
+			}
+			expect(
+				screen.queryByRole("button", { name: "Level Crossing" }),
+			).toBeNull();
+		});
+
+		it("fills at once with the chosen piece, and keeps the area", () => {
+			click("Straight");
+			click("STRAIGHTV");
+			expect(screen.getByText("96 track pieces")).toBeTruthy();
+			expect(useEditorStore.getState().selectedArea).toBe(AREA);
+			expect(useEditorStore.getState().undoLabel).toBe("Fill area");
+			expect(screen.queryByRole("alert")).toBeNull();
+		});
+
+		it("gives signals the aspect chosen in the list", () => {
+			click("Signal");
+			click("Shunt");
+			click("SIGNALUP (Shunt)");
+			expect(controller.map.getTrackAt(5, 5)?.getAspect()).toBe(
+				SignalAspect.SHUNT,
+			);
+		});
+
+		it("says so when nothing could be placed, until a piece fits", () => {
+			click("Concourse");
+			expect(screen.queryByRole("alert")).toBeNull();
+			click("Concourse");
+			expect(screen.getByRole("alert").textContent).toContain("no room");
+			click("Platform");
+			click("PLATFORM_UP_SET");
+			expect(screen.queryByRole("alert")).toBeNull();
+		});
+
+		it("closes the list on its button, and when another area is drawn", () => {
+			click("Close palette");
+			expect(screen.queryByText("Fill with")).toBeNull();
+			click("Fill");
+			expect(screen.getByText("Fill with")).toBeTruthy();
+			act(() =>
+				useEditorStore.getState().setSelectedArea({ ...AREA, right: 3 }),
+			);
+			expect(screen.queryByText("Fill with")).toBeNull();
+		});
 	});
 });

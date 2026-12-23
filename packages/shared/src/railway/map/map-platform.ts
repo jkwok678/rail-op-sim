@@ -1,4 +1,5 @@
 import { Platform } from "../enums";
+import type { Track } from "../track/track";
 import type { Map_ } from "./map";
 import { linkNewElementToText } from "./map-text-linking";
 
@@ -67,6 +68,32 @@ const NAMED_LOCATION_BLOCKED_KINDS = new Set([
 	"signal",
 ]);
 
+function slotFor(t: Track, side: Platform): keyof PlatformSlots | null {
+	const { kind, subtype } = t.data;
+	if (kind === "straight" && t.hasLevelCrossing()) return null;
+	if (NAMED_LOCATION_BLOCKED_KINDS.has(kind) && t.hasLinkedNamedLocation()) {
+		return null;
+	}
+
+	const slots = PLATFORM_SLOTS_BY_SUBTYPE[subtype];
+	if (slots?.platform1 === side) return "platform1";
+	if (slots?.platform2 === side) return "platform2";
+	return null;
+}
+
+/** why: false for a side that already has its platform, unlike addPlatform, which then looks for a name again. */
+export function checkCanAddPlatform(
+	map: Map_,
+	side: Platform,
+	x: number,
+	y: number,
+): boolean {
+	const t = map.getTrackAt(x, y);
+	const slot = t && slotFor(t, side);
+	if (!slot) return false;
+	return slot === "platform1" ? !t.getPlatform1() : !t.getPlatform2();
+}
+
 export function addPlatform(
 	map: Map_,
 	side: Platform,
@@ -74,26 +101,13 @@ export function addPlatform(
 	locationY: number,
 ): void {
 	const t = map.getTrackAt(locationX, locationY);
-	if (!t) return;
-
-	const { kind, subtype } = t.data;
-	if (kind === "straight" && t.hasLevelCrossing()) return;
-	if (NAMED_LOCATION_BLOCKED_KINDS.has(kind) && t.hasLinkedNamedLocation()) {
-		return;
-	}
-
-	const slots = PLATFORM_SLOTS_BY_SUBTYPE[subtype];
-	if (!slots) return;
+	const slot = t && slotFor(t, side);
+	if (!slot) return;
 
 	const alreadyNamed = t.hasPlatform() && t.getNamed();
 
-	if (slots.platform1 === side) {
-		t.setPlatform1(true);
-	} else if (slots.platform2 === side) {
-		t.setPlatform2(true);
-	} else {
-		return;
-	}
+	if (slot === "platform1") t.setPlatform1(true);
+	else t.setPlatform2(true);
 
 	// why: a second face on a named platform must not take the name of the station beside it.
 	if (!alreadyNamed) linkNewElementToText(map, locationX, locationY);

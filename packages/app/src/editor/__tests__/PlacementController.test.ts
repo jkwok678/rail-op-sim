@@ -418,6 +418,33 @@ describe("PlacementController dispatch", () => {
 			expect(controller.map.getTotalTrack()).toBe(2);
 		});
 
+		it("is filled in one step, which undo and redo reverse, and stays selected", () => {
+			const before = controller.serialize();
+			press(1, -1, { toGx: 2, toGy: 1 });
+			const selectedArea = area();
+			const concourse = {
+				kind: "concourse",
+				subtype: "CONCOURSE_SET",
+				aspect: SignalAspect.FOUR_ASPECT,
+			} as const;
+
+			expect(controller.fillSelection(concourse)).toBe(true);
+			expect(controller.map.getConcourseList()).toHaveLength(4);
+			expect(area()).toBe(selectedArea);
+			expect(useEditorStore.getState().undoLabel).toBe("Fill area");
+
+			const { historyRevision } = useEditorStore.getState();
+			expect(controller.fillSelection(concourse)).toBe(false);
+			expect(useEditorStore.getState().historyRevision).toBe(historyRevision);
+
+			const filled = controller.serialize();
+			controller.undo();
+			expect(controller.serialize()).toEqual(before);
+			controller.redo();
+			expect(controller.serialize()).toEqual(filled);
+			expect(controller.fillSelection(concourse)).toBe(false);
+		});
+
 		it("adds no undo step when the area is empty", () => {
 			press(5, 5, { toGx: 8 });
 			controller.deleteSelection();

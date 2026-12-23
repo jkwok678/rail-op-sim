@@ -8,7 +8,11 @@ import {
 	type TrackKind,
 } from "@rail-op-sim/shared";
 import { debugLog } from "#/lib/debugLogger";
-import type { AddKind, ElementKind } from "#/store/editor-store";
+import {
+	type AddKind,
+	type ElementKind,
+	isTrackKind,
+} from "#/store/editor-store";
 
 export interface Piece {
 	kind: AddKind;
@@ -82,4 +86,34 @@ export function placeElementPiece(
 			debugLog("placement", `addLevelCrossing at (${gx},${gy})`);
 			break;
 	}
+}
+
+function hasRoomFor(map: Map_, piece: Piece, gx: number, gy: number): boolean {
+	switch (piece.kind) {
+		case "namedLocation":
+			return map.checkCanAddNamedLocation(gx, gy);
+		case "platform": {
+			const side = platformSubtypeToSide(piece.subtype);
+			return side !== null && map.checkCanAddPlatform(side, gx, gy);
+		}
+		case "levelCrossing":
+			// why: as in RailOS, an area is never filled with crossings.
+			return false;
+		default:
+			return !map.hasElementAt(gx, gy);
+	}
+}
+
+/** why: asks first, because placing on an occupied cell can still give the piece there a neighbour's name. */
+export function placePieceIfRoom(
+	map: Map_,
+	piece: Piece,
+	gx: number,
+	gy: number,
+): boolean {
+	if (!hasRoomFor(map, piece, gx, gy)) return false;
+	const { kind, subtype } = piece;
+	if (isTrackKind(kind)) placeTrackPiece(map, kind, piece, gx, gy);
+	else placeElementPiece(map, kind, subtype, gx, gy);
+	return true;
 }

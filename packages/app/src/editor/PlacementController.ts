@@ -18,6 +18,7 @@ import { CellPickTool } from "#/editor/tools/CellPickTool";
 import { DirectionTool } from "#/editor/tools/DirectionTool";
 import { LinkTool } from "#/editor/tools/LinkTool";
 import { OperateTool } from "#/editor/tools/OperateTool";
+import type { Piece } from "#/editor/tools/placePiece";
 import { type SectionEdit, SectionTool } from "#/editor/tools/SectionTool";
 import { type ElementEdit, SelectTool } from "#/editor/tools/SelectTool";
 import { TextTool } from "#/editor/tools/TextTool";
@@ -715,6 +716,11 @@ export class PlacementController {
 		else if (selectedElement) {
 			this.addTool.deleteCell(selectedElement.gx, selectedElement.gy);
 		}
+	}
+
+	fillSelection(piece: Piece): boolean {
+		const { selectedArea } = this.stores.editor.getState();
+		return selectedArea !== null && this.addTool.fillArea(selectedArea, piece);
 	}
 
 	clearSectionHighlight(): void {
