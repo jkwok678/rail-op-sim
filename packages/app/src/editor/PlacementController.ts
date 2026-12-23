@@ -303,6 +303,7 @@ export class PlacementController {
 		if (refresh.track) layers.track.sync(map);
 		if (refresh.element) layers.element.sync(map);
 		if (refresh.text) layers.text.sync(map);
+		if (refresh.picture) layers.picture.sync(map);
 		if (refresh.linkHighlight) {
 			layers.linkHighlight.sync(map);
 			layers.linkHighlight.syncSelection(map);
@@ -789,6 +790,8 @@ export class PlacementController {
 		const editor = this.stores.editor.getState();
 		editor.clearSectionSelection();
 		editor.setSelectedElement(null);
+		// why: it may be a picture of the railway that has just gone.
+		editor.setPictureToPlace(null);
 		// why: clearAll is not invertible, and undoing would show a map the user never had on screen.
 		this.history.clear();
 		this.publishHistoryState();

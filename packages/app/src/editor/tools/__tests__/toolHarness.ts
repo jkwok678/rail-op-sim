@@ -2,6 +2,7 @@ import {
 	createTrackData,
 	ExitType,
 	Map as Map_,
+	type Picture,
 	StraightType,
 	type Text,
 } from "@rail-op-sim/shared";
@@ -66,6 +67,10 @@ export function stubLayers() {
 		picture: {
 			container: new Container(),
 			sync: vi.fn(),
+			hitTest: vi.fn((): Picture | null => null),
+			moveTo: vi.fn(),
+			setGhost: vi.fn(),
+			moveGhost: vi.fn(),
 			destroy: vi.fn(),
 		},
 		linkHighlight: {

@@ -12,6 +12,7 @@ export interface RefreshFlags {
 	track?: boolean;
 	element?: boolean;
 	text?: boolean;
+	picture?: boolean;
 	direction?: boolean;
 	linkHighlight?: boolean;
 	trackColor?: boolean;

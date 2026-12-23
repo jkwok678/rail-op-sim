@@ -130,6 +130,60 @@ describe("PictureLayer", () => {
 		expect(bitmap.close).toHaveBeenCalledOnce();
 	});
 
+	it("finds the top one under a point, by its right and bottom edges too", async () => {
+		const { layer, done } = heldLayer();
+		const map = new Map_();
+		const under = map.addPicture(station, 0, 0);
+		const over = map.addPicture(bridge, 1, 0);
+		layer.sync(map);
+		expect(layer.hitTest(1, 1)).toBeNull();
+		await done("station", 32, 16);
+		await done("bridge", 32, 16);
+		expect(layer.hitTest(0, 0)).toBe(under);
+		expect(layer.hitTest(40, 31)).toBe(over);
+		expect(layer.hitTest(95, 10)).toBe(over);
+		expect(layer.hitTest(96, 10)).toBeNull();
+		expect(layer.hitTest(40, 32)).toBeNull();
+	});
+
+	it("moves a drawing until the next sync, an empty box included", async () => {
+		const { layer, fail } = heldLayer();
+		const map = new Map_();
+		const picture = map.addPicture(station, 1, 0);
+		layer.sync(map);
+		await fail("station");
+		expect(layer.hitTest(40, 10)).toBe(picture);
+		layer.moveTo(picture, 200, 50);
+		expect(layer.hitTest(40, 10)).toBeNull();
+		expect(layer.hitTest(210, 60)).toBe(picture);
+		layer.sync(map);
+		expect(layer.hitTest(40, 10)).toBe(picture);
+	});
+
+	it("shows a ghost of an image on no map, and frees it when it is put down", async () => {
+		const { layer, decode, done, drawn } = heldLayer();
+		layer.setGhost(station);
+		const bitmap = await done("station");
+		const ghost = defined(layer.container.children[0]);
+		expect(ghost.visible).toBe(false);
+		layer.moveGhost({ x: 48, y: 16 });
+		expect(ghost).toMatchObject({ x: 48, y: 16, visible: true, alpha: 0.5 });
+		expect(layer.hitTest(50, 20)).toBeNull();
+
+		const map = new Map_();
+		map.addPicture(station, 0, 0);
+		layer.sync(map);
+		expect(drawn()).toEqual(["picture-station", "picture-ghost"]);
+		expect(layer.container.children[1]).toMatchObject({ x: 48, visible: true });
+		expect(decode).toHaveBeenCalledOnce();
+
+		layer.sync(new Map_());
+		expect(bitmap.close).not.toHaveBeenCalled();
+		layer.setGhost(null);
+		expect(drawn()).toEqual([]);
+		expect(bitmap.close).toHaveBeenCalledOnce();
+	});
+
 	it.each(["done", "fail"] as const)(
 		"says nothing when a picture is %s after the scene is gone",
 		async (end) => {

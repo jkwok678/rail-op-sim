@@ -69,6 +69,10 @@ export class Picture {
 	}
 }
 
+/** why: a file picked twice makes two objects, and may have been renamed in between. */
+export const isSameImage = (a: PictureImage, b: PictureImage): boolean =>
+	a === b || (a.type === b.type && a.data === b.data);
+
 const MB = 1024 * 1024;
 const MAX_PICTURE_MB = 2;
 const MAX_RAILWAY_PICTURES_MB = 10;

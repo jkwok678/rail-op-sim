@@ -20,6 +20,7 @@ import {
 	stubLayers,
 	stubTextures,
 } from "#/editor/tools/__tests__/toolHarness";
+import { pngImage } from "#/lib/__tests__/pictures.fixture";
 import { worldToGrid } from "#/lib/grid";
 import {
 	GESTURE_INVALID_COLOR,
@@ -121,6 +122,43 @@ describe("PlacementController dispatch", () => {
 	});
 
 	afterEach(() => controller.detach());
+
+	it("undoes and redoes each step with a picture, and draws it again each time", () => {
+		const { map } = controller;
+		const editor = useEditorStore.getState();
+		editor.setTool("text");
+		editor.setLabelKind("picture");
+		editor.setPictureToPlace(pngImage("station"));
+		const places = () =>
+			map.getPictures().map((p) => [p.getLocationX(), p.getLocationY()]);
+		const redrawn = (step: () => void) => {
+			layers.picture.sync.mockClear();
+			step();
+			expect(layers.picture.sync).toHaveBeenCalledWith(map);
+			return places();
+		};
+
+		press(2, 1);
+		const [picture = null] = map.getPictures();
+		layers.picture.hitTest.mockReturnValue(picture);
+		press(2, 1, { toGx: 5 });
+		press(5, 1, { button: 2 });
+		expect(places()).toEqual([]);
+
+		expect(redrawn(() => controller.undo())).toEqual([[5, 1]]);
+		expect(redrawn(() => controller.undo())).toEqual([[2, 1]]);
+		expect(redrawn(() => controller.undo())).toEqual([]);
+		expect(useEditorStore.getState().canUndo).toBe(false);
+		expect(redrawn(() => controller.redo())).toEqual([[2, 1]]);
+		expect(redrawn(() => controller.redo())).toEqual([[5, 1]]);
+		expect(redrawn(() => controller.redo())).toEqual([]);
+	});
+
+	it("a load stops the placing of a picture of the railway before it", () => {
+		useEditorStore.getState().setPictureToPlace(pngImage("station"));
+		controller.loadFromData(controller.serialize());
+		expect(useEditorStore.getState().pictureToPlace).toBeNull();
+	});
 
 	it("routes a click to the active tool, and undo reverses it", () => {
 		selectStraight();

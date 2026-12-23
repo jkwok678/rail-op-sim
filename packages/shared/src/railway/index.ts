@@ -99,6 +99,8 @@ export {
 export {
 	createPictureImage,
 	InvalidPictureError,
+	isSameImage,
+	PICTURE_TYPES,
 	Picture,
 	type PictureImage,
 	type PictureType,

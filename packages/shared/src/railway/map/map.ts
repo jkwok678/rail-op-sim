@@ -35,6 +35,7 @@ import {
 } from "./map-text-linking";
 import {
 	InvalidPictureError,
+	isSameImage,
 	Picture,
 	type PictureImage,
 	pictureTotalProblem,
@@ -439,9 +440,7 @@ export class Map_ {
 	/** why: the same file picked twice is a new object with the same data, and must be kept once. */
 	addPicture(image: PictureImage, x: number, y: number): Picture {
 		const images = this.getPictureImages();
-		const known = images.find(
-			({ type, data }) => type === image.type && data === image.data,
-		);
+		const known = images.find((other) => isSameImage(other, image));
 		if (!known) {
 			const problem = pictureTotalProblem([...images, image]);
 			if (problem) throw new InvalidPictureError(problem);

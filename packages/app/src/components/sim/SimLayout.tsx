@@ -29,6 +29,7 @@ import { CellPickNotice, SidePanel } from "./SidePanel";
 import { SimCanvas } from "./SimCanvas";
 import { StatusBar } from "./StatusBar";
 import { TextInputDialog } from "./TextInputDialog";
+import { TextToolPanel } from "./TextToolPanel";
 import { Toolbar } from "./Toolbar";
 import { TrackInfoTooltip } from "./TrackInfoTooltip";
 import { TrainInfoTooltip } from "./TrainInfoTooltip";
@@ -47,9 +48,15 @@ function RailwayOverlays({ loadError }: { loadError: string | null }) {
 			</ErrorBoundary>
 			<ErrorBoundary
 				name="The add palette"
-				fallback={(args) => <PaletteCrash {...args} />}
+				fallback={(args) => <PaletteCrash name="The add palette" {...args} />}
 			>
 				<AddPalette />
+			</ErrorBoundary>
+			<ErrorBoundary
+				name="The text panel"
+				fallback={(args) => <PaletteCrash name="The text panel" {...args} />}
+			>
+				<TextToolPanel />
 			</ErrorBoundary>
 			<ErrorBoundary
 				name="The section panel"
