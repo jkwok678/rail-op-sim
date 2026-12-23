@@ -7,15 +7,16 @@ import {
 	screen,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TutorialCard } from "#/components/sim/operate/TutorialCard";
+import { TutorialCard } from "#/components/sim/TutorialCard";
 import { simView, trainView } from "#/lib/__tests__/test-helpers";
+import { operateLesson } from "#/lib/operateLesson";
 import { startTutorial } from "#/lib/tutorialActions";
 import { operateWith } from "#/lib/welcomeActions";
 import { useModeStore } from "#/store/mode-store";
 import { useOperateStore } from "#/store/operate-store";
 import { restartSimSession } from "#/store/sim-bridge";
 import {
-	beginTutorial,
+	beginLesson,
 	endTutorial,
 	useTutorialStore,
 } from "#/store/tutorial-store";
@@ -53,7 +54,7 @@ describe("TutorialCard", () => {
 		render(<TutorialCard />);
 		const region = status();
 		expect(region.textContent).toBe("");
-		act(beginTutorial);
+		act(() => beginLesson(operateLesson));
 		expect(status()).toBe(region);
 		expect(region.textContent).toMatch(/^Step 1 of 7Welcome/);
 		press("Next");
@@ -62,7 +63,7 @@ describe("TutorialCard", () => {
 
 	it("does not take the focus when a step changes", () => {
 		render(<TutorialCard />);
-		act(beginTutorial);
+		act(() => beginLesson(operateLesson));
 		show(simView({ run: "running" }));
 		expect(status().textContent).toMatch(/Step 2/);
 		expect(document.activeElement).toBe(document.body);
@@ -70,7 +71,7 @@ describe("TutorialCard", () => {
 
 	it("can always be ended", () => {
 		render(<TutorialCard />);
-		act(beginTutorial);
+		act(() => beginLesson(operateLesson));
 		press("End tutorial");
 		expect(status().textContent).toBe("");
 		expect(screen.queryByRole("button")).toBeNull();
@@ -78,7 +79,7 @@ describe("TutorialCard", () => {
 
 	it("starts the session again when it can no longer finish", () => {
 		render(<TutorialCard />);
-		act(beginTutorial);
+		act(() => beginLesson(operateLesson));
 		expect(screen.queryByRole("button", { name: "Start again" })).toBeNull();
 		show(simView({ trains: [trainView({ status: "crashed" })] }));
 		press("Start again");
@@ -87,9 +88,8 @@ describe("TutorialCard", () => {
 
 	it("leads on to the ready-made railways", () => {
 		render(<TutorialCard />);
-		act(beginTutorial);
+		act(() => beginLesson(operateLesson));
 		const counters = { ...simView().counters, onTimeArrivals: 1 };
-		show(simView({ run: "running", trains: [trainView()], counters }));
 		const segs = [5, 6, 7].map((gx) => ({
 			gx,
 			gy: 0,
@@ -98,11 +98,8 @@ describe("TutorialCard", () => {
 			from: 0,
 			to: 1,
 		}));
-		act(() =>
-			useTutorialStore.setState(({ progress }) => ({
-				progress: progress && { ...progress, passedSignal1: true },
-			})),
-		);
+		show(simView({ run: "running", trains: [trainView({ segs })], counters }));
+
 		show(
 			simView({
 				run: "running",
@@ -113,7 +110,7 @@ describe("TutorialCard", () => {
 		expect(status().textContent).toMatch(/right-click the start of the route/);
 		show(simView({ run: "running", counters }));
 		press("Choose a railway");
-		expect(useTutorialStore.getState().progress).toBeNull();
+		expect(useTutorialStore.getState().lesson).toBeNull();
 		expect(useWelcomeStore.getState()).toMatchObject({
 			open: true,
 			step: "operate",
@@ -128,13 +125,13 @@ describe("startTutorial", () => {
 			expect.objectContaining({ name: "the tutorial" }),
 			expect.objectContaining({ name: "Tutorial" }),
 		);
-		expect(useTutorialStore.getState().progress).not.toBeNull();
+		expect(useTutorialStore.getState().lesson).not.toBeNull();
 	});
 
 	it("does not begin when the user keeps their work", async () => {
 		const kept = { ok: false, message: null } as const;
 		vi.mocked(operateWith).mockResolvedValueOnce(kept);
 		expect(await startTutorial()).toEqual(kept);
-		expect(useTutorialStore.getState().progress).toBeNull();
+		expect(useTutorialStore.getState().lesson).toBeNull();
 	});
 });

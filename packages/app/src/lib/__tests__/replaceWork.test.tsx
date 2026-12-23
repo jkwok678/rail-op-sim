@@ -16,7 +16,7 @@ import { mountPlacementController } from "#/editor/__tests__/mountController";
 import { placement } from "#/editor/placement";
 import { addLine, resetStores } from "#/editor/tools/__tests__/toolHarness";
 import { useOperateSession } from "#/hooks/useOperateSession";
-import { simView } from "#/lib/__tests__/test-helpers";
+import { lessonStub, simView } from "#/lib/__tests__/test-helpers";
 import { clearTimetable, newRailway } from "#/lib/documentActions";
 import { downloadMap } from "#/lib/mapFile";
 import { replaceWork } from "#/lib/replaceWork";
@@ -26,6 +26,11 @@ import { useOperateStore } from "#/store/operate-store";
 import { useReplacePromptStore } from "#/store/replace-prompt-store";
 import { closeSimSession, openSimSession } from "#/store/sim-bridge";
 import { useTimetableStore } from "#/store/timetable-store";
+import {
+	beginLesson,
+	endTutorial,
+	useTutorialStore,
+} from "#/store/tutorial-store";
 import { useWelcomeStore } from "#/store/welcome-store";
 
 vi.mock("#/lib/mapFile", async (importActual) => ({
@@ -82,6 +87,7 @@ beforeEach(() => {
 
 afterEach(() => {
 	cleanup();
+	endTutorial();
 	vi.clearAllMocks();
 	placement.current = null;
 	useWelcomeStore.setState(useWelcomeStore.getInitialState(), true);
@@ -101,6 +107,23 @@ describe("replacing work", () => {
 		});
 		await newRailway();
 		expect(useWelcomeStore.getState().resume).toBeNull();
+	});
+
+	it("ends a tutorial, but only once the work is replaced", async () => {
+		addWork();
+		const { lesson } = lessonStub();
+		beginLesson(lesson);
+		render(<ReplaceWorkDialog />);
+		const [kept] = await start(newRailway);
+		await press("Cancel");
+		expect(await kept).toEqual({ replaced: false });
+		expect(useTutorialStore.getState().lesson).toBe(lesson);
+
+		const [result] = await start(newRailway);
+		await press("Start new railway");
+		expect(await result).toEqual({ replaced: true, problem: null });
+		expect(useModeStore.getState().mode).toBe("railway");
+		expect(useTutorialStore.getState().lesson).toBeNull();
 	});
 
 	it("names what will be lost and changes nothing until confirmed", async () => {

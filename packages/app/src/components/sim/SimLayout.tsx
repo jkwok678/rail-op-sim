@@ -17,7 +17,6 @@ import { LockRouteDialog } from "./operate/LockRouteDialog";
 import { OperatePanel } from "./operate/OperatePanel";
 import { TrainContextMenu } from "./operate/TrainContextMenu";
 import { TrainDialogs } from "./operate/TrainDialogs";
-import { TutorialCard } from "./operate/TutorialCard";
 import { PaletteCrash, ToolbarCrash } from "./PanelFallbacks";
 import { ReplaceWorkDialog } from "./ReplaceWorkDialog";
 import { SavesDialog } from "./SavesDialog";
@@ -30,6 +29,7 @@ import { TextInputDialog } from "./TextInputDialog";
 import { Toolbar } from "./Toolbar";
 import { TrackInfoTooltip } from "./TrackInfoTooltip";
 import { TrainInfoTooltip } from "./TrainInfoTooltip";
+import { TutorialCard } from "./TutorialCard";
 import { TimetableEditor } from "./timetable/TimetableEditor";
 import { WelcomeDialog } from "./WelcomeDialog";
 
