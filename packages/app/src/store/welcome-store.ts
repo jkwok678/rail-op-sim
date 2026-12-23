@@ -7,7 +7,7 @@ import type { RestoredSession } from "#/lib/sessionActions";
  * held is offered as `resume` until the user picks something.
  */
 
-export type WelcomeStep = "home" | "timetable" | "operate";
+export type WelcomeStep = "home" | "timetable" | "operate" | "tutorials";
 
 export interface WelcomeState {
 	open: boolean;

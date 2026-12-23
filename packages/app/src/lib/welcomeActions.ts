@@ -22,6 +22,7 @@ import type { Scenario } from "#/scenarios";
 import { useEditorStore } from "#/store/editor-store";
 import { useImportNoticeStore } from "#/store/import-notice-store";
 import { blockedReason, useModeStore } from "#/store/mode-store";
+import type { PromptHost } from "#/store/replace-prompt-store";
 import { resumeNextSession } from "#/store/sim-bridge";
 
 /**
@@ -145,8 +146,10 @@ export function resumeSession(session: RestoredSession): void {
 	debugLog("store", `welcome: resumed in ${session.mode} mode`);
 }
 
-export async function startNewRailway(): Promise<WelcomeResult> {
-	const { replaced } = await newRailway("welcome");
+export async function startNewRailway(
+	host: PromptHost = "welcome",
+): Promise<WelcomeResult> {
+	const { replaced } = await newRailway(host);
 	if (!replaced) return CANCELLED;
 	useModeStore.getState().setMode("railway");
 	return OK;
