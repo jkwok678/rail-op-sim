@@ -19,6 +19,7 @@ import {
 import { handleTrainCommand } from "./control";
 import { initialCrossings, toggleCrossing, workCrossings } from "./crossings";
 import { buildGraph, nodeOf, type RailGraph, type Seg } from "./graph";
+import { trackMaxLateness } from "./lateness";
 import { PerformanceLog } from "./log";
 import { holderOf, trainKeys } from "./occupancy";
 import { cancelRoute } from "./routeCancel";
@@ -153,6 +154,7 @@ function initialState(graph: RailGraph, timetable: Timetable): SimState {
 		trains: [],
 		nextTrainId: 1,
 		runs: expandRuns(timetable),
+		takenOver: [],
 		counters: emptyCounters(),
 	};
 }
@@ -437,6 +439,7 @@ export function createEngine({
 		services: indexServices(timetable),
 		log,
 	};
+	const maxLateness = trackMaxLateness(log.lines, snapshot?.maxLateness);
 	let drained = 0;
 	let version = 0;
 	/** why: keyed by train id, so a working whose rows have not changed is not sent again. */
@@ -462,9 +465,9 @@ export function createEngine({
 				stepEngine(ctx);
 			}
 		},
-		view: () => buildView(ctx),
-		drainChanges: trackViewChanges(ctx),
-		snapshot: () => takeSnapshot(state, log.lines),
+		view: () => buildView(ctx, maxLateness),
+		drainChanges: trackViewChanges(ctx, maxLateness),
+		snapshot: () => takeSnapshot(state, log.lines, maxLateness()),
 		drainTimetables: () => drainEngineTimetables(ctx, sentWorking),
 		drainLog() {
 			const lines = log.lines.slice(drained);

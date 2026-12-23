@@ -242,6 +242,12 @@ export interface ServiceRun {
 	trainId: number | null;
 }
 
+/** why: one repeat of a service, the unit RailOS keeps a `RunningEntry` for. */
+export interface WorkingRef {
+	ref: ServiceRef;
+	repeat: number;
+}
+
 export interface SimState {
 	/** why: seconds since 00:00 on day one, the same clock as a timetable `SimTime`. */
 	time: SimTime;
@@ -270,6 +276,12 @@ export interface SimState {
 	trains: Train[];
 	nextTrainId: number;
 	runs: ServiceRun[];
+	/**
+	 * why: the repeats a train took over rather than created, as RailOS sets
+	 * `RunningEntry` for those too. The score counts the others as not started.
+	 * Null in a session saved before this was kept, as which were taken is not known.
+	 */
+	takenOver: WorkingRef[] | null;
 	counters: Counters;
 }
 

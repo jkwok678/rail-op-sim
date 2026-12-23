@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { defined } from "../../railway/__tests__/test-helpers";
+import type { Action } from "../../railway/timetable/types";
 import { createEngine, emptyCounters } from "../engine";
 import { emptyScoring, NO_MAX_LATENESS, scanMaxLateness } from "../lateness";
 import {
@@ -574,10 +575,10 @@ describe("skipped timetable events", () => {
 					depart: t("06:06"),
 				},
 				{ kind: "changeDirection", time: t("06:07") },
-				{ kind: "finishNewService", time: t("06:08"), nextRef: "2B99" },
+				{ kind: "finishNewService", time: t("06:10"), nextRef: "2B99" },
 			]),
 			service("2B99", [
-				{ kind: "startNewService", time: t("06:08"), fromRef: "1A01" },
+				{ kind: "startNewService", time: t("06:10"), fromRef: "1A01" },
 				{ kind: "stop", location: "Barton", arrive: t("06:09") },
 				{
 					kind: "stop",
@@ -605,5 +606,212 @@ describe("a session saved before skipped events were counted", () => {
 	it("opens with none skipped", () => {
 		const snapshot = parseEngineSnapshot(savedSession);
 		expect(snapshot.state.counters.skippedEvents).toBe(0);
+	});
+});
+
+describe("late services that take over a train", () => {
+	const bay = () => {
+		const map = line("XPPPP]");
+		nameCells(map, [1, 2, 3, 4], "Bay");
+		return map;
+	};
+	const stopAt = (arrive: string) => ({
+		kind: "stop" as const,
+		location: "Bay",
+		arrive: t(arrive),
+		depart: t(arrive) + 60,
+	});
+	const unreachedAt = (engine: ReturnType<typeof engineFor>, time: string) => {
+		engine.state.time = t(time);
+		return engine.view().scoring.unreached;
+	};
+	const feederTo = (nextRef: string) =>
+		service("1A00", [
+			{ kind: "startNew", time: t("06:00"), rear: cell(1), front: cell(2) },
+			{ kind: "finishNewService", time: t("06:00"), nextRef },
+		]);
+	/** why: only 1A00 has a run, so a count from 1A01 can only come from the takeover record. */
+	const linked = () =>
+		engineFor(
+			bay(),
+			timetable([
+				feederTo("1A01"),
+				service(
+					"1A01",
+					[
+						{ kind: "startNewService", time: t("06:10"), fromRef: "1A00" },
+						stopAt("06:15"),
+						{ kind: "finishRemainHere" },
+					],
+					{
+						train: undefined,
+						repeat: { intervalMinutes: 10, headcodeIncrement: 1, count: 2 },
+					},
+				),
+			]),
+		);
+
+	it("counts a follow-on service that no train has taken over, repeat by repeat", () => {
+		const engine = linked();
+		const [run] = engine.state.runs;
+		if (run) run.status = "done";
+		// repeats start 06:10, 06:20 and 06:30; booked 06:15, 06:25 and 06:35
+		expect(unreachedAt(engine, "06:09")).toEqual({ count: 0, bookedSum: 0 });
+		expect(unreachedAt(engine, "06:17")).toEqual({
+			count: 1,
+			bookedSum: t("06:15"),
+		});
+		expect(unreachedAt(engine, "06:50")).toEqual({
+			count: 3,
+			bookedSum: t("06:15") + t("06:25") + t("06:35"),
+		});
+	});
+
+	it("leaves out a repeat a train took over, and counts the others", () => {
+		const engine = linked();
+		const [run] = engine.state.runs;
+		if (run) run.status = "done";
+		engine.state.takenOver = [{ ref: "1A01", repeat: 1 }];
+		expect(unreachedAt(engine, "06:50")).toEqual({
+			count: 2,
+			bookedSum: t("06:15") + t("06:35"),
+		});
+	});
+
+	it("counts none from a session that does not say which were taken over", () => {
+		const engine = linked();
+		engine.state.takenOver = null;
+		expect(unreachedAt(engine, "06:50").count).toBe(0);
+	});
+
+	it("records the repeat when a train becomes the follow-on service", () => {
+		const engine = linked();
+		engine.handle({ type: "run" });
+		runFor(engine, 60);
+		expect(engine.state.takenOver).toEqual([{ ref: "1A01", repeat: 0 }]);
+		// why: the train stays on 1A01, so it is the running path that counts it, and not twice.
+		expect(unreachedAt(engine, "06:17").count).toBe(0);
+	});
+
+	it("records both portions of a split, and a portion nobody formed counts as late", () => {
+		const portion = (ref: string) =>
+			service(
+				ref,
+				[
+					{ kind: "startFromSplit", time: t("06:00"), fromRef: "1A01" },
+					stopAt("06:15"),
+					{ kind: "finishRemainHere" },
+				],
+				{ train: undefined },
+			);
+		const engine = engineFor(
+			bay(),
+			timetable([
+				service("1A01", [
+					{ kind: "startNew", time: t("06:00"), rear: cell(1), front: cell(2) },
+					{ kind: "frontSplit", time: t("06:00"), newRef: "2B01" },
+					{ kind: "finishRemainHere" },
+				]),
+				portion("2B01"),
+				portion("2B02"),
+			]),
+		);
+		engine.handle({ type: "run" });
+		runFor(engine, 60);
+		expect(engine.state.takenOver).toEqual([{ ref: "2B01", repeat: 0 }]);
+		// why: 2B02 is split from nothing, so it never starts.
+		expect(unreachedAt(engine, "06:17")).toEqual({
+			count: 1,
+			bookedSum: t("06:15"),
+		});
+	});
+
+	const shuttle = (middle: Action[]) =>
+		engineFor(
+			bay(),
+			timetable([
+				service(
+					"1A01",
+					[
+						{
+							kind: "startNewShuttle",
+							time: t("06:00"),
+							rear: cell(1),
+							front: cell(2),
+							otherRef: "1A01",
+						},
+						...middle,
+						{
+							kind: "finishShuttleRemainHere",
+							time: t("06:10"),
+							otherRef: "1A01",
+						},
+					],
+					{ repeat: { intervalMinutes: 10, headcodeIncrement: 1, count: 2 } },
+				),
+			]),
+		);
+
+	it("records each repeat of a shuttle as the train takes it", () => {
+		const engine = shuttle([]);
+		engine.handle({ type: "run" });
+		runFor(engine, 11 * 60);
+		expect(engine.state.takenOver).toEqual([{ ref: "1A01", repeat: 1 }]);
+		runFor(engine, 10 * 60);
+		expect(engine.state.takenOver).toEqual([
+			{ ref: "1A01", repeat: 1 },
+			{ ref: "1A01", repeat: 2 },
+		]);
+	});
+
+	it("counts the repeats of a shuttle that no train has reached, and not its first", () => {
+		const engine = shuttle([
+			{ kind: "stop", location: "Bay", arrive: t("06:05") },
+		]);
+		// why: repeat 0 has a run, which is not pending here, so only the later repeats are in question.
+		const [run] = engine.state.runs;
+		if (run) run.status = "running";
+		expect(unreachedAt(engine, "06:30")).toEqual({
+			count: 2,
+			bookedSum: t("06:15") + t("06:25"),
+		});
+		engine.state.takenOver = [{ ref: "1A01", repeat: 1 }];
+		expect(unreachedAt(engine, "06:30")).toEqual({
+			count: 1,
+			bookedSum: t("06:25"),
+		});
+	});
+});
+
+describe("saved sessions", () => {
+	it("opens one saved before takeovers and the greatest lateness were kept", () => {
+		const snapshot = parseEngineSnapshot(savedSession);
+		expect(snapshot.state.takenOver).toBeNull();
+		expect(snapshot.maxLateness).toEqual(NO_MAX_LATENESS);
+	});
+
+	it("keeps the greatest lateness of lines cut from the log", () => {
+		const map = line("X--P--P--X");
+		nameCells(map, [3], "Ashfield");
+		const tt = timetable([
+			service("1A01", [
+				{ kind: "startNew", time: t("06:00"), rear: cell(0), front: cell(1) },
+				{ kind: "stop", location: "Ashfield", arrive: t("05:50") },
+				{ kind: "finishExit", time: t("06:30"), exits: [cell(9)] },
+			]),
+		]);
+		const engine = engineFor(map, tt);
+		engine.handle({ type: "run" });
+		runFor(engine, 120);
+		const { maxLateness } = engine.view().scoring;
+		expect(maxLateness.mins).toBeGreaterThan(0);
+		const snapshot = engine.snapshot();
+		const cut = parseEngineSnapshot({
+			...snapshot,
+			log: snapshot.log.filter((l) => !l.text.endsWith("minutes late")),
+		});
+		const resumed = createEngine({ map, timetable: tt, snapshot: cut });
+		expect(resumed.view().scoring.maxLateness).toEqual(maxLateness);
+		expect(resumed.snapshot().maxLateness).toEqual(maxLateness);
 	});
 });

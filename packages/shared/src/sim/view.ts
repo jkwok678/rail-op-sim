@@ -2,7 +2,7 @@ import { changeCheck } from "../util/change-check";
 import { actionsDue } from "./actionsDue";
 import { availableFollowOnService, canRestoreTimetable } from "./control";
 import { nodeOf, type RailGraph, type Seg } from "./graph";
-import { NO_MAX_LATENESS, scanMaxLateness, scoringBasis } from "./lateness";
+import { scoringBasis } from "./lateness";
 import {
 	nextActionText,
 	nextEntrants,
@@ -10,7 +10,13 @@ import {
 	type RunnerContext,
 } from "./timetable";
 import { trainSpans } from "./trains";
-import type { SimView, SimViewChanges, Train, ViewSeg } from "./types";
+import type {
+	MaxLateness,
+	SimView,
+	SimViewChanges,
+	Train,
+	ViewSeg,
+} from "./types";
 
 function toViewSeg(graph: RailGraph, seg: Seg, from = 0, to = 1): ViewSeg {
 	const { gx, gy } = nodeOf(graph, seg.node).cell;
@@ -125,7 +131,10 @@ function buildMoving(ctx: RunnerContext) {
 	};
 }
 
-export function buildView(ctx: RunnerContext): SimView {
+export function buildView(
+	ctx: RunnerContext,
+	maxLateness: () => MaxLateness,
+): SimView {
 	const entrants = nextEntrants(ctx);
 	return {
 		...buildMoving(ctx),
@@ -137,12 +146,15 @@ export function buildView(ctx: RunnerContext): SimView {
 		pendingRoute: buildPendingRoute(ctx),
 		arrivals: nextExitArrivals(ctx, entrants),
 		actionsDue: actionsDue(ctx, entrants),
-		scoring: scoringBasis(ctx, scanMaxLateness(NO_MAX_LATENESS, ctx.log.lines)),
+		scoring: scoringBasis(ctx, maxLateness()),
 	};
 }
 
 /** why: compares the few values each section is built from, which is much cheaper than building it to compare. */
-export function trackViewChanges(ctx: RunnerContext): () => SimViewChanges {
+export function trackViewChanges(
+	ctx: RunnerContext,
+	maxLateness: () => MaxLateness,
+): () => SimViewChanges {
 	const signalsChanged = changeCheck();
 	const pointsChanged = changeCheck();
 	const crossingsChanged = changeCheck();
@@ -152,19 +164,13 @@ export function trackViewChanges(ctx: RunnerContext): () => SimViewChanges {
 	const arrivalsChanged = changeCheck();
 	const actionsDueChanged = changeCheck();
 	const scoringChanged = changeCheck();
-	// why: the log only grows, so each drain reads just the lines added since the last.
-	let maxLateness = NO_MAX_LATENESS;
-	let scanned = 0;
 
 	const drain = (): SimViewChanges => {
 		const { state } = ctx;
 		const entrants = nextEntrants(ctx);
 		const arrivals = nextExitArrivals(ctx, entrants);
 		const due = actionsDue(ctx, entrants);
-		const { lines } = ctx.log;
-		maxLateness = scanMaxLateness(maxLateness, lines.slice(scanned));
-		scanned = lines.length;
-		const scoring = scoringBasis(ctx, maxLateness);
+		const scoring = scoringBasis(ctx, maxLateness());
 		return {
 			...buildMoving(ctx),
 			...(signalsChanged([...state.aspects, ...state.callingOnSignals]) && {
