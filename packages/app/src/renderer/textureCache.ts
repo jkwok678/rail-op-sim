@@ -1,6 +1,7 @@
 import { Texture } from "pixi.js";
 import { art } from "#/assets/art";
 import { debugLog } from "#/lib/debugLogger";
+import { flipSignal, signalTrackLie } from "#/lib/signalHand";
 import { type ColorMap, recolorSvg, SOURCE_FILLS } from "#/lib/svgColors";
 import { trackArtFile } from "#/lib/svgMap";
 import { svgToCanvas } from "#/lib/svgToCanvas";
@@ -21,6 +22,7 @@ export interface TextureCache {
 	getColored(subtype: string, color: string, aspect?: number): Texture | null;
 	getFile(filename: string): Texture | null;
 	setTheme(themeKey: string, colorMap: ColorMap): void;
+	setSignalsOnRight(onRight: boolean): void;
 	destroy(): void;
 }
 
@@ -35,18 +37,21 @@ function bake(svg: string, colorMap: ColorMap): Texture {
 export function createTextureCache(
 	themeKey: string,
 	colorMap: ColorMap,
+	signalsOnRight = false,
 ): TextureCache {
 	const baked = new Map<string, Texture>();
 
 	let currentTheme = themeKey;
 	let currentColorMap = colorMap;
+	let onRight = signalsOnRight;
 
 	const bakedOnce = (
 		filename: string,
 		variant: string,
 		colors: () => ColorMap,
 	): Texture | null => {
-		const key = `${variant}:${filename}`;
+		const lie = onRight ? signalTrackLie(filename) : null;
+		const key = `${variant}:${lie ?? ""}:${filename}`;
 		const existing = baked.get(key);
 		if (existing) return existing;
 
@@ -55,7 +60,7 @@ export function createTextureCache(
 			debugLog("textureCache", `no art file called ${filename}`);
 			return null;
 		}
-		const texture = bake(svg, colors());
+		const texture = bake(lie ? flipSignal(svg, lie) : svg, colors());
 		baked.set(key, texture);
 		return texture;
 	};
@@ -88,6 +93,10 @@ export function createTextureCache(
 			currentTheme = nextTheme;
 			currentColorMap = nextColorMap;
 			dropBakes();
+		},
+
+		setSignalsOnRight(next) {
+			onRight = next;
 		},
 
 		destroy() {

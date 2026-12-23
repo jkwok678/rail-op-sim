@@ -1,5 +1,6 @@
 import {
 	type MapArea,
+	type PictureImage,
 	SignalAspect,
 	type SignalAspectValue,
 	type TrackKind,
@@ -15,12 +16,16 @@ import {
 } from "#/lib/displaySettings";
 import { preloadFormat } from "#/lib/documentFile";
 import type { MapFileFormat } from "#/lib/mapFile";
+import type { PixelStep } from "#/lib/pixelStep";
 import { DEFAULT_ZOOM } from "#/lib/zoomConstants";
 
 export type Tool = "select" | "add" | "text" | "link" | "section" | "direction";
 
 /** why: erase removes the directions the same gesture would have assigned, the way back from a mis-drawn route. */
 export type DirectionMode = "set" | "erase";
+
+/** why: what a click with the text tool adds. Both kinds can be moved and removed whichever is chosen. */
+export type LabelKind = "text" | "picture";
 
 export type ElementKind =
 	| "namedLocation"
@@ -154,6 +159,17 @@ export interface EditorState extends DisplaySettings {
 	pendingText: PendingText | null;
 	pendingNameTarget: { gx: number; gy: number; kind: NameableKind } | null;
 
+	labelKind: LabelKind;
+	setLabelKind: (kind: LabelKind) => void;
+
+	/** why: null stops the placing, so Escape and a tool change need not know the tool. */
+	pictureToPlace: PictureImage | null;
+	setPictureToPlace: (image: PictureImage | null) => void;
+
+	/** why: null leaves text and pictures exactly where the pointer puts them. */
+	pixelStep: PixelStep | null;
+	setPixelStep: (step: PixelStep | null) => void;
+
 	showLinkHighlights: boolean;
 
 	/** why: remembered from the last load, so Cmd+S does not rewrite YAML as JSON. */
@@ -211,6 +227,7 @@ export interface EditorState extends DisplaySettings {
 	toggleWarningSound: () => void;
 	toggleHeatmapRedHigh: () => void;
 	toggleHeatmap: (kind: HeatmapKind) => void;
+	toggleSignalsOnRight: () => void;
 	setSaveFormat: (format: MapFileFormat) => void;
 	toggleShortcuts: () => void;
 	setShortcuts: (open: boolean) => void;
@@ -294,6 +311,9 @@ export const useEditorStore = create<EditorState>((set) => ({
 	selectedAspect: SignalAspect.FOUR_ASPECT,
 	pendingText: null,
 	pendingNameTarget: null,
+	labelKind: "text",
+	pictureToPlace: null,
+	pixelStep: null,
 	showLinkHighlights: false,
 	...DEFAULT_DISPLAY_SETTINGS,
 	saveFormat: "json",
@@ -335,6 +355,8 @@ export const useEditorStore = create<EditorState>((set) => ({
 			selectedElement: null,
 			selectedArea: null,
 			heldPiece: null,
+			labelKind: "text",
+			pictureToPlace: null,
 			directionStart: null,
 			directionHint: null,
 			// why: erase is destructive and should not still be armed when the direction tool is picked up again.
@@ -376,6 +398,10 @@ export const useEditorStore = create<EditorState>((set) => ({
 		);
 		set({ pendingText: pending });
 	},
+
+	setLabelKind: (kind) => set({ labelKind: kind, pictureToPlace: null }),
+	setPictureToPlace: (image) => set({ pictureToPlace: image }),
+	setPixelStep: (step) => set({ pixelStep: step }),
 
 	setPendingNameTarget: (loc) => {
 		debugLog(
@@ -422,6 +448,8 @@ export const useEditorStore = create<EditorState>((set) => ({
 			withTrackInfoSwitches(s, { heatmap: s.heatmap === kind ? null : kind }),
 		);
 	},
+	toggleSignalsOnRight: () =>
+		set((s) => ({ signalsOnRight: !s.signalsOnRight })),
 	setSaveFormat: (format) => {
 		debugLog("store", `setSaveFormat: ${format}`);
 		preloadFormat(format);

@@ -56,6 +56,8 @@ export interface LinkHighlightLayer {
 	 * colours, so it is dropped once the edit is applied.
 	 */
 	setSectionRouteVisible(visible: boolean): void;
+	/** why: the tint is drawn from the same art as the track, so it follows a change to that art. */
+	redrawSectionRoute(): void;
 	clearSectionHighlight(): void;
 }
 
@@ -108,7 +110,14 @@ export function createLinkHighlightLayer(
 	selection.label = "selection";
 	selection.addChild(elementSelectionGfx, areaSelectionGfx);
 
-	const sectionSprites: Sprite[] = [];
+	const sectionSprites: {
+		sprite: Sprite;
+		subtype: string;
+		aspect: number | undefined;
+	}[] = [];
+
+	const sectionTexture = (subtype: string, aspect: number | undefined) =>
+		cache.getColored(subtype, SECTION_TRACK_COLOR, aspect);
 
 	function sync(map: Map_): void {
 		gfx.clear();
@@ -203,9 +212,9 @@ export function createLinkHighlightLayer(
 	}
 
 	function clearSectionSprites(): void {
-		for (const s of sectionSprites) {
-			sectionContainer.removeChild(s);
-			s.destroy(); // why: the texture is shared and cached, so only the sprite goes.
+		for (const { sprite } of sectionSprites) {
+			sectionContainer.removeChild(sprite);
+			sprite.destroy(); // why: the texture is shared and cached, so only the sprite goes.
 		}
 		sectionSprites.length = 0;
 	}
@@ -225,15 +234,12 @@ export function createLinkHighlightLayer(
 			const track = map.getTrackAt(c.gx, c.gy);
 			if (!track) continue;
 			const aspect = track.getAspect() >= 0 ? track.getAspect() : undefined;
-			const texture = cache.getColored(
-				track.data.subtype,
-				SECTION_TRACK_COLOR,
-				aspect,
-			);
+			const { subtype } = track.data;
+			const texture = sectionTexture(subtype, aspect);
 			if (!texture) continue;
 			const sprite = makeTrackSprite(texture, c.gx, c.gy);
 			sectionContainer.addChild(sprite);
-			sectionSprites.push(sprite);
+			sectionSprites.push({ sprite, subtype, aspect });
 		}
 
 		sectionOutlines.setStart(start);
@@ -268,6 +274,13 @@ export function createLinkHighlightLayer(
 		sectionContainer.visible = visible;
 	}
 
+	function redrawSectionRoute(): void {
+		for (const { sprite, subtype, aspect } of sectionSprites) {
+			const texture = sectionTexture(subtype, aspect);
+			if (texture) sprite.texture = texture;
+		}
+	}
+
 	function clearSectionHighlight(): void {
 		sectionOutlines.clear();
 		sectionPreviewGfx.clear();
@@ -295,6 +308,7 @@ export function createLinkHighlightLayer(
 		highlightSection,
 		setSectionPreview,
 		setSectionRouteVisible,
+		redrawSectionRoute,
 		clearSectionHighlight,
 	};
 }

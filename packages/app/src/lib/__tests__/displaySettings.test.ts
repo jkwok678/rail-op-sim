@@ -97,6 +97,13 @@ describe("rememberDisplaySettings", () => {
 		},
 	);
 
+	it("remembers signals on the right, off by default", () => {
+		expect(DEFAULT_DISPLAY_SETTINGS.signalsOnRight).toBe(false);
+		const { store } = open();
+		store.setState({ signalsOnRight: true });
+		expect(shown().signalsOnRight).toBe(true);
+	});
+
 	it("keeps the good values when one is damaged or missing", () => {
 		localStorage.setItem(
 			KEY,

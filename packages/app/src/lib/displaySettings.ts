@@ -14,6 +14,7 @@ const displaySettings = z.object({
 	flashWarnings: z.boolean().catch(true),
 	warningSound: z.boolean().catch(true),
 	heatmapRedHigh: z.boolean().catch(false),
+	signalsOnRight: z.boolean().catch(false),
 });
 
 /** why: not a setting, because it goes off with its tool, but it lives here where both the store and the renderer may import it. */

@@ -1,4 +1,5 @@
 import { SignalAspect, type SignalAspectValue } from "@rail-op-sim/shared";
+import { flipSignal, signalTrackLie } from "#/lib/signalHand";
 
 /**
  * why: filenames are camelCase and do not match the UPPERCASE enum values, so
@@ -154,19 +155,26 @@ export function trackArtFile(subtype: string, aspect?: number): string | null {
 	return files[subtype] ?? null;
 }
 
-export async function loadRawSvg(subtype: string): Promise<string> {
+export async function loadRawSvg(
+	subtype: string,
+	signalsOnRight = false,
+): Promise<string> {
 	const filename = trackArtFile(subtype);
 	if (!filename) throw new Error(`No SVG mapped for subtype: ${subtype}`);
-	return loadRawSvgByFilename(filename);
+	return loadRawSvgByFilename(filename, signalsOnRight);
 }
 
 /**
  * why: aspect previews are not subtypes, so they bypass {@link SVG_MAP}. The
  * art is imported on demand so the page itself does not wait for it.
  */
-export async function loadRawSvgByFilename(filename: string): Promise<string> {
+export async function loadRawSvgByFilename(
+	filename: string,
+	signalsOnRight = false,
+): Promise<string> {
 	const { art } = await import("#/assets/art");
 	const svg = art.get(filename);
 	if (svg === undefined) throw new Error(`No art file called ${filename}`);
-	return svg;
+	const lie = signalsOnRight ? signalTrackLie(filename) : null;
+	return lie ? flipSignal(svg, lie) : svg;
 }
