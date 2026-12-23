@@ -54,6 +54,9 @@ import { type OperateState, useOperateStore } from "#/store/operate-store";
 import { useTimetableStore } from "#/store/timetable-store";
 import { placement } from "./placement";
 
+/** why: image size 1 makes a neighbour step of ±1 match the integer grid the app stores. */
+const UNIT_GRID = 1;
+
 // why: CSS pixels; travel below this is still a click.
 const DRAG_THRESHOLD = 3;
 
@@ -178,8 +181,7 @@ export class PlacementController {
 			direction: opts.directionLayer,
 		};
 
-		// why: image size 1 makes a neighbour step of ±1 match the integer grid the app stores.
-		this.map.setImageSize(1);
+		this.map.setImageSize(UNIT_GRID);
 
 		this.ghost.label = "ghost";
 		this.ghost.alpha = 0.5;
@@ -718,7 +720,9 @@ export class PlacementController {
 		return serializeMap(this.map);
 	}
 
-	loadFromData(data: SerializedMap): void {
+	loadFromData(loaded: SerializedMap): void {
+		// why: with any other step no piece finds its neighbour, and new railways used to be saved with one.
+		const data = { ...loaded, imageSize: UNIT_GRID };
 		// why: the schema checks shapes, not that the pieces fit together; a throwaway build first means a failure cannot follow clearAll and lose unsaved work.
 		deserializeMap(data, new Map_());
 

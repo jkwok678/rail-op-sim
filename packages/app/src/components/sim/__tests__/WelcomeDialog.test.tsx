@@ -14,6 +14,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WelcomeDialog } from "#/components/sim/WelcomeDialog";
 import { defined } from "#/lib/__tests__/test-helpers";
+import { startBuildTutorial } from "#/lib/buildLesson";
 import { pickFiles } from "#/lib/documentFile";
 import type { RestoredSession } from "#/lib/sessionActions";
 import { startTutorial } from "#/lib/tutorialActions";
@@ -42,6 +43,9 @@ vi.mock("#/lib/welcomeActions", async (importActual) => ({
 	loadScenario: vi.fn(),
 	readRailwayFile: vi.fn(),
 	readTimetableFile: vi.fn(),
+}));
+vi.mock("#/lib/buildLesson", () => ({
+	startBuildTutorial: vi.fn(async () => ({ ok: true })),
 }));
 vi.mock("#/lib/tutorialActions", () => ({
 	startTutorial: vi.fn(async () => ({ ok: true })),
@@ -138,21 +142,28 @@ describe("WelcomeDialog", () => {
 		await vi.waitFor(() => expect(useWelcomeStore.getState().open).toBe(false));
 	});
 
-	it("starts the tutorial, or stays open when the user keeps their work", async () => {
-		vi.mocked(startTutorial).mockResolvedValueOnce({
-			ok: false,
-			message: null,
-		});
-		render(<WelcomeDialog />);
-		boot();
-		fireEvent.click(button("Tutorial"));
-		await vi.waitFor(() =>
-			expect(button("Tutorial").hasAttribute("disabled")).toBe(false),
-		);
-		expect(useWelcomeStore.getState().open).toBe(true);
-		fireEvent.click(button("Tutorial"));
-		await vi.waitFor(() => expect(useWelcomeStore.getState().open).toBe(false));
-	});
+	it.each([
+		[/Run a railway/, startTutorial],
+		[/Build a railway/, startBuildTutorial],
+	])(
+		"starts the tutorial %s, or stays open when the user keeps their work",
+		async (name, start) => {
+			vi.mocked(start).mockResolvedValueOnce({ ok: false, message: null });
+			render(<WelcomeDialog />);
+			boot();
+			fireEvent.click(button("Tutorials"));
+			fireEvent.click(button(name));
+			await vi.waitFor(() =>
+				expect(button(name).hasAttribute("disabled")).toBe(false),
+			);
+			expect(useWelcomeStore.getState().open).toBe(true);
+			fireEvent.click(button(name));
+			await vi.waitFor(() =>
+				expect(useWelcomeStore.getState().open).toBe(false),
+			);
+			expect(start).toHaveBeenCalledTimes(2);
+		},
+	);
 
 	it("keeps the dialog open with the reason when a choice is refused", async () => {
 		vi.mocked(startNewRailway).mockResolvedValueOnce({
