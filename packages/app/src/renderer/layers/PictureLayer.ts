@@ -9,7 +9,7 @@ import {
 } from "pixi.js";
 import { CELL_SIZE, gridToWorld, RAILOS_PIXEL } from "#/lib/grid";
 import { normalizeCssColor } from "#/lib/svgColors";
-import { decodePicture } from "#/renderer/decodePicture";
+import { type DecodedPicture, decodePicture } from "#/renderer/decodePicture";
 
 const BOX_PADDING = CELL_SIZE / 4;
 /** why: the name comes from a file and has no limit, but a texture does. */
@@ -80,6 +80,15 @@ function createDrawing(
 	const height = state.height * RAILOS_PIXEL;
 	sprite.setSize(width, height);
 	return { view: sprite, width, height };
+}
+
+function textureOf({ bitmap }: DecodedPicture): Texture {
+	try {
+		return new Texture({ source: new ImageSource({ resource: bitmap }) });
+	} catch (err) {
+		bitmap.close();
+		throw err;
+	}
 }
 
 function release(state: ImageState): void {
@@ -153,8 +162,7 @@ export function createPictureLayer(decode = decodePicture): PictureLayer {
 		let next: ImageState;
 		try {
 			const decoded = await decode(image);
-			const source = new ImageSource({ resource: decoded.bitmap });
-			next = { kind: "ready", texture: new Texture({ source }), ...decoded };
+			next = { kind: "ready", texture: textureOf(decoded), ...decoded };
 		} catch (err) {
 			console.warn(`The picture “${image.name}” cannot be drawn`, err);
 			next = { kind: "failed" };
