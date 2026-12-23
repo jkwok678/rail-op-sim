@@ -1,9 +1,11 @@
-import { emptyCounters } from "@rail-op-sim/shared";
+import { emptyCounters, emptyScoring } from "@rail-op-sim/shared";
 import { describe, expect, it } from "vitest";
 import {
 	formatMinutes,
 	formatPunctuality,
+	formatWholeMinutes,
 	summariseCounters,
+	summarisePerformance,
 } from "#/lib/performanceSummary";
 
 describe("performanceSummary", () => {
@@ -208,5 +210,79 @@ describe("performanceSummary", () => {
 		expect(formatMinutes(2.5)).toBe("2.5 min");
 		expect(formatMinutes(1 / 3)).toBe("0.3 min");
 		expect(formatMinutes(2.04)).toBe("2 min");
+	});
+
+	describe("summarisePerformance", () => {
+		const at = (over: Parameters<typeof summarisePerformance>[0]) =>
+			summarisePerformance(over);
+		const base = { time: 6 * 3600 + 30 * 60, scoring: emptyScoring() };
+
+		it("has no score before any event, and says so", () => {
+			const summary = at({ ...base, counters: emptyCounters() });
+			expect(summary.score.scored).toBe(false);
+			expect(summary.headline[0]).toEqual({ text: "No score", severity: null });
+			expect(summary.unreached).toBeNull();
+			expect(summary.maxLateness).toEqual({ mins: 0, line: null });
+		});
+
+		it("puts the score first and adds skipped events to the incidents", () => {
+			const summary = at({
+				...base,
+				counters: { ...emptyCounters(), onTimeArrivals: 2, skippedEvents: 1 },
+			});
+			// 2 events, 15 minutes: 100 * exp(-0.1732 * 15 / 2) = 27.2
+			expect(summary.score).toEqual({
+				scored: true,
+				percent: 27,
+				rating: "Terrible",
+			});
+			expect(summary.headline[0]).toEqual({
+				text: "Score 27%",
+				severity: null,
+			});
+			expect(summary.incidents.at(-1)).toEqual({
+				label: "Skipped timetable events",
+				value: 1,
+				severity: "warning",
+				unit: "count",
+			});
+			expect(summary.incidentCount).toBe(0);
+		});
+
+		it("reports unreached locations with their average lateness", () => {
+			const summary = at({
+				...base,
+				counters: emptyCounters(),
+				scoring: {
+					...emptyScoring(),
+					// booked 06:20 and 06:25
+					unreached: { count: 2, bookedSum: 2 * 6 * 3600 + 45 * 60 },
+				},
+			});
+			expect(summary.unreached).toEqual({ count: 2, averageLateMins: 7.5 });
+		});
+
+		it("shows the crossing time the score used, with crossings still down", () => {
+			const summary = at({
+				...base,
+				counters: emptyCounters(),
+				scoring: {
+					...emptyScoring(),
+					crossingsDownSince: [base.time - 300],
+				},
+			});
+			expect(summary.incidents.at(-2)).toEqual({
+				label: "Excess crossing-down time",
+				value: 2,
+				severity: "warning",
+				unit: "minutes",
+			});
+		});
+	});
+
+	it("says one minute and many minutes the way RailOS does", () => {
+		expect(formatWholeMinutes(1)).toBe("1 minute");
+		expect(formatWholeMinutes(0)).toBe("0 minutes");
+		expect(formatWholeMinutes(12)).toBe("12 minutes");
 	});
 });

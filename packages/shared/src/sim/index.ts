@@ -13,6 +13,14 @@ export {
 	type RailGraph,
 	type Seg,
 } from "./graph";
+export { emptyScoring } from "./lateness";
+export {
+	NO_SCORE_MESSAGE,
+	overallScore,
+	type Performance,
+	performanceAt,
+	type Score,
+} from "./score";
 export {
 	checkSnapshotFits,
 	type EngineSnapshot,
@@ -34,9 +42,11 @@ export type {
 	ExitArrivalView,
 	LogLevel,
 	LogLine,
+	MaxLateness,
 	Route,
 	RouteKind,
 	RunState,
+	ScoringBasis,
 	SignallerMode,
 	SignallerOrder,
 	SimCommand,

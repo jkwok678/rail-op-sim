@@ -2,6 +2,7 @@ import { changeCheck } from "../util/change-check";
 import { actionsDue } from "./actionsDue";
 import { availableFollowOnService, canRestoreTimetable } from "./control";
 import { nodeOf, type RailGraph, type Seg } from "./graph";
+import { NO_MAX_LATENESS, scanMaxLateness, scoringBasis } from "./lateness";
 import {
 	nextActionText,
 	nextEntrants,
@@ -136,6 +137,7 @@ export function buildView(ctx: RunnerContext): SimView {
 		pendingRoute: buildPendingRoute(ctx),
 		arrivals: nextExitArrivals(ctx, entrants),
 		actionsDue: actionsDue(ctx, entrants),
+		scoring: scoringBasis(ctx, scanMaxLateness(NO_MAX_LATENESS, ctx.log.lines)),
 	};
 }
 
@@ -149,12 +151,20 @@ export function trackViewChanges(ctx: RunnerContext): () => SimViewChanges {
 	const pendingRouteChanged = changeCheck();
 	const arrivalsChanged = changeCheck();
 	const actionsDueChanged = changeCheck();
+	const scoringChanged = changeCheck();
+	// why: the log only grows, so each drain reads just the lines added since the last.
+	let maxLateness = NO_MAX_LATENESS;
+	let scanned = 0;
 
 	const drain = (): SimViewChanges => {
 		const { state } = ctx;
 		const entrants = nextEntrants(ctx);
 		const arrivals = nextExitArrivals(ctx, entrants);
 		const due = actionsDue(ctx, entrants);
+		const { lines } = ctx.log;
+		maxLateness = scanMaxLateness(maxLateness, lines.slice(scanned));
+		scanned = lines.length;
+		const scoring = scoringBasis(ctx, maxLateness);
 		return {
 			...buildMoving(ctx),
 			...(signalsChanged([...state.aspects, ...state.callingOnSignals]) && {
@@ -194,6 +204,13 @@ export function trackViewChanges(ctx: RunnerContext): () => SimViewChanges {
 			...(actionsDueChanged(
 				due.flatMap((a) => [a.headcode, a.due, ...Object.values(a.where)]),
 			) && { actionsDue: due }),
+			...(scoringChanged([
+				scoring.unreached.count,
+				scoring.unreached.bookedSum,
+				scoring.maxLateness.mins,
+				scoring.maxLateness.line,
+				...scoring.crossingsDownSince,
+			]) && { scoring }),
 		};
 	};
 	drain();

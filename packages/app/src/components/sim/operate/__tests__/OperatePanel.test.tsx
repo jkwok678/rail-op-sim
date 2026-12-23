@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { emptyCounters, type SimView } from "@rail-op-sim/shared";
+import { emptyCounters, emptyScoring, type SimView } from "@rail-op-sim/shared";
 import {
 	act,
 	cleanup,
@@ -39,6 +39,7 @@ const view = (over: Partial<SimView> = {}): SimView => ({
 	arrivals: [],
 	actionsDue: [],
 	counters: emptyCounters(),
+	scoring: emptyScoring(),
 	...over,
 });
 
@@ -268,7 +269,7 @@ describe("OperatePanel", () => {
 		expect(screen.getByText("Performance summary")).toBeTruthy();
 		expect(
 			screen.getByText(
-				(_, el) => el?.textContent === "— on time · 0 incidents",
+				(_, el) => el?.textContent === "No score · — on time · 0 incidents",
 			),
 		).toBeTruthy();
 		expect(
@@ -297,7 +298,7 @@ describe("OperatePanel", () => {
 			screen.getByText(
 				(_, el) =>
 					el?.textContent ===
-					"90% on time · 1 incident · 2.5 min excess crossing time",
+					"Score 5% · 90% on time · 1 incident · 2.5 min excess crossing time",
 			),
 		).toBeTruthy();
 		expect(screen.getByText("1 incident").className).toContain(
@@ -342,10 +343,50 @@ describe("OperatePanel", () => {
 		expect(spadValue?.textContent).toBe("1");
 		expect(spadValue?.className).toContain("text-destructive");
 
+		expect(within(region).getByText("5%")).toBeTruthy();
+		expect(
+			within(region).getByText("· Disastrous - potential loss of life"),
+		).toBeTruthy();
+
 		const lcLabel = within(region).getByText("Excess crossing-down time");
 		const lcValue = lcLabel.nextElementSibling;
 		expect(lcValue?.textContent).toBe("2.5 min");
 		expect(lcValue?.className).toContain("text-amber-700");
+	});
+
+	it("shows skipped events, unreached locations and the maximum lateness in the summary", () => {
+		const line = "06:07:40: 2F47 arrived at Old Street 12 minutes late";
+		useOperateStore.setState({
+			status: "ready",
+			view: view({
+				time: 6 * 3600 + 30 * 60,
+				counters: {
+					...emptyCounters(),
+					onTimeArrivals: 1,
+					skippedEvents: 2,
+				},
+				scoring: {
+					...emptyScoring(),
+					// booked 06:20 and 06:25, so 10 and 5 minutes late at 06:30
+					unreached: { count: 2, bookedSum: 6 * 3600 * 2 + 45 * 60 },
+					maxLateness: { mins: 12, line },
+				},
+			}),
+		});
+		render(<OperatePanel />);
+		fireEvent.click(screen.getByRole("button", { name: "Show" }));
+		const region = screen.getByRole("region", { name: "Performance summary" });
+		const rowValue = (label: string) =>
+			within(region).getByText(label).nextElementSibling?.textContent;
+		expect(rowValue("Skipped timetable events")).toBe("2");
+		expect(rowValue("Locations trains failed to reach")).toBe(
+			"2 (average 7.5 min late)",
+		);
+		expect(rowValue("Maximum lateness")).toBe("12 minutes");
+		expect(within(region).getByText(line)).toBeTruthy();
+		// 3 events, 7.5 + 7.5 + 30 = 45 minutes late: 100 * exp(-0.1732 * 45 / 3) = 7
+		expect(within(region).getByText("7%")).toBeTruthy();
+		expect(within(region).getByText("· Dire")).toBeTruthy();
 	});
 
 	it("scrolls the performance log when a line is added", () => {

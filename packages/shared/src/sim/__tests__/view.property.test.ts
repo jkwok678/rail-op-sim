@@ -183,6 +183,7 @@ describe("drainChanges", () => {
 				"levelCrossings",
 				"pendingRoute",
 				"routes",
+				"scoring",
 				"signals",
 			].sort(),
 		);

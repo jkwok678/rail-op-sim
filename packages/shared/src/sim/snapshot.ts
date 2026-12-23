@@ -177,6 +177,8 @@ const counters = z.object({
 	totEarlyExitMins: count,
 	missedStops: count,
 	otherMissedEvents: count,
+	// why: sessions saved before skipped events were counted have none.
+	skippedEvents: count.default(0),
 	unexpectedExits: count,
 	incorrectExits: count,
 	spads: count,

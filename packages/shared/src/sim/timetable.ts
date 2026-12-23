@@ -87,7 +87,7 @@ export function expandRuns(tt: Timetable): ServiceRun[] {
 }
 
 /** why: `intervalMinutes` is minutes and the clock is seconds. */
-function repeatOffset(service: Service, repeat: number): number {
+export function repeatOffset(service: Service, repeat: number): number {
 	return repeat * (service.repeat?.intervalMinutes ?? 0) * 60;
 }
 
