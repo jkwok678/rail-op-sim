@@ -601,6 +601,37 @@ describe("validateTimetableStructure — times", () => {
 		expect(splitting({ massPercent: Number.NaN, powerPercent: 101 })).toBe(2);
 	});
 
+	it("warning-not-allowed: a warning on a finish RailOS refuses one on", () => {
+		const warned = (last: Action) =>
+			structureCodes(oneService([startNew, last]));
+		expect(
+			warned({
+				kind: "finishJoin",
+				time: parseSimTime("06:10"),
+				otherRef: "1B01",
+				warning: true,
+			}),
+		).toContain("warning-not-allowed");
+		expect(warned({ kind: "finishRemainHere", warning: true })).toContain(
+			"warning-not-allowed",
+		);
+		expect(
+			warned({
+				kind: "finishJoin",
+				time: parseSimTime("06:10"),
+				otherRef: "1B01",
+			}),
+		).not.toContain("warning-not-allowed");
+		expect(
+			warned({
+				kind: "finishNewService",
+				time: parseSimTime("06:10"),
+				nextRef: "1B01",
+				warning: true,
+			}),
+		).not.toContain("warning-not-allowed");
+	});
+
 	it("invalid-time: an action booked at something that is not a time", () => {
 		const tt = oneService([
 			startNew,

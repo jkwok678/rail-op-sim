@@ -176,6 +176,15 @@ describe("actions", () => {
 		expect(store().timetable.services[1]?.actions).toHaveLength(2);
 	});
 
+	it("marks an action as a warning in one undo step", () => {
+		store().replaceTimetable(twoServices(), null);
+		const before = defined(store().timetable.services[0]?.actions[1], "action");
+		store().updateAction("1A01", 1, { ...before, warning: true }, null);
+		expect(store().timetable.services[0]?.actions[1]?.warning).toBe(true);
+		store().undo(null);
+		expect(store().timetable.services[0]?.actions[1]).toEqual(before);
+	});
+
 	it("reorders actions and keeps the moved one selected", () => {
 		store().replaceTimetable(twoServices(), null);
 		store().selectAction(0);

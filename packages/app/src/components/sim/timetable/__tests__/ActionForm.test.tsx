@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ActionForm } from "#/components/sim/timetable/ActionForm";
 import { createAction } from "#/components/sim/timetable/actionKinds";
 import type { PendingCellPick } from "#/store/timetable-store";
+import { defined } from "../../../../lib/__tests__/test-helpers";
 
 const ALL_KINDS: Action["kind"][] = [
 	...START_KINDS,
@@ -92,6 +93,32 @@ describe("ActionForm", () => {
 			expect.objectContaining({ kind: "pass", time: parseSimTime("08:00") }),
 		);
 	});
+
+	it("ticks a warning on, and removes the field when it is unticked", () => {
+		const { onChange } = renderForm(createAction("pass", { time: t }));
+		fireEvent.click(screen.getByLabelText("Warn when this happens"));
+		expect(onChange).toHaveBeenLastCalledWith(
+			expect.objectContaining({ kind: "pass", warning: true }),
+		);
+		cleanup();
+		const ticked = renderForm({
+			...createAction("pass", { time: t }),
+			warning: true,
+		});
+		const box = screen.getByLabelText("Warn when this happens");
+		expect(box).toHaveProperty("checked", true);
+		fireEvent.click(box);
+		const [next] = defined(ticked.onChange.mock.lastCall, "onChange call");
+		expect("warning" in next).toBe(false);
+	});
+
+	it.each(["finishJoin", "finishRemainHere"] as const)(
+		"does not offer a warning on %s, which RailOS refuses one on",
+		(kind) => {
+			renderForm(createAction(kind, { time: t }), { otherRefs: ["2B01"] });
+			expect(screen.queryByLabelText("Warn when this happens")).toBeNull();
+		},
+	);
 
 	it("edits a stop's dwell", () => {
 		const { onChange } = renderForm(createAction("stop", { time: t }));
