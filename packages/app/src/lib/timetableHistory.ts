@@ -143,6 +143,11 @@ function selectionAfterRemoval(
 	return selectionOf(after[Math.max(0, at - 1)]);
 }
 
+const serviceIn = (
+	{ services }: Timetable,
+	ref: string | null,
+): Service | undefined => services.find((service) => service.ref === ref);
+
 /** why: the step may be in an entry that is off screen, so the editor goes to it, or the user cannot see what changed. */
 export function selectionAfter(
 	from: Timetable,
@@ -172,6 +177,19 @@ export function selectionAfter(
 		const hadSelection =
 			selectedServiceRef !== null || selectedCommentIndex !== null;
 		return selectionAfterRemoval(after, changed, kept, hadSelection);
+	}
+	const chosen = serviceIn(from, selectedServiceRef);
+	const chosenNow = serviceIn(to, selectedServiceRef);
+	// why: expanding repeats changes linked services too, and the first of them may not be the one the author chose.
+	if (chosen && chosenNow && chosen !== chosenNow) {
+		return {
+			...kept,
+			selectedActionIndex: placeAfter(
+				chosen.actions,
+				chosenNow.actions,
+				selectedActionIndex,
+			),
+		};
 	}
 	const target = after[changed];
 	if (!target) return kept;

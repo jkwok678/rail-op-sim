@@ -131,6 +131,11 @@ export {
 	withEntries,
 } from "./timetable/entries";
 export {
+	expandRepeats,
+	type RepeatGroup,
+	repeatGroup,
+} from "./timetable/expandRepeats";
+export {
 	cellToLocation,
 	getExitCells,
 	getLocationNames,

@@ -15,7 +15,7 @@ function bookedTimes(action: Action): SimTime[] {
 	return [action.arrive, action.depart].filter((time) => time !== undefined);
 }
 
-function shiftAction(action: Action, seconds: number): Action {
+export function shiftAction(action: Action, seconds: number): Action {
 	if ("time" in action) return { ...action, time: action.time + seconds };
 	if (action.kind !== "stop") return action;
 	const { arrive, depart } = action;
