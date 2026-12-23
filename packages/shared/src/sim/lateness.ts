@@ -30,67 +30,120 @@ function takenKeys(list: readonly WorkingRef[]): ReadonlySet<string> {
 	return cached.keys;
 }
 
-/**
- * why: RailOS `CalcOperatingAndNotStartedTrainLateness`. Arrivals booked before
- * now that have not happened. Worked out from the state when a view is sent, and never stored.
- */
-function unreachedArrivals(ctx: RunnerContext): ScoringBasis["unreached"] {
-	const { state, services } = ctx;
-	const now = state.time;
-	let count = 0;
-	let bookedSum = 0;
+function addUnreachedFrom(
+	total: ScoringBasis["unreached"],
+	service: Service,
+	repeat: number,
+	fromIndex: number,
+	now: SimTime,
+): void {
+	const offset = repeatOffset(service, repeat);
+	for (const a of service.actions.slice(fromIndex)) {
+		if (a.kind !== "stop" || a.arrive === undefined) continue;
+		const booked = a.arrive + offset;
+		if (booked < now) {
+			total.count++;
+			total.bookedSum += booked;
+		}
+	}
+}
+
+function addRunningUnreached(
+	total: ScoringBasis["unreached"],
+	{ state, services }: RunnerContext,
+): void {
 	for (const train of state.trains) {
 		const w = train.working;
 		// why: RailOS leaves out every later arrival of a train standing at a stop, not only the one it is at.
 		if (w.done || train.status === "dwelling") continue;
 		const service = services.get(w.ref);
-		if (!service) continue;
-		const offset = repeatOffset(service, w.repeat);
-		for (const a of service.actions.slice(w.index)) {
-			if (a.kind !== "stop" || a.arrive === undefined) continue;
-			if (a.arrive + offset < now) {
-				count++;
-				bookedSum += a.arrive + offset;
-			}
+		if (service)
+			addUnreachedFrom(total, service, w.repeat, w.index, state.time);
+	}
+}
+
+function addBookedBefore(
+	total: ScoringBasis["unreached"],
+	service: Service,
+	repeat: number,
+	now: SimTime,
+): void {
+	const offset = repeatOffset(service, repeat);
+	for (const a of service.actions) {
+		const arrive = a.kind === "stop" ? a.arrive : undefined;
+		const depart = a.kind === "stop" ? a.depart : undefined;
+		// why: RailOS stops at the first booked time still ahead, so a stop is counted only once its departure has passed as well.
+		const ahead = [actionTime(a), arrive, depart].some(
+			(t) => t !== null && t !== undefined && t + offset > now,
+		);
+		if (ahead) break;
+		if (arrive !== undefined && arrive + offset < now) {
+			total.count++;
+			total.bookedSum += arrive + offset;
 		}
 	}
-	const addBooked = (service: Service, repeat: number): void => {
-		const offset = repeatOffset(service, repeat);
-		for (const a of service.actions) {
-			const arrive = a.kind === "stop" ? a.arrive : undefined;
-			const depart = a.kind === "stop" ? a.depart : undefined;
-			// why: RailOS stops at the first booked time still ahead, so a stop is counted only once its departure has passed as well.
-			const ahead = [actionTime(a), arrive, depart].some(
-				(t) => t !== null && t !== undefined && t + offset > now,
-			);
-			if (ahead) break;
-			if (arrive !== undefined && arrive + offset < now) {
-				count++;
-				bookedSum += arrive + offset;
-			}
-		}
-	};
+}
+
+function addPendingUnreached(
+	total: ScoringBasis["unreached"],
+	{ state, services }: RunnerContext,
+): void {
 	for (const run of state.runs) {
 		if (run.status !== "pending") continue;
 		const service = services.get(run.ref);
-		if (service) addBooked(service, run.repeat);
+		if (service) addBookedBefore(total, service, run.repeat, state.time);
 	}
-	// why: a service that takes over a train has no run, so RailOS's not-started check is made from what was taken over. A session saved before that was kept cannot say, so it counts none of them.
-	const taken = state.takenOver && takenKeys(state.takenOver);
-	if (!taken) return { count, bookedSum };
-	for (const service of services.values()) {
-		const first = service.actions[0];
-		if (!first || !isStartAction(first) || first.kind === "startNew") continue;
-		const repeats = 1 + (service.repeat?.count ?? 0);
-		// why: a shuttle's first repeat is the train RailOS creates, and has a run.
-		const from = first.kind === "startNewShuttle" ? 1 : 0;
-		for (let repeat = from; repeat < repeats; repeat++) {
-			// why: later repeats start later still, so RailOS stops at the first one not yet due.
-			if (first.time + repeatOffset(service, repeat) > now) break;
-			if (!taken.has(`${service.ref}#${repeat}`)) addBooked(service, repeat);
+}
+
+function takeoverStart(
+	service: Service,
+): { time: SimTime; from: number } | null {
+	const first = service.actions[0];
+	if (!first || !isStartAction(first) || first.kind === "startNew") return null;
+	// why: a shuttle's first repeat is the train RailOS creates, and has a run.
+	return { time: first.time, from: first.kind === "startNewShuttle" ? 1 : 0 };
+}
+
+function addServiceTakeoverUnreached(
+	total: ScoringBasis["unreached"],
+	service: Service,
+	taken: ReadonlySet<string>,
+	now: SimTime,
+): void {
+	const start = takeoverStart(service);
+	if (!start) return;
+	const repeats = 1 + (service.repeat?.count ?? 0);
+	for (let repeat = start.from; repeat < repeats; repeat++) {
+		// why: later repeats start later still, so RailOS stops at the first one not yet due.
+		if (start.time + repeatOffset(service, repeat) > now) break;
+		if (!taken.has(`${service.ref}#${repeat}`)) {
+			addBookedBefore(total, service, repeat, now);
 		}
 	}
-	return { count, bookedSum };
+}
+
+function addTakeoverUnreached(
+	total: ScoringBasis["unreached"],
+	{ state, services }: RunnerContext,
+): void {
+	// why: a service that takes over a train has no run, so RailOS's not-started check is made from what was taken over. A session saved before that was kept cannot say, so it counts none of them.
+	const taken = state.takenOver && takenKeys(state.takenOver);
+	if (!taken) return;
+	for (const service of services.values()) {
+		addServiceTakeoverUnreached(total, service, taken, state.time);
+	}
+}
+
+/**
+ * why: RailOS `CalcOperatingAndNotStartedTrainLateness`. Arrivals booked before
+ * now that have not happened. Worked out from the state when a view is sent, and never stored.
+ */
+function unreachedArrivals(ctx: RunnerContext): ScoringBasis["unreached"] {
+	const total: ScoringBasis["unreached"] = { count: 0, bookedSum: 0 };
+	addRunningUnreached(total, ctx);
+	addPendingUnreached(total, ctx);
+	addTakeoverUnreached(total, ctx);
+	return total;
 }
 
 /** why: the barriers' spells so far are in the counters; these are the ones still going when the summary is read. */
