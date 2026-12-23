@@ -27,6 +27,7 @@ import {
 } from "./graph";
 import type { PerformanceLog } from "./log";
 import { fouledKey, heldBy, liesAgainst, nextSeg, sameSeg } from "./occupancy";
+import { markOf } from "./reminders";
 import { lockedHolder } from "./routeLock";
 import { releaseOnReversal, releaseUnder } from "./routes";
 import type { ServiceIndex } from "./serviceIndex";
@@ -711,7 +712,10 @@ function departFromStop(
 		`${train.headcode} departed from ${a.location}`,
 		"departure",
 		// why: RailOS warns on a single-time departure only; a stop with both times warns on its arrival.
-		a.warning && (a.arrive === undefined || a.depart === undefined),
+		markOf(
+			train,
+			a.warning && (a.arrive === undefined || a.depart === undefined),
+		),
 	);
 	w.index++;
 	setOff(ctx, train);
@@ -766,13 +770,14 @@ function setOff(ctx: RunnerContext, train: Train): void {
 function remainHere(ctx: RunnerContext, train: Train, warned?: boolean): void {
 	const w = train.working;
 	if (w.done) return;
+	const mark = markOf(train, warned);
 	w.done = true;
 	train.status = "finished";
 	const where = standingAt(ctx, train);
 	ctx.log.info(
 		ctx.state.time,
 		`${train.headcode} terminated at ${where}`,
-		warned,
+		mark,
 	);
 }
 
@@ -805,7 +810,7 @@ function runCommand(ctx: RunnerContext, train: Train, a: Command): boolean {
 			ctx.log.info(
 				now,
 				`${train.headcode} changed direction at ${where}`,
-				a.warning,
+				markOf(train, a.warning),
 			);
 			break;
 		case "changeDescription":
@@ -813,7 +818,7 @@ function runCommand(ctx: RunnerContext, train: Train, a: Command): boolean {
 			ctx.log.info(
 				now,
 				`${train.headcode} changed its description to '${a.description}' at ${where}`,
-				a.warning,
+				markOf(train, a.warning),
 			);
 			break;
 		case "changeMaxSpeed":
@@ -821,7 +826,7 @@ function runCommand(ctx: RunnerContext, train: Train, a: Command): boolean {
 			ctx.log.info(
 				now,
 				`${train.headcode} changed its maximum speed to ${a.maxSpeedKmh} km/h at ${where}`,
-				a.warning,
+				markOf(train, a.warning),
 			);
 			break;
 		case "finishNewService":
@@ -868,6 +873,8 @@ export function becomeService(
 		if (current) holdUnsupported(ctx, train, current);
 		return false;
 	}
+	// why: read before the working changes, since the reminder is on the action being left.
+	const mark = markOf(train, warned);
 	const old = train.headcode;
 	if (repeat !== undefined) w.repeat = repeat;
 	train.headcode = repeatHeadcode(next, w.repeat);
@@ -882,7 +889,7 @@ export function becomeService(
 	ctx.log.info(
 		ctx.state.time,
 		logMessage ?? `${old} became new service ${train.headcode} at ${where}`,
-		warned,
+		mark,
 	);
 	return true;
 }
@@ -1227,7 +1234,7 @@ function splitTrain(
 	ctx.log.info(
 		now,
 		`${train.headcode} split mass%-Power% = ${massPercent}-${powerPercent} from ${side} to ${other} at ${where}`,
-		a.warning,
+		markOf(train, a.warning),
 	);
 	// why: the new train is created by its own first action, so that action's flag decides.
 	ctx.log.info(
@@ -1528,7 +1535,7 @@ function couple(
 	ctx.log.info(
 		now,
 		`${train.headcode} joined by ${partner.headcode} at ${where}`,
-		warned,
+		markOf(train, warned),
 	);
 	train.working.index++;
 	train.working.lastActionAt = now;
@@ -1638,7 +1645,7 @@ export function onEnterLocation(
 		a.time + offsetOf(ctx, w),
 		`${train.headcode} passed ${location}`,
 		"pass",
-		a.warning,
+		markOf(train, a.warning),
 	);
 	w.index++;
 	w.lastActionAt = ctx.state.time;
@@ -1658,7 +1665,7 @@ function onStationStop(
 		booked,
 		`${train.headcode} arrived at ${location}`,
 		"arrival",
-		a.warning,
+		markOf(train, a.warning),
 	);
 	arriveAt(w, a, ctx.state.time);
 	train.status = "dwelling";
@@ -1718,6 +1725,6 @@ export function onLeftRailway(
 		finish.time + offsetOf(ctx, w),
 		`${train.headcode} left railway at ${placeName(node)}`,
 		"exit",
-		finish.warning,
+		markOf(train, finish.warning, j),
 	);
 }

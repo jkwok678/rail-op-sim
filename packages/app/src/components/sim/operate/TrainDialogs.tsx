@@ -44,6 +44,15 @@ export function TrainDialogs() {
 					onClose={closeTrainDialog}
 				/>
 			);
+		case "setActionReminder":
+			return (
+				<SetActionReminderDialog
+					key={train.id}
+					train={train}
+					rows={timetables[train.id] ?? []}
+					onClose={closeTrainDialog}
+				/>
+			);
 		case "setReminder":
 			return (
 				<SetReminderDialog
@@ -190,6 +199,57 @@ function SkipActionsDialog({
 	);
 }
 
+function SetActionReminderDialog({
+	train,
+	rows,
+	onClose,
+}: {
+	train: TrainView;
+	rows: readonly TrainTimetableRow[];
+	onClose: () => void;
+}) {
+	const candidates = rows
+		.map((row, index) => ({ row, index }))
+		.filter(({ index }) => index >= train.timetableIndex);
+	const [selected, setSelected] = useState<number | null>(
+		candidates[0]?.index ?? null,
+	);
+
+	const handleConfirm = () => {
+		if (selected === null) return;
+		void simCommand({
+			type: "setActionReminder",
+			trainId: train.id,
+			index: selected,
+		});
+		onClose();
+	};
+
+	return (
+		<TrainDialogShell
+			title="Set Reminder"
+			headcode={train.headcode}
+			description="Choose the action to be reminded of. When it happens, it shows with the warnings. A reminder cannot be taken back."
+			widthClass="sm:max-w-md"
+			onClose={onClose}
+		>
+			<SkipActionsList
+				candidates={candidates}
+				selected={selected}
+				onSelect={setSelected}
+			/>
+			<DialogFooter>
+				<Button variant="outline" size="sm" onClick={onClose}>
+					Cancel
+				</Button>
+				<Button size="sm" disabled={selected === null} onClick={handleConfirm}>
+					Set reminder
+				</Button>
+			</DialogFooter>
+		</TrainDialogShell>
+	);
+}
+
 function BecomeNewServiceDialog({
 	train,
 	onClose,
@@ -281,7 +341,7 @@ function SetReminderDialog({
 
 	return (
 		<TrainDialogShell
-			title="Set Reminder"
+			title="Set Note"
 			headcode={train.headcode}
 			description="Attach a short signaller note shown on the train list and tooltip."
 			widthClass="sm:max-w-sm"

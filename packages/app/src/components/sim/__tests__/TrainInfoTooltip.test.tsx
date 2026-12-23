@@ -92,6 +92,6 @@ describe("TrainInfoTooltip", () => {
 			reminder: "Hold for 1B02",
 		});
 		expect(tip.textContent).toContain("Signaller control");
-		expect(tip.textContent).toContain("Reminder: Hold for 1B02");
+		expect(tip.textContent).toContain("Note: Hold for 1B02");
 	});
 });

@@ -147,6 +147,10 @@ const train = z.object({
 		.transform((wait) => (wait === "points" ? null : wait)),
 	control,
 	reminder: z.string().nullable(),
+	// why: sessions saved before reminders on actions have none.
+	actionReminders: z
+		.array(z.object({ ref: z.string(), index: int }))
+		.default([]),
 	callingOnAllowed: z.boolean(),
 	callingOn: z.boolean(),
 	allowedCallOnNode: nodeId.nullable(),

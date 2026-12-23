@@ -41,6 +41,7 @@ export interface TrainMenuState {
 export type TrainDialogKind =
 	| "skipActions"
 	| "becomeNewService"
+	| "setActionReminder"
 	| "setReminder"
 	| "removeTrain";
 

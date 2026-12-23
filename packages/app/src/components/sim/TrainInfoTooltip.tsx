@@ -41,7 +41,7 @@ export function TrainInfoTooltip() {
 				<div className="text-amber-300">Signaller control</div>
 			) : null}
 			{info.reminder ? (
-				<div className="text-sky-300">Reminder: {info.reminder}</div>
+				<div className="text-sky-300">Note: {info.reminder}</div>
 			) : null}
 			{timetable !== null && timetable.length > 0 ? (
 				<ul className="mt-1 space-y-0.5 border-t border-background/20 pt-1 font-mono text-[10px]">

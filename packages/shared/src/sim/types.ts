@@ -110,6 +110,12 @@ export type TrainControl =
 			allowedRedSignalNode: NodeId | null;
 	  };
 
+/** why: the action of one service, by its place in that service's list. */
+export interface ActionReminder {
+	ref: ServiceRef;
+	index: number;
+}
+
 export interface TrainWorking {
 	ref: ServiceRef;
 	repeat: number;
@@ -153,6 +159,8 @@ export interface Train {
 	wait: WaitReason;
 	control: TrainControl;
 	reminder: string | null;
+	/** why: RailOS `Reminder` on an action. Each is dropped when it fires, so it is not raised again on a repeat. */
+	actionReminders: ActionReminder[];
 	/** why: the train may be called on past the protecting red signal. */
 	callingOnAllowed: boolean;
 	/** why: advancing under calling-on authority, which caps speed. */
@@ -322,7 +330,8 @@ export type SimCommand =
 	| { type: "signallerJoin"; trainId: number }
 	| { type: "skipActions"; trainId: number; toIndex: number }
 	| { type: "becomeNewService"; trainId: number }
-	| { type: "setReminder"; trainId: number; reminder: string | null };
+	| { type: "setReminder"; trainId: number; reminder: string | null }
+	| { type: "setActionReminder"; trainId: number; index: number };
 
 /**
  * why: a refusal always carries a message; a success only does when there is something to say.

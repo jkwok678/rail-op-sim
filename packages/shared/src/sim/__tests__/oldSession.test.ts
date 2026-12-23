@@ -43,6 +43,14 @@ function railway() {
 	};
 }
 
+it("gives each saved train no reminders on actions", () => {
+	const { state } = parseEngineSnapshot(savedSession);
+	expect(state.trains.length).toBeGreaterThan(0);
+	expect(state.trains.every((tr) => tr.actionReminders.length === 0)).toBe(
+		true,
+	);
+});
+
 it("opens a session saved by an older build and plays it to the end", () => {
 	const engine = createEngine({
 		...railway(),

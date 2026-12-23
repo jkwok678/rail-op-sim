@@ -85,7 +85,22 @@ describe("TrainDialogs", () => {
 		expect(useOperateStore.getState().trainDialog).toBeNull();
 	});
 
-	it("saves and clears a reminder", () => {
+	it("sets a reminder on a chosen action, from the one to come onwards", () => {
+		useOperateStore.getState().openTrainDialog("setActionReminder", 1);
+		render(<TrainDialogs />);
+		const options = screen.getAllByRole("option");
+		expect(options.map((o) => o.textContent)).toEqual([
+			"06:02Ashfield",
+			"06:05Barton",
+			"06:10exit",
+		]);
+		fireEvent.click(screen.getByRole("option", { name: /Barton/ }));
+		fireEvent.click(screen.getByRole("button", { name: "Set reminder" }));
+		expect(sent).toEqual([{ type: "setActionReminder", trainId: 1, index: 2 }]);
+		expect(useOperateStore.getState().trainDialog).toBeNull();
+	});
+
+	it("saves and clears a note", () => {
 		useOperateStore.setState({
 			view: simView({ trains: [train({ reminder: "Old note" })] }),
 			trainDialog: { kind: "setReminder", trainId: 1 },
