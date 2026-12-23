@@ -156,6 +156,17 @@ export function pictureTotalProblem(
 	return null;
 }
 
+/** why: a piece from another map holds its own copy of an image this map may already have. */
+export function distinctImages(images: Iterable<PictureImage>): PictureImage[] {
+	const distinct: PictureImage[] = [];
+	for (const image of new Set(images)) {
+		if (!distinct.some((other) => isSameImage(other, image))) {
+			distinct.push(image);
+		}
+	}
+	return distinct;
+}
+
 /** why: the only way from a file the user picks to a picture on the map. */
 export function createPictureImage(
 	name: string,
@@ -169,10 +180,15 @@ export function createPictureImage(
 	return { name, type, data: encodeBase64(bytes) };
 }
 
+/** why: an image leaves with its last picture, so a save drops it, while the undo history still holds it. */
+export const imagesOf = (pictures: readonly Picture[]): PictureImage[] => [
+	...new Set(pictures.map((picture) => picture.image)),
+];
+
 export function serializePictures(
-	images: PictureImage[],
 	pictures: readonly Picture[],
 ): SerializedPictures {
+	const images = imagesOf(pictures);
 	const indexOf = new Map(images.map((image, index) => [image, index]));
 	const places: SerializedPicturePlace[] = [];
 	for (const picture of pictures) {

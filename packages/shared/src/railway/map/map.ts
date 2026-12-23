@@ -35,6 +35,7 @@ import {
 } from "./map-text-linking";
 import {
 	InvalidPictureError,
+	imagesOf,
 	isSameImage,
 	Picture,
 	type PictureImage,
@@ -432,9 +433,8 @@ export class Map_ {
 		return this.pictures;
 	}
 
-	/** why: an image leaves with its last picture, so a save drops it, while the undo history still holds it. */
 	getPictureImages(): PictureImage[] {
-		return [...new Set(this.pictures.map((picture) => picture.image))];
+		return imagesOf(this.pictures);
 	}
 
 	/** why: the same file picked twice is a new object with the same data, and must be kept once. */

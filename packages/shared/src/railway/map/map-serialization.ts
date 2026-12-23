@@ -119,7 +119,7 @@ export function serializeMap(map: Map_): SerializedMap {
 		return e;
 	};
 
-	const images = map.getPictureImages();
+	const pictures = map.getPictures();
 	return {
 		version: SERIALIZED_MAP_VERSION,
 		imageSize: map.getImageSize(),
@@ -132,9 +132,7 @@ export function serializeMap(map: Map_): SerializedMap {
 			y: p.getLocationY(),
 		})),
 		texts,
-		...(images.length > 0 && {
-			pictures: serializePictures(images, map.getPictures()),
-		}),
+		...(pictures.length > 0 && { pictures: serializePictures(pictures) }),
 	};
 }
 

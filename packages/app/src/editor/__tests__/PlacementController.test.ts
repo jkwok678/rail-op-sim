@@ -22,6 +22,7 @@ import {
 } from "#/editor/tools/__tests__/toolHarness";
 import { pngImage } from "#/lib/__tests__/pictures.fixture";
 import { worldToGrid } from "#/lib/grid";
+import { decodePicture } from "#/renderer/decodePicture";
 import {
 	GESTURE_INVALID_COLOR,
 	GESTURE_START_COLOR,
@@ -30,6 +31,10 @@ import { useEditorStore } from "#/store/editor-store";
 import { useModeStore } from "#/store/mode-store";
 import { useTimetableStore } from "#/store/timetable-store";
 import { defined } from "../../lib/__tests__/test-helpers";
+
+vi.mock("#/renderer/decodePicture", () => ({
+	decodePicture: vi.fn(() => new Promise(() => {})),
+}));
 
 describe("resolveClickTarget", () => {
 	it("sends every click in operate mode to the signalling", () => {
@@ -956,9 +961,77 @@ describe("PlacementController dispatch", () => {
 			);
 		});
 
+		describe("with a picture", () => {
+			const places = () =>
+				controller.map
+					.getPictures()
+					.map((p) => [p.getLocationX(), p.getLocationY()]);
+
+			beforeEach(() => {
+				vi.mocked(decodePicture).mockClear();
+				controller.map.addPicture(pngImage("station"), 0, 1);
+				controller.map.addPicture(pngImage("far away"), 30, 30);
+			});
+
+			it("moves it in one undo step, and draws the pictures again each time", () => {
+				const step = (act: () => void) => {
+					layers.picture.sync.mockClear();
+					act();
+					expect(layers.picture.sync).toHaveBeenCalledWith(controller.map);
+				};
+				const before = controller.serialize();
+				move(0, 0);
+				controller.cutSelection();
+				step(() => press(10, 5));
+				expect(places()).toEqual([
+					[30, 30],
+					[10, 6],
+				]);
+				step(() => controller.undo());
+				expect(controller.serialize()).toEqual(before);
+				step(() => controller.redo());
+				expect(places()).toContainEqual([10, 6]);
+			});
+
+			it("shows it beneath the held piece, decoded once however it is turned", () => {
+				controller.cutSelection();
+				controller.turnSelection("right");
+				const art = defined(follower().children[0]);
+				expect(art.children[0]?.label).toBe("picture-layer");
+				expect(vi.mocked(decodePicture).mock.calls).toEqual([
+					[expect.objectContaining({ name: "station" })],
+				]);
+			});
+
+			it("deletes it with the area", () => {
+				controller.deleteSelection();
+				expect(places()).toEqual([[30, 30]]);
+			});
+
+			it("refuses a paste that goes over the limit, changing nothing and saying why", () => {
+				controller.copySelection();
+				for (const picture of [...controller.map.getPictures()]) {
+					controller.map.deletePicture(picture);
+				}
+				for (let seed = 1; seed <= 5; seed++) {
+					const image = pngImage(`large${seed}`, seed, 2 * 1024 * 1024);
+					controller.map.addPicture(image, 50 + seed, 50);
+				}
+				const before = controller.serialize();
+				const { historyRevision } = editor();
+				press(10, 10);
+				expect(controller.serialize()).toEqual(before);
+				expect(editor().historyRevision).toBe(historyRevision);
+				expect(useTimetableStore.getState().loadError).toMatch(
+					/“station” takes the railway over 10 MB/,
+				);
+				expect(drawn()).toEqual([]);
+			});
+		});
+
 		it("is drawn again when the theme changes", () => {
 			controller.cutSelection();
-			const art = () => defined(follower().children[0]?.children[1]);
+			const art = () => defined(follower().children[0]?.children[2]);
 			const sprites = () => defined(art().children[0]).children;
 			const [before] = sprites();
 			controller.refreshGhost();

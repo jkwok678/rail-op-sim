@@ -16,6 +16,15 @@ import {
 	type SerializedTrack,
 	serializeMap,
 } from "./map-serialization";
+import { pictureSize } from "./pictureSize";
+import {
+	distinctImages,
+	InvalidPictureError,
+	type Picture,
+	pictureTotalProblem,
+	type SerializedPictures,
+	serializePictures,
+} from "./pictures";
 
 /** why: whole cells with every edge included, so an area of one cell has equal edges. +Y is up. */
 export interface MapArea {
@@ -25,7 +34,7 @@ export interface MapArea {
 	top: number;
 }
 
-/** why: plain data that shares nothing with a map, so it outlives edits and can be sent as JSON. */
+/** why: plain data that shares only images with a map, and those never change, so it outlives edits and can be sent as JSON. */
 export interface MapPiece {
 	width: number;
 	height: number;
@@ -56,6 +65,19 @@ export function isInArea(area: MapArea, x: number, y: number): boolean {
 		cellX <= area.right &&
 		cellY >= area.bottom &&
 		cellY <= area.top
+	);
+}
+
+/** why: only a picture wholly inside goes with an area, as in RailOS, so work on the track leaves a large one beneath it alone. */
+function isPictureInArea(area: MapArea, picture: Picture): boolean {
+	const { width, height } = pictureSize(picture.image);
+	const left = picture.getLocationX();
+	const top = picture.getLocationY();
+	return (
+		left >= area.left - 0.5 &&
+		left + width <= area.right + 0.5 &&
+		top - height >= area.bottom - 0.5 &&
+		top <= area.top + 0.5
 	);
 }
 
@@ -104,6 +126,10 @@ export function deleteArea(map: Map_, area: MapArea): void {
 			map.deleteText(text);
 		}
 	}
+
+	for (const picture of [...map.getPictures()]) {
+		if (isPictureInArea(area, picture)) map.deletePicture(picture);
+	}
 }
 
 function savedNamedElements(saved: SerializedMap): SerializedNamedElement[] {
@@ -132,6 +158,10 @@ export function copyArea(
 		parapets: saved.parapets.filter(inside),
 		texts: [],
 	};
+	const pictures = map
+		.getPictures()
+		.filter((picture) => isPictureInArea(area, picture));
+	if (pictures.length > 0) contents.pictures = serializePictures(pictures);
 	const elements = savedNamedElements(contents);
 
 	const namesOnMap = textIndexes(savedNamedElements(saved));
@@ -155,7 +185,12 @@ export function copyArea(
 		if (inside({ x, y })) track.linkedTo = [x - area.left, y - area.bottom];
 		else delete track.linkedTo;
 	}
-	for (const item of [...elements, ...contents.parapets, ...contents.texts]) {
+	for (const item of [
+		...elements,
+		...contents.parapets,
+		...contents.texts,
+		...(contents.pictures?.places ?? []),
+	]) {
 		item.x -= area.left;
 		item.y -= area.bottom;
 	}
@@ -241,9 +276,27 @@ export function areaOfPiece(
 	return { left: x, bottom: y, right: x + width - 1, top: y + height - 1 };
 }
 
+/** why: the map refuses the picture that is too much, but by then the rest of the piece is on it. */
+function checkPicturesFit(
+	map: Map_,
+	{ contents: { pictures } }: MapPiece,
+	area: MapArea,
+): void {
+	if (!pictures) return;
+	const staying = map
+		.getPictures()
+		.filter((picture) => !isPictureInArea(area, picture))
+		.map((picture) => picture.image);
+	const problem = pictureTotalProblem(
+		distinctImages([...staying, ...pictures.images]),
+	);
+	if (problem) throw new InvalidPictureError(problem);
+}
+
 /** why: a move must delete and place inside one deferPreferredDirectionRevalidation, as moveArea does, or the track around the gap loses its directions before the piece fills it. */
 export function placePiece(map: Map_, piece: MapPiece, at: Point): void {
 	const area = areaOfPiece(piece, at);
+	checkPicturesFit(map, piece, area);
 	map.deferPreferredDirectionRevalidation(() => {
 		deleteArea(map, area);
 		const nameTaken = takeNamesOff(map, stationNames(piece));
@@ -302,6 +355,32 @@ function turnLabel(
 	return { ...text, x: middle.x - half, y: middle.y };
 }
 
+/** why: the picture itself is not turned, so its middle is what turns with the area, as in RailOS. */
+function turnPictures(
+	{ images, places }: SerializedPictures,
+	size: Size,
+	turn: Turn,
+): SerializedPictures {
+	return {
+		images,
+		places: places.map((place) => {
+			const image = images[place.image];
+			if (!image) return place;
+			const { width, height } = pictureSize(image);
+			const middle = turnPoint(
+				{ x: place.x + width / 2, y: place.y - height / 2 },
+				size,
+				turn,
+			);
+			return {
+				...place,
+				x: middle.x - width / 2,
+				y: middle.y + height / 2,
+			};
+		}),
+	};
+}
+
 function turnSavedTrack(
 	track: SerializedTrack,
 	size: Size,
@@ -353,6 +432,9 @@ export function turnPiece(piece: MapPiece, turn: Turn): MapPiece {
 				type: turnParapet(parapet.type, turn),
 			})),
 			texts: contents.texts.map((text) => turnLabel(text, piece, turn)),
+			...(contents.pictures && {
+				pictures: turnPictures(contents.pictures, piece, turn),
+			}),
 		},
 	};
 }
@@ -379,9 +461,19 @@ export function countPieces(
 	const nameable = nameableElements(map);
 	const names = new Set(nameable.map((element) => element.getText()));
 	const labels = map.getTextList().filter((text) => !names.has(text));
-	return [...nameable, ...map.getParapetList(), ...labels].filter((piece) => {
-		const x = piece.getLocationX();
-		const y = piece.getLocationY();
-		return isInArea(area, x, y) && !(except && isInArea(except, x, y));
-	}).length;
+	const pieces = [...nameable, ...map.getParapetList(), ...labels].filter(
+		(piece) => {
+			const x = piece.getLocationX();
+			const y = piece.getLocationY();
+			return isInArea(area, x, y) && !(except && isInArea(except, x, y));
+		},
+	);
+	const pictures = map
+		.getPictures()
+		.filter(
+			(picture) =>
+				isPictureInArea(area, picture) &&
+				!(except && isPictureInArea(except, picture)),
+		);
+	return pieces.length + pictures.length;
 }
