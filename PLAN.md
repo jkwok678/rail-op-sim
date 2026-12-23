@@ -953,6 +953,8 @@ Restated, as M20 was, against what the codebase actually is: a grid of cells wit
 
 ### Milestone 25: Failures System
 
+**Status:** Not started. [PARITY_PLAN.md](PARITY_PLAN.md) B1 to B4 replace the tasks below, and do it as RailOS does.
+
 **Deliverable**: Random equipment failures disrupt operations. Player can also inject failures manually.
 
 - [ ] Implement `engine/Failures.ts`:
@@ -974,6 +976,8 @@ Restated, as M20 was, against what the codebase actually is: a grid of cells wit
 - [ ] Random delays at departure (OPERATE-MODE §9.1), moved from Milestone 22
 
 ### Milestone 26: Temporary Speed Restrictions
+
+**Status:** Not started. [PARITY_PLAN.md](PARITY_PLAN.md) B5 replaces the tasks below, and does it as RailOS does.
 
 **Deliverable**: Set speed limits on track segments that expire after a duration.
 
@@ -1028,6 +1032,8 @@ Restated, as M20 was, against what the codebase actually is: a grid of cells wit
 - [ ] Undo/redo buttons in toolbar with history preview tooltips
 
 ### Milestone 30: Copy/Paste & Area Operations
+
+**Status:** Not started. [PARITY_PLAN.md](PARITY_PLAN.md) D1 to D4 replace the tasks below.
 
 **Deliverable**: Copy, cut, paste, mirror, flip, and rotate track areas.
 

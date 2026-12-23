@@ -1,8 +1,10 @@
 # Partial Milestones Plan
 
+> **Finished 2026-12-23.** Every PR here has merged except 10c and 10d, which moved to [PARITY_PLAN.md](PARITY_PLAN.md).
+
 Goal: finish the 13 milestones that [UPDATED_PLAN.md](UPDATED_PLAN.md) marks 🟡 Partial, and close one safety gap in the interlocking, in 17 PRs that are each quick to review. PRs 10a to 10d were added later, to match RailOS more closely.
 
-**Agreed 2026-12-22.** Checked against the code at `69077ad`. § numbers refer to `ts-port/OPERATE-MODE.md` in `railway-dot-exe`.
+**Agreed 2026-12-22.** Checked against the code at `69077ad`. § numbers refer to [docs/railos/OPERATE-MODE.md](docs/railos/OPERATE-MODE.md).
 
 ## Status
 
@@ -22,15 +24,15 @@ Size is an estimate of production code, without tests. **S** is under 100 lines,
 | 10 | Manual level crossings | part of M22 | M | – | Merged |
 | 10a | Match RailOS on routes, locks, crossings and import | part of M22 | L | 5–10 | Merged |
 | 10b | Match RailOS on how trains run | part of M9, M21 | M | 10a | Merged |
-| 10c | Overall score | – | S | 10a | Proposed |
-| 10d | Warnings, sound and `W` alerts | – | M | – | Proposed |
-| 11 | Actions Due panel | part of M22 | M | – | In review |
-| 12 | Named saves | M6, M22 | M | 6, 8, 10 | In review |
-| 13 | Select an element, see and edit it | part of M5 | M | – | In review |
-| 14 | Change a signal's aspects; Delete key | M5 | S | 13 | In review |
-| 15 | `.ttb` export | M20 | M | – | In review |
-| 16 | Side panels on narrow screens | part of M34 | S | – | In review |
-| 17 | Step-by-step tutorial | M34 | M | 16 | In review |
+| 10c | Overall score | – | S | 10a | Moved to PARITY_PLAN.md (A6) |
+| 10d | Warnings, sound and `W` alerts | – | M | – | Moved to PARITY_PLAN.md (A2, A3) |
+| 11 | Actions Due panel | part of M22 | M | – | Merged |
+| 12 | Named saves | M6, M22 | M | 6, 8, 10 | Merged |
+| 13 | Select an element, see and edit it | part of M5 | M | – | Merged |
+| 14 | Change a signal's aspects; Delete key | M5 | S | 13 | Merged |
+| 15 | `.ttb` export | M20 | M | – | Merged |
+| 16 | Side panels on narrow screens | part of M34 | S | – | Merged |
+| 17 | Step-by-step tutorial | M34 | M | 16 | Merged |
 
 ---
 
@@ -248,11 +250,11 @@ Derailments are counted, and shown in the performance summary. A wrecked train s
 
 ## PR 10c: Overall score (§10.4)
 
-Not agreed yet. A score and rating at the end of a session, with SPADs, SPAD risks, crashes and trains that are late but have not arrived counted against it.
+Moved to [PARITY_PLAN.md](PARITY_PLAN.md) as A6. A score and rating at the end of a session, with SPADs, SPAD risks, crashes and trains that are late but have not arrived counted against it.
 
 ## PR 10d: Warnings, sound and `W` alerts (§12)
 
-Not agreed yet. On-screen warnings with a sound, and an alert for an action the timetable marks with `W`, which is imported but not used. It should land before failures (M25), because the warnings are how the signaller hears about them. The Actions Due panel stays PR 11.
+Moved to [PARITY_PLAN.md](PARITY_PLAN.md) as A2 and A3. On-screen warnings with a sound, and an alert for an action the timetable marks with `W`, which is imported but not used. It should land before failures (M25), because the warnings are how the signaller hears about them. The Actions Due panel stays PR 11.
 
 ## PR 11: Actions Due panel (§11)
 
@@ -331,5 +333,5 @@ Keep at most three open at once.
 
 ## Not in this plan
 
-- **The five milestones not started:** train graph, failures, speed restrictions, copy/paste and replay.
+- **The five milestones not started:** train graph, failures, speed restrictions, copy/paste and replay. [PARITY_PLAN.md](PARITY_PLAN.md) covers failures, speed restrictions and copy/paste.
 - **The other (new) items** in `UPDATED_PLAN.md` section 3.
