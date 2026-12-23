@@ -80,6 +80,17 @@ describe("WarningLines", () => {
 		expect(quietSimCommand).toHaveBeenLastCalledWith({ type: "run" });
 	});
 
+	it("starts the clock again when the pointer leaves before the pause shows", () => {
+		add("one");
+		useOperateStore.setState({ view: simView({ run: "running" }) });
+		render(<WarningLines />);
+		const line = screen.getByTestId("warning-line");
+		fireEvent.pointerEnter(line);
+		fireEvent.pointerLeave(line);
+		expect(quietSimCommand).toHaveBeenNthCalledWith(1, { type: "pause" });
+		expect(quietSimCommand).toHaveBeenNthCalledWith(2, { type: "run" });
+	});
+
 	it("leaves a clock the player paused alone", () => {
 		add("one");
 		useOperateStore.setState({ view: simView({ run: "paused" }) });
