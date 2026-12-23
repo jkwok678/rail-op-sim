@@ -27,6 +27,7 @@ export {
 } from "./timetable";
 export { isWrecked } from "./trains";
 export type {
+	ActionDueView,
 	BarrierState,
 	CommandResult,
 	Counters,

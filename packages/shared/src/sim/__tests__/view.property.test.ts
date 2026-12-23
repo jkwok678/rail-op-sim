@@ -178,6 +178,7 @@ describe("drainChanges", () => {
 		expect([...changed].sort()).toEqual(
 			[
 				...MOVING,
+				"actionsDue",
 				"arrivals",
 				"levelCrossings",
 				"pendingRoute",

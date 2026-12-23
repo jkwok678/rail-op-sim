@@ -653,14 +653,52 @@ function releaseTime(w: TrainWorking, booked: number, dwell: number): number {
 	return Math.max(...floors);
 }
 
+const bookedDeparture = (
+	ctx: RunnerContext,
+	w: TrainWorking,
+	a: ActionOf<"stop">,
+): SimTime => (a.depart ?? a.arrive ?? 0) + offsetOf(ctx, w);
+
+const stopRelease = (
+	ctx: RunnerContext,
+	w: TrainWorking,
+	a: ActionOf<"stop">,
+): SimTime => releaseTime(w, bookedDeparture(ctx, w, a), minDwell(a));
+
+const unbookedRelease = (w: TrainWorking): SimTime =>
+	releaseTime(w, Number.NEGATIVE_INFINITY, DEFAULT_DWELL);
+
+/**
+ * why: null when a train standing at `w.at` has more to do there than leave.
+ * RailOS looks past a new description or top speed, which take no time.
+ */
+export function expectedDeparture(
+	ctx: RunnerContext,
+	w: TrainWorking,
+): { time: SimTime; index: number } | null {
+	const actions = actionsOf(ctx, w);
+	const index = actions.findIndex(
+		(a, i) =>
+			i >= w.index &&
+			a.kind !== "changeDescription" &&
+			a.kind !== "changeMaxSpeed",
+	);
+	const a = actions[index];
+	if (!a || isCommand(a)) return null;
+	if (a.kind === "stop" && a.location === w.at) {
+		return { time: w.releaseAt ?? stopRelease(ctx, w, a), index: index + 1 };
+	}
+	return { time: w.releaseAt ?? unbookedRelease(w), index };
+}
+
 function departFromStop(
 	ctx: RunnerContext,
 	train: Train,
 	a: ActionOf<"stop">,
 ): void {
 	const w = train.working;
-	const booked = (a.depart ?? a.arrive ?? 0) + offsetOf(ctx, w);
-	w.releaseAt ??= releaseTime(w, booked, minDwell(a));
+	const booked = bookedDeparture(ctx, w, a);
+	w.releaseAt ??= stopRelease(ctx, w, a);
 	if (!isClearToLeave(ctx, train, w.releaseAt)) return;
 	ctx.log.timed(
 		ctx.state.time,
@@ -674,7 +712,7 @@ function departFromStop(
 
 function leaveWhenReady(ctx: RunnerContext, train: Train): void {
 	const w = train.working;
-	w.releaseAt ??= releaseTime(w, Number.NEGATIVE_INFINITY, DEFAULT_DWELL);
+	w.releaseAt ??= unbookedRelease(w);
 	if (isClearToLeave(ctx, train, w.releaseAt)) setOff(ctx, train);
 }
 

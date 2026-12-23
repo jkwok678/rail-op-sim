@@ -346,6 +346,15 @@ export interface ExitArrivalView {
 	due: SimTime;
 }
 
+/** why: kept to what is displayed, so the list is only sent again when it reads differently. */
+export interface ActionDueView {
+	headcode: string;
+	/** why: whole minutes, so 0 is under a minute. */
+	due: "now" | number;
+	/** why: a train's cell would change as it runs, so it is found by its id. One still to enter has only its exit. */
+	where: { trainId: number } | Cell;
+}
+
 export interface SimView {
 	time: SimTime;
 	run: RunState;
@@ -375,6 +384,8 @@ export interface SimView {
 	pendingRoute: { kind: RouteKind; segs: ViewSeg[] } | null;
 	trains: TrainView[];
 	arrivals: ExitArrivalView[];
+	/** why: soonest first. */
+	actionsDue: ActionDueView[];
 	counters: Counters;
 }
 
@@ -386,7 +397,8 @@ type SteadySection =
 	| "routes"
 	| "lockedRoutes"
 	| "pendingRoute"
-	| "arrivals";
+	| "arrivals"
+	| "actionsDue";
 
 /** why: laid over the view it follows, this gives the next one. A steady section that is missing has not changed. */
 export type SimViewChanges = Omit<SimView, SteadySection> &

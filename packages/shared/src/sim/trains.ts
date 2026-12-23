@@ -88,7 +88,7 @@ export const hasPower = (train: Train): boolean => train.powerW > 0;
 export const isWrecked = (train: Pick<Train, "status">): boolean =>
 	train.status === "crashed" || train.status === "derailed";
 
-function effectiveMaxSpeed(train: Train): number {
+export function effectiveMaxSpeed(train: Train): number {
 	const base =
 		train.control.mode === "signaller" && train.signallerMaxSpeed !== null
 			? Math.min(train.maxSpeed, train.signallerMaxSpeed)
@@ -189,7 +189,7 @@ function horizon(train: Train): number {
 	return (v * v) / (2 * planningBrake(train)) + train.lengthM;
 }
 
-const locationOf = (graph: RailGraph, seg: Seg | null): string | null =>
+export const locationOf = (graph: RailGraph, seg: Seg | null): string | null =>
 	seg ? nodeOf(graph, seg.node).location : null;
 
 /** why: what a train goes by as it looks ahead, gathered once for the whole look. */
@@ -225,8 +225,14 @@ function outlookOf(
 	};
 }
 
-function isRedAgainst(outlook: Outlook, seg: Seg): boolean {
-	const { graph, state, allowedRedSignalNode } = outlook;
+export function isRedAgainst(
+	{
+		graph,
+		state,
+		allowedRedSignalNode,
+	}: Pick<Outlook, "graph" | "state" | "allowedRedSignalNode">,
+	seg: Seg,
+): boolean {
 	return (
 		isFacingSignal(graph, seg) &&
 		state.aspects[seg.node] === 0 &&
