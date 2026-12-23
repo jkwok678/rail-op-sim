@@ -378,6 +378,8 @@ export interface TrainTimetableEntry extends TrainTimetableRow {
 export interface TrainView {
 	id: number;
 	headcode: string;
+	/** why: left out when the headcode already says it all, so most trains send nothing extra. */
+	longServiceRef?: string;
 	description: string;
 	status: TrainStatus;
 	wait: WaitReason;

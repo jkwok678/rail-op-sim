@@ -55,6 +55,10 @@ export function SettingsMenu() {
 	const toggleShowTrainTimetable = useEditorStore(
 		(s) => s.toggleShowTrainTimetable,
 	);
+	const showLongServiceRefs = useEditorStore((s) => s.showLongServiceRefs);
+	const toggleShowLongServiceRefs = useEditorStore(
+		(s) => s.toggleShowLongServiceRefs,
+	);
 	const showGrid = useEditorStore((s) => s.showGrid);
 	const toggleShowGrid = useEditorStore((s) => s.toggleShowGrid);
 	const warningSound = useEditorStore((s) => s.warningSound);
@@ -97,6 +101,11 @@ export function SettingsMenu() {
 						checked={showTrainTimetable}
 						onToggle={toggleShowTrainTimetable}
 						shortcut="toggleTrainTimetable"
+					/>
+					<SettingToggle
+						label="Long service references"
+						checked={showLongServiceRefs}
+						onToggle={toggleShowLongServiceRefs}
 					/>
 					<SettingToggle
 						label="Show grid"

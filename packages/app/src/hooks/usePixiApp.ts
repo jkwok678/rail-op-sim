@@ -5,6 +5,7 @@ import type { PlacementController } from "#/editor/PlacementController";
 import { mapRenderer } from "#/editor/placement";
 import { ViewportController } from "#/editor/ViewportController";
 import { debugLog } from "#/lib/debugLogger";
+import { longServiceRefsShown } from "#/lib/displaySettings";
 import { CELL_SIZE } from "#/lib/grid";
 import { buildThemeColorMap, normalizeCssColor } from "#/lib/svgColors";
 import { FIT_EXTENT, FIT_PADDING } from "#/lib/viewportActions";
@@ -105,6 +106,14 @@ function createSceneLayers(
 			subscribeView: (onChange) =>
 				useOperateStore.subscribe((state, prev) => {
 					if (state.view !== prev.view) onChange();
+				}),
+			longServiceRefsShown: () =>
+				longServiceRefsShown(useEditorStore.getState()),
+			subscribeLongServiceRefs: (onChange) =>
+				useEditorStore.subscribe((state, prev) => {
+					if (longServiceRefsShown(state) !== longServiceRefsShown(prev)) {
+						onChange();
+					}
 				}),
 			getRouteMarks: () => {
 				const { routeStart, routeVia } = useOperateStore.getState();

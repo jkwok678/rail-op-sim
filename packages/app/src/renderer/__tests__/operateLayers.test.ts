@@ -83,22 +83,29 @@ const drawn = (world: Container, label: string): boolean =>
 		(c) => c instanceof Graphics && c.visible && c.bounds.width > 0,
 	);
 
-const headcodes = (world: Container): string[] =>
-	childOf(layer(world, "trains"), 1, Container).children.map((c) => {
+const trainTexts = (world: Container, index: number): Text[] =>
+	childOf(layer(world, "trains"), index, Container).children.map((c) => {
 		if (!(c instanceof Text)) throw new Error("expected a Text");
-		return c.text;
+		return c;
 	});
+const headcodes = (world: Container): string[] =>
+	trainTexts(world, 1).map((text) => text.text);
+const longRefs = (world: Container): string[] =>
+	trainTexts(world, 2).map((text) => text.text);
 
 function createTestSource(): {
 	source: OperateLayersSource;
 	setMode: (next: "railway" | "operate") => void;
 	setView: (next: SimView | null) => void;
 	setMarks: (next: { gx: number; gy: number }[]) => void;
+	setLongRefs: (next: boolean) => void;
 	reset: () => void;
 } {
 	let mode: "railway" | "operate" = "operate";
 	let currentView: SimView | null = null;
 	let marks: { gx: number; gy: number }[] = [];
+	let longRefsOn = false;
+	const longRefListeners = new Set<() => void>();
 	const modeListeners = new Set<() => void>();
 	const viewListeners = new Set<() => void>();
 	const markListeners = new Set<() => void>();
@@ -115,6 +122,11 @@ function createTestSource(): {
 				viewListeners.add(onChange);
 				return () => viewListeners.delete(onChange);
 			},
+			longServiceRefsShown: () => longRefsOn,
+			subscribeLongServiceRefs: (onChange) => {
+				longRefListeners.add(onChange);
+				return () => longRefListeners.delete(onChange);
+			},
 			getRouteMarks: () => marks,
 			subscribeRouteMarks: (onChange) => {
 				markListeners.add(onChange);
@@ -125,6 +137,10 @@ function createTestSource(): {
 			if (next === mode) return;
 			mode = next;
 			for (const listener of modeListeners) listener();
+		},
+		setLongRefs(next) {
+			longRefsOn = next;
+			for (const listener of longRefListeners) listener();
 		},
 		setMarks(next) {
 			marks = next;
@@ -139,6 +155,7 @@ function createTestSource(): {
 			mode = "operate";
 			currentView = null;
 			marks = [];
+			longRefsOn = false;
 		},
 	};
 }
@@ -308,6 +325,95 @@ describe("attachOperateLayers", () => {
 		expect(text.position.x).toBeCloseTo(middle);
 		expect(text.position.y).toBeCloseTo(gridToWorld(1, 0).y);
 		expect(text.rotation).toBeCloseTo(0);
+	});
+
+	describe("long service references", () => {
+		const long = (over: Partial<TrainView> = {}) =>
+			view({ trains: [train({ longServiceRef: "5-1A01", ...over })] });
+
+		it("are not made while the setting is off", () => {
+			testSource.setView(long());
+			expect(longRefs(world)).toEqual([]);
+			expect(headcodes(world)).toEqual(["1A01"]);
+		});
+
+		it("come and go with the setting, with no update from the session", () => {
+			testSource.setView(long());
+			testSource.setLongRefs(true);
+			expect(longRefs(world)).toEqual(["5-1A01"]);
+			expect(headcodes(world)).toEqual(["1A01"]);
+			testSource.setLongRefs(false);
+			expect(longRefs(world)).toEqual([]);
+			expect(headcodes(world)).toEqual(["1A01"]);
+		});
+
+		it("are drawn from the start when the setting was already on", () => {
+			detach();
+			world = new Container();
+			testSource.setLongRefs(true);
+			detach = attachOperateLayers(
+				world,
+				{ setOverrides },
+				{ setLevelCrossingArt },
+				ticker,
+				testSource.source,
+			);
+			testSource.setView(long());
+			expect(longRefs(world)).toEqual(["5-1A01"]);
+		});
+
+		it("say nothing for a short reference, or once a train takes one", () => {
+			testSource.setLongRefs(true);
+			testSource.setView(view());
+			expect(longRefs(world)).toEqual([]);
+			testSource.setView(long());
+			expect(longRefs(world)).toEqual(["5-1A01"]);
+			testSource.setView(long({ longServiceRef: "7-2B01" }));
+			expect(longRefs(world)).toEqual(["7-2B01"]);
+			testSource.setView(view());
+			expect(longRefs(world)).toEqual([]);
+			expect(headcodes(world)).toEqual(["1A01"]);
+		});
+
+		it("go with the train, and with operate mode", () => {
+			testSource.setLongRefs(true);
+			testSource.setView(long());
+			testSource.setMode("railway");
+			expect(longRefs(world)).toEqual([]);
+			testSource.setMode("operate");
+			expect(longRefs(world)).toEqual(["5-1A01"]);
+			testSource.setView(view({ trains: [] }));
+			expect(longRefs(world)).toEqual([]);
+		});
+
+		const up = (gy: number) => ({
+			gx: 1,
+			gy,
+			entry: 7,
+			exit: 1,
+			from: 0,
+			to: 1,
+		});
+		const down = (gy: number) => ({ ...up(gy), entry: 1, exit: 7 });
+		const left = (gx: number) => ({ ...seg(gx), entry: 5, exit: 3 });
+
+		it.each([
+			["right", [seg(1), seg(2)]],
+			["left", [left(2), left(1)]],
+			["up", [up(1), up(2)]],
+			["down", [down(2), down(1)]],
+		])("sit level above a train pointing %s", (_way, segs) => {
+			testSource.setLongRefs(true);
+			testSource.setView(long({ segs }));
+			const text = defined(trainTexts(world, 2)[0], "long reference");
+			const body = childOf(layer(world, "trains"), 0, Graphics).bounds;
+			expect(text.rotation).toBe(0);
+			expect(text.anchor.y).toBe(1);
+			expect(text.position.y).toBeLessThanOrEqual(body.minY + 1e-6);
+			expect(text.position.y).toBeGreaterThan(body.minY - CELL_SIZE / 2);
+			expect(text.position.x).toBeGreaterThanOrEqual(body.minX - 1e-6);
+			expect(text.position.x).toBeLessThan(body.maxX);
+		});
 	});
 
 	it("slides a train between updates, and stops drawing once it is there", () => {

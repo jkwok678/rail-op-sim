@@ -24,11 +24,19 @@ function toViewSeg(graph: RailGraph, seg: Seg, from = 0, to = 1): ViewSeg {
 	return { gx, gy, entry: seg.entry, exit: seg.exit, from, to };
 }
 
+/** why: the headcode already counts the repeat, so only what comes before it is missing. */
+function longServiceRef(t: Train): string | null {
+	const prefix = t.working.ref.slice(0, -4);
+	return prefix ? prefix + t.headcode : null;
+}
+
 function buildTrain(ctx: RunnerContext, t: Train): SimView["trains"][number] {
 	const { graph } = ctx;
+	const longRef = longServiceRef(t);
 	return {
 		id: t.id,
 		headcode: t.headcode,
+		...(longRef !== null && { longServiceRef: longRef }),
 		description: t.description,
 		status: t.status,
 		wait: t.wait,

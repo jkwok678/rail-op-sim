@@ -9,6 +9,7 @@ import {
 	segPath,
 	signalLamp,
 	spanPoints,
+	topLeft,
 	trainColor,
 	trainPaths,
 } from "#/renderer/operateGeometry";
@@ -210,6 +211,20 @@ describe("operate geometry", () => {
 			]);
 			expect(vertical?.angle).toBeCloseTo(Math.PI / 2);
 		}
+	});
+
+	it("finds the top left of the longest piece, whichever way it runs", () => {
+		const short = [
+			{ x: -90, y: -90 },
+			{ x: -89, y: -90 },
+		];
+		const long = [
+			{ x: 10, y: 5 },
+			{ x: 4, y: 20 },
+		];
+		expect(topLeft([short, long])).toEqual({ x: 4, y: 5 });
+		expect(topLeft([short, [...long].reverse()])).toEqual({ x: 4, y: 5 });
+		expect(topLeft([])).toBeNull();
 	});
 
 	it("anchors a label on the longest piece", () => {

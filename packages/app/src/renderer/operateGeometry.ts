@@ -148,9 +148,7 @@ export function pathTail(points: Point[], d: number): Point[] {
 	];
 }
 
-export function labelAnchor(
-	paths: Point[][],
-): { x: number; y: number; angle: number } | null {
+function longestPiece(paths: readonly Point[][]): Station[] {
 	let best: Station[] = [];
 	for (const points of paths) {
 		if (points.length < 2) continue;
@@ -159,6 +157,23 @@ export function labelAnchor(
 			best = stations;
 		}
 	}
+	return best;
+}
+
+/** why: the longest piece only, as the headcode uses, since a train mid-hop has its other piece elsewhere on the map. */
+export function topLeft(paths: readonly Point[][]): Point | null {
+	const points = longestPiece(paths).map((s) => s.point);
+	if (points.length === 0) return null;
+	return {
+		x: Math.min(...points.map((p) => p.x)),
+		y: Math.min(...points.map((p) => p.y)),
+	};
+}
+
+export function labelAnchor(
+	paths: readonly Point[][],
+): { x: number; y: number; angle: number } | null {
+	const best = longestPiece(paths);
 	const [first, ...rest] = best;
 	if (!first) return null;
 	const mid = lengthOf(best) / 2;
