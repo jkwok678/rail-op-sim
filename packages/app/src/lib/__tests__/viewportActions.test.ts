@@ -5,6 +5,7 @@ import {
 	FIT_PADDING,
 	fitToView,
 	frameCells,
+	uncoveredWidth,
 	type ZoomableViewport,
 	zoomIn,
 	zoomOut,
@@ -91,5 +92,18 @@ describe("framing cells", () => {
 		);
 		frameCells({ frame }, []);
 		expect(frame).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe("uncoveredWidth", () => {
+	it("is what the side panel leaves of the map", () => {
+		const map = { left: 0, width: 800 };
+		expect(uncoveredWidth(map)).toBe(800);
+		expect(uncoveredWidth(map, 416)).toBe(416);
+		expect(uncoveredWidth(map, 800)).toBe(800);
+	});
+
+	it("is the whole map when the panel leaves too little of it", () => {
+		expect(uncoveredWidth({ left: 0, width: 390 }, 6)).toBe(390);
 	});
 });

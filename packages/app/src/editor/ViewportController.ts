@@ -1,5 +1,5 @@
 import type { Application, Container, Ticker } from "pixi.js";
-import type { WorldRect } from "#/lib/viewportActions";
+import { uncoveredWidth, type WorldRect } from "#/lib/viewportActions";
 import type { PlacementViewport } from "./PlacementController";
 
 export interface ViewportState {
@@ -140,7 +140,10 @@ export class ViewportController implements PlacementViewport {
 	 */
 	frame(rect: WorldRect, padding: number): void {
 		const box = this.canvas.parentElement?.getBoundingClientRect();
-		const width = box?.width || this.app.screen.width;
+		const panel = document.querySelector("[data-side-panel]");
+		const width = box?.width
+			? uncoveredWidth(box, panel?.getBoundingClientRect().left)
+			: this.app.screen.width;
 		const height = box?.height || this.app.screen.height;
 		const zoom = Math.min(
 			(width - padding * 2) / Math.max(1, rect.right - rect.left),
