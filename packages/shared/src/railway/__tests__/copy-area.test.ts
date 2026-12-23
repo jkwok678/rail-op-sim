@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { loadMap, unorderedMap } from "../../testing";
 import {
 	beginRecording,
@@ -320,6 +320,22 @@ describe("placePiece after a copy", () => {
 			]);
 		},
 	);
+
+	it("gives all platforms placed between two stations one of the names", () => {
+		const ask = vi.fn(() => "Barton");
+		const map = new Map_({ textSelectionPrompt: ask });
+		map.setImageSize(1);
+		addStation(map, [0], 0, "Alton");
+		addStation(map, [3], 0, "Barton");
+		addPlatforms(map, [10, 11], 0);
+		placePiece(map, copyArea(map, areaBetween(10, 0, 11, 0), COPY), {
+			x: 1,
+			y: 0,
+		});
+		expect(nameAt(map, 1, 0)).toBe("Alton");
+		expect(nameAt(map, 2, 0)).toBe("Alton");
+		expect(ask).not.toHaveBeenCalled();
+	});
 
 	it("does not name plain track or a bridge beside a station", () => {
 		const map = newMap();
