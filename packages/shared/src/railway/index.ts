@@ -84,9 +84,12 @@ export {
 export {
 	convertRailosRailway,
 	convertRailosTimetable,
+	encodeRailosText,
 	InvalidRailosFileError,
 	type RailosRailwayResult,
 	type RailosTimetableResult,
+	type RailosTimetableText,
+	writeRailosTimetable,
 } from "./railos";
 export {
 	cellToLocation,

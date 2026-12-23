@@ -1,3 +1,4 @@
+export { encodeRailosText } from "./characters";
 export {
 	convertRailosRailway,
 	InvalidRailosFileError,
@@ -7,3 +8,7 @@ export {
 	convertRailosTimetable,
 	type RailosTimetableResult,
 } from "./timetable";
+export {
+	type RailosTimetableText,
+	writeRailosTimetable,
+} from "./timetableWriter";

@@ -16,7 +16,7 @@ export interface RailosTimetableResult {
 	warnings: string[];
 }
 
-const COMMANDS = new Set(
+export const RAILOS_COMMANDS: ReadonlySet<string> = new Set(
 	"Snt Sfs Sns Sns-fsh Snt-sh Sns-sh pas jbo fsp rsp cdt dsc cms Fns Fjo Fer Frh-sh Fns-sh F-nshs Frh".split(
 		" ",
 	),
@@ -268,7 +268,7 @@ function parseAction(field: string, seenLocation: boolean): Action {
 	if (time === null) throw new Error(`no time in "${field}"`);
 	const rest = text.slice(6);
 	const [word = "", third, fourth] = rest.split(";");
-	if (timeOf(rest) !== null || !COMMANDS.has(word)) {
+	if (timeOf(rest) !== null || !RAILOS_COMMANDS.has(word)) {
 		return parseStop(time, rest, seenLocation, w);
 	}
 	return parseCommand(word, time, third, fourth, w);
