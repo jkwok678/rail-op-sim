@@ -869,11 +869,11 @@ Restated, as M20 was, against what the codebase actually is: a grid of cells wit
 - [x] Signal aspects are recomputed from routes and occupancy every step. Each signal is one step better than the next one ahead; buffers count as a red signal and an exit as clear.
 - [x] Points have a lie: the main rail by default, set by routes, and thrown by hand when nothing holds them.
 - [x] Trains are a 200 m body laid back from the front, measured in metres. Each step:
-  - they look ahead for their movement authority: a red signal, buffers, the train ahead, points lying against them, or their stop point;
+  - they look ahead for their movement authority: a red signal, buffers, their stop point, or a train ahead where they are due to stop or the signaller drives them;
   - they brake on a curve at half their brake rate, and accelerate under power up to an adhesion cap;
   - they keep to speed limits ahead;
   - they enter from an exit or start standing on two cells, and leave by an exit.
-- [x] Faults: a SPAD stops the train, and two trains on one rail crash.
+- [x] Faults: a SPAD stops the train, two trains on one rail crash, and points set against a train derail it.
 - [x] Automatic level crossings (OPERATE-MODE §5.12, `sim/crossings.ts`). Crossing cells on parallel tracks side by side are one crossing whose barriers move together.
   - A route set over a crossing lowers its barriers: 30 s, shortened below ×1 so it takes the same real time, and at once before the clock starts. Signals protecting it stay red until they are down.
   - Once no route or train is on it, it rises again in 10 s. The time it stood down for nothing (past a 3 minute allowance once a train has crossed) adds to `excessLcDownMins`.

@@ -1,6 +1,6 @@
 # Rail Ops Sim — Status and Next Steps
 
-> **Last checked against the code: 2026-12-22**, at `b74fc71` plus the partial-milestone PRs up to 10a.
+> **Last checked against the code: 2026-12-22**, at `b74fc71` plus the partial-milestone PRs up to 10b.
 >
 > This file says what is built, what is not, and what comes next. [PLAN.md](PLAN.md) keeps the architecture decisions and the detailed task list for each milestone. Where a checkbox there disagrees with this file, this file is newer.
 >
@@ -36,7 +36,7 @@ Numbers are PLAN.md's. M2–M19 were sketched for a vertex/edge graph; what was 
 | 6 | Save and load | 🟡 Partial | Files and one autosave work. No list of named saves |
 | 7 | Transport and worker | ✅ Done | |
 | 8 | Simulation loop | ✅ Done | |
-| 9 | Train physics | ✅ Done | Fine differences from RailOS remain (section 3) |
+| 9 | Train physics | ✅ Done | Acceleration is capped at 1 m/s², which RailOS does not do |
 | 10 | Trains on the map | ✅ Done | |
 | 11 | Train control | ✅ Done | Context menu and tooltip instead of a HUD |
 | 12 | Occupancy | ✅ Done | Per rail in each cell, not per block |
@@ -116,13 +116,6 @@ Numbers are PLAN.md's. M2–M19 were sketched for a vertex/edge graph; what was 
 
 Items marked **(new)** come from the December 2026 comparison with RailOS and are not in PLAN.md.
 
-### Trains
-These are PR 10b in [PARTIAL_MILESTONES_PLAN.md](PARTIAL_MILESTONES_PLAN.md), agreed and next.
-
-- [ ] **(new)** Derailment on points set the wrong way (§6.4.1). Trains stop short of them today
-- [ ] **(new)** Running into a train ahead on the same track. Trains stop short of it today
-- [ ] **(new)** Physics detail: 80% power at the rail, and coasting without power
-
 ### Disruptions
 - [ ] Random delays (§9.1, M25)
 - [ ] Train failures and repair (§9.2)
@@ -184,10 +177,9 @@ Each of these gives a warning, because we have nowhere to keep it yet.
 ## 4. Suggested order
 
 1. **The partial milestones**, in the order [PARTIAL_MILESTONES_PLAN.md](PARTIAL_MILESTONES_PLAN.md) gives.
-2. **Trains that run as RailOS's do.** PR 10b there: derailments, running into a train ahead, and the physics detail.
-3. **The rest of operating feedback.** Warnings, the `W` flag, the score, and restart.
-4. **Disruptions.** The seeded random source first, then delays, failures and speed restrictions. The warnings from step 3 are how the player hears about them.
-5. **Editing speed.** Duplicating and time-shifting services, then area selection and copy/paste in the builder.
+2. **The rest of operating feedback.** Warnings, the `W` flag, the score, and restart.
+3. **Disruptions.** The seeded random source first, then delays, failures and speed restrictions. The warnings from step 2 are how the player hears about them.
+4. **Editing speed.** Duplicating and time-shifting services, then area selection and copy/paste in the builder.
 
 ### To decide
 - **Track circuit faults in M25.** They were designed for the old block model and go beyond RailOS. Keep, redesign or drop?
