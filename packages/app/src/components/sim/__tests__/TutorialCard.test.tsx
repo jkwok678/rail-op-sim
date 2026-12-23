@@ -7,7 +7,7 @@ import {
 	screen,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TutorialCard } from "#/components/sim/operate/TutorialCard";
+import { TutorialCard } from "#/components/sim/TutorialCard";
 import { simView, trainView } from "#/lib/__tests__/test-helpers";
 import { startTutorial } from "#/lib/tutorialActions";
 import { operateWith } from "#/lib/welcomeActions";
