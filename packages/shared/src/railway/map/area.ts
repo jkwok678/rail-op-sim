@@ -155,14 +155,24 @@ export function setAreaValues(
 	});
 }
 
-export function allowBothDirections(map: Map_, area: MapArea): void {
-	forEachTrackIn(map, area, (track) => {
-		// why: a track refuses every pair it cannot carry, which keeps one-way track one-way.
-		for (let entry = 0; entry <= 8; entry++) {
-			for (let exit = 0; exit <= 8; exit++) {
-				track.addPreferredDirection(entry, exit);
-			}
+function allowEveryRoute(track: Track): void {
+	// why: a track refuses every pair it cannot carry, which keeps one-way track one-way.
+	for (let entry = 0; entry <= 8; entry++) {
+		for (let exit = 0; exit <= 8; exit++) {
+			track.addPreferredDirection(entry, exit);
 		}
+	}
+}
+
+/** why: the check afterwards removes what cannot be followed, such as routes that meet head on, as any later edit would. */
+export function allowBothDirections(map: Map_, area: MapArea): void {
+	map.deferPreferredDirectionRevalidation(() => {
+		forEachTrackIn(map, area, (track) => {
+			allowEveryRoute(track);
+			// why: the two ends of a portal are one piece of track, and a route into one that cannot leave the other is broken.
+			const partner = track.getOtherLinkedTrack();
+			if (partner) allowEveryRoute(partner);
+		});
 	});
 }
 

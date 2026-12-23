@@ -25,7 +25,10 @@ import {
 	isInArea,
 	setAreaValues,
 } from "../map/area";
-import { setPreferredDirectionsAlongPath } from "../map/map-connectivity";
+import {
+	collectPreferredDirectionIssues,
+	setPreferredDirectionsAlongPath,
+} from "../map/map-connectivity";
 import { serializeMap } from "../map/map-serialization";
 import { createTrackData } from "../track/track-factory";
 import type { FontInfo } from "../types";
@@ -315,10 +318,34 @@ describe("allowBothDirections", () => {
 		expect(endRecording()).toEqual([]);
 	});
 
+	it("directs both ends of a portal when only one lies in the area", () => {
+		const map = linkedLine();
+		const portal = defined(map.getTracksOfKind("linked")[0]);
+		const [x, y] = [portal.getLocationX(), portal.getLocationY()];
+		allowBothDirections(map, areaBetween(x, y, x, y));
+		expect(portal.isBidirectional()).toBe(true);
+		expect(portal.getOtherLinkedTrack()?.isBidirectional()).toBe(true);
+		expect(collectPreferredDirectionIssues(map)).toEqual([]);
+	});
+
+	it("leaves no broken route between one-way tracks that meet head on", () => {
+		const map = newMap();
+		map.addTrack(createTrackData("directed", DirectedType.DIRECTEDRIGHT), 0, 0);
+		map.addTrack(createTrackData("directed", DirectedType.DIRECTEDLEFT), 1, 0);
+		allowBothDirections(map, areaBetween(0, 0, 1, 0));
+		expect(collectPreferredDirectionIssues(map)).toEqual([]);
+	});
+
 	it("covers every route of a crossover and of a switch", () => {
 		const map = newMap();
 		map.addTrack(createTrackData("crossover", CrossoverType.CROSSOVER1), 0, 0);
 		map.addTrack(createTrackData("switch", SwitchType.SWITCHTIGHT1), 5, 0);
+		for (const x of [0, 5]) {
+			for (const dx of [-1, 1]) map.addTrack(straight(), x + dx, 0);
+			for (const y of [-1, 1]) {
+				map.addTrack(createTrackData("straight", StraightType.STRAIGHTV), x, y);
+			}
+		}
 		allowBothDirections(map, areaBetween(0, 0, 5, 0));
 		for (const x of [0, 5]) {
 			expect(trackAt(map, x, 0).getPreferredDirections()).toHaveLength(4);
@@ -328,6 +355,7 @@ describe("allowBothDirections", () => {
 
 	it("leaves one-way track one-way, and track outside alone", () => {
 		const map = newMap();
+		map.addTrack(straight(), -1, 0);
 		map.addTrack(straight(), 0, 0);
 		map.addTrack(createTrackData("directed", DirectedType.DIRECTEDRIGHT), 1, 0);
 		map.addTrack(straight(), 2, 0);
