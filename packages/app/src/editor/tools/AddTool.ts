@@ -1,6 +1,7 @@
 import {
 	createTrackData,
 	deleteCell,
+	deleteTopElement,
 	ElementAlreadyExistsError,
 	isOneOf,
 	kindToPhrase,
@@ -132,7 +133,7 @@ export class AddTool implements EditorTool {
 		// why: a crossing or a platform sits on the track, so each peels off before the cell itself is deleted.
 		if (this.removeLevelCrossing(gx, gy)) return;
 		if (this.removePlatform(gx, gy)) return;
-		this.deleteWholeElement(gx, gy, () => map.deleteElement(gx, gy));
+		this.deleteWholeElement(gx, gy, () => deleteTopElement(map, gx, gy));
 	}
 
 	/** why: Delete names the whole cell, so it does in one undo step what right-clicking until the cell is empty does in several. */

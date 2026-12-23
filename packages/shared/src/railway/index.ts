@@ -44,6 +44,7 @@ export {
 	copyArea,
 	deleteArea,
 	deleteCell,
+	deleteTopElement,
 	isInArea,
 	placePiece,
 } from "./map/area";
