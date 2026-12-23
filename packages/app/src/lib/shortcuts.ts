@@ -301,14 +301,14 @@ export const SHORTCUTS: Record<ShortcutId, Shortcut> = {
 		id: "deleteElement",
 		hotkey: "Delete",
 		display: "Delete",
-		label: "Delete selected element",
+		label: "Delete selection",
 		group: "Edit",
 	},
 	deleteElementBackspace: {
 		id: "deleteElementBackspace",
 		hotkey: "Backspace",
 		display: "Backspace",
-		label: "Delete selected element",
+		label: "Delete selection",
 		group: "Edit",
 	},
 	escape: {

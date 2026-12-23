@@ -1,4 +1,5 @@
 import {
+	type MapArea,
 	SignalAspect,
 	type SignalAspectValue,
 	type TrackKind,
@@ -232,6 +233,9 @@ export interface EditorState extends DisplaySettings {
 	selectedElement: SelectedElement | null;
 	setSelectedElement: (element: SelectedElement | null) => void;
 
+	selectedArea: MapArea | null;
+	setSelectedArea: (area: MapArea | null) => void;
+
 	directionStart: { gx: number; gy: number } | null;
 	setDirectionStart: (loc: { gx: number; gy: number } | null) => void;
 
@@ -269,6 +273,7 @@ export const useEditorStore = create<EditorState>((set) => ({
 	sectionEnd: null,
 	sectionTracks: [],
 	selectedElement: null,
+	selectedArea: null,
 	directionStart: null,
 	directionHint: null,
 	directionMode: "set",
@@ -284,6 +289,7 @@ export const useEditorStore = create<EditorState>((set) => ({
 			sectionEnd: null,
 			sectionTracks: [],
 			selectedElement: null,
+			selectedArea: null,
 			directionStart: null,
 			directionHint: null,
 			// why: erase is destructive and should not still be armed when the direction tool is picked up again.
@@ -411,8 +417,17 @@ export const useEditorStore = create<EditorState>((set) => ({
 			"store",
 			`setSelectedElement: ${element ? `(${element.gx},${element.gy})` : "null"}`,
 		);
-		set({ selectedElement: element });
+		// why: the two share a panel and the Delete key. A click on empty ground clears both.
+		set({ selectedElement: element, selectedArea: null });
 	},
+
+	setSelectedArea: (area) =>
+		// why: undo and redo clear the area, and must leave a selected element alone.
+		set(
+			area
+				? { selectedArea: area, selectedElement: null }
+				: { selectedArea: null },
+		),
 
 	setDirectionStart: (loc) => {
 		debugLog(

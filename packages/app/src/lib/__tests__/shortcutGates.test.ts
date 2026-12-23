@@ -7,6 +7,7 @@ const state = (
 	mode: "railway",
 	tool: "select",
 	elementSelected: false,
+	areaSelected: false,
 	canUndo: true,
 	canRedo: true,
 	railwayConnected: true,
@@ -57,13 +58,14 @@ describe("liveShortcuts", () => {
 		);
 	});
 
-	it("offers Delete only for a selected element, in railway mode, with no overlay", () => {
+	it("offers Delete only for a selected element or area, in railway mode, with no overlay", () => {
 		const deletes = (overrides: Partial<ShortcutGateState>) => {
 			const live = liveShortcuts(state(overrides));
 			return [live.deleteElement, live.deleteElementBackspace];
 		};
 		expect(deletes({})).toEqual([false, false]);
 		expect(deletes({ elementSelected: true })).toEqual([true, true]);
+		expect(deletes({ areaSelected: true })).toEqual([true, true]);
 		for (const blocked of [
 			{ mode: "timetable" },
 			{ mode: "operate" },
@@ -71,10 +73,12 @@ describe("liveShortcuts", () => {
 			{ editDialogOpen: true },
 			{ documentsLocked: true },
 		] satisfies Partial<ShortcutGateState>[]) {
-			expect(deletes({ elementSelected: true, ...blocked })).toEqual([
-				false,
-				false,
-			]);
+			for (const selection of [
+				{ elementSelected: true },
+				{ areaSelected: true },
+			]) {
+				expect(deletes({ ...selection, ...blocked })).toEqual([false, false]);
+			}
 		}
 	});
 

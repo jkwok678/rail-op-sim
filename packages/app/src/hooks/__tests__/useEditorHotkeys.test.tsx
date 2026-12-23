@@ -85,6 +85,7 @@ const reset = () => {
 		trackStatus: null,
 		sectionStart: null,
 		selectedElement: null,
+		selectedArea: null,
 		directionStart: null,
 		directionMode: "set",
 	});
@@ -209,6 +210,16 @@ describe("useEditorHotkeys", () => {
 			expect(useEditorStore.getState().selectedElement).toBeNull();
 		});
 
+		it.each(["Delete", "Backspace"])("%s removes the area", (key) => {
+			useEditorStore
+				.getState()
+				.setSelectedArea({ left: 0, bottom: 0, right: 2, top: 2 });
+			render(<Harness />);
+			press(key);
+			expect(controller.map.getConcourseAt(1, 1)).toBeNull();
+			expect(useEditorStore.getState().selectedArea).toBeNull();
+		});
+
 		it.each(["text", "number"])("is left to a %s field", (type) => {
 			render(<Harness />);
 			const input = document.createElement("input");
@@ -234,6 +245,15 @@ describe("useEditorHotkeys", () => {
 			press("Backspace");
 			expect(controller.map.getConcourseAt(1, 1)).not.toBeNull();
 		});
+	});
+
+	it("Escape clears the selected area", () => {
+		render(<Harness />);
+		useEditorStore
+			.getState()
+			.setSelectedArea({ left: 0, bottom: 0, right: 2, top: 2 });
+		press("Escape");
+		expect(useEditorStore.getState().selectedArea).toBeNull();
 	});
 
 	it("Escape clears the selected element", () => {

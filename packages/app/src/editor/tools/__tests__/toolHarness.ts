@@ -61,6 +61,7 @@ export function stubLayers() {
 			container: hiddenContainer(),
 			selection: new Container(),
 			setElementSelection: vi.fn(),
+			setAreaSelection: vi.fn(),
 			sync: vi.fn(),
 			syncSelection: vi.fn(),
 			setLinkPreview: vi.fn(),

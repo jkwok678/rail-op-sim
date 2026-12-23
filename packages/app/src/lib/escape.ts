@@ -1,3 +1,4 @@
+import type { MapArea } from "@rail-op-sim/shared";
 import type { AddKind, PendingText, Tool } from "#/store/editor-store";
 
 /**
@@ -24,6 +25,7 @@ export interface EscapeContext {
 	showShortcuts: boolean;
 	sectionStart: { gx: number; gy: number } | null;
 	selectedElement: { gx: number; gy: number } | null;
+	selectedArea: MapArea | null;
 	directionStart: { gx: number; gy: number } | null;
 	timetableCellPick: unknown | null;
 	operateRouteStart?: unknown | null;
@@ -51,7 +53,9 @@ export function resolveEscape(ctx: EscapeContext): EscapeAction {
 	if (ctx.operateRouteStart) return { type: "abandonRoute" };
 	if (ctx.operateCancelArmed) return { type: "disarmRouteCancel" };
 	if (ctx.sectionStart) return { type: "cancelSection" };
-	if (ctx.selectedElement) return { type: "clearSelection" };
+	if (ctx.selectedElement || ctx.selectedArea) {
+		return { type: "clearSelection" };
+	}
 	if (ctx.directionStart) return { type: "cancelDirection" };
 	// why: leaving a mode is the switcher's job, so Escape never does it. In timetable mode the tool is pinned to Select and the cascade ends here.
 	if (ctx.tool === "add" && ctx.selectedKind) return { type: "paletteBack" };

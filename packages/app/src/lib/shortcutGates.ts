@@ -7,6 +7,7 @@ export interface ShortcutGateState {
 	mode: AppMode;
 	tool: Tool;
 	elementSelected: boolean;
+	areaSelected: boolean;
 	/** why: of the document the mode edits, the railway or the timetable. */
 	canUndo: boolean;
 	canRedo: boolean;
@@ -34,7 +35,7 @@ function railwayExceptions(
 ): Partial<Record<ShortcutId, boolean>> {
 	const editingRailway = state.mode === "railway";
 	const toolsLive = !overlayOpen && editingRailway;
-	const canDelete = toolsLive && state.elementSelected;
+	const canDelete = toolsLive && (state.elementSelected || state.areaSelected);
 	return {
 		toolSelect: toolsLive,
 		toolAdd: toolsLive,

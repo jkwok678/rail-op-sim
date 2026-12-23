@@ -9,6 +9,7 @@ const base: EscapeContext = {
 	showShortcuts: false,
 	sectionStart: null,
 	selectedElement: null,
+	selectedArea: null,
 	directionStart: null,
 	timetableCellPick: null,
 };
@@ -66,6 +67,16 @@ describe("resolveEscape", () => {
 		expect(resolveEscape(at({ selectedElement, showShortcuts: true }))).toEqual(
 			{ type: "none" },
 		);
+	});
+
+	it("clears the selected area before it leaves the tool", () => {
+		const selectedArea = { left: 0, bottom: 0, right: 2, top: 1 };
+		expect(resolveEscape(at({ selectedArea, tool: "link" }))).toEqual({
+			type: "clearSelection",
+		});
+		expect(resolveEscape(at({ selectedArea, showShortcuts: true }))).toEqual({
+			type: "none",
+		});
 	});
 
 	it("cancels a section selection before anything else", () => {

@@ -309,7 +309,7 @@ describe("PlacementController dispatch", () => {
 			controller.nameElementAt(2, 1, "Alton", "platform");
 			const before = controller.serialize();
 
-			controller.deleteSelectedElement();
+			controller.deleteSelection();
 			expect(controller.map.getTrackAt(2, 1)).toBeNull();
 			expect(selected()).toBeNull();
 			expect(
@@ -325,7 +325,7 @@ describe("PlacementController dispatch", () => {
 		it("deletes a track along with the named location on it", () => {
 			controller.map.createAddNamedLocation(2, 1);
 			expect(controller.map.getNamedLocationAt(2, 1)).not.toBeNull();
-			controller.deleteSelectedElement();
+			controller.deleteSelection();
 			expect(controller.map.getElementAt(2, 1)).toBeNull();
 			expect(controller.map.getNamedLocationAt(2, 1)).toBeNull();
 
@@ -336,7 +336,7 @@ describe("PlacementController dispatch", () => {
 
 		it("deletes nothing with nothing selected", () => {
 			useEditorStore.getState().setSelectedElement(null);
-			controller.deleteSelectedElement();
+			controller.deleteSelection();
 			expect(controller.map.getTrackAt(2, 1)).not.toBeNull();
 		});
 
@@ -385,6 +385,108 @@ describe("PlacementController dispatch", () => {
 				useModeStore.setState({ mode });
 				press(2, 1);
 				expect(selected(), mode).toBeNull();
+			}
+		});
+	});
+
+	describe("selecting an area", () => {
+		const area = () => useEditorStore.getState().selectedArea;
+		const fire = (type: string, gx: number, gy: number, buttons = 1) =>
+			canvas.dispatchEvent(
+				new MouseEvent(type, { clientX: cx(gx), clientY: cy(gy), buttons }),
+			);
+
+		beforeEach(() => {
+			selectStraight();
+			for (const gx of [0, 1, 2, 3]) press(gx, 0);
+			useEditorStore.getState().setTool("select");
+		});
+
+		it("deletes it in one step, which undo and redo reverse", () => {
+			const before = controller.serialize();
+			press(1, -1, { toGx: 2, toGy: 1 });
+			expect(area()).toEqual({ left: 1, bottom: -1, right: 2, top: 1 });
+
+			controller.deleteSelection();
+			expect(controller.map.getTotalTrack()).toBe(2);
+			expect(area()).toBeNull();
+			expect(useEditorStore.getState().undoLabel).toBe("Delete area");
+
+			controller.undo();
+			expect(controller.serialize()).toEqual(before);
+			controller.redo();
+			expect(controller.map.getTotalTrack()).toBe(2);
+		});
+
+		it("adds no undo step when the area is empty", () => {
+			press(5, 5, { toGx: 8 });
+			controller.deleteSelection();
+			expect(useEditorStore.getState().undoLabel).toBe("Add straight track");
+		});
+
+		it("is not drawn with the right button", () => {
+			press(0, 0, { toGx: 3, button: 2 });
+			expect(area()).toBeNull();
+		});
+
+		it("is not drawn while the view is panned", () => {
+			viewport.isPanning = true;
+			press(0, 0, { toGx: 3 });
+			expect(area()).toBeNull();
+		});
+
+		it("is not drawn outside railway mode", () => {
+			for (const mode of ["timetable", "operate"] as const) {
+				useModeStore.setState({ mode });
+				press(0, 0, { toGx: 3 });
+				expect(area(), mode).toBeNull();
+			}
+		});
+
+		it("is not finished in a mode entered during the press", () => {
+			fire("pointerdown", 0, 0);
+			useModeStore.setState({ mode: "timetable" });
+			fire("pointermove", 3, 0);
+			fire("pointerup", 3, 0, 0);
+			expect(area()).toBeNull();
+		});
+
+		it("stops at the edge of the canvas and carries on when the pointer comes back", () => {
+			fire("pointerdown", 0, 0);
+			fire("pointermove", 2, 0);
+			fire("pointerleave", 9, 0);
+			expect(area()?.right).toBe(2);
+			fire("pointermove", 3, 0);
+			expect(area()?.right).toBe(3);
+			fire("pointerup", 3, 0, 0);
+			expect(area()?.right).toBe(3);
+		});
+
+		it("ends at the edge when the button is let go outside", () => {
+			fire("pointerdown", 0, 0);
+			fire("pointermove", 2, 0);
+			fire("pointerleave", 9, 0);
+			fire("pointermove", 3, 0, 0);
+			expect(area()?.right).toBe(2);
+			fire("pointermove", 1, 0, 0);
+			expect(area()?.right).toBe(2);
+		});
+
+		it("clears on undo, redo, a load, and a change of tool", () => {
+			const select = () => {
+				useEditorStore.getState().setTool("select");
+				press(0, 0, { toGx: 3 });
+				expect(area()).not.toBeNull();
+			};
+			for (const act of [
+				() => controller.undo(),
+				() => controller.redo(),
+				() => controller.loadFromData(controller.serialize()),
+				() => useEditorStore.getState().setTool("add"),
+			]) {
+				select();
+				act();
+				expect(area()).toBeNull();
 			}
 		});
 	});

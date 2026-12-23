@@ -160,8 +160,8 @@ const run: Record<ShortcutId, () => void> = {
 
 	undo: () => stepHistory("undo"),
 	redo: () => stepHistory("redo"),
-	deleteElement: () => placement.current?.deleteSelectedElement(),
-	deleteElementBackspace: () => placement.current?.deleteSelectedElement(),
+	deleteElement: () => placement.current?.deleteSelection(),
+	deleteElementBackspace: () => placement.current?.deleteSelection(),
 
 	help: () => useEditorStore.getState().toggleShortcuts(),
 	escape: runEscape,
@@ -227,6 +227,7 @@ function useShortcutGateState(): ShortcutGateState {
 		mode,
 		tool: useEditorStore((s) => s.tool),
 		elementSelected: useEditorStore((s) => s.selectedElement !== null),
+		areaSelected: useEditorStore((s) => s.selectedArea !== null),
 		canUndo: mode === "timetable" ? timetableUndo : railwayUndo,
 		canRedo: mode === "timetable" ? timetableRedo : railwayRedo,
 		railwayConnected: useEditorStore((s) => Boolean(s.trackStatus?.connected)),

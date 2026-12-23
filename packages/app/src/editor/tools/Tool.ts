@@ -43,6 +43,18 @@ export interface ToolPointer {
  */
 export type ReleaseKind = "cancelled" | "drag" | "click";
 
+// why: CSS pixels; travel below this is still a click.
+const DRAG_THRESHOLD = 3;
+
+type ScreenPoint = Pick<ToolPointer, "clientX" | "clientY">;
+
+export function isDrag(from: ScreenPoint, to: ScreenPoint): boolean {
+	return (
+		Math.abs(to.clientX - from.clientX) > DRAG_THRESHOLD ||
+		Math.abs(to.clientY - from.clientY) > DRAG_THRESHOLD
+	);
+}
+
 /** why: a tool only reads the store, which is what makes a fake trivial. */
 export interface StoreReader<S> {
 	getState(): S;
