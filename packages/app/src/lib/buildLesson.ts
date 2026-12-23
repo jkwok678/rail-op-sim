@@ -7,10 +7,10 @@ import {
 	readPracticeLine,
 } from "#/lib/practiceLine";
 import { after } from "#/lib/timers";
+import { continueToTimetableTutorial } from "#/lib/timetableLesson";
 import { frameCells } from "#/lib/viewportActions";
 import { startNewRailway, type WelcomeResult } from "#/lib/welcomeActions";
 import { useEditorStore } from "#/store/editor-store";
-import { useModeStore } from "#/store/mode-store";
 import type { PromptHost } from "#/store/replace-prompt-store";
 import { beginLesson } from "#/store/tutorial-store";
 
@@ -29,7 +29,7 @@ const buildLesson: Lesson = {
 	modes: ["railway"],
 	finish: {
 		label: "Write a timetable",
-		run: () => void useModeStore.getState().setMode("timetable"),
+		run: () => void continueToTimetableTutorial(),
 	},
 	restart: () => void startBuildTutorial("dialog"),
 	watch(report) {

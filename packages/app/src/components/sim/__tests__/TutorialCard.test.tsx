@@ -8,7 +8,13 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TutorialCard } from "#/components/sim/TutorialCard";
-import { simView, trainView } from "#/lib/__tests__/test-helpers";
+import {
+	lessonCard,
+	lessonStub,
+	simView,
+	trainView,
+} from "#/lib/__tests__/test-helpers";
+import { startBuildTutorial } from "#/lib/buildLesson";
 import { operateLesson } from "#/lib/operateLesson";
 import { startTutorial } from "#/lib/tutorialActions";
 import { operateWith } from "#/lib/welcomeActions";
@@ -20,11 +26,13 @@ import {
 	endTutorial,
 	useTutorialStore,
 } from "#/store/tutorial-store";
-import { useWelcomeStore } from "#/store/welcome-store";
 
 vi.mock("#/store/sim-bridge", async (importActual) => ({
 	...(await importActual<typeof import("#/store/sim-bridge")>()),
 	restartSimSession: vi.fn(),
+}));
+vi.mock("#/lib/buildLesson", () => ({
+	startBuildTutorial: vi.fn(async () => ({ ok: true })),
 }));
 vi.mock("#/lib/welcomeActions", async (importActual) => ({
 	...(await importActual<typeof import("#/lib/welcomeActions")>()),
@@ -40,7 +48,6 @@ const show = (view = simView()) =>
 beforeEach(() => {
 	useModeStore.setState({ mode: "operate" });
 	useOperateStore.getState().reset();
-	useWelcomeStore.setState({ open: false });
 });
 
 afterEach(() => {
@@ -86,7 +93,7 @@ describe("TutorialCard", () => {
 		expect(restartSimSession).toHaveBeenCalled();
 	});
 
-	it("leads on to the ready-made railways", () => {
+	it("leads on to building a railway", () => {
 		render(<TutorialCard />);
 		act(() => beginLesson(operateLesson));
 		const counters = { ...simView().counters, onTimeArrivals: 1 };
@@ -109,12 +116,23 @@ describe("TutorialCard", () => {
 		);
 		expect(status().textContent).toMatch(/right-click the start of the route/);
 		show(simView({ run: "running", counters }));
-		press("Choose a railway");
+		press("Build a railway");
 		expect(useTutorialStore.getState().lesson).toBeNull();
-		expect(useWelcomeStore.getState()).toMatchObject({
-			open: true,
-			step: "operate",
+		expect(startBuildTutorial).toHaveBeenCalledWith("dialog");
+	});
+
+	it("hides Next when canNext is false and moves to the top-left in timetable mode", () => {
+		useModeStore.setState({ mode: "timetable" });
+		const { lesson, report } = lessonStub({ modes: ["timetable"] });
+		render(<TutorialCard />);
+		act(() => {
+			beginLesson(lesson);
+			report(lessonCard({ canNext: false }));
 		});
+		expect(screen.queryByRole("button", { name: "Next" })).toBeNull();
+		expect(
+			screen.getByRole("region", { name: "Tutorial" }).className,
+		).toContain("max-lg:top-16");
 	});
 });
 

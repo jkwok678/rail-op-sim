@@ -17,6 +17,7 @@ import { defined } from "#/lib/__tests__/test-helpers";
 import { startBuildTutorial } from "#/lib/buildLesson";
 import { pickFiles } from "#/lib/documentFile";
 import type { RestoredSession } from "#/lib/sessionActions";
+import { startTimetableTutorial } from "#/lib/timetableLesson";
 import { startTutorial } from "#/lib/tutorialActions";
 import {
 	type LoadedRailway,
@@ -46,6 +47,9 @@ vi.mock("#/lib/welcomeActions", async (importActual) => ({
 }));
 vi.mock("#/lib/buildLesson", () => ({
 	startBuildTutorial: vi.fn(async () => ({ ok: true })),
+}));
+vi.mock("#/lib/timetableLesson", () => ({
+	startTimetableTutorial: vi.fn(async () => ({ ok: true })),
 }));
 vi.mock("#/lib/tutorialActions", () => ({
 	startTutorial: vi.fn(async () => ({ ok: true })),
@@ -145,6 +149,7 @@ describe("WelcomeDialog", () => {
 	it.each([
 		[/Run a railway/, startTutorial],
 		[/Build a railway/, startBuildTutorial],
+		[/Write a timetable/, startTimetableTutorial],
 	])(
 		"starts the tutorial %s, or stays open when the user keeps their work",
 		async (name, start) => {

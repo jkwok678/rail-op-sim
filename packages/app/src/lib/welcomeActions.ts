@@ -122,7 +122,7 @@ export async function readTimetableFile(file: File): Promise<LoadedTimetable> {
  * why: after the mode change has laid out its side panel, so the railway is
  * framed in the space left for it rather than under the panel.
  */
-function frameRailway(): void {
+export function frameRailway(): void {
 	after(0, () => {
 		const controller = placement.current;
 		if (!controller) return;
@@ -179,6 +179,7 @@ function showImportWarnings(loaded: (LoadedRailway | LoadedTimetable)[]): void {
 
 export async function startTimetableOn(
 	railway: LoadedRailway,
+	host: PromptHost = "welcome",
 ): Promise<WelcomeResult> {
 	const { replaced } = await replaceWork(
 		{
@@ -187,7 +188,7 @@ export async function startTimetableOn(
 			railway: { data: railway.map, format: railway.format },
 			timetable: { data: createEmptyTimetable(), format: railway.format },
 		},
-		"welcome",
+		host,
 	);
 	if (!replaced) return CANCELLED;
 	showImportWarnings([railway]);
