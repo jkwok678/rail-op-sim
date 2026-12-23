@@ -132,6 +132,12 @@ function nextServiceRef(timetable: Timetable): ServiceRef {
 	return `1A${timetable.services.length}`;
 }
 
+/** why: in the same edit as the action, so that undo takes both away. */
+function withTrainFor(action: Action, service: Service): Service {
+	if (!createsTrain(action) || service.train) return service;
+	return { ...service, train: createDefaultTrainSpec() };
+}
+
 export const useTimetableStore = create<TimetableState>((set, get) => {
 	/** why: every mutator goes through here, so the issue list cannot describe a timetable that is gone. */
 	const commit = (
@@ -307,13 +313,7 @@ export const useTimetableStore = create<TimetableState>((set, get) => {
 					const at = index ?? service.actions.length;
 					const actions = [...service.actions];
 					actions.splice(Math.max(0, Math.min(at, actions.length)), 0, action);
-					// why: in the same edit as the action, so that undo takes both away.
-					const needsTrain = createsTrain(action) && !service.train;
-					return {
-						...service,
-						...(needsTrain && { train: createDefaultTrainSpec() }),
-						actions,
-					};
+					return { ...withTrainFor(action, service), actions };
 				}),
 			);
 			debugLog("store", `timetable addAction: ${ref} ${action.kind}`);
@@ -322,7 +322,7 @@ export const useTimetableStore = create<TimetableState>((set, get) => {
 		updateAction: (ref, index, action, map) => {
 			commit(map, (timetable) =>
 				mapService(timetable, ref, (service) => ({
-					...service,
+					...withTrainFor(action, service),
 					actions: service.actions.map((a, i) => (i === index ? action : a)),
 				})),
 			);

@@ -278,6 +278,12 @@ export function actionTime(action: Action): SimTime | null {
 	return null;
 }
 
+/** why: a stop holds the train until its departure, so what follows is timed from there. */
+export function actionEndTime(action: Action): SimTime | null {
+	if (action.kind === "stop") return action.depart ?? action.arrive ?? null;
+	return actionTime(action);
+}
+
 export function actionLocation(action: Action): string | null {
 	if (action.kind === "stop" || action.kind === "pass") return action.location;
 	return null;

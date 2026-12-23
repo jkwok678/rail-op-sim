@@ -511,3 +511,101 @@ describe("shifting a service's times", () => {
 		expect(screen.queryByRole("alert")).toBeNull();
 	});
 });
+
+describe("reversing a service", () => {
+	const reverse = () =>
+		screen.getByRole<HTMLButtonElement>("button", { name: "Reverse" });
+	const only1A01 = () => {
+		const tt = timetable();
+		tt.services = [defined(tt.services[0], "services[0]")];
+		return tt;
+	};
+
+	it("adds the reverse below, selects it, and undoes in one step", () => {
+		store().replaceTimetable(only1A01(), null);
+		render(<TimetableEditor />);
+		expect(reverse().title).toContain("00:00");
+		fireEvent.click(reverse());
+		expect(store().timetable.services.map((s) => s.ref)).toEqual([
+			"1A01",
+			"1A02",
+		]);
+		expect(store().selectedServiceRef).toBe("1A02");
+		expect(store().timetable.services[1]?.actions).toMatchObject([
+			{ kind: "startNewService", time: 0 },
+			{ kind: "pass", time: 0 },
+			{ kind: "stop", arrive: parseSimTime("00:09") },
+			{ kind: "finishNewService", time: parseSimTime("00:10") },
+		]);
+		act(() => store().undo(null));
+		expect(store().timetable).toEqual(only1A01());
+	});
+
+	it.each([
+		["2B01", "problems"],
+		["3C01", "two or more actions"],
+	])("rests on %s and says why", (ref, reason) => {
+		seed(timetable(), ref);
+		render(<TimetableEditor />);
+		expect(reverse().disabled).toBe(true);
+		expect(reverse().parentElement?.title).toContain(reason);
+	});
+});
+
+describe("changing the kind of a start or finish", () => {
+	const choose = (from: string, to: string) => {
+		fireEvent.click(screen.getByRole("button", { name: new RegExp(from) }));
+		fireEvent.click(screen.getByRole("combobox", { name: "Kind" }));
+		fireEvent.click(screen.getByRole("option", { name: to }));
+	};
+
+	beforeEach(() => {
+		Element.prototype.scrollIntoView = () => {};
+	});
+
+	it("keeps a start's time and place in the list, and gives a new train its figures", () => {
+		store().replaceTimetable(timetable(), null);
+		act(() => store().selectService("2B01"));
+		render(<TimetableEditor />);
+		choose("^Take over from another service", "Start a new train");
+		const changed = store().timetable.services[1];
+		expect(changed?.actions[0]).toMatchObject({
+			kind: "startNew",
+			time: parseSimTime("07:00"),
+		});
+		expect(changed?.train).toBeDefined();
+		act(() => store().undo(null));
+		expect(store().timetable).toEqual(timetable());
+	});
+
+	it("keeps a finish's time, or takes the last action's when it had none", () => {
+		seed(timetable(), "1A01");
+		render(<TimetableEditor />);
+		choose("^Remain here", "Leave the map");
+		const finish = () => store().timetable.services[0]?.actions.at(-1);
+		expect(finish()).toMatchObject({
+			kind: "finishExit",
+			time: parseSimTime("06:10"),
+		});
+		fireEvent.change(screen.getByLabelText("Time"), {
+			target: { value: "06:12" },
+		});
+		fireEvent.click(screen.getByRole("combobox", { name: "Kind" }));
+		fireEvent.click(screen.getByRole("option", { name: "Join another train" }));
+		expect(finish()).toMatchObject({
+			kind: "finishJoin",
+			time: parseSimTime("06:12"),
+		});
+	});
+
+	it("offers only the kinds that can take its place", () => {
+		seed(timetable(), "1A01");
+		render(<TimetableEditor />);
+		fireEvent.click(screen.getByRole("button", { name: /^Start a new train/ }));
+		fireEvent.click(screen.getByRole("combobox", { name: "Kind" }));
+		expect(screen.queryByRole("option", { name: "Leave the map" })).toBeNull();
+		expect(
+			screen.getByRole("option", { name: "Start as a split portion" }),
+		).toBeDefined();
+	});
+});
