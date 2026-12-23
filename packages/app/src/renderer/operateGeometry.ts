@@ -232,6 +232,7 @@ const STATUS_COLORS: Record<Exclude<TrainView["status"], "waiting">, number> = {
 	dwelling: 0x86efac,
 	spad: 0xfde047,
 	crashed: 0xdc2626,
+	derailed: 0xdc2626,
 	finished: 0x94a3b8,
 };
 
@@ -239,9 +240,9 @@ const WAIT_COLORS: Record<NonNullable<TrainView["wait"]>, number> = {
 	signal: 0x66ff00,
 	train: 0x9999ff,
 	buffers: 0x67e8f9,
-	points: 0xfb923c,
 	station: 0x86efac,
 	signaller: 0xfbbf24,
+	power: 0xfb923c,
 };
 
 const CALL_ON_COLOR = 0xff33ff;

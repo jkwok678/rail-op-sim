@@ -45,7 +45,7 @@ import {
 	trainTimetableRows,
 	workDwelling,
 } from "./timetable";
-import { type MoveEvent, moveTrain } from "./trains";
+import { isWrecked, type MoveEvent, moveTrain } from "./trains";
 import type {
 	CommandResult,
 	Counters,
@@ -54,6 +54,7 @@ import type {
 	SimState,
 	SimView,
 	SimViewChanges,
+	Train,
 	TrainTimetableRow,
 } from "./types";
 import { buildView, trackViewChanges } from "./view";
@@ -118,6 +119,7 @@ export function emptyCounters(): Counters {
 		incorrectExits: 0,
 		spads: 0,
 		spadRisks: 0,
+		derailments: 0,
 		crashedTrains: 0,
 		excessLcDownMins: 0,
 	};
@@ -186,29 +188,24 @@ function handleEnteredEvent(
 	}
 }
 
-function handleCrashEvent(
-	ctx: RunnerContext,
-	event: Extract<MoveEvent, { type: "crash" | "crossingCrash" | "spad" }>,
-): void {
+type MishapEvent = Extract<
+	MoveEvent,
+	{ type: "crash" | "crossingCrash" | "bufferCrash" | "derailed" | "spad" }
+>;
+
+function wreck(train: Train, status: "crashed" | "derailed"): void {
+	train.callingOn = false;
+	train.status = status;
+	train.speed = 0;
+}
+
+function handleMishap(ctx: RunnerContext, event: MishapEvent): void {
 	const { graph, state, log } = ctx;
 	const { train } = event;
-	if (event.type === "spad") {
-		train.callingOn = false;
-		train.status = "spad";
-		train.speed = 0;
-		state.counters.spads++;
-		log.error(
-			state.time,
-			`SPAD: ${train.headcode} PASSED SIGNAL AT DANGER at ${placeName(nodeOf(graph, event.seg.node))}`,
-		);
-		return;
-	}
+	// why: another train may have run into this one earlier in the same step, and nothing after that matters to it.
+	if (isWrecked(train) && event.type !== "crash") return;
 	if (event.type === "crash") {
-		for (const t of [train, ...event.others]) {
-			t.callingOn = false;
-			t.status = "crashed";
-			t.speed = 0;
-		}
+		for (const t of [train, ...event.others]) wreck(t, "crashed");
 		state.counters.crashedTrains += 1 + event.others.length;
 		for (const other of event.others) {
 			log.error(
@@ -218,13 +215,43 @@ function handleCrashEvent(
 		}
 		return;
 	}
-	train.status = "crashed";
-	train.speed = 0;
-	state.counters.crashedTrains++;
-	log.error(
-		state.time,
-		`CRASH: ${train.headcode} CRASHED INTO ROAD TRAFFIC AT A LEVEL CROSSING at ${placeName(nodeOf(graph, event.seg.node))}`,
-	);
+	const where = placeName(nodeOf(graph, event.seg.node));
+	switch (event.type) {
+		case "spad":
+			train.callingOn = false;
+			train.status = "spad";
+			train.speed = 0;
+			state.counters.spads++;
+			log.error(
+				state.time,
+				`SPAD: ${train.headcode} PASSED SIGNAL AT DANGER at ${where}`,
+			);
+			return;
+		case "derailed":
+			wreck(train, "derailed");
+			state.counters.derailments++;
+			log.error(
+				state.time,
+				`DERAILMENT: ${train.headcode} DERAILED at ${where}`,
+			);
+			return;
+		case "bufferCrash":
+			wreck(train, "crashed");
+			state.counters.crashedTrains++;
+			log.error(
+				state.time,
+				`CRASH: ${train.headcode} CRASHED INTO BUFFERS at ${where}`,
+			);
+			return;
+		case "crossingCrash":
+			wreck(train, "crashed");
+			state.counters.crashedTrains++;
+			log.error(
+				state.time,
+				`CRASH: ${train.headcode} CRASHED INTO ROAD TRAFFIC AT A LEVEL CROSSING at ${where}`,
+			);
+			return;
+	}
 }
 
 function handleMoveEvent(ctx: RunnerContext, event: MoveEvent): void {
@@ -242,9 +269,12 @@ function handleMoveEvent(ctx: RunnerContext, event: MoveEvent): void {
 		case "spad":
 		case "crash":
 		case "crossingCrash":
-			handleCrashEvent(ctx, event);
+		case "bufferCrash":
+		case "derailed":
+			handleMishap(ctx, event);
 			return;
 		case "stopped":
+			if (isWrecked(train)) return;
 			train.callingOn = false;
 			onStopped(ctx, train, event.reason);
 			return;

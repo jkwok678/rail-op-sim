@@ -401,7 +401,7 @@ function TrainSpecFields({
 				<NumberField
 					label="Power (kW)"
 					value={spec.powerKw}
-					min={1}
+					min={0}
 					onCommit={(powerKw) => set({ powerKw })}
 				/>
 				<NumberField

@@ -1,4 +1,5 @@
 import {
+	isWrecked,
 	type TrainTimetableRow,
 	type TrainView,
 	timetableEntries,
@@ -36,9 +37,8 @@ export function buildHoveredTrainInfo(
 ): HoveredTrainInfo {
 	const showBasic = options.showBasic ?? true;
 	const showTimetable = options.showTimetable ?? false;
-	// why: once finished or crashed, `train.next` repeats that status, which `statusLabel` already states.
-	const redundantNext =
-		train.status === "crashed" || train.status === "finished";
+	// why: once finished, crashed or derailed, `train.next` repeats that status, which `statusLabel` already states.
+	const redundantNext = isWrecked(train) || train.status === "finished";
 	return {
 		headcode: train.headcode,
 		description: showBasic && train.description ? train.description : null,

@@ -20,8 +20,8 @@ Size is an estimate of production code, without tests. **S** is under 100 lines,
 | 8 | Approach locking: engine | part of M22 | M | 6, 7 | Merged |
 | 9 | Approach locking: dialog and map | part of M22 | S | 8 | Merged |
 | 10 | Manual level crossings | part of M22 | M | – | Merged |
-| 10a | Match RailOS on routes, locks, crossings and import | part of M22 | L | 5–10 | In review |
-| 10b | Match RailOS on how trains run | part of M9, M21 | M | 10a | Agreed, next |
+| 10a | Match RailOS on routes, locks, crossings and import | part of M22 | L | 5–10 | Merged |
+| 10b | Match RailOS on how trains run | part of M9, M21 | M | 10a | In review |
 | 10c | Overall score | – | S | 10a | Proposed |
 | 10d | Warnings, sound and `W` alerts | – | M | – | Proposed |
 | 11 | Actions Due panel | part of M22 | M | – | Not started |
@@ -218,14 +218,33 @@ The first version left some small differences. They were then asked for too, alo
 
 ## PR 10b: Match RailOS on how trains run
 
-Agreed on 2026-12-22, to start once 10a has merged. Today our trains protect themselves in ways RailOS trains do not.
+Our trains used to protect themselves in ways RailOS trains do not. A train on its timetable now obeys signals and little else.
 
-- **Derailment** (§6.4.1). A train that trails through points set the other way derails once it is on them. It stops short of them today.
-- **A train ahead on the same track.** A train runs into it, as it already does at a crossed corner, except where it stops behind one at a station. It stops short today.
-- **Physics.** 80% of the power reaches the rail, and a train with no power coasts, slowing by 0.03 m/s² (§6).
+| | Before | Now, as RailOS |
+|---|---|---|
+| Trailing points set the other way | Stops short | Runs on and derails once its front leaves them (§6.4.1) |
+| A train ahead, on the timetable | Stops short | Runs into it, unless it is due to stop at the location they are both at |
+| A train ahead, under signaller control | Stops short | The same |
+| Leaving a stop with a train directly in front | Leaves and stops again | Waits until the line is clear to the next signal, and says so once in the log |
+| Buffers at more than 1 km/h | Always stops in time | Crashes, if it cannot stop |
+| A service whose way in is blocked | Held only by a train there | Also held by a lock, or by points set against it |
+| Power | All of it reaches the rail | 80% does |
+| A train with no power | Not allowed in a timetable | Allowed. It coasts, slowing by 0.03 m/s², and cannot set off |
 
-**Look at:** which stops still count as the train's own doing. Calling-on and joining both bring a train up to another one, and must still work.
-**Tests:** the safe property must still find no crash when only signalled moves are made. The other one must allow a derailed train.
+Derailments are counted, and shown in the performance summary. A wrecked train stays where it is until it is removed.
+
+**A train coming on can now crash with no signaller to blame.** With only "set all automatic routes" and nobody at the controls, two hours of the real railways gave four collisions at Llandudno and two at Lea Valley. Each was a train coming on behind one held at a signal further along. The RailOS manual describes the same thing.
+
+**Still different, on purpose or because it is small:**
+
+- Acceleration is still capped at 1 m/s². RailOS has no cap.
+- RailOS gives every train at least 8 kW. Ours can have none.
+- A service is also held while a train is on the diagonal that crosses its first cell.
+- A service told to join another, with no stop booked first, runs into it. RailOS cannot express that timetable.
+- In a session saved before this, a train waiting at points set against it runs on and derails.
+
+**Look at:** `stopReason` and `isHeldBehindTrain` in `trains.ts`, which decide when a train still stops for another.
+**Tests:** the safe property still finds no crash, SPAD or derailment to a train that a signal let on. Its runs end early when a train that no signal let on is wrecked, and a test keeps those a small share.
 
 ## PR 10c: Overall score (§10.4)
 

@@ -14,8 +14,14 @@ import {
 	segLength,
 	stepFrom,
 } from "../graph";
-import { holderOf, nextSeg, trainKeys } from "../occupancy";
-import { startPosition, trainFromSpec } from "../trains";
+import {
+	holderOf,
+	liesAgainst,
+	nextSeg,
+	sameSeg,
+	trainKeys,
+} from "../occupancy";
+import { isWrecked, startPosition, trainFromSpec } from "../trains";
 import type { RouteKind, SimCommand, SimState, Train } from "../types";
 import {
 	crossedDiagonals,
@@ -426,6 +432,13 @@ function cannotStopAtRed(
 	return false;
 }
 
+/** why: true when the front has gone into another cell, so this train is the one that ran into something. */
+function movedOn(before: Train | undefined, after: Train): boolean {
+	const was = before?.segs.at(-1);
+	const is = after.segs.at(-1);
+	return !was || !is || !sameSeg(was, is);
+}
+
 /** why: the property body; it throws with every broken invariant and the step it broke on. */
 export class Harness {
 	readonly engine: Engine;
@@ -435,8 +448,10 @@ export class Harness {
 	private ops = 0;
 	/** why: trains that a cancelled route left too close to a red signal to stop. */
 	private readonly excused = new Set<number>();
-	/** why: once an excused train has passed a red signal it is where no route expects it, so later trouble proves nothing. */
-	private disrupted = false;
+	/** why: trains that have run past a signal at clear, so from there on a route is meant to look after them. */
+	private readonly signalled = new Set<number>();
+	/** why: once an excused train has passed a red signal, or two have met off any route, a train is where no route expects it, so later trouble proves nothing. */
+	disrupted = false;
 
 	constructor(engine: Engine, safe: boolean) {
 		this.engine = engine;
@@ -532,6 +547,53 @@ export class Harness {
 		}
 	}
 
+	/**
+	 * why: as in RailOS, a train obeys signals and nothing else. One that no
+	 * signal has let on, or that has run off the end of its route, runs into a
+	 * train ahead and through points set against it. That is the railway's rule.
+	 * A train that a signal let onto a route must still never come to harm
+	 * there, and none may meet road traffic.
+	 */
+	private excuseUnsignalledWrecks(prev: SimState): void {
+		const { graph, state } = this.engine;
+		const before = new Map(prev.trains.map((t) => [t.id, t]));
+		const wrecked = state.trains.filter(
+			(t) => isWrecked(t) && !isWrecked(before.get(t.id) ?? t),
+		);
+		const protectedHere = (train: Train): boolean => {
+			const seg = train.segs.at(-1);
+			if (!seg || !this.signalled.has(train.id)) return false;
+			return prev.routes.some((r) => r.segs.some((s) => sameSeg(s, seg)));
+		};
+		const onCrossing = (train: Train): boolean => {
+			const seg = train.segs.at(-1);
+			return seg !== undefined && nodeOf(graph, seg.node).crossing !== null;
+		};
+		const ranInto = wrecked.filter(
+			(t) => t.status === "derailed" || movedOn(before.get(t.id), t),
+		);
+		// why: a stray that comes the other way into the same cell in the same step is the one at fault, as it is when it gets there a step sooner.
+		const metStray = (train: Train): boolean =>
+			ranInto.some(
+				(t) =>
+					t !== train &&
+					!protectedHere(t) &&
+					t.segs.at(-1)?.node === train.segs.at(-1)?.node,
+			);
+		if (
+			ranInto.length > 0 &&
+			!ranInto.some((t) => (protectedHere(t) && !metStray(t)) || onCrossing(t))
+		) {
+			this.disrupted = true;
+		}
+		for (const train of state.trains) {
+			const seg = train.segs.at(-1);
+			if (!seg || isWrecked(train) || !movedOn(before.get(train.id), train))
+				continue;
+			if (isFacingSignal(graph, seg)) this.signalled.add(train.id);
+		}
+	}
+
 	private assertClean(
 		prev: SimState | null,
 		toggledNode: number | null,
@@ -544,6 +606,7 @@ export class Harness {
 		} = {},
 	): void {
 		if (this.safe) this.excuseTrainsCutOff(routeCancelled);
+		if (this.safe && prev) this.excuseUnsignalledWrecks(prev);
 		const broken = checkInvariants(this.engine, prev, {
 			safe: this.safe && !this.disrupted,
 			toggledNode,
@@ -647,8 +710,9 @@ export function scenarioArb(safe: boolean): fc.Arbitrary<Scenario> {
 
 /**
  * why: a train obeys signals only, so one with no facing signal before a level
- * crossing runs through it with the barriers up, and before a crossed diagonal
- * runs into whatever is on the other, however the rest is signalled.
+ * crossing runs through it with the barriers up, before a crossed diagonal
+ * runs into whatever is on the other, and before points set against it
+ * derails, however the rest is signalled.
  */
 function protectedAhead(
 	graph: RailGraph,
@@ -662,6 +726,7 @@ function protectedAhead(
 		if (!next || isFacingSignal(graph, next)) return true;
 		if (nodeOf(graph, next.node).crossing !== null) return false;
 		if (diagonalKeysOf(graph, next).length > 0) return false;
+		if (liesAgainst(graph, lies, next)) return false;
 		seg = next;
 	}
 	return true;
@@ -690,6 +755,8 @@ function placeTrains(
 		const taken = trainKeys(graph, state.trains);
 		if (position.segs.some((s) => holderOf(graph, taken, s) !== undefined))
 			continue;
+		// why: a service is never started there, and part of the train would already be through the points.
+		if (position.segs.some((s) => liesAgainst(graph, state.lies, s))) continue;
 		if (safe && !protectedAhead(graph, state.lies, position.segs)) continue;
 		const id = state.nextTrainId++;
 		const headcode = `9Z${String(id).padStart(2, "0")}`;
@@ -714,7 +781,7 @@ function placeTrains(
 export function runScenario(
 	scenario: Scenario,
 	safe: boolean,
-): { engine: Engine; handLowered: boolean } {
+): { engine: Engine; handLowered: boolean; disrupted: boolean } {
 	const fixture = FIXTURES.find((f) => f.name === scenario.fixture);
 	if (!fixture) throw new Error(`no fixture ${scenario.fixture}`);
 	const engine = createEngine({
@@ -726,5 +793,9 @@ export function runScenario(
 	if (scenario.running) engine.handle({ type: "run" });
 	const harness = new Harness(engine, safe);
 	fc.modelRun(() => ({ model: {}, real: harness }), scenario.ops);
-	return { engine, handLowered: harness.handLowered };
+	return {
+		engine,
+		handLowered: harness.handLowered,
+		disrupted: harness.disrupted,
+	};
 }

@@ -123,11 +123,22 @@ const train = z.object({
 		"waiting",
 		"spad",
 		"crashed",
+		"derailed",
 		"finished",
 	]),
 	wait: z
-		.enum(["signal", "train", "buffers", "points", "station", "signaller"])
-		.nullable(),
+		.enum([
+			"signal",
+			"train",
+			"buffers",
+			"points",
+			"station",
+			"signaller",
+			"power",
+		])
+		.nullable()
+		// why: trains used to stop short of points lying against them. They run on now, so one saved there waits for nothing.
+		.transform((wait) => (wait === "points" ? null : wait)),
 	control,
 	reminder: z.string().nullable(),
 	callingOnAllowed: z.boolean(),
@@ -171,6 +182,8 @@ const counters = z.object({
 	spads: count,
 	// why: sessions saved before SPAD risks were counted have none.
 	spadRisks: count.default(0),
+	// why: sessions saved before trains could derail have none.
+	derailments: count.default(0),
 	crashedTrains: count,
 	excessLcDownMins: count,
 }) satisfies z.ZodType<Counters>;

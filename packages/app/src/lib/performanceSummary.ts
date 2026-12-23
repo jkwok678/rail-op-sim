@@ -118,6 +118,12 @@ export function summariseCounters(c: Counters): PerformanceSummary {
 			unit: "count",
 		},
 		{
+			label: "Derailments",
+			value: c.derailments,
+			severity: "error",
+			unit: "count",
+		},
+		{
 			label: "Crashed trains",
 			value: c.crashedTrains,
 			severity: "error",
@@ -146,6 +152,12 @@ export function summariseCounters(c: Counters): PerformanceSummary {
 			severity: c.spads > 0 ? "error" : incidentCount > 0 ? "warning" : null,
 		},
 	];
+	if (c.derailments > 0) {
+		headline.push({
+			text: `${c.derailments} ${c.derailments === 1 ? "train" : "trains"} derailed`,
+			severity: "error",
+		});
+	}
 	if (c.crashedTrains > 0) {
 		headline.push({
 			text: `${c.crashedTrains} ${c.crashedTrains === 1 ? "train" : "trains"} crashed`,

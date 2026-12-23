@@ -787,10 +787,16 @@ describe("issue addressing", () => {
 		expect(issue).toMatchObject({ serviceRef: "1A01", actionIndex: 2 });
 	});
 
+	it("allows a train with no power, which another train takes away", () => {
+		const tt = twoServiceTimetable();
+		defined(tt.services[0], "services[0]").train = { ...TRAIN, powerKw: 0 };
+		expect(codes(validateTimetableStructure(tt))).toEqual([]);
+	});
+
 	it("issuesForService picks out one service's issues", () => {
 		const tt = twoServiceTimetable();
 		// A fault in the first service's train, which the second does not share.
-		defined(tt.services[0], "services[0]").train = { ...TRAIN, powerKw: 0 };
+		defined(tt.services[0], "services[0]").train = { ...TRAIN, powerKw: -1 };
 		const issues = validateTimetableStructure(tt);
 		expect(issuesForService(issues, "2B01")).toEqual([]);
 		expect(codes(issuesForService(issues, "1A01"))).toEqual(["train-spec"]);

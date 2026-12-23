@@ -25,6 +25,7 @@ export {
 	timetableEntries,
 	timetableStepState,
 } from "./timetable";
+export { isWrecked } from "./trains";
 export type {
 	BarrierState,
 	CommandResult,
