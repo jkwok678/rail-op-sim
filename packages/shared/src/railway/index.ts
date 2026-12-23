@@ -138,6 +138,7 @@ export {
 	SERIALIZED_TIMETABLE_VERSION,
 	type SerializedTimetable,
 } from "./timetable/serialization";
+export { shiftService } from "./timetable/shiftService";
 export {
 	dayOffset,
 	formatDuration,
