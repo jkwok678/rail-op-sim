@@ -246,6 +246,127 @@ describe("a reminder on a later action", () => {
 		expect(train.actionReminders).toEqual([]);
 	});
 
+	it("prunes unfired reminders when switching to a follow-on service early, even if the train later returns to that ref", () => {
+		const engine = engineFor(
+			twoStations(),
+			timetable([
+				service("1A01", [
+					enter,
+					{ kind: "stop", location: "Ashfield", arrive: t("06:01") },
+					{ kind: "pass", time: t("06:05"), location: "Barton" },
+					{ kind: "finishNewService", time: t("06:08"), nextRef: "1B01" },
+				]),
+				service(
+					"1B01",
+					[
+						{ kind: "startNewService", time: t("06:08"), fromRef: "1A01" },
+						{ kind: "stop", location: "Ashfield", arrive: t("06:09") },
+						{ kind: "finishNewService", time: t("06:10"), nextRef: "1A01" },
+					],
+					{ train: undefined },
+				),
+			]),
+		);
+		engine.handle({ type: "run" });
+		for (let i = 0; i < 200; i++) {
+			engine.advance(1);
+			if (engine.state.trains[0]?.working.at === "Ashfield") break;
+		}
+		const train = defined(engine.state.trains[0]);
+		expect(train.working.at).toBe("Ashfield");
+		expect(
+			engine.handle({
+				type: "setActionReminder",
+				trainId: train.id,
+				index: 2,
+				departure: false,
+			}),
+		).toEqual({ ok: true });
+		expect(train.actionReminders).toEqual([
+			{ ref: "1A01", index: 2, departure: false },
+		]);
+		expect(
+			engine.handle({ type: "becomeNewService", trainId: train.id }),
+		).toEqual({ ok: true });
+		expect(train.working.ref).toBe("1B01");
+		expect(train.actionReminders).toEqual([]);
+		engine.advance(1000);
+		const lines = engine.drainLog();
+		expect(lines.some((l) => l.text.includes("passed Barton"))).toBe(true);
+		expect(reminders(lines)).toEqual([]);
+	});
+
+	it("prunes unfired reminders across shuttle repeats while still firing a reminder on the transition itself", () => {
+		const engine = engineFor(
+			twoStations(),
+			timetable([
+				service(
+					"1A01",
+					[
+						{
+							kind: "startNewShuttle",
+							time: t("06:00"),
+							rear: cell(0),
+							front: cell(1),
+							otherRef: "1A01",
+						},
+						{ kind: "stop", location: "Ashfield", arrive: t("06:01") },
+						{ kind: "pass", time: t("06:03"), location: "Barton" },
+						{
+							kind: "changeMaxSpeed",
+							time: t("06:04"),
+							maxSpeedKmh: 80,
+						},
+						{
+							kind: "finishShuttleRemainHere",
+							time: t("06:05"),
+							otherRef: "1A01",
+						},
+					],
+					{ repeat: { intervalMinutes: 5, headcodeIncrement: 1, count: 1 } },
+				),
+			]),
+		);
+		engine.handle({ type: "run" });
+		for (let i = 0; i < 200; i++) {
+			engine.advance(1);
+			if (engine.state.trains[0]?.working.at === "Ashfield") break;
+		}
+		const train = defined(engine.state.trains[0]);
+		expect(
+			engine.handle({
+				type: "setActionReminder",
+				trainId: train.id,
+				index: 2,
+				departure: false,
+			}),
+		).toEqual({ ok: true });
+		expect(
+			engine.handle({
+				type: "setActionReminder",
+				trainId: train.id,
+				index: 4,
+				departure: false,
+			}),
+		).toEqual({ ok: true });
+		// why: skipping index 2 while dwelling leaves its reminder unfired until the shuttle transition runs.
+		expect(
+			engine.handle({ type: "skipActions", trainId: train.id, toIndex: 3 }),
+		).toEqual({ ok: true });
+		expect(train.actionReminders).toHaveLength(2);
+		for (let i = 0; i < 300 && train.working.repeat === 0; i++) {
+			engine.advance(1);
+		}
+		expect(train.working.repeat).toBe(1);
+		expect(train.actionReminders).toEqual([]);
+		engine.advance(600);
+		const lines = engine.drainLog();
+		expect(reminders(lines).map(body)).toEqual([
+			"REMINDER: 1A01 became new service 1A02 at Ashfield",
+		]);
+		expect(lines.some((l) => l.text.includes("passed Barton"))).toBe(true);
+	});
+
 	it("belongs to this train, not to a later repeat of the service", () => {
 		const engine = engineFor(
 			twoStations(),
