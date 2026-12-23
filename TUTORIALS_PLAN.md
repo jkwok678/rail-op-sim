@@ -6,12 +6,12 @@ Goal: teach a new user to build a railway, write its timetable and run it. The t
 
 ## Status
 
-Size is production code, without tests, as in [PARTIAL_MILESTONES_PLAN.md](PARTIAL_MILESTONES_PLAN.md): **S** is under 100 lines, **M** is 100 to 250.
+Size is production code, without tests, as in [PARTIAL_MILESTONES_PLAN.md](PARTIAL_MILESTONES_PLAN.md): **S** is under 100 lines, **M** is 100 to 250, **L** is more.
 
 | PR | What | Size | Depends on | Status |
 |---|---|---|---|---|
 | 18 | Let the tutorial card work in every mode | M | – | In review |
-| 19 | Tutorial: build a railway | M | 18 | Agreed |
+| 19 | Tutorial: build a railway | L | 18 | In review |
 | 20 | Tutorial: write a timetable, then run it | M | 19 | Agreed |
 
 ---
@@ -68,9 +68,9 @@ Starts from an empty map through the existing `newRailway`, which asks before re
 | 6. Name the station (Text tool, click a platform) | Both have the same name |
 | 7. Set a speed limit on part of the line | Any square differs from the default 200 km/h |
 | 8. Set the direction, west exit to east exit | The railway is complete and runs west to east |
-| 9. Done, with a button to write its timetable | – |
+| 9. Done, with a button that opens the timetable editor (PR 20 makes it start the next tutorial) | – |
 
-- `lib/practiceLine.ts`: a pure function that follows the track from one exit to the other and returns the signals, platforms, name and exits, or says what is wrong first. It follows the joins, so the line can be anywhere on the grid and a little longer or shorter.
+- `lib/practiceLine.ts`: a pure function that follows the track from one exit to the other and returns the signals, platforms, name and exits, or says what is wrong first. The line runs level from left to right, but can be anywhere on the grid and a little longer or shorter.
 - The text names the next piece to place. For a mistake it says how to fix it, such as "This signal faces the wrong way. Right-click it to remove it, then place the one facing right."
 - Palette tiles are named by code, such as `EXITLEFT`, so the text gives the code as well as describing the picture.
 - The Tutorial button on the welcome screen opens a short list: **Run a railway**, then **Build a railway**. Running comes first because it is quickest and shows what signals are for.
