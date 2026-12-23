@@ -81,7 +81,8 @@ function parseSectionEditPayload(
 	if (!main) return null;
 	const payload: SectionEditPayload = {
 		mainSpeed: main[0],
-		mainLength: Math.round(main[1] / trackCount),
+		// why: a short total over many tracks rounds to 0, and no track may be 0 m long.
+		mainLength: Math.max(1, Math.round(main[1] / trackCount)),
 	};
 	const secondary = hasSecondary
 		? parsePositivePair(values.secondarySpeed, values.secondaryLength)
@@ -391,7 +392,7 @@ function useSectionForm(
 		ctrl.restoreSection();
 		setValues({
 			mainSpeed: "200",
-			mainLength: String(200 * sectionTracks.length),
+			mainLength: String(DEFAULT_MAIN_LENGTH * sectionTracks.length),
 			secondarySpeed: "200",
 			secondaryLength: "100",
 		});
