@@ -24384,3 +24384,44 @@ services:
             gy: -45
           - gx: 30
             gy: -44
+comments:
+  - text: LO to Chingford
+    above: 0
+  - text: LO from Chingford
+    above: 76
+  - text: LO to Enfield Town
+    above: 150
+  - text: LO from Enfield Town
+    above: 166
+  - text: LO to Cheshunt
+    above: 183
+  - text: LO from Cheshunt
+    above: 199
+  - text: " LO ~ECS~"
+    above: 217
+  - text: LO Other
+    above: 269
+  - text: SX to Stansted Airport
+    above: 282
+  - text: SX from Stansted Airport
+    above: 296
+  - text: GA to Hertford East
+    above: 314
+  - text: GA from Hertford East
+    above: 339
+  - text: GA to Meridian Water
+    above: 367
+  - text: GA from Meridian Water
+    above: 390
+  - text: GA to Bishops Stortford
+    above: 413
+  - text: GA from Bishops Stortford
+    above: 436
+  - text: GA to Mainline
+    above: 458
+  - text: GA from Mainline
+    above: 477
+  - text: GA Other
+    above: 496
+  - text: Freight Services
+    above: 544
