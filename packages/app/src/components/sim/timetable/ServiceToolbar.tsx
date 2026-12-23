@@ -60,7 +60,7 @@ export function ServiceToolbar() {
 				label="Cut service"
 				shortcut="cut"
 				enabled={canCopy}
-				onClick={() => store().cutService(map)}
+				onClick={() => store().cutEntry(map)}
 			>
 				<Scissors />
 			</ToolButton>
@@ -68,7 +68,7 @@ export function ServiceToolbar() {
 				label="Copy service"
 				shortcut="copy"
 				enabled={canCopy}
-				onClick={() => store().copyService()}
+				onClick={() => store().copyEntry()}
 			>
 				<Copy />
 			</ToolButton>
@@ -76,7 +76,7 @@ export function ServiceToolbar() {
 				label="Paste service"
 				shortcut="paste"
 				enabled={canPaste}
-				onClick={() => store().pasteService(map)}
+				onClick={() => store().pasteEntry(map)}
 			>
 				<Clipboard />
 			</ToolButton>
@@ -85,7 +85,7 @@ export function ServiceToolbar() {
 				shortcut="moveServiceUp"
 				enabled={canMoveUp}
 				reason={noMove}
-				onClick={() => store().moveService(-1, map)}
+				onClick={() => store().moveEntry(-1, map)}
 			>
 				<ArrowUp />
 			</ToolButton>
@@ -94,7 +94,7 @@ export function ServiceToolbar() {
 				shortcut="moveServiceDown"
 				enabled={canMoveDown}
 				reason={noMove}
-				onClick={() => store().moveService(1, map)}
+				onClick={() => store().moveEntry(1, map)}
 			>
 				<ArrowDown />
 			</ToolButton>

@@ -81,6 +81,7 @@ function seed(tt: Timetable, selected: string | null = null) {
 		timetable: tt,
 		issues: validateTimetable(tt),
 		selectedServiceRef: selected,
+		selectedCommentIndex: null,
 		selectedActionIndex: null,
 		pendingCellPick: null,
 		loadError: null,
@@ -155,7 +156,7 @@ describe("TimetableEditor service list", () => {
 	});
 
 	it("cuts, copies, pastes and moves from the buttons, which rest when they cannot act", () => {
-		useTimetableStore.setState({ copiedService: null });
+		useTimetableStore.setState({ copiedEntry: null });
 		render(<TimetableEditor />);
 		const button = (name: string) =>
 			screen.getByRole<HTMLButtonElement>("button", { name });
@@ -197,7 +198,7 @@ describe("TimetableEditor service list", () => {
 
 		act(() => store().selectAction(null));
 		scroll.mockClear();
-		act(() => store().moveService(1, null));
+		act(() => store().moveEntry(1, null));
 		expect(scroll).toHaveBeenCalledWith({ block: "nearest" });
 	});
 
