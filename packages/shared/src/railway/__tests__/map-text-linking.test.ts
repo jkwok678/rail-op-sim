@@ -86,6 +86,25 @@ describe("linkLocalText", () => {
 		]);
 	});
 
+	it("goes from a bridge without a platform to the station it touches", () => {
+		const map = new Map_();
+		map.setImageSize(1);
+		map.addTrack(
+			{
+				kind: "bridgeUnderpass",
+				subtype: BridgeUnderpassType.BRIDGE1,
+				platform1: false,
+				platform2: false,
+			},
+			0,
+			0,
+		);
+		map.createAddConcourse(1, 0);
+		const text = new Text(0, 0, "Alton", testFont);
+		linkLocalText(map, 0, 0, text);
+		expect(map.getConcourseAt(1, 0)?.getText()).toBe(text);
+	});
+
 	it("links to Concourse", () => {
 		const map = new Map_();
 		map.createAddConcourse(0, 0);
