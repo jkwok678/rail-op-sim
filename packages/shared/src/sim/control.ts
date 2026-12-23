@@ -745,17 +745,11 @@ function becomeNewService(ctx: RunnerContext, trainId: number): CommandResult {
 	return ok();
 }
 
-/** why: RailOS `ReminderListBoxMouseUp` (InterfaceUnit.cpp:14691). A reminder is never taken back, and setting it twice changes nothing. */
-function setActionReminder(
+function validateReminderAction(
 	ctx: RunnerContext,
-	trainId: number,
+	train: Train,
 	index: number,
-	departure: boolean,
-): CommandResult {
-	const train = requireControllableTrain(ctx, trainId, "be given a reminder");
-	if ("ok" in train) return train;
-	if (train.control.mode !== "timetable")
-		return fail("Restore timetable control before setting a reminder.");
+): CommandResult | null {
 	const w = train.working;
 	const a = actionsOf(ctx, w)[index];
 	if (w.done || !a || index < w.index)
@@ -768,22 +762,56 @@ function setActionReminder(
 		return fail(
 			"There is already a warning at this action, so a reminder is not needed.",
 		);
+	return null;
+}
+
+function resolveReminderRow(
+	ctx: RunnerContext,
+	train: Train,
+	index: number,
+	departure: boolean,
+): { departing: boolean; where: string } | CommandResult {
 	const row = trainTimetableRows(ctx, train)[index];
-	if (departure && !row?.split)
-		return fail("That action has no separate departure.");
+	const split = row?.split;
+	if (!split) {
+		if (departure) return fail("That action has no separate departure.");
+		const where = row ? [row.time, row.label].filter(Boolean).join(" ") : "";
+		return { departing: false, where };
+	}
 	// why: once the train has arrived, RailOS lists only the departure of its stop.
 	const departing =
-		departure ||
-		(row?.split !== undefined && index === w.index && hasArrived(ctx, train));
+		departure || (index === train.working.index && hasArrived(ctx, train));
+	const shown = departing ? split.departure : split.arrival;
+	return {
+		departing,
+		where: [shown.time, shown.label].filter(Boolean).join(" "),
+	};
+}
+
+/** why: RailOS `ReminderListBoxMouseUp` (InterfaceUnit.cpp:14691). A reminder is never taken back, and setting it twice changes nothing. */
+function setActionReminder(
+	ctx: RunnerContext,
+	trainId: number,
+	index: number,
+	departure: boolean,
+): CommandResult {
+	const train = requireControllableTrain(ctx, trainId, "be given a reminder");
+	if ("ok" in train) return train;
+	if (train.control.mode !== "timetable")
+		return fail("Restore timetable control before setting a reminder.");
+	const refusal = validateReminderAction(ctx, train, index);
+	if (refusal) return refusal;
+	const target = resolveReminderRow(ctx, train, index, departure);
+	if ("ok" in target) return target;
+	const { departing, where } = target;
+	const ref = train.working.ref;
 	if (
 		train.actionReminders.some(
-			(r) => r.ref === w.ref && r.index === index && r.departure === departing,
+			(r) => r.ref === ref && r.index === index && r.departure === departing,
 		)
 	)
 		return ok("A reminder is already set at this action.");
-	train.actionReminders.push({ ref: w.ref, index, departure: departing });
-	const shown = row?.split?.[departing ? "departure" : "arrival"] ?? row;
-	const where = [shown?.time, shown?.label].filter(Boolean).join(" ");
+	train.actionReminders.push({ ref, index, departure: departing });
 	ctx.log.info(
 		ctx.state.time,
 		`${train.headcode} Reminder set at event '${where}'.`,
