@@ -169,6 +169,26 @@ describe("jumping the clock", () => {
 		expect(engine.state.lockedRoutes).toEqual([]);
 	});
 
+	it("logs minutes, hours, and combined jumps at the pre-jump time", () => {
+		const engine = engineFor(line("X--X"));
+		const cases: [number, string][] = [
+			[10, "06:00:00: Timetable clock incremented by 10m"],
+			[60, "06:10:00: Timetable clock incremented by 1h"],
+			[125, "07:10:00: Timetable clock incremented by 2h 5m"],
+		];
+		for (const [minutes, expected] of cases) {
+			const before = engine.state.time;
+			expect(jump(engine, minutes)).toEqual({ ok: true });
+			const lines = engine.drainLog();
+			expect(lines).toHaveLength(1);
+			expect(lines[0]).toEqual({
+				time: before,
+				level: "info",
+				text: expected,
+			});
+		}
+	});
+
 	it("plays the same twice from the same commands", () => {
 		const make = () => {
 			const engine = engineFor(
