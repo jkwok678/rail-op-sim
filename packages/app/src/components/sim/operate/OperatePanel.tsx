@@ -14,8 +14,6 @@ import {
 import { Fragment, useCallback, useMemo } from "react";
 import { Button } from "#/components/ui/button";
 import { Spinner } from "#/components/ui/spinner";
-import { placement } from "#/editor/placement";
-import { gridToWorld } from "#/lib/grid";
 import {
 	changeSpeed,
 	chooseRouteKind,
@@ -37,6 +35,7 @@ import {
 	type IncidentSeverity,
 	summariseCounters,
 } from "#/lib/performanceSummary";
+import { showTrain } from "#/lib/showOnMap";
 import { useModeStore } from "#/store/mode-store";
 import { useOperateStore } from "#/store/operate-store";
 import { restartSimSession } from "#/store/sim-bridge";
@@ -265,14 +264,6 @@ function RouteControls() {
 			<p className="text-[10px] text-muted-foreground">{hint}</p>
 		</div>
 	);
-}
-
-/** why: a train's front is its last segment, and that is the cell to centre on. */
-function showTrain(train: TrainView): void {
-	const front = train.segs[train.segs.length - 1];
-	if (!front) return;
-	const { x, y } = gridToWorld(front.gx, front.gy);
-	placement.current?.viewport.centreOn(x, y);
 }
 
 /** why: one shared empty list keeps the train selector stable before the first view. */
