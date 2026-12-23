@@ -1,3 +1,4 @@
+import { withKeys } from "#/lib/listKeys";
 import { useImportNoticeStore } from "#/store/import-notice-store";
 
 /** why: an import can emit identical warning messages, so both warning surfaces share occurrence-counted keys and list markup. */
@@ -8,20 +9,15 @@ export function ImportWarningsList({
 	summary: string;
 	warnings: readonly string[];
 }) {
-	const counts = new Map<string, number>();
-	const items = warnings.map((text) => {
-		const n = (counts.get(text) ?? 0) + 1;
-		counts.set(text, n);
-		return { key: `${text}#${n}`, text };
-	});
+	const items = withKeys(warnings, (text) => text);
 	return (
 		<details>
 			<summary className="cursor-pointer text-amber-600 dark:text-amber-400">
 				{summary}
 			</summary>
 			<ul className="mt-1 max-h-40 list-disc space-y-0.5 overflow-y-auto pl-4 text-muted-foreground">
-				{items.map(({ key, text }) => (
-					<li key={key}>{text}</li>
+				{items.map(({ key, item }) => (
+					<li key={key}>{item}</li>
 				))}
 			</ul>
 		</details>

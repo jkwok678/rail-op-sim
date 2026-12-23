@@ -18,7 +18,14 @@ import {
 	writeSave,
 } from "#/lib/db";
 import type { SavedDocuments } from "#/lib/savedState";
-import { alterRow, deleteDatabase, openOldBuild, storedRow } from "./saveStore";
+import { pictureMap, pngImage } from "./pictures.fixture";
+import {
+	alterRow,
+	deleteDatabase,
+	openOldBuild,
+	openVersion2,
+	storedRow,
+} from "./saveStore";
 import { defined } from "./test-helpers";
 
 const documents = (startTime = "05:00"): SavedDocuments => ({
@@ -175,6 +182,108 @@ describe("saves", () => {
 		});
 		await expect(failed).rejects.toThrow("no railway");
 		expect(await readSave("a")).toBeNull();
+	});
+});
+
+describe("pictures in saves", () => {
+	const [station, bridge] = [
+		pngImage("station.png"),
+		pngImage("bridge.png", 1),
+	];
+	const withPictures = (...images: (typeof station)[]) => ({
+		documents: { ...documents(), map: pictureMap(...images) },
+	});
+	const mapOf = async (id: string) => defined(await readSave(id), id).state;
+
+	it("round-trips them, kept apart from the documents", async () => {
+		await write("a", withPictures(station, bridge));
+		expect(await mapOf("a")).toMatchObject({
+			map: pictureMap(station, bridge),
+		});
+		expect(await storedRow("documents", "a")).toMatchObject({
+			map: { pictures: { images: [] } },
+		});
+	});
+
+	it("gives each named save its own", async () => {
+		for (const id of ["a", "b", "c"]) await write(id, withPictures(station));
+		await deleteSave("a");
+		await write("b", withPictures(bridge));
+		expect(await storedRow("pictures", "a")).toBeUndefined();
+		expect(await mapOf("b")).toMatchObject({ map: pictureMap(bridge) });
+		expect(await mapOf("c")).toMatchObject({ map: pictureMap(station) });
+	});
+
+	it("overwrites a save by one without pictures", async () => {
+		await write("a", withPictures(station));
+		await write("a");
+		expect(await storedRow("pictures", "a")).toBeUndefined();
+		expect(await mapOf("a")).toMatchObject(documents());
+	});
+
+	it("opens the railway without them when their record is gone", async () => {
+		await write("a", withPictures(station));
+		await alterRow("pictures", "a", { images: undefined });
+		expect(await mapOf("a")).toEqual({
+			id: "a",
+			...documents(),
+			mode: "railway",
+			operate: null,
+		});
+	});
+
+	it("writes them again after a save that failed", async () => {
+		await write(AUTOSAVE_ID, withPictures(station));
+		const failing = vi
+			.spyOn(IDBObjectStore.prototype, "put")
+			.mockImplementation(() => {
+				throw new Error("quota");
+			});
+		await expect(write(AUTOSAVE_ID, withPictures(bridge))).rejects.toThrow();
+		failing.mockRestore();
+		expect(await mapOf(AUTOSAVE_ID)).toMatchObject({
+			map: pictureMap(station),
+		});
+		await write(AUTOSAVE_ID, withPictures(bridge));
+		expect(await mapOf(AUTOSAVE_ID)).toMatchObject({ map: pictureMap(bridge) });
+	});
+});
+
+describe("saves from before version 3", () => {
+	it("keep everything, and take pictures from then on", async () => {
+		const operate = snapshot();
+		const old = openVersion2();
+		for (const id of [AUTOSAVE_ID, "named"]) {
+			await old.table("saves").put({
+				id,
+				name: id,
+				createdAt: 100,
+				updatedAt: 500,
+				mode: "operate",
+				documentsAt: 500,
+			});
+			await old.table("documents").put({ id, ...documents("07:00") });
+			await old
+				.table("operate")
+				.put({ id, documentsAt: 500, snapshot: operate });
+		}
+		old.close();
+
+		for (const id of [AUTOSAVE_ID, "named"]) {
+			expect(await readSave(id)).toEqual({
+				savedAt: 500,
+				documentsAt: 500,
+				state: { id, ...documents("07:00"), mode: "operate", operate },
+			});
+		}
+		expect(await listSaves()).toHaveLength(2);
+
+		const map = pictureMap(pngImage("station.png"));
+		await write(AUTOSAVE_ID, { documents: { ...documents(), map } });
+		expect(await readSave(AUTOSAVE_ID)).toMatchObject({ state: { map } });
+		expect(await readSave("named")).toMatchObject({
+			state: documents("07:00"),
+		});
 	});
 });
 

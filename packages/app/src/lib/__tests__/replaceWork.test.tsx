@@ -20,6 +20,7 @@ import { mountPlacementController } from "#/editor/__tests__/mountController";
 import { placement } from "#/editor/placement";
 import { addLine, resetStores } from "#/editor/tools/__tests__/toolHarness";
 import { useOperateSession } from "#/hooks/useOperateSession";
+import { pictureMap, pngImage } from "#/lib/__tests__/pictures.fixture";
 import { lessonStub, simView } from "#/lib/__tests__/test-helpers";
 import { clearTimetable, newRailway } from "#/lib/documentActions";
 import { downloadMap } from "#/lib/mapFile";
@@ -103,6 +104,16 @@ describe("replacing work", () => {
 	it("does not ask when there is nothing to lose", async () => {
 		expect(await newRailway()).toEqual({ replaced: true, problem: null });
 		expect(useReplacePromptStore.getState().open).toBe(false);
+	});
+
+	it("asks before losing a railway that is only a picture so far", async () => {
+		controller.loadFromData(pictureMap(pngImage("plan.png")));
+		render(<ReplaceWorkDialog />);
+		const [pending] = await start(newRailway);
+		expect(prompt().textContent).toContain("1 picture");
+		await press("Cancel");
+		expect(await pending).toEqual({ replaced: false });
+		expect(controller.map.getPictures()).toHaveLength(1);
 	});
 
 	it("stops offering to resume a session run on the documents it replaced", async () => {

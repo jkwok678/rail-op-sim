@@ -5,6 +5,7 @@ import {
 } from "@rail-op-sim/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyTimetable, lineMap } from "#/host/__tests__/fixture";
+import { pictureMap, pngImage } from "#/lib/__tests__/pictures.fixture";
 import { simView } from "#/lib/__tests__/test-helpers";
 import { useOperateStore } from "#/store/operate-store";
 import {
@@ -36,6 +37,17 @@ describe("startSimBridge", () => {
 		const { fromHost } = setUp();
 		expect(fromHost[0]?.type).toBe("load");
 		expect(useOperateStore.getState().status).toBe("loading");
+	});
+
+	it("leaves the pictures out of what it sends", () => {
+		const [host, engine] = memoryTransports<HostToEngine, EngineToHost>();
+		const fromHost: HostToEngine[] = [];
+		engine.onMessage((m) => fromHost.push(m));
+		const { pictures } = pictureMap(pngImage("a.png"));
+		if (!pictures) throw new Error("no pictures to leave out");
+		startSimBridge(host, { ...lineMap(), pictures }, emptyTimetable);
+		expect(fromHost[0]).toMatchObject({ type: "load", map: lineMap() });
+		expect(fromHost[0]).not.toHaveProperty("map.pictures");
 	});
 
 	it("lands views, log lines and readiness in the store", () => {

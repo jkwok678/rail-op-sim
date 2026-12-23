@@ -130,7 +130,8 @@ export function RailosImportControl() {
 							<DialogTitle>Import from RailOS</DialogTitle>
 							<DialogDescription>
 								Convert a RailOS railway (.rly), timetable (.ttb), or both.
-								Select both files together to convert them as a pair.
+								Select both files together to convert them as a pair, and with
+								them any images the railway uses as pictures.
 							</DialogDescription>
 						</DialogHeader>
 						{state.step === "converted" ? (

@@ -231,6 +231,21 @@ describe("operateWith", () => {
 });
 
 describe("reading uploaded files", () => {
+	it("reads a RailOS railway with its images, whichever was picked first", async () => {
+		const rly = [
+			...["v2.0", "0", "0", "1", "**Active elements**1"],
+			...["0", "1", "0", "0", "100", "100", "100", "100", "", "", ""],
+			...["0", "**Inactive elements**", "0", "0"],
+			...["1", "logo.bmp", "0", "0"],
+		].join("\n");
+		const read = await readRailwayFile(
+			new File(["BM and the rest"], "logo.bmp"),
+			new File([rly], "line.rly"),
+		);
+		expect(read).toMatchObject({ name: "line.rly", warnings: [] });
+		expect(read.map.pictures?.places).toHaveLength(1);
+	});
+
 	it("reads a saved railway and timetable in their own encoding", async () => {
 		const map = new File([JSON.stringify(railway.map)], "line.json");
 		expect(await readRailwayFile(map)).toEqual({

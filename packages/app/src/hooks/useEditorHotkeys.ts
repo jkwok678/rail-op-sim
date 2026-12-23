@@ -37,6 +37,7 @@ const applyEscape: Record<EscapeAction["type"], () => void> = {
 	},
 	clearSelection: () => useEditorStore.getState().setSelectedElement(null),
 	cancelDirection: () => useEditorStore.getState().setDirectionStart(null),
+	stopPlacingPicture: () => useEditorStore.getState().setPictureToPlace(null),
 	paletteBack: () => useEditorStore.getState().selectKind(null),
 	resetTool: () => useEditorStore.getState().setTool("select"),
 	none: () => {},

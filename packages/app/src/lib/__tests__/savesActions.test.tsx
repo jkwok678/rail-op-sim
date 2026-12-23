@@ -40,6 +40,7 @@ import { useTimetableStore } from "#/store/timetable-store";
 import { useWelcomeStore } from "#/store/welcome-store";
 import { installBrowserStubs } from "#/test/browser-stubs";
 import type { EngineToHost, SimTransport } from "#/transport/types";
+import { pictureMap, pngImage } from "./pictures.fixture";
 import { alterRow, deleteDatabase, storedRow } from "./saveStore";
 import { defined } from "./test-helpers";
 
@@ -405,6 +406,23 @@ describe("opening", () => {
 			controller.loadFromData(serializeMap(new RailMap()));
 			useTimetableStore.setState({ timetable: emptyTimetable });
 		});
+
+	it("brings back the pictures", async () => {
+		const map = pictureMap(pngImage("a.png"), pngImage("b.png", 1));
+		controller.loadFromData(map);
+		render(
+			<>
+				<StatusBar />
+				<SavesDialog />
+			</>,
+		);
+		await openDialog();
+		await saveAs("Pictures");
+		await clearEditor();
+		await openSave("Pictures");
+		await idle();
+		expect(controller.serialize()).toEqual(map);
+	});
 
 	it("brings back the documents, mode and session, and never changes the save", async () => {
 		await saveRun();

@@ -51,6 +51,7 @@ import type { DirectionLayer } from "#/renderer/layers/DirectionLayer";
 import type { ElementLayer } from "#/renderer/layers/ElementLayer";
 import type { HeatmapLayer } from "#/renderer/layers/HeatmapLayer";
 import type { LinkHighlightLayer } from "#/renderer/layers/LinkHighlightLayer";
+import type { PictureLayer } from "#/renderer/layers/PictureLayer";
 import type { TextLayer } from "#/renderer/layers/TextLayer";
 import type { TrackColorLayer } from "#/renderer/layers/TrackColorLayer";
 import type { TrackLayer } from "#/renderer/layers/TrackLayer";
@@ -105,6 +106,7 @@ export interface PlacementControllerOptions {
 	trackLayer: TrackLayer;
 	elementLayer: ElementLayer;
 	textLayer: TextLayer;
+	pictureLayer: PictureLayer;
 	linkHighlightLayer: LinkHighlightLayer;
 	trackColorLayer: TrackColorLayer;
 	heatmapLayer: HeatmapLayer;
@@ -188,6 +190,7 @@ export class PlacementController {
 			track: opts.trackLayer,
 			element: opts.elementLayer,
 			text: opts.textLayer,
+			picture: opts.pictureLayer,
 			linkHighlight: opts.linkHighlightLayer,
 			trackColor: opts.trackColorLayer,
 			direction: opts.directionLayer,
@@ -312,6 +315,7 @@ export class PlacementController {
 		if (refresh.track) layers.track.sync(map);
 		if (refresh.element) layers.element.sync(map);
 		if (refresh.text) layers.text.sync(map);
+		if (refresh.picture) layers.picture.sync(map);
 		if (refresh.linkHighlight) {
 			layers.linkHighlight.sync(map);
 			layers.linkHighlight.syncSelection(map);
@@ -828,6 +832,7 @@ export class PlacementController {
 		layers.trackColor.hide();
 		layers.element.sync(map);
 		layers.text.sync(map);
+		layers.picture.sync(map);
 		layers.linkHighlight.clearSectionHighlight();
 		layers.linkHighlight.sync(map);
 		layers.direction.sync(map);
@@ -836,6 +841,8 @@ export class PlacementController {
 		const editor = this.stores.editor.getState();
 		editor.clearSectionSelection();
 		editor.setSelectedElement(null);
+		// why: it may be a picture of the railway that has just gone.
+		editor.setPictureToPlace(null);
 		// why: clearAll is not invertible, and undoing would show a map the user never had on screen.
 		this.history.clear();
 		this.publishHistoryState();

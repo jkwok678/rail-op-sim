@@ -386,21 +386,6 @@ describe("convertRailosRailway, how things look", () => {
 		expect(homeOf()).toBeNull();
 	});
 
-	it("says what it had to leave out", () => {
-		const warningsOf = (opts: {
-			home?: [number, number];
-			graphics?: string[];
-		}) => convertRailosRailway(buildRly({ active: [track], ...opts })).warnings;
-		expect(warningsOf({})).toEqual([]);
-		expect(warningsOf({ home: [-1, 0] })).toEqual([]);
-		expect(warningsOf({ graphics: ["logo.bmp"] })).toEqual([
-			"1 picture was not imported; RailOS keeps it in separate files.",
-		]);
-		expect(warningsOf({ graphics: ["logo.bmp", "map.png"] })).toEqual([
-			"2 pictures were not imported; RailOS keeps them in separate files.",
-		]);
-	});
-
 	it("imports every kind of points with its own rails and figures", () => {
 		const tags = Array.from({ length: 147 }, (_, tag) => tag).filter(
 			(tag) => pieceOf(tag) === "points",

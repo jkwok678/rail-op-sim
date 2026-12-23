@@ -212,8 +212,8 @@ function DialogStatus({
 }
 
 async function pickRailway(): Promise<LoadedRailway | null> {
-	const [file] = (await pickFiles(RAILWAY_FILE_ACCEPT)) ?? [];
-	return file ? readRailwayFile(file) : null;
+	const [file, ...others] = (await pickFiles(RAILWAY_FILE_ACCEPT)) ?? [];
+	return file ? readRailwayFile(file, ...others) : null;
 }
 
 function ChoiceCard({
@@ -562,11 +562,6 @@ function ScenarioCard({
 	);
 }
 
-interface Picked<T> {
-	name: string;
-	value: T;
-}
-
 function UploadCard({
 	disabled,
 	onFiles,
@@ -576,21 +571,19 @@ function UploadCard({
 	onFiles: (railway: LoadedRailway, timetable: LoadedTimetable) => void;
 	onError: (message: string | null) => void;
 }) {
-	const [railway, setRailway] = useState<Picked<LoadedRailway> | null>(null);
-	const [timetable, setTimetable] = useState<Picked<LoadedTimetable> | null>(
-		null,
-	);
+	const [railway, setRailway] = useState<LoadedRailway | null>(null);
+	const [timetable, setTimetable] = useState<LoadedTimetable | null>(null);
 
 	/** why: each file is read as soon as it is picked, so a bad one is named before Operate is pressed. */
 	const pick = async <T,>(
 		accept: string,
-		read: (file: File) => Promise<T>,
-		store: (picked: Picked<T>) => void,
+		read: (file: File, ...others: File[]) => Promise<T>,
+		store: (picked: T) => void,
 	) => {
 		onError(null);
 		try {
-			const [file] = (await pickFiles(accept)) ?? [];
-			if (file) store({ name: file.name, value: await read(file) });
+			const [file, ...others] = (await pickFiles(accept)) ?? [];
+			if (file) store(await read(file, ...others));
 		} catch (err) {
 			onError(errorText(err));
 		}
@@ -605,7 +598,7 @@ function UploadCard({
 				<h3 className="text-sm font-medium">Upload your own</h3>
 				<p className="text-muted-foreground">
 					A saved railway and timetable (.json or .yaml), or a RailOS .rly and
-					.ttb.
+					.ttb. Pick any images a .rly uses along with it.
 				</p>
 			</div>
 			<div className="flex flex-wrap items-center gap-2">
@@ -636,7 +629,7 @@ function UploadCard({
 					className="ml-auto"
 					disabled={disabled || !railway || !timetable}
 					onClick={() => {
-						if (railway && timetable) onFiles(railway.value, timetable.value);
+						if (railway && timetable) onFiles(railway, timetable);
 					}}
 				>
 					<Play />

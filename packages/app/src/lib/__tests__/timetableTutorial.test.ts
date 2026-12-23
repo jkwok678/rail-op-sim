@@ -212,6 +212,7 @@ beforeEach(() => {
 		trackLayer: layers.track,
 		elementLayer: layers.element,
 		textLayer: layers.text,
+		pictureLayer: layers.picture,
 		linkHighlightLayer: layers.linkHighlight,
 		trackColorLayer: layers.trackColor,
 		heatmapLayer: createHeatmapLayer(),

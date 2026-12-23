@@ -34,6 +34,14 @@ import {
 	linkLocalText,
 	linkNewElementToText,
 } from "./map-text-linking";
+import {
+	InvalidPictureError,
+	imagesOf,
+	isSameImage,
+	Picture,
+	type PictureImage,
+	pictureTotalProblem,
+} from "./pictures";
 
 function coordKey(x: number, y: number): string {
 	return `${x},${y}`;
@@ -53,6 +61,7 @@ export class Map_ {
 	private concourseList: Concourse[] = [];
 	private parapetList: Parapet[] = [];
 	private textList: Text[] = [];
+	private pictures: Picture[] = [];
 
 	private trackList: Track[] = [];
 
@@ -117,6 +126,7 @@ export class Map_ {
 		this.concourseList = [];
 		this.parapetList = [];
 		this.textList = [];
+		this.pictures = [];
 		this.trackList = [];
 		this.totalTrack = 0;
 		this.linkedTrack1 = null;
@@ -433,6 +443,32 @@ export class Map_ {
 
 	deleteText(t: Text): boolean {
 		return this.removeFrom(this.textList, t);
+	}
+
+	/** why: later ones are drawn over earlier ones. */
+	getPictures(): readonly Picture[] {
+		return this.pictures;
+	}
+
+	getPictureImages(): PictureImage[] {
+		return imagesOf(this.pictures);
+	}
+
+	/** why: the same file picked twice is a new object with the same data, and must be kept once. */
+	addPicture(image: PictureImage, x: number, y: number): Picture {
+		const images = this.getPictureImages();
+		const known = images.find((other) => isSameImage(other, image));
+		if (!known) {
+			const problem = pictureTotalProblem([...images, image]);
+			if (problem) throw new InvalidPictureError(problem);
+		}
+		const picture = new Picture(known ?? image, x, y);
+		this.pushTo(this.pictures, picture);
+		return picture;
+	}
+
+	deletePicture(picture: Picture): boolean {
+		return this.removeFrom(this.pictures, picture);
 	}
 
 	/** why: a name with nothing left to name would stay on the map as a label that belongs to nothing. */

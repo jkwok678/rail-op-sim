@@ -12,7 +12,7 @@ import {
 } from "#/lib/documentFile";
 import { frameRailway, showHome } from "#/lib/frameRailway";
 import { parseMapText } from "#/lib/mapFile";
-import { convertRailosFiles } from "#/lib/railosImport";
+import { convertRailosFiles, RAILOS_IMAGE_ACCEPT } from "#/lib/railosImport";
 import { replaceWork } from "#/lib/replaceWork";
 import type { RestoredSession } from "#/lib/sessionActions";
 import { parseTimetableText } from "#/lib/timetableFile";
@@ -36,8 +36,8 @@ export type WelcomeResult =
 const OK: WelcomeResult = { ok: true };
 const CANCELLED: WelcomeResult = { ok: false, message: null };
 
-export const RAILWAY_FILE_ACCEPT =
-	".rly,.json,.yaml,.yml,application/json,application/yaml,text/yaml";
+/** why: images too, because a RailOS railway only names its pictures. */
+export const RAILWAY_FILE_ACCEPT = `.rly,.json,.yaml,.yml,application/json,application/yaml,text/yaml,${RAILOS_IMAGE_ACCEPT}`;
 export const TIMETABLE_FILE_ACCEPT =
 	".ttb,.json,.yaml,.yml,application/json,application/yaml,text/yaml";
 
@@ -64,12 +64,18 @@ async function railosBytes(file: File) {
 }
 
 /** why: a RailOS railway keeps the encoding the user already saves in, since it has none of its own. */
-export async function readRailwayFile(file: File): Promise<LoadedRailway> {
-	if (isRailos(file.name, "rly")) {
-		const { railway, warnings } = convertRailosFiles([await railosBytes(file)]);
+export async function readRailwayFile(
+	file: File,
+	...others: File[]
+): Promise<LoadedRailway> {
+	const files = [file, ...others];
+	if (files.some(({ name }) => isRailos(name, "rly"))) {
+		const { railway, warnings } = convertRailosFiles(
+			await Promise.all(files.map(railosBytes)),
+		);
 		if (!railway) throw new Error(`${file.name} is not a RailOS railway.`);
 		return {
-			name: file.name,
+			name: railway.name,
 			map: railway.data,
 			format: useEditorStore.getState().saveFormat,
 			warnings,

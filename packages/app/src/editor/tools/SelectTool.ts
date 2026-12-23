@@ -5,8 +5,11 @@ import {
 	copyArea,
 	countPieces,
 	deleteArea,
+	InvalidPictureError,
 	type MapArea,
+	type MapPiece,
 	moveArea,
+	type Point,
 	placePiece,
 	type SignalAspectValue,
 	setAreaValues,
@@ -294,7 +297,7 @@ export class SelectTool implements EditorTool {
 		const at = { x: area.left, y: area.bottom };
 		this.dropPiece();
 		if (!original) {
-			commitArea(this.ctx, "Paste area", () => placePiece(map, piece, at));
+			if (!this.pasteAt(piece, at)) return;
 		} else if (
 			held.turned ||
 			original.left !== at.x ||
@@ -305,6 +308,18 @@ export class SelectTool implements EditorTool {
 			);
 		}
 		stores.editor.getState().setSelectedArea(area);
+	}
+
+	private pasteAt(piece: MapPiece, at: Point): boolean {
+		const { map, stores } = this.ctx;
+		try {
+			commitArea(this.ctx, "Paste area", () => placePiece(map, piece, at));
+			return true;
+		} catch (err) {
+			if (!(err instanceof InvalidPictureError)) throw err;
+			stores.timetable.getState().setLoadError(err.message);
+			return false;
+		}
 	}
 
 	private dragAreaTo(cell: GridCell): void {

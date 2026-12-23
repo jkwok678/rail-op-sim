@@ -1,10 +1,11 @@
-import type {
-	CommandResult,
-	EngineSnapshot,
-	FullLog,
-	SerializedMap,
-	SimCommand,
-	Timetable,
+import {
+	type CommandResult,
+	type EngineSnapshot,
+	type FullLog,
+	type SerializedMap,
+	type SimCommand,
+	type Timetable,
+	withoutPictures,
 } from "@rail-op-sim/shared";
 import { debugLog } from "#/lib/debugLogger";
 import { beepForWarnings } from "#/lib/warningSound";
@@ -125,7 +126,12 @@ export function startSimBridge(
 	store().setStatus("loading");
 	// why: until the engine sends its own, the session being resumed is the one to keep saving.
 	if (snapshot) store().setSnapshot(snapshot);
-	transport.send({ type: "load", map, timetable, snapshot });
+	transport.send({
+		type: "load",
+		map: withoutPictures(map),
+		timetable,
+		snapshot,
+	});
 
 	return {
 		command: (cmd) => request((id) => ({ type: "command", id, cmd })),

@@ -13,6 +13,7 @@ export function commitArea<T>(
 			track: true,
 			element: true,
 			text: true,
+			picture: true,
 			linkHighlight: true,
 			trackColor: true,
 			direction: true,
@@ -23,6 +24,7 @@ export function commitArea<T>(
 	layers.track.sync(map);
 	layers.element.sync(map);
 	layers.text.sync(map);
+	layers.picture.sync(map);
 	layers.linkHighlight.sync(map);
 	layers.trackColor.sync(map);
 	layers.direction.sync(map);

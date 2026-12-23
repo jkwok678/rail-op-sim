@@ -155,12 +155,15 @@ export interface PickedDocument<T> extends LoadedDocument<T> {
 }
 
 /** why: must run from a user gesture, or the browser will not open the picker. */
-export function pickFiles(accept: string): Promise<File[] | null> {
+export function pickFiles(
+	accept: string,
+	{ multiple }: { multiple: boolean } = { multiple: true },
+): Promise<File[] | null> {
 	return new Promise((resolve) => {
 		const input = document.createElement("input");
 		input.type = "file";
 		input.accept = accept;
-		input.multiple = true;
+		input.multiple = multiple;
 		input.addEventListener("cancel", () => resolve(null));
 		input.addEventListener("change", () => {
 			const files = Array.from(input.files ?? []);

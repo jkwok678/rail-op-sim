@@ -21,6 +21,7 @@ import {
 	GESTURE_START_COLOR,
 } from "#/renderer/gestureOverlay";
 import { createElementLayer } from "#/renderer/layers/ElementLayer";
+import { createPictureLayer } from "#/renderer/layers/PictureLayer";
 import { createTextLayer } from "#/renderer/layers/TextLayer";
 import { createTrackLayer } from "#/renderer/layers/TrackLayer";
 
@@ -67,6 +68,7 @@ export class HeldPiece {
 
 	private readonly map = new Map_();
 	private readonly layers;
+	private readonly pictures = createPictureLayer();
 	private readonly container = new Container({ label: "held-piece" });
 	private readonly follower = new Container();
 	private readonly outline = new Graphics();
@@ -92,6 +94,7 @@ export class HeldPiece {
 
 		const art = new Container({ alpha: PIECE_ALPHA });
 		art.addChild(
+			this.pictures.container,
 			element.underlay,
 			track.container,
 			element.container,
@@ -133,6 +136,7 @@ export class HeldPiece {
 	}
 
 	redraw(): void {
+		this.pictures.sync(this.map);
 		for (const layer of this.layers) {
 			layer.clear();
 			layer.sync(this.map);
@@ -140,6 +144,8 @@ export class HeldPiece {
 	}
 
 	destroy(): void {
+		// why: only the layer can free the images it decoded.
+		this.pictures.destroy();
 		this.container.destroy({ children: true });
 	}
 

@@ -109,14 +109,19 @@ function prefDirLines(p: PrefDirInput, idx: number): string[] {
 	];
 }
 
+export interface PictureInput {
+	file: string;
+	h?: number;
+	v?: number;
+}
+
 export function buildRly(opts: {
 	active?: ActiveInput[];
 	inactive?: InactiveInput[];
 	texts?: TextInput[];
 	prefDirs?: PrefDirInput[];
 	home?: [number, number];
-	/** The file name of each picture. */
-	graphics?: string[];
+	graphics?: PictureInput[];
 }): string {
 	const active = opts.active ?? [];
 	const inactive = opts.inactive ?? [];
@@ -139,6 +144,10 @@ export function buildRly(opts: {
 		String(prefDirs.length),
 		...prefDirs.flatMap(prefDirLines),
 		...(graphics.length > 0 ? [String(graphics.length)] : []),
-		...graphics.flatMap((file) => [file, "0", "0"]),
+		...graphics.flatMap(({ file, h = 0, v = 0 }) => [
+			file,
+			String(h),
+			String(v),
+		]),
 	].join("\n");
 }
