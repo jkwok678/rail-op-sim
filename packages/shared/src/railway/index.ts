@@ -47,6 +47,7 @@ export {
 	countPieces,
 	deleteArea,
 	deleteCell,
+	deleteTopElement,
 	isInArea,
 	moveArea,
 	placePiece,
