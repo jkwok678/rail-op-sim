@@ -6,6 +6,7 @@ import type { AppMode } from "#/store/mode-store";
 export interface ShortcutGateState {
 	mode: AppMode;
 	tool: Tool;
+	elementSelected: boolean;
 	/** why: of the document the mode edits, the railway or the timetable. */
 	canUndo: boolean;
 	canRedo: boolean;
@@ -33,6 +34,7 @@ function railwayExceptions(
 ): Partial<Record<ShortcutId, boolean>> {
 	const editingRailway = state.mode === "railway";
 	const toolsLive = !overlayOpen && editingRailway;
+	const canDelete = toolsLive && state.elementSelected;
 	return {
 		toolSelect: toolsLive,
 		toolAdd: toolsLive,
@@ -40,6 +42,8 @@ function railwayExceptions(
 		toolLink: toolsLive,
 		toolSection: toolsLive,
 		toolDirection: toolsLive && state.railwayConnected,
+		deleteElement: canDelete,
+		deleteElementBackspace: canDelete,
 		toggleEraseMode: toolsLive && state.tool === "direction",
 	};
 }

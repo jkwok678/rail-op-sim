@@ -701,6 +701,11 @@ export class PlacementController {
 		this.selectTool.applyEdit(edit);
 	}
 
+	deleteSelectedElement(): void {
+		const selected = this.stores.editor.getState().selectedElement;
+		if (selected) this.addTool.deleteCell(selected.gx, selected.gy);
+	}
+
 	clearSectionHighlight(): void {
 		this.sectionTool.clearSectionHighlight();
 	}

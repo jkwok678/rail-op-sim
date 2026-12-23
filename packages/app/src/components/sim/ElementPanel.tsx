@@ -1,4 +1,6 @@
+import type { SignalAspectValue } from "@rail-op-sim/shared";
 import { type FormEvent, useState } from "react";
+import { AspectPicker } from "#/components/sim/AspectPicker";
 import {
 	parsePositivePair,
 	TrackValueFields,
@@ -27,6 +29,8 @@ const NAME_LABELS: Record<NameableKind, string> = {
 interface ElementDraft {
 	name: string;
 	values: TrackValues;
+	/** why: null until one is picked, so an odd aspect from a hand-edited save is left alone. */
+	aspect: SignalAspectValue | null;
 	refused: boolean;
 }
 
@@ -39,6 +43,7 @@ function draftFor({ name, track }: SelectedElement): ElementDraft {
 			secondarySpeed: String(track?.secondarySpeed ?? ""),
 			secondaryLength: String(track?.secondaryLength ?? ""),
 		},
+		aspect: null,
 		refused: false,
 	};
 }
@@ -78,6 +83,7 @@ function ElementForm({ element }: { element: SelectedElement }) {
 		placement.current?.applyElementEdit({
 			speedAndLength,
 			name: name ? draft.name : null,
+			aspect: draft.aspect,
 		});
 	};
 
@@ -127,6 +133,12 @@ function ElementForm({ element }: { element: SelectedElement }) {
 							values: { ...prev.values, ...patch },
 						}))
 					}
+				/>
+			)}
+			{track && track.aspect !== null && (
+				<AspectPicker
+					value={draft.aspect ?? track.aspect}
+					onChange={(aspect) => setDraft((prev) => ({ ...prev, aspect }))}
 				/>
 			)}
 			{draft.refused && (

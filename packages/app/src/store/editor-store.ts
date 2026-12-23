@@ -65,7 +65,13 @@ export type SelectedElement = {
 	gx: number;
 	gy: number;
 	title: string;
-	track: (TrackInfo & { directionLabel: string }) | null;
+	track:
+		| (TrackInfo & {
+				directionLabel: string;
+				/** why: null for track that is not a signal. */
+				aspect: number | null;
+		  })
+		| null;
 	/** why: null for a piece that cannot have a name, so the panel offers none. */
 	name: { kind: NameableKind; text: string } | null;
 };

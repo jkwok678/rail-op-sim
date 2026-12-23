@@ -1,6 +1,13 @@
 // @vitest-environment jsdom
 
-import { createTrackData, Platform, StraightType } from "@rail-op-sim/shared";
+import {
+	createTrackData,
+	ExitType,
+	Platform,
+	SignalAspect,
+	SignalType,
+	StraightType,
+} from "@rail-op-sim/shared";
 import { Container, Texture } from "pixi.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -192,6 +199,7 @@ describe("PlacementController dispatch", () => {
 			controller.applyElementEdit({
 				speedAndLength: { mainSpeed, mainLength: 100 },
 				name,
+				aspect: null,
 			});
 
 		beforeEach(() => {
@@ -246,6 +254,90 @@ describe("PlacementController dispatch", () => {
 			expect(selected()?.name?.text).toBe("Borden");
 			edit(80, "");
 			expect(controller.map.getTrackAt(2, 1)?.getNamed()).toBe(false);
+		});
+
+		it("changes only the aspects of a signal, and undoes it", () => {
+			const signal = controller.map.addTrack(
+				createTrackData("signal", SignalType.SIGNALLEFT),
+				5,
+				1,
+			);
+			signal.setTrackMainSpeed(70);
+			// why: undo drops a direction that runs onto empty ground, so the signal needs a line around it.
+			for (const [subtype, gx] of [
+				[ExitType.EXITLEFT, 4],
+				[ExitType.EXITRIGHT, 6],
+			] as const) {
+				controller.map
+					.addTrack(createTrackData("exit", subtype), gx, 1)
+					.addPreferredDirection(5, 3);
+			}
+			signal.addPreferredDirection(5, 3);
+			press(5, 1);
+			const before = controller.serialize();
+			layers.track.sync.mockClear();
+
+			controller.applyElementEdit({
+				speedAndLength: null,
+				name: null,
+				aspect: SignalAspect.SHUNT,
+			});
+			expect(selected()?.track).toMatchObject({
+				aspect: 1,
+				aspectLabel: "Shunt",
+				mainSpeed: 70,
+				directionLabel: "right → left",
+			});
+			// why: the track layer picks its texture by aspect, so a sync is the redraw.
+			expect(layers.track.sync).toHaveBeenCalled();
+
+			controller.undo();
+			expect(controller.serialize()).toEqual(before);
+			expect(selected()?.track?.aspect).toBe(4);
+			controller.redo();
+			expect(controller.map.getTrackAt(5, 1)?.getAspect()).toBe(1);
+		});
+
+		it("deletes the whole cell in one step", () => {
+			controller.map.addPlatform(Platform.UP, 2, 1);
+			controller.map.addTrack(
+				createTrackData("straight", StraightType.STRAIGHTH),
+				3,
+				1,
+			);
+			controller.map.addPlatform(Platform.UP, 3, 1);
+			controller.nameElementAt(2, 1, "Alton", "platform");
+			const before = controller.serialize();
+
+			controller.deleteSelectedElement();
+			expect(controller.map.getTrackAt(2, 1)).toBeNull();
+			expect(selected()).toBeNull();
+			expect(
+				controller.map.getTrackAt(3, 1)?.getText()?.getReadableText(),
+			).toBe("Alton");
+
+			controller.undo();
+			expect(controller.serialize()).toEqual(before);
+			controller.redo();
+			expect(controller.map.getTrackAt(2, 1)).toBeNull();
+		});
+
+		it("deletes a track along with the named location on it", () => {
+			controller.map.createAddNamedLocation(2, 1);
+			expect(controller.map.getNamedLocationAt(2, 1)).not.toBeNull();
+			controller.deleteSelectedElement();
+			expect(controller.map.getElementAt(2, 1)).toBeNull();
+			expect(controller.map.getNamedLocationAt(2, 1)).toBeNull();
+
+			controller.undo();
+			expect(controller.map.getTrackAt(2, 1)).not.toBeNull();
+			expect(controller.map.getNamedLocationAt(2, 1)).not.toBeNull();
+		});
+
+		it("deletes nothing with nothing selected", () => {
+			useEditorStore.getState().setSelectedElement(null);
+			controller.deleteSelectedElement();
+			expect(controller.map.getTrackAt(2, 1)).not.toBeNull();
 		});
 
 		it("clears when undo or redo takes the element away", () => {

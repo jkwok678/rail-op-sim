@@ -126,11 +126,25 @@ export class AddTool implements EditorTool {
 	}
 
 	rightClick(p: ToolPointer): void {
+		const { map } = this.ctx;
 		const { gx, gy } = p.cell;
 		// why: a crossing or a platform sits on the track, so each peels off before the cell itself is deleted.
 		if (this.removeLevelCrossing(gx, gy)) return;
 		if (this.removePlatform(gx, gy)) return;
-		this.deleteWholeElement(gx, gy);
+		this.deleteWholeElement(gx, gy, () => map.deleteElement(gx, gy));
+	}
+
+	/** why: Delete names the whole cell, so it does in one undo step what right-clicking until the cell is empty does in several. */
+	deleteCell(gx: number, gy: number): void {
+		const { map } = this.ctx;
+		this.deleteWholeElement(gx, gy, () => {
+			// why: taking the platform off first keeps the name on the rest of its station.
+			map.removePlatform(gx, gy);
+			const deleted = map.deleteElement(gx, gy);
+			// why: the first delete takes only a named location that sits on the track.
+			if (map.getTrackAt(gx, gy)) map.deleteElement(gx, gy);
+			return deleted;
+		});
 	}
 
 	private removeLevelCrossing(gx: number, gy: number): boolean {
@@ -166,8 +180,11 @@ export class AddTool implements EditorTool {
 		return true;
 	}
 
-	private deleteWholeElement(gx: number, gy: number): void {
-		const { map } = this.ctx;
+	private deleteWholeElement(
+		gx: number,
+		gy: number,
+		remove: () => boolean,
+	): void {
 		const deleted = this.ctx.commit(
 			"Delete element",
 			{
@@ -179,11 +196,11 @@ export class AddTool implements EditorTool {
 				direction: true,
 				status: true,
 			},
-			() => map.deleteElement(gx, gy),
+			remove,
 		);
 		debugLog(
 			"placement",
-			`right-click → deleteElement at (${gx},${gy}) — ${deleted ? "removed" : "nothing there"}`,
+			`deleteElement at (${gx},${gy}) — ${deleted ? "removed" : "nothing there"}`,
 		);
 		if (deleted) this.refreshAfterDelete(gx, gy);
 	}

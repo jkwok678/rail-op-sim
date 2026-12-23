@@ -1,3 +1,4 @@
+import type { SignalAspectValue, Track } from "@rail-op-sim/shared";
 import { setElementName } from "#/editor/nameable";
 import {
 	type SectionEdit,
@@ -13,6 +14,13 @@ export interface ElementEdit {
 	speedAndLength: SectionEdit | null;
 	/** why: null for a piece that cannot have a name. An empty name removes it. */
 	name: string | null;
+	/** why: null leaves the aspects alone, which is also the answer for anything but a signal. */
+	aspect: SignalAspectValue | null;
+}
+
+function editTrack(track: Track, edit: ElementEdit): void {
+	if (edit.speedAndLength) setSpeedAndLength(track, edit.speedAndLength);
+	if (edit.aspect !== null) track.setAspect(edit.aspect);
 }
 
 /**
@@ -61,9 +69,7 @@ export class SelectTool implements EditorTool {
 			},
 			() => {
 				const track = map.getTrackAt(gx, gy);
-				if (track && edit.speedAndLength) {
-					setSpeedAndLength(track, edit.speedAndLength);
-				}
+				if (track) editTrack(track, edit);
 				if (name && edit.name !== null) {
 					setElementName(map, gx, gy, name.kind, edit.name.trim());
 				}
