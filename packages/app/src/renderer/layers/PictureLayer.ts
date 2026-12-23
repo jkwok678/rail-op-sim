@@ -99,6 +99,8 @@ export function createPictureLayer(decode = decodePicture): PictureLayer {
 
 	const states = new Map<PictureImage, ImageState>();
 	const drawings = new Map<Picture, Drawing>();
+	/** why: another picture that finishes decoding during a drag draws them all again. */
+	const movedTo = new Map<Picture, WorldPoint>();
 	let pictures: readonly Picture[] = [];
 	let ghost: PictureImage | null = null;
 	let ghostView: Container | null = null;
@@ -134,10 +136,9 @@ export function createPictureLayer(decode = decodePicture): PictureLayer {
 			const { image } = picture;
 			const drawing = createDrawing(image, states.get(image));
 			if (!drawing) continue;
-			const { x, y } = gridToWorld(
-				picture.getLocationX(),
-				picture.getLocationY(),
-			);
+			const { x, y } =
+				movedTo.get(picture) ??
+				gridToWorld(picture.getLocationX(), picture.getLocationY());
 			drawing.view.position.set(x, y);
 			drawing.view.label = `picture-${image.name}`;
 			container.addChild(drawing.view);
@@ -191,6 +192,7 @@ export function createPictureLayer(decode = decodePicture): PictureLayer {
 		container,
 
 		sync(map) {
+			movedTo.clear();
 			pictures = map.getPictures();
 			refresh();
 		},
@@ -205,6 +207,7 @@ export function createPictureLayer(decode = decodePicture): PictureLayer {
 		},
 
 		moveTo(picture, worldX, worldY) {
+			movedTo.set(picture, { x: worldX, y: worldY });
 			drawings.get(picture)?.view.position.set(worldX, worldY);
 		},
 
