@@ -12,6 +12,7 @@ import {
 	platformsOf,
 	runsEast,
 	STATION_SQUARES,
+	stationName,
 } from "#/lib/practiceLine";
 import { shortcutDisplay } from "#/lib/shortcuts";
 import type { AddKind, EditorState } from "#/store/editor-store";
@@ -159,17 +160,6 @@ function platformText({ line, editor }: BuildSession): string {
 		: `A train is two squares long, so it needs one more. ${place(editor, platform, "the straight beside the first platform")}`;
 }
 
-/** why: a timetable books the name, so both platforms must answer to one. */
-function stationName(line: PracticeLine): string | null {
-	const names = new Set(
-		platformsOf(line).map(
-			(track) => track.getText()?.getReadableText().trim() ?? "",
-		),
-	);
-	const [name] = names;
-	return names.size === 1 && name ? name : null;
-}
-
 const nameText = ({ editor }: BuildSession): string =>
 	editor.tool === "text"
 		? "Click a platform and type a name, such as Elmfield. Platforms side by side share it."
@@ -278,6 +268,7 @@ export function buildCard(session: BuildSession): LessonCard {
 				? `Piece ${line.pieces.length + 1} from the left ${FAULTS[line.fault]}. ${removeHint(editor)}`
 				: step.text(session),
 		stuck: false,
-		canRestart: line.pieces.length > 0,
+		canNext: index === 0,
+		canRestart: (editor.trackStatus?.total ?? 0) > 0,
 	};
 }

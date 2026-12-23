@@ -1,4 +1,4 @@
-import type { SimView, ViewSeg } from "@rail-op-sim/shared";
+import type { Cell, SimView, ViewSeg } from "@rail-op-sim/shared";
 import type { LessonCard } from "#/lib/lesson";
 import { shortcutDisplay } from "#/lib/shortcuts";
 import type { OperateState } from "#/store/operate-store";
@@ -49,6 +49,11 @@ function cancelledBetween(before: SimView, after: SimView): boolean {
 	return cellsOf(before.routes).filter((gx) => !accounted.has(gx)).length > 1;
 }
 
+export const hasArrived = (view: SimView): boolean => {
+	const { onTimeArrivals, lateArrivals, earlyArrivals } = view.counters;
+	return onTimeArrivals + lateArrivals + earlyArrivals > 0;
+};
+
 /** why: no view means a fresh session, which starts the lesson over but need not be introduced again. */
 export function noteProgress(
 	progress: TutorialProgress,
@@ -56,14 +61,13 @@ export function noteProgress(
 	after: SimView | null,
 ): TutorialProgress {
 	if (!after) return { ...NOTHING_DONE, introRead: progress.introRead };
-	const { onTimeArrivals, lateArrivals, earlyArrivals } = after.counters;
 	return {
 		introRead:
 			progress.introRead || after.run !== "prestart" || after.routes.length > 0,
 		passedSignal1:
 			progress.passedSignal1 ||
 			cellsOf(after.trains).some((gx) => gx >= SIGNAL_1),
-		called: onTimeArrivals + lateArrivals + earlyArrivals > 0,
+		called: hasArrived(after),
 		trainSeen: progress.trainSeen || after.trains.length > 0,
 		cancelled:
 			progress.cancelled ||
@@ -77,15 +81,20 @@ export type TutorialSession = Pick<
 >;
 
 /** why: a route the other way over the signal would not clear it. */
-const setFrom = (view: SimView | null, signal: number, to: number): boolean =>
+export const routeSetEast = (
+	view: SimView | null,
+	signal: Cell,
+	to: Cell,
+): boolean =>
 	view?.routes.some(
 		({ segs }) =>
-			segs.some((s) => s.gx === signal && s.exit === EAST_LINK) &&
-			segs.some((s) => s.gx === to),
+			segs.some(
+				(s) => s.gx === signal.gx && s.gy === signal.gy && s.exit === EAST_LINK,
+			) && segs.some((s) => s.gx === to.gx && s.gy === to.gy),
 	) ?? false;
 
 const routeInSet = (view: SimView | null) =>
-	setFrom(view, SIGNAL_1, SIGNAL_2 - 1);
+	routeSetEast(view, { gx: SIGNAL_1, gy: 0 }, { gx: SIGNAL_2 - 1, gy: 0 });
 
 const trainGone = (progress: TutorialProgress, view: SimView | null) =>
 	progress.trainSeen && view?.trains.length === 0;
@@ -99,7 +108,7 @@ interface Step {
 const key = shortcutDisplay;
 
 /** why: signals do not answer a left click while Cancel is on. */
-const cancelOffFirst = (cancelArmed: boolean): string =>
+export const cancelOffFirst = (cancelArmed: boolean): string =>
 	cancelArmed ? `Turn off Cancel (${key("routeCancel")}) first. ` : "";
 
 function routeInText({ view, cancelArmed }: TutorialSession): string {
@@ -114,7 +123,7 @@ function routeInText({ view, cancelArmed }: TutorialSession): string {
 
 function leaveText({ view, cancelArmed }: TutorialSession): string {
 	const onItsWay =
-		setFrom(view, SIGNAL_2, SIGNAL_2 + 1) ||
+		routeSetEast(view, { gx: SIGNAL_2, gy: 0 }, { gx: SIGNAL_2 + 1, gy: 0 }) ||
 		cellsOf(view?.trains ?? []).some((gx) => gx >= SIGNAL_2);
 	if (onItsWay) {
 		return "The route is set. 1T01 leaves at 08:02, or as soon as it can if it is late, and goes out at East.";
@@ -176,47 +185,66 @@ const STEPS: readonly Step[] = [
 		title: "That's it",
 		done: () => false,
 		text: ({ cancelArmed }) =>
-			`You can now set and cancel routes and run trains. ${cancelArmed ? `Cancel is still on: press ${key("routeCancel")} to turn it off. ` : ""}Next, try a ready-made railway with a full timetable.`,
+			`You can now set and cancel routes and run trains. ${cancelArmed ? `Cancel is still on: press ${key("routeCancel")} to turn it off. ` : ""}Next, try building a railway of your own.`,
 	},
 ];
 
 export const TUTORIAL_STEPS = STEPS.length;
 
-function problem(
+const trainHarmed = (view: SimView | null): boolean =>
+	view?.trains.some(({ status }) =>
+		["crashed", "derailed", "spad"].includes(status),
+	) ?? false;
+
+export function operateProblem(
 	{ view, status }: TutorialSession,
-	progress: TutorialProgress,
+	{
+		called,
+		trainSeen,
+		stopIndex,
+		missedMessage,
+	}: {
+		called: boolean;
+		trainSeen: boolean;
+		stopIndex: number;
+		missedMessage: string;
+	},
 ): string | null {
 	if (status === "error") return "The simulation stopped. Press Start again.";
-	const harmed = view?.trains.some(({ status }) =>
-		["crashed", "derailed", "spad"].includes(status),
-	);
+	const gone = trainSeen && view?.trains.length === 0;
 	const missedStop =
-		!progress.called &&
-		(trainGone(progress, view) ||
-			view?.trains.some((t) => t.timetableIndex > STOP_INDEX));
-	return harmed || missedStop
-		? "1T01 can no longer finish its journey as booked. Press Start again to have another go."
-		: null;
+		!called && (gone || view?.trains.some((t) => t.timetableIndex > stopIndex));
+	return trainHarmed(view) || missedStop ? missedMessage : null;
 }
 
-export function tutorialCard(
-	progress: TutorialProgress,
-	session: TutorialSession,
-): Omit<LessonCard, "canRestart"> {
-	const { view } = session;
-	const index = STEPS.findIndex(({ done }) => !done(progress, view));
-	const step = STEPS[index];
-	if (!step) throw new Error("The last tutorial step is never done.");
-	const wrong = problem(session, progress);
+export function operateHints(view: SimView | null): string {
 	const locked = view?.lockedRoutes.length
 		? " The track you cancelled stays locked for two minutes. Wait until it is free to set a route over it."
 		: "";
 	const paused =
 		view?.run === "paused" ? " The clock is paused: press Run to go on." : "";
+	return locked + paused;
+}
+
+export function tutorialCard(
+	progress: TutorialProgress,
+	session: TutorialSession,
+): Omit<LessonCard, "canNext" | "canRestart"> {
+	const { view } = session;
+	const index = STEPS.findIndex(({ done }) => !done(progress, view));
+	const step = STEPS[index];
+	if (!step) throw new Error("The last tutorial step is never done.");
+	const wrong = operateProblem(session, {
+		called: progress.called,
+		trainSeen: progress.trainSeen,
+		stopIndex: STOP_INDEX,
+		missedMessage:
+			"1T01 can no longer finish its journey as booked. Press Start again to have another go.",
+	});
 	return {
 		step: index + 1,
 		title: step.title,
-		text: wrong ?? step.text(session, progress) + locked + paused,
+		text: wrong ?? step.text(session, progress) + operateHints(view),
 		stuck: wrong !== null,
 	};
 }

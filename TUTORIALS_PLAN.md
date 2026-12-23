@@ -12,7 +12,7 @@ Size is production code, without tests, as in [PARTIAL_MILESTONES_PLAN.md](PARTI
 |---|---|---|---|---|
 | 18 | Let the tutorial card work in every mode | M | – | In review |
 | 19 | Tutorial: build a railway | L | 18 | In review |
-| 20 | Tutorial: write a timetable, then run it | M | 19 | Agreed |
+| 20 | Tutorial: write a timetable, then run it | M | 19 | In review |
 
 ---
 

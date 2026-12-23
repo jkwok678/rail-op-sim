@@ -187,7 +187,11 @@ describe("doing what the tutorial says", () => {
 
 		finishLesson();
 		expect(useModeStore.getState().mode).toBe("timetable");
-		expect(useTutorialStore.getState().lesson).toBeNull();
+		expect(useTutorialStore.getState().lesson?.modes).toEqual([
+			"timetable",
+			"operate",
+		]);
+		expect(card().step).toBe(1);
 	});
 
 	it("works anywhere on the map, in any order, and goes back a step on undo", () => {

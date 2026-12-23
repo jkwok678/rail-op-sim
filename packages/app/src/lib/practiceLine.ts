@@ -1,4 +1,5 @@
 import {
+	type Cell,
 	ExitType,
 	type Map as Map_,
 	SignalType,
@@ -116,4 +117,48 @@ export function runsEast({ pieces }: PracticeLine): boolean {
 	return pieces.every((track) =>
 		track.getPreferredDirections().some(({ exit }) => exit === EAST),
 	);
+}
+
+/** why: a timetable books the name, so every platform in the station must answer to one. */
+export function stationName(line: PracticeLine): string | null {
+	const names = new Set(
+		platformsOf(line).map(
+			(track) => track.getText()?.getReadableText().trim() ?? "",
+		),
+	);
+	const [name] = names;
+	return names.size === 1 && name ? name : null;
+}
+
+const cellOf = (track: Track): Cell => ({
+	gx: track.getLocationX(),
+	gy: track.getLocationY(),
+});
+
+/** why: the fixed landmarks the timetable tutorial checks, regardless of where on the grid the line was built. */
+export interface PracticeRailway {
+	westExit: Cell;
+	nextCell: Cell;
+	signal1: Cell;
+	signal2: Cell;
+	eastExit: Cell;
+	station: string;
+}
+
+export function practiceRailway(line: PracticeLine): PracticeRailway | null {
+	const west = line.pieces[0];
+	const next = line.pieces[1];
+	const [signal1, signal2] = line.signals;
+	const station = stationName(line);
+	if (!west || !next || !signal1 || !signal2 || !line.eastExit || !station) {
+		return null;
+	}
+	return {
+		westExit: cellOf(west),
+		nextCell: cellOf(next),
+		signal1: cellOf(signal1),
+		signal2: cellOf(signal2),
+		eastExit: cellOf(line.eastExit),
+		station,
+	};
 }

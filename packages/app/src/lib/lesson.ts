@@ -7,6 +7,7 @@ export interface LessonCard {
 	text: string;
 	/** why: the lesson can only go on after Start again. */
 	stuck: boolean;
+	canNext: boolean;
 	canRestart: boolean;
 }
 
