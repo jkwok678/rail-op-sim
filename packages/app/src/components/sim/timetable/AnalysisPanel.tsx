@@ -1,13 +1,9 @@
 import { ListMagnifyingGlass, X } from "@phosphor-icons/react";
-import {
-	formatSimTime,
-	type OccupancyRow,
-	type PresentTrain,
-} from "@rail-op-sim/shared";
+import { formatSimTime, type OccupancyRow } from "@rail-op-sim/shared";
 import type { ReactNode } from "react";
 import { Button } from "#/components/ui/button";
 import type { TimetableAnalysisState } from "#/hooks/useTimetableAnalysis";
-import { useTimetableStore } from "#/store/timetable-store";
+import { platformWords, Section, TrainButton } from "./AnalysisSection";
 
 const LABEL = "Analyse timetable";
 
@@ -69,49 +65,6 @@ function OccupancyItem({ row }: { row: OccupancyRow }) {
 				))}
 			</span>
 		</li>
-	);
-}
-
-function platformWords(platforms: number | null): string {
-	if (platforms === null) return "";
-	return `, ${platforms} platform${platforms === 1 ? "" : "s"}`;
-}
-
-function TrainButton({ train }: { train: PresentTrain }) {
-	const selectService = useTimetableStore((s) => s.selectService);
-	return (
-		<button
-			type="button"
-			className="text-left underline"
-			title={`Open ${train.ref}`}
-			onClick={() => selectService(train.ref)}
-		>
-			{train.ref}
-			{train.run > 0 ? ` (repeat ${train.run})` : null}
-			{train.remainsHere ? " remains here" : null}
-		</button>
-	);
-}
-
-function Section({
-	title,
-	note,
-	empty,
-	children,
-}: {
-	title: string;
-	note: string;
-	empty: boolean;
-	children: ReactNode;
-}) {
-	return (
-		<section aria-label={title}>
-			<h3 className="px-2 pt-1 font-medium">{title}</h3>
-			<p className="px-2 text-muted-foreground">
-				{empty ? "Nothing to report" : note}
-			</p>
-			{empty ? null : children}
-		</section>
 	);
 }
 
