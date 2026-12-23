@@ -3,7 +3,7 @@
  * where it next stops, and listens for what the train reports.
  */
 
-import { formatSimTime } from "../railway/timetable/time";
+import { formatSimTime, type SimTime } from "../railway/timetable/time";
 import {
 	type Action,
 	type ActionOf,
@@ -11,6 +11,7 @@ import {
 	actionTime,
 	type Service,
 	type Timetable,
+	type TrainSpec,
 } from "../railway/timetable/types";
 import { applyPatch } from "../util/patch";
 import { clearCallingOnSignal } from "./callingOn";
@@ -131,9 +132,16 @@ export function dispatchDue(ctx: RunnerContext): void {
 	}
 }
 
+export interface Entrant {
+	run: ServiceRun;
+	service: Service;
+	start: ActionOf<"startNew" | "startNewShuttle">;
+	due: SimTime;
+}
+
 /** why: a run that is due but still pending is held because its entry is occupied, and stays the next one in. */
-export function nextExitArrivals(ctx: RunnerContext): ExitArrivalView[] {
-	const next = new Map<string, ExitArrivalView>();
+export function nextEntrants(ctx: RunnerContext): Entrant[] {
+	const next = new Map<string, Entrant>();
 	for (const run of ctx.state.runs) {
 		if (run.status !== "pending") continue;
 		const service = ctx.services.get(run.ref);
@@ -150,15 +158,22 @@ export function nextExitArrivals(ctx: RunnerContext): ExitArrivalView[] {
 		const key = cellKey(start.rear);
 		const current = next.get(key);
 		if (current && current.due <= due) continue;
-		next.set(key, {
-			gx: start.rear.gx,
-			gy: start.rear.gy,
-			headcode: repeatHeadcode(service, run.repeat),
-			description: service.description ?? "",
-			due,
-		});
+		next.set(key, { run, service, start, due });
 	}
 	return [...next.values()];
+}
+
+export function nextExitArrivals(
+	ctx: RunnerContext,
+	entrants: readonly Entrant[] = nextEntrants(ctx),
+): ExitArrivalView[] {
+	return entrants.map(({ run, service, start, due }) => ({
+		gx: start.rear.gx,
+		gy: start.rear.gy,
+		headcode: repeatHeadcode(service, run.repeat),
+		description: service.description ?? "",
+		due,
+	}));
 }
 
 /**
@@ -233,6 +248,34 @@ function reportBlocked(
 	run.blockedReported = true;
 }
 
+/** why: not yet anywhere on the railway. Whoever makes it gives it a position. */
+export function trainForRun(
+	id: number,
+	{ ref, repeat }: ServiceRun,
+	service: Service,
+	spec: TrainSpec,
+	time: SimTime,
+): Train {
+	return trainFromSpec(
+		id,
+		repeatHeadcode(service, repeat),
+		service.description ?? "",
+		spec,
+		{
+			ref,
+			repeat,
+			index: 1,
+			at: null,
+			arrivedAt: null,
+			lastActionAt: time,
+			releaseAt: null,
+			extraDwell: 0,
+			heldReported: false,
+			done: false,
+		},
+	);
+}
+
 function dispatch(
 	ctx: RunnerContext,
 	run: ServiceRun,
@@ -259,23 +302,12 @@ function dispatch(
 		reportBlocked(ctx, run, headcode, "a route is set against its start");
 		return;
 	}
-	const train = trainFromSpec(
+	const train = trainForRun(
 		state.nextTrainId++,
-		headcode,
-		service.description ?? "",
+		run,
+		service,
 		service.train,
-		{
-			ref: service.ref,
-			repeat: run.repeat,
-			index: 1,
-			at: null,
-			arrivedAt: null,
-			lastActionAt: state.time,
-			releaseAt: null,
-			extraDwell: 0,
-			heldReported: false,
-			done: false,
-		},
+		state.time,
 	);
 	train.segs = position.segs;
 	train.frontM = position.frontM;
@@ -345,15 +377,23 @@ function introduce(
 export const isCommand = (a: Action): boolean =>
 	a.kind !== "stop" && a.kind !== "pass" && a.kind !== "finishExit";
 
-export function stopTarget(ctx: RunnerContext, train: Train): string | null {
-	const w = train.working;
-	if (w.done || train.control.mode === "signaller") return null;
-	const actions = actionsOf(ctx, w);
-	for (const a of actions.slice(w.index)) {
-		if (a.kind === "stop") return a.location;
+/** why: null when something else is booked before the next stop. */
+export function nextStop(
+	actions: readonly Action[],
+	from: number,
+): { stop: ActionOf<"stop">; index: number } | null {
+	for (const [index, a] of actions.entries()) {
+		if (index < from) continue;
+		if (a.kind === "stop") return { stop: a, index };
 		if (isCommand(a)) return null;
 	}
 	return null;
+}
+
+export function stopTarget(ctx: RunnerContext, train: Train): string | null {
+	const w = train.working;
+	if (w.done || train.control.mode === "signaller") return null;
+	return nextStop(actionsOf(ctx, w), w.index)?.stop.location ?? null;
 }
 
 export function nextActionText(ctx: RunnerContext, train: Train): string {
@@ -1531,11 +1571,19 @@ function onStationStop(
 		`${train.headcode} arrived at ${location}`,
 		"arrival",
 	);
-	w.at = location;
-	w.arrivedAt = ctx.state.time;
-	w.lastActionAt = ctx.state.time;
-	w.releaseAt = null;
+	arriveAt(w, a, ctx.state.time);
 	train.status = "dwelling";
+}
+
+export function arriveAt(
+	w: TrainWorking,
+	a: ActionOf<"stop">,
+	time: SimTime,
+): void {
+	w.at = a.location;
+	w.arrivedAt = time;
+	w.lastActionAt = time;
+	w.releaseAt = null;
 	// why: a stop with one time is an arrival only. With both, the departure is still to come.
 	if (a.arrive === undefined || a.depart === undefined) w.index++;
 }
