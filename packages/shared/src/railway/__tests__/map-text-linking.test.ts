@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { Text } from "../element";
-import { Platform, StraightType } from "../enums";
+import { BridgeUnderpassType, Platform, StraightType } from "../enums";
 import { Map_ } from "../map";
 import { addPlatform } from "../map/map-platform";
 import {
 	changeDeleteText,
 	deleteTextFromAllElements,
 	linkLocalText,
+	linkNewElementToText,
 } from "../map/map-text-linking";
 import type { FontInfo } from "../types";
 import { defined, trackAt } from "./test-helpers";
@@ -447,5 +448,48 @@ describe("a platform added beside named ones", () => {
 		);
 		map.addPlatform(Platform.UP, 2, 0);
 		expect(nameAt(map, 2, 0)).toBe("Ashfield");
+	});
+});
+
+describe("a concourse beside named elements", () => {
+	it("passes its name to an unnamed concourse beside it", () => {
+		const map = new Map_();
+		const grid = map.getImageSize();
+		map.createAddConcourse(0, 0);
+		map.createAddConcourse(grid, 0);
+		map.createAddLinkText(0, 0, "Ashfield", true, testFont);
+		expect(map.getConcourseAt(grid, 0)?.getText()?.getReadableText()).toBe(
+			"Ashfield",
+		);
+	});
+
+	it("gives its name to a new concourse", () => {
+		const map = new Map_();
+		const grid = map.getImageSize();
+		map.createAddConcourse(0, 0);
+		map.createAddLinkText(0, 0, "Ashfield", true, testFont);
+		map.createAddConcourse(grid, 0);
+		linkNewElementToText(map, grid, 0);
+		expect(map.getConcourseAt(grid, 0)?.getText()).toBe(
+			defined(map.getConcourseAt(0, 0)).getText(),
+		);
+	});
+
+	it("passes its name to a bridge beside it", () => {
+		const map = new Map_();
+		const grid = map.getImageSize();
+		map.createAddConcourse(0, 0);
+		map.addTrack(
+			{
+				kind: "bridgeUnderpass",
+				subtype: BridgeUnderpassType.BRIDGE1,
+				platform1: false,
+				platform2: false,
+			},
+			grid,
+			0,
+		);
+		map.createAddLinkText(0, 0, "Ashfield", true, testFont);
+		expect(trackAt(map, grid, 0).getText()?.getReadableText()).toBe("Ashfield");
 	});
 });

@@ -13,6 +13,7 @@ import {
 	Platform,
 	SignalType,
 	StraightType,
+	SwitchType,
 } from "../enums";
 import { Map_ } from "../map";
 import {
@@ -454,5 +455,85 @@ describe("effect journal — signal aspects", () => {
 		track.setAspect(SignalAspect.SHUNT);
 		expect(endRecording()).toEqual([]);
 		expect(track.getAspect()).toBe(-1);
+	});
+});
+
+describe("every editable field", () => {
+	const points = () => {
+		const map = newMap();
+		const track = map.addTrack(
+			createTrackData("switch", SwitchType.SWITCH1),
+			0,
+			0,
+		);
+		return { map, track };
+	};
+
+	function expectUndoable<T>(map: Map_, read: () => T, edit: () => void): void {
+		const before = read();
+		beginRecording();
+		edit();
+		const entries = endRecording();
+		const after = read();
+		expect(after).not.toEqual(before);
+		undoEntries(map, entries);
+		expect(read()).toEqual(before);
+		redoEntries(map, entries);
+		expect(read()).toEqual(after);
+	}
+
+	it("restores a secondary path's speed and length", () => {
+		const { map, track } = points();
+		expectUndoable(
+			map,
+			() => [track.getTrackSecondarySpeed(), track.getTrackSecondaryLength()],
+			() => {
+				track.setTrackSecondarySpeed(40);
+				track.setTrackSecondaryLength(250);
+			},
+		);
+	});
+
+	it("restores the second platform and a level crossing", () => {
+		const map = newMap();
+		const platform = map.addTrack(straight(), 0, 0);
+		expectUndoable(
+			map,
+			() => platform.getPlatform2(),
+			() => platform.setPlatform2(true),
+		);
+		const crossing = map.addTrack(straight(), 3, 0);
+		expectUndoable(
+			map,
+			() => crossing.hasLevelCrossing(),
+			() => crossing.addLevelCrossing(),
+		);
+	});
+
+	it("restores a preferred direction, added or removed", () => {
+		const map = newMap();
+		map.addTrack(createTrackData("exit", ExitType.EXITLEFT), 0, 0);
+		const track = map.addTrack(straight(), 1, 0);
+		map.addTrack(createTrackData("exit", ExitType.EXITRIGHT), 2, 0);
+		const directions = () => [...track.getPreferredDirections()];
+		expectUndoable(map, directions, () => {
+			expect(track.addPreferredDirection(3, 5)).toBe(true);
+		});
+		expectUndoable(map, directions, () => {
+			expect(track.removePreferredDirection(3, 5)).toBe(true);
+		});
+	});
+
+	it("restores a label's font and size", () => {
+		const map = newMap();
+		const text = map.createAddText(0, 0, "Ashfield", testFont);
+		expectUndoable(
+			map,
+			() => [text.getFont(), text.getFontSize()],
+			() => {
+				text.setFont({ family: "Arial", pointSize: 20 });
+				text.setFontSize(20);
+			},
+		);
 	});
 });

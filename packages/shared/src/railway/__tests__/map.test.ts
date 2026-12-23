@@ -1018,3 +1018,30 @@ describe("List to save string methods", () => {
 		expect(result).toContain("\n");
 	});
 });
+
+describe("elements that share a map with track", () => {
+	it("refuses track on a cell a concourse holds", () => {
+		const map = new Map_();
+		map.createAddConcourse(0, 0);
+		expect(() =>
+			map.addTrack({ kind: "curved", subtype: CurvedType.CURVE1 }, 0, 0),
+		).toThrow(/a non-track element already exists/);
+		expect(map.getTrackAt(0, 0)).toBeNull();
+	});
+
+	it("finds a named element, but not plain scenery or an empty cell", () => {
+		const map = new Map_();
+		map.createAddConcourse(0, 0);
+		map.createAddParapet(ParapetType.PARAPET1, 16, 0);
+		expect(map.getNamedElementAt(0, 0)).toBe(map.getConcourseAt(0, 0));
+		expect(map.getNamedElementAt(16, 0)).toBeNull();
+		expect(map.getNamedElementAt(32, 0)).toBeNull();
+	});
+
+	it("finds a parapet only where there is one", () => {
+		const map = new Map_();
+		map.createAddParapet(ParapetType.PARAPET1, 0, 0);
+		expect(map.getParapetAt(0, 0)).not.toBeNull();
+		expect(map.getParapetAt(16, 0)).toBeNull();
+	});
+});

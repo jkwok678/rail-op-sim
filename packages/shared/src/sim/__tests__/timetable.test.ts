@@ -1078,3 +1078,239 @@ describe("next arrivals at exits", () => {
 		expect(engine.view().arrivals).toEqual([]);
 	});
 });
+
+describe("a new description or top speed", () => {
+	it("takes effect where the train stands and is logged", () => {
+		const { engine, log } = runLog(
+			twoStations(),
+			timetable([
+				service("1A01", [
+					enter("06:00"),
+					{ kind: "stop", location: "Ashfield", arrive: t("06:01") },
+					{
+						kind: "changeDescription",
+						time: t("06:02"),
+						description: "Stopping train",
+					},
+					{ kind: "changeMaxSpeed", time: t("06:03"), maxSpeedKmh: 45 },
+					{ kind: "stop", location: "Ashfield", depart: t("06:30") },
+					{ kind: "finishExit", time: t("06:35"), exits: [cell(6)] },
+				]),
+			]),
+			600,
+		);
+		const train = defined(engine.state.trains[0], "trains[0]");
+		expect(train.description).toBe("Stopping train");
+		expect(train.maxSpeed * 3.6).toBeCloseTo(45);
+		expect(log).toContain(
+			"06:02:00: 1A01 changed its description to 'Stopping train' at Ashfield",
+		);
+		expect(log).toContain(
+			"06:03:00: 1A01 changed its maximum speed to 45 km/h at Ashfield",
+		);
+	});
+});
+
+describe("a timetable that cannot be worked as written", () => {
+	it("drops a train that has nowhere to stand, and says so", () => {
+		const { engine, log } = runLog(
+			twoStations(),
+			timetable([
+				service("1A01", [enter("06:00", 1, 4), { kind: "finishRemainHere" }]),
+			]),
+			10,
+		);
+		expect(engine.state.trains).toHaveLength(0);
+		expect(engine.state.runs[0]?.status).toBe("done");
+		expect(log).toEqual([
+			expect.stringContaining("1A01 cannot be placed at its start position."),
+		]);
+	});
+
+	it("holds a train whose next service does not exist, warning once", () => {
+		const { engine, log } = runLog(
+			bay(),
+			timetable([
+				service("1A01", [
+					enter("06:00", 1, 2),
+					{ kind: "finishNewService", time: t("06:01"), nextRef: "9Z99" },
+				]),
+			]),
+			300,
+		);
+		expect(engine.state.trains[0]?.headcode).toBe("1A01");
+		expect(log.filter((l) => l.includes("1A01 is held"))).toHaveLength(1);
+	});
+
+	it("keeps a train whole when the service it splits into does not exist", () => {
+		const { engine, log } = runLog(
+			bay(),
+			timetable([
+				service("1A01", [
+					enter("06:00", 1, 2),
+					{ kind: "frontSplit", time: t("06:00"), newRef: "9Z99" },
+					{ kind: "finishRemainHere" },
+				]),
+			]),
+			300,
+		);
+		expect(engine.state.trains).toHaveLength(1);
+		expect(engine.state.trains[0]?.lengthM).toBe(200);
+		expect(
+			log.filter((l) => l.includes("1A01 failed to split - no service 9Z99")),
+		).toHaveLength(1);
+	});
+});
+
+describe("a join whose other train is not there", () => {
+	it("warns once that the train is waiting to be joined", () => {
+		const { engine, log } = runLog(
+			bay(),
+			timetable([
+				service("1A01", [
+					enter("06:00", 1, 2),
+					{ kind: "joinedBy", time: t("06:00"), otherRef: "1B01" },
+					{ kind: "finishRemainHere" },
+				]),
+			]),
+			300,
+		);
+		expect(engine.state.trains).toHaveLength(1);
+		expect(
+			log.filter((l) => l.includes("1A01 waiting to be joined by 1B01 at Bay")),
+		).toHaveLength(1);
+	});
+
+	it("warns once that the train is waiting to join", () => {
+		const { engine, log } = runLog(
+			bay(),
+			timetable([
+				service("1B01", [
+					enter("06:00", 1, 2),
+					{ kind: "finishJoin", time: t("06:00"), otherRef: "1A01" },
+				]),
+			]),
+			300,
+		);
+		expect(engine.state.trains).toHaveLength(1);
+		expect(
+			log.filter((l) => l.includes("1B01 waiting to join 1A01 at Bay")),
+		).toHaveLength(1);
+	});
+
+	it("couples a train the signaller drives up to it and hands back", () => {
+		const map = line("X--PPPP]");
+		nameCells(map, [3, 4, 5, 6], "Bay");
+		const engine = engineFor(
+			map,
+			timetable([
+				service("1A01", [
+					enter("06:00", 5, 6),
+					{ kind: "joinedBy", time: t("06:00"), otherRef: "1B01" },
+					{ kind: "finishRemainHere" },
+				]),
+				service("1B01", [
+					enter("06:00"),
+					{ kind: "finishJoin", time: t("06:00"), otherRef: "1A01" },
+				]),
+			]),
+		);
+		engine.handle({ type: "run" });
+		engine.advance(1);
+		const joining = defined(
+			engine.state.trains.find((tr) => tr.headcode === "1B01"),
+			"1B01",
+		);
+		engine.handle({ type: "takeControl", trainId: joining.id });
+		engine.handle({ type: "moveForwards", trainId: joining.id });
+		engine.advance(180);
+		expect(joining.speed).toBe(0);
+		expect(frontCell(engine, joining)).toEqual(cell(4));
+
+		expect(
+			engine.handle({ type: "restoreTimetable", trainId: joining.id }),
+		).toEqual({ ok: true });
+		expect(joining.status).toBe("dwelling");
+		expect(joining.working.at).toBe("Bay");
+		engine.advance(60);
+		expect(engine.state.trains.map((tr) => tr.headcode)).toEqual(["1A01"]);
+		expect(engine.state.trains[0]?.lengthM).toBe(400);
+		expect(engine.state.counters.crashedTrains).toBe(0);
+	});
+});
+
+describe("the booked rows of a timetable", () => {
+	function rowsFor(actions: Action[]) {
+		const engine = engineFor(
+			bay(),
+			timetable([service("1A01", [enter("06:00", 1, 2), ...actions])]),
+		);
+		engine.handle({ type: "run" });
+		engine.advance(1);
+		const [rows] = Object.values(engine.drainTimetables());
+		return defined(rows, "rows").slice(1);
+	}
+
+	it("shows a stop's booked times, or the one it has", () => {
+		const location = "Ashfield";
+		expect(
+			rowsFor([
+				{
+					kind: "stop",
+					location,
+					arrive: t("07:00"),
+					depart: t("07:02"),
+				},
+				{ kind: "stop", location, arrive: t("07:10") },
+				{ kind: "stop", location, depart: t("07:20") },
+				{ kind: "stop", location },
+				{ kind: "pass", location, time: t("07:30") },
+			]),
+		).toEqual([
+			{ time: "07:00–07:02", label: "Ashfield" },
+			{ time: "07:10", label: "arr Ashfield" },
+			{ time: "07:20", label: "dep Ashfield" },
+			{ time: null, label: "Ashfield" },
+			{ time: "07:30", label: "pass Ashfield" },
+		]);
+	});
+
+	it.each<[Action, string]>([
+		[{ kind: "changeDirection", time: t("07:00") }, "reverse"],
+		[
+			{ kind: "changeDescription", time: t("07:00"), description: "Empty" },
+			'rename "Empty"',
+		],
+		[
+			{ kind: "changeMaxSpeed", time: t("07:00"), maxSpeedKmh: 45 },
+			"max 45 km/h",
+		],
+		[{ kind: "frontSplit", time: t("07:00"), newRef: "2B01" }, "split → 2B01"],
+		[{ kind: "rearSplit", time: t("07:00"), newRef: "2B01" }, "split → 2B01"],
+		[
+			{ kind: "joinedBy", time: t("07:00"), otherRef: "2B01" },
+			"joined by 2B01",
+		],
+		[{ kind: "finishJoin", time: t("07:00"), otherRef: "2B01" }, "join 2B01"],
+		[{ kind: "finishNewService", time: t("07:00"), nextRef: "2B01" }, "→ 2B01"],
+		[
+			{ kind: "finishToShuttle", time: t("07:00"), nextRef: "2B01" },
+			"→ shuttle 2B01",
+		],
+		[
+			{ kind: "finishShuttleRemainHere", time: t("07:00"), otherRef: "2B01" },
+			"shuttle ↔ 2B01",
+		],
+		[
+			{
+				kind: "finishShuttleNewService",
+				time: t("07:00"),
+				otherRef: "2B01",
+				nextRef: "2C01",
+			},
+			"shuttle ↔ 2B01 → 2C01",
+		],
+	])("describes $0.kind", (action, label) => {
+		expect(rowsFor([action])).toEqual([{ time: "07:00", label }]);
+	});
+});

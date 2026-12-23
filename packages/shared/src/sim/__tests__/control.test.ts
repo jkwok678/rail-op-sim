@@ -951,3 +951,193 @@ describe("signaller train control", () => {
 		expect(train.working.repeat).toBe(0);
 	});
 });
+
+describe("commands the signaller gives at the wrong moment", () => {
+	/** why: 1A01 has finished its timetable and stands at Ashfield. */
+	function terminatedTrain(): { engine: Engine; train: Train } {
+		const map = line("X--PP]");
+		nameCells(map, [3, 4], "Ashfield");
+		const engine = engineFor(
+			map,
+			timetable([
+				service("1A01", [
+					{ kind: "startNew", time: t("06:00"), rear: cell(3), front: cell(4) },
+					{ kind: "finishRemainHere" },
+				]),
+			]),
+		);
+		engine.handle({ type: "run" });
+		runFor(engine, 60);
+		const train = defined(engine.state.trains[0], "trains[0]");
+		expect(train.working.done).toBe(true);
+		return { engine, train };
+	}
+
+	it("refuses timetable commands to a train that has finished its timetable", () => {
+		const { engine, train } = terminatedTrain();
+		expect(
+			engine.handle({ type: "skipActions", trainId: train.id, toIndex: 1 }),
+		).toEqual({
+			ok: false,
+			message: "Train has already finished its timetable.",
+		});
+		expect(
+			engine.handle({ type: "becomeNewService", trainId: train.id }),
+		).toEqual({
+			ok: false,
+			message: "Train has already finished its timetable.",
+		});
+
+		engine.handle({ type: "takeControl", trainId: train.id });
+		expect(
+			engine.handle({ type: "restoreTimetable", trainId: train.id }),
+		).toEqual({ ok: false, message: "Train has finished its timetable." });
+	});
+
+	it("refuses to step a train into the one ahead", () => {
+		const engine = engineFor(line("X------X"));
+		const ahead = addTrain(engine, cell(4), cell(5));
+		const behind = addTrain(engine, cell(2), cell(3));
+		engine.handle({ type: "takeControl", trainId: ahead.id });
+		engine.handle({ type: "takeControl", trainId: behind.id });
+		expect(engine.handle({ type: "stepForward", trainId: behind.id })).toEqual({
+			ok: false,
+			message: "Track ahead is occupied by another train.",
+		});
+	});
+
+	it("refuses to join onto a moving train", () => {
+		const engine = engineFor(line("X--------X"));
+		const ahead = addTrain(engine, cell(4), cell(5));
+		const behind = addTrain(engine, cell(2), cell(3));
+		engine.handle({ type: "takeControl", trainId: ahead.id });
+		engine.handle({ type: "takeControl", trainId: behind.id });
+		ahead.speed = 5;
+		expect(
+			engine.handle({ type: "signallerJoin", trainId: behind.id }),
+		).toEqual({
+			ok: false,
+			message: "The train ahead must be stopped before joining.",
+		});
+		expect(engine.state.trains).toHaveLength(2);
+	});
+
+	it("keeps both reminders and the lower speed limit when trains join", () => {
+		const engine = engineFor(line("X------X"));
+		const ahead = addTrain(engine, cell(4), cell(5));
+		const behind = addTrain(engine, cell(2), cell(3));
+		for (const [train, reminder, limit] of [
+			[ahead, "Hold at Barton", 20],
+			[behind, "No heating", 10],
+		] as const) {
+			engine.handle({ type: "takeControl", trainId: train.id });
+			engine.handle({ type: "setReminder", trainId: train.id, reminder });
+			train.signallerMaxSpeed = limit;
+		}
+		expect(
+			engine.handle({ type: "signallerJoin", trainId: behind.id }),
+		).toEqual({ ok: true });
+		expect(ahead.reminder).toBe("Hold at Barton; No heating");
+		expect(ahead.signallerMaxSpeed).toBe(10);
+	});
+
+	it("withdraws a call-on when the signaller takes the train over", () => {
+		const map = line("X->-PPPP]");
+		nameCells(map, [4, 5, 6, 7], "Bay");
+		const engine = engineFor(
+			map,
+			timetable([
+				service("1A01", [
+					{ kind: "startNew", time: t("06:00"), rear: cell(6), front: cell(7) },
+					{ kind: "joinedBy", time: t("06:00"), otherRef: "2B02" },
+					{ kind: "finishRemainHere" },
+				]),
+				service("2B02", [
+					{ kind: "startNew", time: t("06:00"), rear: cell(0), front: cell(1) },
+					{ kind: "stop", location: "Bay", arrive: t("06:00") },
+					{ kind: "finishJoin", time: t("06:00"), otherRef: "1A01" },
+				]),
+			]),
+		);
+		engine.handle({ type: "run" });
+		runFor(engine, 60);
+		expect(engine.handle({ type: "callOn", at: cell(2) })).toEqual({
+			ok: true,
+		});
+		expect(engine.state.callingOnSignals).toHaveLength(1);
+
+		const train = defined(
+			engine.state.trains.find((tr) => tr.headcode === "2B02"),
+			"2B02",
+		);
+		expect(engine.handle({ type: "takeControl", trainId: train.id })).toEqual({
+			ok: true,
+		});
+		expect(engine.state.callingOnSignals).toEqual([]);
+		expect(train.allowedCallOnNode).toBeNull();
+	});
+});
+
+describe("joining to the train ahead", () => {
+	/** why: both trains stand still under signaller control, the second right behind the first. */
+	function standingPair() {
+		const engine = engineFor(line("X------X"));
+		const ahead = addTrain(engine, cell(4), cell(5));
+		const behind = addTrain(engine, cell(2), cell(3));
+		engine.handle({ type: "takeControl", trainId: ahead.id });
+		engine.handle({ type: "takeControl", trainId: behind.id });
+		return { engine, ahead, behind };
+	}
+
+	it("turns round a train that faces the one joining it", () => {
+		const { engine, ahead, behind } = standingPair();
+		engine.handle({ type: "changeDirection", trainId: ahead.id });
+		expect(frontCell(engine, ahead)).toEqual(cell(4));
+		expect(
+			engine.handle({ type: "signallerJoin", trainId: behind.id }),
+		).toEqual({ ok: true });
+		expect(engine.state.trains).toEqual([ahead]);
+		expect(ahead.segs).toHaveLength(4);
+		expect(frontCell(engine, ahead)).toEqual(cell(5));
+	});
+
+	it.each(["crashed", "derailed"] as const)(
+		"is refused when that train has %s",
+		(status) => {
+			const { engine, ahead, behind } = standingPair();
+			ahead.status = status;
+			expect(
+				engine.handle({ type: "signallerJoin", trainId: behind.id }),
+			).toEqual({ ok: false, message: `Cannot join to a ${status} train.` });
+			expect(engine.state.trains).toHaveLength(2);
+		},
+	);
+
+	it("is refused with no train ahead, or while moving", () => {
+		const { engine, ahead } = standingPair();
+		expect(engine.handle({ type: "signallerJoin", trainId: ahead.id })).toEqual(
+			{
+				ok: false,
+				message: "There is no train immediately ahead to join.",
+			},
+		);
+		ahead.speed = 5;
+		expect(engine.handle({ type: "signallerJoin", trainId: ahead.id })).toEqual(
+			{
+				ok: false,
+				message: "Train must be stopped before joining.",
+			},
+		);
+	});
+});
+
+it("does not step a train that has no power", () => {
+	const engine = engineFor(line("X------X"));
+	const train = addTrain(engine, cell(2), cell(3), { powerKw: 0 });
+	engine.handle({ type: "takeControl", trainId: train.id });
+	expect(engine.handle({ type: "stepForward", trainId: train.id })).toEqual({
+		ok: false,
+		message: expect.stringMatching(/power/i),
+	});
+	expect(train.speed).toBe(0);
+});

@@ -802,3 +802,118 @@ describe("issue addressing", () => {
 		expect(codes(issuesForService(issues, "1A01"))).toEqual(["train-spec"]);
 	});
 });
+
+describe("validateTimetableStructure — how shuttles link to other services", () => {
+	const repeat = { intervalMinutes: 30, headcodeIncrement: 1, count: 1 };
+	const at = parseSimTime;
+
+	/** why: a feeder, the shuttle it forms and the service that shuttle ends as, all matched, so each test breaks one link. */
+	function shuttleWithFeederAndTail(): Timetable {
+		return timetable([
+			{
+				ref: "1A00",
+				train: { ...TRAIN },
+				actions: [
+					startNew,
+					{ kind: "finishToShuttle", time: at("06:10"), nextRef: "1A01" },
+				],
+			},
+			{
+				ref: "1A01",
+				repeat,
+				actions: [
+					{
+						kind: "startShuttle",
+						time: at("06:10"),
+						fromRef: "1A00",
+						otherRef: "1A01",
+					},
+					{
+						kind: "finishShuttleNewService",
+						time: at("06:40"),
+						otherRef: "1A01",
+						nextRef: "1B01",
+					},
+				],
+			},
+			{
+				ref: "1B01",
+				actions: [
+					{ kind: "startFromShuttle", time: at("07:10"), fromRef: "1A01" },
+					finishRemainHere,
+				],
+			},
+		]);
+	}
+
+	/** why: swaps one service's actions, leaving the services that name it unchanged. */
+	function withActions(ref: string, actions: Action[]): Timetable {
+		const tt = shuttleWithFeederAndTail();
+		defined(
+			tt.services.find((s) => s.ref === ref),
+			ref,
+		).actions = actions;
+		return tt;
+	}
+
+	it("accepts a feeder, shuttle and tail that all match", () => {
+		expect(validateTimetableStructure(shuttleWithFeederAndTail())).toEqual([]);
+	});
+
+	it("unmatched-reference: a feeder for a shuttle that starts another way", () => {
+		const issues = validateTimetableStructure(
+			withActions("1A01", [startNew, finishRemainHere]),
+		);
+		expect(codes(issuesForService(issues, "1A00"))).toContain(
+			"unmatched-reference",
+		);
+	});
+
+	it("shuttle-time: a feeder that hands over when the shuttle does not start", () => {
+		const issues = validateTimetableStructure(
+			withActions("1A00", [
+				startNew,
+				{ kind: "finishToShuttle", time: at("06:05"), nextRef: "1A01" },
+			]),
+		);
+		expect(issues).toContainEqual(
+			expect.objectContaining({
+				code: "shuttle-time",
+				serviceRef: "1A00",
+				actionIndex: 1,
+			}),
+		);
+	});
+
+	it("unknown-service-ref: a feeder for a shuttle that is not there", () => {
+		const issues = validateTimetableStructure(
+			withActions("1A00", [
+				startNew,
+				{ kind: "finishToShuttle", time: at("06:10"), nextRef: "9Z99" },
+			]),
+		);
+		expect(codes(issuesForService(issues, "1A00"))).toContain(
+			"unknown-service-ref",
+		);
+	});
+
+	it("unmatched-reference: a shuttle that ends as a service which starts another way", () => {
+		const issues = validateTimetableStructure(
+			withActions("1B01", [startNew, finishRemainHere]),
+		);
+		expect(codes(issuesForService(issues, "1A01"))).toContain(
+			"unmatched-reference",
+		);
+	});
+
+	it("shuttle-needs-repeat: a shuttle told to repeat no times", () => {
+		const tt = shuttleWithFeederAndTail();
+		defined(tt.services[1], "shuttle").repeat = { ...repeat, count: 0 };
+		expect(validateTimetableStructure(tt)).toContainEqual(
+			expect.objectContaining({
+				code: "shuttle-needs-repeat",
+				message: '"1A01" must run at least one repeat.',
+			}),
+		);
+	});
+});
