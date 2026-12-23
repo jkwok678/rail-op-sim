@@ -9,6 +9,17 @@ export interface SectionEdit {
 	secondaryLength?: number;
 }
 
+export function setSpeedAndLength(track: Track, values: SectionEdit): void {
+	track.setTrackMainSpeed(values.mainSpeed);
+	track.setTrackMainLength(values.mainLength);
+	if (values.secondarySpeed !== undefined) {
+		track.setTrackSecondarySpeed(values.secondarySpeed);
+	}
+	if (values.secondaryLength !== undefined) {
+		track.setTrackSecondaryLength(values.secondaryLength);
+	}
+}
+
 export class SectionTool implements EditorTool {
 	/** why: skips re-running the route search on every pointermove. */
 	private hoverKey: string | null = null;
@@ -126,18 +137,8 @@ export class SectionTool implements EditorTool {
 	}
 
 	applySectionEdit(values: SectionEdit): void {
-		const count = this.mutateSelectedSection(
-			"Change speed & length",
-			(track) => {
-				track.setTrackMainSpeed(values.mainSpeed);
-				track.setTrackMainLength(values.mainLength);
-				if (values.secondarySpeed !== undefined) {
-					track.setTrackSecondarySpeed(values.secondarySpeed);
-				}
-				if (values.secondaryLength !== undefined) {
-					track.setTrackSecondaryLength(values.secondaryLength);
-				}
-			},
+		const count = this.mutateSelectedSection("Change speed & length", (track) =>
+			setSpeedAndLength(track, values),
 		);
 		debugLog("placement", `applySectionEdit — ${count} tracks updated`);
 	}

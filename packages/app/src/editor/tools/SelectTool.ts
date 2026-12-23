@@ -1,13 +1,83 @@
-import type { EditorTool } from "#/editor/tools/Tool";
+import { setElementName } from "#/editor/nameable";
+import {
+	type SectionEdit,
+	setSpeedAndLength,
+} from "#/editor/tools/SectionTool";
+import type { EditorTool, ToolContext, ToolPointer } from "#/editor/tools/Tool";
+import { debugLog } from "#/lib/debugLogger";
+import { describeElementAt } from "#/lib/selectedElement";
+import type { EditorState } from "#/store/editor-store";
+
+export interface ElementEdit {
+	/** why: null for a piece that is not track, which has no speed or length. */
+	speedAndLength: SectionEdit | null;
+	/** why: null for a piece that cannot have a name. An empty name removes it. */
+	name: string | null;
+}
 
 /**
- * why: every mode other than railway puts the tool back here, and it edits
- * nothing. Hover tooltips still run, because the controller owns those.
+ * why: every mode other than railway puts the tool back here, where the
+ * controller sends it no clicks, so selecting stays a railway mode thing.
  */
 export class SelectTool implements EditorTool {
+	constructor(private readonly ctx: ToolContext) {}
+
 	cursor(): string {
 		return "";
 	}
 
+	click(p: ToolPointer): void {
+		this.selectAt(p.cell.gx, p.cell.gy);
+	}
+
+	/** why: the store decides what is selected, so Escape and a tool change clear the outline without knowing about it. */
+	editorChanged(state: EditorState, prev: EditorState): void {
+		const { selectedElement } = state;
+		if (selectedElement !== prev.selectedElement) {
+			this.ctx.layers.linkHighlight.setElementSelection(selectedElement);
+		}
+		// why: undo and redo can change the element, or take it away, without going through this tool.
+		if (selectedElement && state.historyRevision !== prev.historyRevision) {
+			this.selectAt(selectedElement.gx, selectedElement.gy);
+		}
+	}
+
+	/** why: a pointer leaving the canvas for the panel must not drop the selection the panel edits. */
 	clear(): void {}
+
+	applyEdit(edit: ElementEdit): void {
+		const { map, layers, stores } = this.ctx;
+		const selected = stores.editor.getState().selectedElement;
+		if (!selected) return;
+		const { gx, gy, name } = selected;
+		this.ctx.commit(
+			"Edit element",
+			{
+				track: true,
+				element: true,
+				text: true,
+				trackColor: true,
+				status: true,
+			},
+			() => {
+				const track = map.getTrackAt(gx, gy);
+				if (track && edit.speedAndLength) {
+					setSpeedAndLength(track, edit.speedAndLength);
+				}
+				if (name && edit.name !== null) {
+					setElementName(map, gx, gy, name.kind, edit.name.trim());
+				}
+			},
+		);
+		layers.track.sync(map);
+		layers.element.sync(map);
+		layers.text.sync(map);
+		this.ctx.publishTrackStatus();
+		debugLog("placement", `applyEdit — element at (${gx},${gy})`);
+	}
+
+	private selectAt(gx: number, gy: number): void {
+		const { map, stores } = this.ctx;
+		stores.editor.getState().setSelectedElement(describeElementAt(map, gx, gy));
+	}
 }

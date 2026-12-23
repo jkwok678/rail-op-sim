@@ -1,4 +1,9 @@
-import type { FontInfo, NamedElement, Text } from "@rail-op-sim/shared";
+import type { FontInfo, Text } from "@rail-op-sim/shared";
+import {
+	nameableElementAt,
+	nameableKindAt,
+	setElementName,
+} from "#/editor/nameable";
 import {
 	type EditorTool,
 	PRIMARY_BUTTON,
@@ -97,7 +102,7 @@ export class TextTool implements EditorTool {
 		}
 
 		const { gx, gy } = p.cell;
-		const kind = this.nameableKindAt(gx, gy);
+		const kind = nameableKindAt(this.ctx.map, gx, gy);
 		if (kind) {
 			editor.setPendingNameTarget({ gx, gy, kind });
 			return;
@@ -200,11 +205,6 @@ export class TextTool implements EditorTool {
 		debugLog("placement", "deleteTextObject");
 	}
 
-	/**
-	 * why: an unnamed element with text goes through createAddLinkText, which
-	 * flood-fills adjacent elements of the same domain. Named locations stay in
-	 * their own domain; tracks, concourses and bridges share the other.
-	 */
 	nameElementAt(
 		gx: number,
 		gy: number,
@@ -212,8 +212,7 @@ export class TextTool implements EditorTool {
 		kind: NameableKind,
 	): void {
 		const { map, layers } = this.ctx;
-		const element = this.nameableElementAt(gx, gy, kind);
-		if (!element) return;
+		if (!nameableElementAt(map, gx, gy, kind)) return;
 
 		const trimmed = content.trim();
 
@@ -225,17 +224,7 @@ export class TextTool implements EditorTool {
 				track: kind === "bridgeUnderpass",
 				status: true,
 			},
-			() => {
-				if (element.getNamed()) {
-					const text = element.getText();
-					if (text) map.changeDeleteText(trimmed, trimmed !== "", text);
-				} else if (trimmed !== "") {
-					map.createAddLinkText(gx, gy, trimmed, true, {
-						family: "JetBrains Mono",
-						pointSize: 12,
-					});
-				}
-			},
+			() => setElementName(map, gx, gy, kind, trimmed),
 		);
 
 		layers.text.sync(map);
@@ -247,37 +236,6 @@ export class TextTool implements EditorTool {
 			"placement",
 			`nameElementAt "${trimmed}" kind=${kind} at (${gx},${gy})`,
 		);
-	}
-
-	/**
-	 * why: a cell can hold more than one nameable thing, and the click names
-	 * the first of named location, concourse, bridge or underpass, then platform.
-	 */
-	private nameableKindAt(gx: number, gy: number): NameableKind | null {
-		const { map } = this.ctx;
-		if (map.getNamedLocationAt(gx, gy)) return "namedLocation";
-		if (map.getConcourseAt(gx, gy)) return "concourse";
-		const track = map.getTrackAt(gx, gy);
-		if (track?.data.kind === "bridgeUnderpass") return "bridgeUnderpass";
-		if (track?.hasPlatform()) return "platform";
-		return null;
-	}
-
-	private nameableElementAt(
-		gx: number,
-		gy: number,
-		kind: NameableKind,
-	): NamedElement | null {
-		const { map } = this.ctx;
-		switch (kind) {
-			case "namedLocation":
-				return map.getNamedLocationAt(gx, gy);
-			case "concourse":
-				return map.getConcourseAt(gx, gy);
-			case "platform":
-			case "bridgeUnderpass":
-				return map.getTrackAt(gx, gy);
-		}
 	}
 
 	/**

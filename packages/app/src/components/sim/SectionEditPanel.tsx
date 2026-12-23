@@ -10,6 +10,11 @@ import {
 } from "@rail-op-sim/shared";
 import { useHotkey } from "@tanstack/react-hotkeys";
 import { useCallback, useMemo, useRef, useState } from "react";
+import {
+	parsePositivePair,
+	TrackValueFields,
+	type TrackValues,
+} from "#/components/sim/TrackValueFields";
 import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
 import { KbdGroup } from "#/components/ui/kbd";
@@ -48,14 +53,7 @@ const YARDS_PER_CHAIN = 22;
 const CHAINS_PER_MILE = 80;
 const M_PER_YARD = 0.9144;
 
-interface SectionValues {
-	mainSpeed: string;
-	mainLength: string;
-	secondarySpeed: string;
-	secondaryLength: string;
-}
-
-const DEFAULT_SECTION_VALUES: SectionValues = {
+const DEFAULT_SECTION_VALUES: TrackValues = {
 	mainSpeed: "200",
 	mainLength: "100",
 	secondarySpeed: "200",
@@ -69,24 +67,13 @@ interface SectionEditPayload {
 	secondaryLength?: number;
 }
 
-function parsePositiveNumber(raw: string): number | null {
-	const n = Number(raw);
-	return !Number.isNaN(n) && n > 0 ? n : null;
-}
-
 function parseNonNegativeNumber(raw: string): number | null {
 	const n = Number(raw);
 	return !Number.isNaN(n) && n >= 0 ? n : null;
 }
 
-function parsePositivePair(a: string, b: string): [number, number] | null {
-	const first = parsePositiveNumber(a);
-	const second = parsePositiveNumber(b);
-	return first !== null && second !== null ? [first, second] : null;
-}
-
 function parseSectionEditPayload(
-	values: SectionValues,
+	values: TrackValues,
 	trackCount: number,
 	hasSecondary: boolean,
 ): SectionEditPayload | null {
@@ -131,34 +118,6 @@ function useSectionMetrics(
 				? computeSectionMetrics(sectionTracks)
 				: { hasSecondary: false, totalLength: 0 },
 		[visible, sectionTracks],
-	);
-}
-
-function SectionField({
-	id,
-	label,
-	value,
-	onChange,
-}: {
-	id: string;
-	label: string;
-	value: string;
-	onChange: (value: string) => void;
-}) {
-	return (
-		<>
-			<label htmlFor={id} className="block mb-1 text-muted-foreground">
-				{label}
-			</label>
-			<Input
-				id={id}
-				type="number"
-				min={1}
-				value={value}
-				onChange={(e) => onChange(e.target.value)}
-				className="mb-2"
-			/>
-		</>
 	);
 }
 
@@ -359,59 +318,12 @@ function TrackStatusLegend() {
 	);
 }
 
-function SectionEditFormFields({
-	values,
-	hasSecondary,
-	onChange,
-}: {
-	values: SectionValues;
-	hasSecondary: boolean;
-	onChange: (patch: Partial<SectionValues>) => void;
-}) {
-	return (
-		<>
-			<SectionField
-				id="section-main-speed"
-				label="Main Speed (km/h)"
-				value={values.mainSpeed}
-				onChange={(mainSpeed) => onChange({ mainSpeed })}
-			/>
-			<SectionField
-				id="section-main-length"
-				label="Main Length — total (m)"
-				value={values.mainLength}
-				onChange={(mainLength) => onChange({ mainLength })}
-			/>
-			{hasSecondary && (
-				<>
-					<div className="border-t border-border my-2" />
-					<div className="text-muted-foreground mb-1 font-medium">
-						Secondary Path
-					</div>
-					<SectionField
-						id="section-secondary-speed"
-						label="Secondary Speed (km/h)"
-						value={values.secondarySpeed}
-						onChange={(secondarySpeed) => onChange({ secondarySpeed })}
-					/>
-					<SectionField
-						id="section-secondary-length"
-						label="Secondary Length (m)"
-						value={values.secondaryLength}
-						onChange={(secondaryLength) => onChange({ secondaryLength })}
-					/>
-				</>
-			)}
-		</>
-	);
-}
-
 function draftFromTrack(
 	visible: boolean,
 	sectionTracks: { gx: number; gy: number }[],
 	totalLength: number,
-	previous: SectionValues,
-): SectionValues {
+	previous: TrackValues,
+): TrackValues {
 	if (!visible) return previous;
 	const first = sectionTracks.at(0);
 	const track = first
@@ -438,7 +350,7 @@ function useSectionForm(
 	hasSecondary: boolean,
 	clearSectionSelection: () => void,
 ) {
-	const [values, setValues] = useState<SectionValues>(DEFAULT_SECTION_VALUES);
+	const [values, setValues] = useState<TrackValues>(DEFAULT_SECTION_VALUES);
 	const [source, setSource] = useState<{
 		visible: boolean;
 		sectionTracks: { gx: number; gy: number }[];
@@ -538,7 +450,9 @@ export function SectionEditPanel() {
 					{sectionEnd.gy})
 				</div>
 			</div>
-			<SectionEditFormFields
+			<TrackValueFields
+				idPrefix="section"
+				mainLengthLabel="Main Length — total (m)"
 				values={form.values}
 				hasSecondary={hasSecondary}
 				onChange={(patch) => form.setValues((prev) => ({ ...prev, ...patch }))}
