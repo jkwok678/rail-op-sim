@@ -47,10 +47,8 @@ describe("convertRailosFiles", () => {
 		);
 		expect(result.timetable?.data.title).toBe("Lea Valley Lines 2022");
 		expect(result.timetable?.summary).toBe("564 services");
-		expect(result.warnings).toHaveLength(3);
-		expect(result.warnings).toContainEqual(
-			expect.stringContaining("20 comments were not imported."),
-		);
+		expect(result.warnings).toHaveLength(2);
+		expect(result.timetable?.data.comments).toHaveLength(20);
 	});
 
 	it("converts a railway on its own", () => {

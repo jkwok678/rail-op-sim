@@ -35,6 +35,13 @@ export type ReplaceResult =
 	| { replaced: false }
 	| { replaced: true; problem: string | null };
 
+function listOf(counts: readonly [number, string][]): string | null {
+	const parts = counts
+		.filter(([n]) => n > 0)
+		.map(([n, word]) => plural(n, word));
+	return parts.length > 0 ? parts.join(", ") : null;
+}
+
 function railwayAtStake(): string | null {
 	const map = placement.current?.map;
 	if (!map) return null;
@@ -48,15 +55,15 @@ function railwayAtStake(): string | null {
 		[map.getTextList().length, "label"],
 		[map.getPictures().length, "picture"],
 	];
-	const parts = counts
-		.filter(([n]) => n > 0)
-		.map(([n, word]) => plural(n, word));
-	return parts.length > 0 ? parts.join(", ") : null;
+	return listOf(counts);
 }
 
 function timetableAtStake(): string | null {
-	const { services } = useTimetableStore.getState().timetable;
-	return services.length > 0 ? plural(services.length, "service") : null;
+	const { services, comments = [] } = useTimetableStore.getState().timetable;
+	return listOf([
+		[services.length, "service"],
+		[comments.length, "comment"],
+	]);
 }
 
 /** why: a saved session still on offer to resume is lost just as a live one is. */

@@ -116,6 +116,21 @@ describe("replacing work", () => {
 		expect(controller.map.getPictures()).toHaveLength(1);
 	});
 
+	it("asks before losing a timetable that is only comments so far", async () => {
+		useTimetableStore.setState({
+			timetable: {
+				...createEmptyTimetable(),
+				comments: [{ text: "Up trains", above: 0 }],
+			},
+		});
+		render(<ReplaceWorkDialog />);
+		const [pending] = await start(newRailway);
+		expect(prompt().textContent).toContain("1 comment");
+		await press("Cancel");
+		expect(await pending).toEqual({ replaced: false });
+		expect(useTimetableStore.getState().timetable.comments).toHaveLength(1);
+	});
+
 	it("stops offering to resume a session run on the documents it replaced", async () => {
 		useWelcomeStore.setState({
 			resume: { mode: "operate", operate: null, savedAt: 1 },

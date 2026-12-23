@@ -1,8 +1,8 @@
 import { pieceOf } from "../pieces";
 
-/** why: a .ttb is NUL-separated entries (header text, start time, services, end), and building one by hand hides that. */
+/** why: a .ttb is NUL-separated entries (start time, services and comments, end), and building one by hand hides that. */
 export const ttb = (...entries: string[]) =>
-	["RailOS timetable", "06:00", ...entries, ""].join("\0");
+	["06:00", ...entries, ""].join("\0");
 
 export interface ActiveInput {
 	tv: number;

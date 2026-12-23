@@ -125,6 +125,17 @@ export {
 	writeRailosTimetable,
 } from "./railos";
 export {
+	entriesOf,
+	type PlacedEntry,
+	type TimetableEntry,
+	withEntries,
+} from "./timetable/entries";
+export {
+	expandRepeats,
+	type RepeatGroup,
+	repeatGroup,
+} from "./timetable/expandRepeats";
+export {
 	cellToLocation,
 	describeCell,
 	getExitCells,
@@ -141,8 +152,9 @@ export {
 	type SerializedTimetable,
 } from "./timetable/serialization";
 export {
-	insertServiceBelow,
-	moveService,
+	entriesInOrder,
+	insertEntryBelow,
+	moveEntry,
 	type ServiceOrder,
 	servicesInOrder,
 } from "./timetable/serviceOrder";
