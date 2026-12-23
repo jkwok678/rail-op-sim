@@ -72,7 +72,10 @@ const panel = () =>
 const analyse = () => fireEvent.click(button("Analyse timetable"));
 
 beforeEach(() => {
-	vi.mocked(analyseTimetable).mockReturnValue({ occupancy: OCCUPANCY });
+	vi.mocked(analyseTimetable).mockReturnValue({
+		occupancy: OCCUPANCY,
+		directions: [],
+	});
 	useEditorStore.setState({ trackStatus: RAILWAY });
 	useTimetableStore.setState({
 		timetable: {
@@ -113,8 +116,45 @@ it("opens a train's service, and closes", () => {
 	expect(panel()).toBeNull();
 });
 
+it("words each direction finding as a hint, and opens its action", () => {
+	const finding = { ref: "2B01", actionIndex: 1, location: "Alpha" };
+	vi.mocked(analyseTimetable).mockReturnValue({
+		occupancy: [],
+		directions: [
+			{ ...finding, check: "changeMayBeMissing" },
+			{ ...finding, check: "changeMayBeUnneeded", actionIndex: 2 },
+			{
+				check: "startsFacingBuffers",
+				ref: "1A01",
+				actionIndex: 0,
+				location: null,
+			},
+		],
+	});
+	render(<TimetableEditor />);
+	analyse();
+	const section = within(screen.getByRole("region", { name: "Directions" }));
+	expect(
+		section.getAllByRole("listitem").map((row) => row.textContent),
+	).toEqual([
+		"2B01 at Alphachange of direction may be missing",
+		"2B01 at Alphachange of direction may not be needed",
+		"1A01may start facing buffers",
+	]);
+	const [first] = section.getAllByRole("button");
+	if (!first) throw new Error("no finding to open");
+	fireEvent.click(first);
+	expect(useTimetableStore.getState()).toMatchObject({
+		selectedServiceRef: "2B01",
+		selectedActionIndex: 1,
+	});
+});
+
 it("says when there is nothing to report", () => {
-	vi.mocked(analyseTimetable).mockReturnValue({ occupancy: [] });
+	vi.mocked(analyseTimetable).mockReturnValue({
+		occupancy: [],
+		directions: [],
+	});
 	render(<TimetableEditor />);
 	analyse();
 	expect(panel()?.textContent).toContain("Nothing to report");

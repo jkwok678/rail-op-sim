@@ -2,12 +2,14 @@ import type { Map_ } from "../../map/map";
 import { trackAtCell, trackLocation } from "../locations";
 import type { Timetable } from "../types";
 import { type Place, type Working, workingsOf } from "../workings";
+import { checkDirections, type DirectionFinding } from "./directions";
 import { crowdedStretches, type OccupancyRow } from "./occupancy";
 import { countPlatforms } from "./platforms";
 
 /** why: one field for each check, so another can be added without changing how the first is read. */
 export interface TimetableAnalysis {
 	occupancy: OccupancyRow[];
+	directions: DirectionFinding[];
 }
 
 function isSignallerControlled({ events: [start] }: Working): boolean {
@@ -31,5 +33,6 @@ export function analyseTimetable(
 	);
 	return {
 		occupancy: crowdedStretches(workings, locationOf, countPlatforms(map)),
+		directions: checkDirections(timetable, map),
 	};
 }

@@ -128,6 +128,7 @@ export {
 	analyseTimetable,
 	type TimetableAnalysis,
 } from "./timetable/analysis/analyse";
+export type { DirectionFinding } from "./timetable/analysis/directions";
 export type {
 	OccupancyRow,
 	PresentTrain,

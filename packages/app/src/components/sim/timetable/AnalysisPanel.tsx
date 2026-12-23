@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
 import { Button } from "#/components/ui/button";
 import type { TimetableAnalysisState } from "#/hooks/useTimetableAnalysis";
 import { useTimetableStore } from "#/store/timetable-store";
+import { DirectionList } from "./DirectionList";
 
 const LABEL = "Analyse timetable";
 
@@ -160,6 +161,13 @@ export function AnalysisPanel({
 					empty={analysis.occupancy.length === 0}
 				>
 					<OccupancyList rows={analysis.occupancy} />
+				</Section>
+				<Section
+					title="Directions"
+					note="Worth checking, but there may be a good reason for each"
+					empty={analysis.directions.length === 0}
+				>
+					<DirectionList findings={analysis.directions} />
 				</Section>
 			</div>
 		</section>
