@@ -4,6 +4,7 @@ export {
 	type Engine,
 	type EngineOptions,
 	emptyCounters,
+	type FullLog,
 } from "./engine";
 export {
 	buildGraph,

@@ -31,7 +31,7 @@ Size is an estimate of production code, without tests. **S** is under 100 lines,
 | A4 | Reminders on a chosen action | S | A3 | Proposed |
 | A5 | Lights for trains that need attention | S | – | In review |
 | A6 | Overall score and rating | M | – | In review |
-| A7 | Save the performance log to a file | S | A6 | Proposed |
+| A7 | Save the performance log to a file | S | A6 | In review |
 | A8 | Slower clock speeds, and jumping the clock forward | S | – | In review |
 | B1 | Seeded random numbers, and random delays | M | A3, A6 | Proposed |
 | B2 | Train failures, repair and rescue | M | A5, B1 | Proposed |

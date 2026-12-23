@@ -27,6 +27,8 @@ export interface EngineSnapshot {
 	log: LogLine[];
 	/** why: the log is cut, so the greatest lateness of the lines left out is kept here. */
 	maxLateness: MaxLateness;
+	/** why: true once lines have been cut from the front of the log, so a file made from it can say the start is missing. */
+	logCut: boolean;
 }
 
 /** why: matches the operate panel's own limit, so a long session does not grow every save. */
@@ -235,12 +237,19 @@ const maxLateness = z.object({
 	line: z.string().nullable(),
 }) satisfies z.ZodType<MaxLateness>;
 
-const engineSnapshot = z.object({
-	state: simState,
-	log: z.array(logLine),
-	// why: sessions saved before this was kept work it out from the lines they have.
-	maxLateness: maxLateness.default({ mins: 0, line: null }),
-}) satisfies z.ZodType<EngineSnapshot>;
+const engineSnapshot = z
+	.object({
+		state: simState,
+		log: z.array(logLine),
+		// why: sessions saved before this was kept work it out from the lines they have.
+		maxLateness: maxLateness.default({ mins: 0, line: null }),
+		logCut: z.boolean().optional(),
+	})
+	// why: a session saved before this was kept holding a full log may have lost lines already, so one at the limit is taken as cut.
+	.transform((saved) => ({
+		...saved,
+		logCut: saved.logCut ?? saved.log.length >= SNAPSHOT_LOG_LIMIT,
+	})) satisfies z.ZodType<EngineSnapshot>;
 
 export function parseEngineSnapshot(input: unknown): EngineSnapshot {
 	const result = engineSnapshot.safeParse(input);
@@ -287,10 +296,12 @@ export function takeSnapshot(
 	state: SimState,
 	log: LogLine[],
 	maxLateness: MaxLateness,
+	logCutBefore: boolean,
 ): EngineSnapshot {
 	return {
 		state: structuredClone(state),
 		log: log.slice(-SNAPSHOT_LOG_LIMIT),
 		maxLateness,
+		logCut: logCutBefore || log.length > SNAPSHOT_LOG_LIMIT,
 	};
 }

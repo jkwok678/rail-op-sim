@@ -26,6 +26,8 @@ export type HostToEngine =
 	| { type: "command"; id: number; cmd: SimCommand }
 	/** why: snapshots are only sent now and then, and a save the user asks for must not be seconds old. Answered with a `command_result` once the snapshot is sent. */
 	| { type: "requestSnapshot"; id: number }
+	/** why: the page keeps only the latest lines of the log, so a file of it asks the engine for all it has. Answered with a `full_log`. */
+	| { type: "requestLog"; id: number }
 	| { type: "dispose" };
 
 export type EngineToHost =
@@ -40,6 +42,7 @@ export type EngineToHost =
 	| { type: "command_result"; id: number; result: CommandResult }
 	/** why: sent now and then while the session changes, so the host can save it and resume it after a reload. */
 	| { type: "snapshot"; snapshot: EngineSnapshot }
+	| { type: "full_log"; id: number; lines: LogLine[]; cut: boolean }
 	/**
 	 * why: the engine has dropped its state and will answer nothing more. A
 	 * refused command stays a `command_result` with `ok: false`.

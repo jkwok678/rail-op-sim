@@ -73,6 +73,23 @@ describe("parseHostMessage", () => {
 		expect(parse({ ...refused, canLock: "yes" }).success).toBe(false);
 	});
 
+	it("accepts a request for the whole log, and the engine's answer", () => {
+		expect(parseHostMessage({ type: "requestLog", id: 3 }).ok).toBe(true);
+		expect(parseHostMessage({ type: "requestLog" }).ok).toBe(false);
+		const lines = [{ time: 1, level: "info", text: "06:00:01: hello" }];
+		expect(
+			engineToHostSchema.safeParse({
+				type: "full_log",
+				id: 3,
+				lines,
+				cut: false,
+			}).success,
+		).toBe(true);
+		expect(
+			engineToHostSchema.safeParse({ type: "full_log", id: 3, lines }).success,
+		).toBe(false);
+	});
+
 	it("rejects an unknown command or a malformed cell", () => {
 		expect(
 			parseHostMessage({ type: "command", id: 1, cmd: { type: "fly" } }).ok,

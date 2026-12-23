@@ -1,7 +1,13 @@
 import { type Cell, type RouteKind, stepSpeed } from "@rail-op-sim/shared";
+import { downloadBlob, saveProblem } from "#/lib/documentFile";
 import type { OperateIntent } from "#/lib/operateInput";
+import {
+	performanceLogFileName,
+	performanceLogText,
+} from "#/lib/performanceLog";
 import { type LockPrompt, useOperateStore } from "#/store/operate-store";
-import { quietSimCommand, simCommand } from "#/store/sim-bridge";
+import { fetchFullLog, quietSimCommand, simCommand } from "#/store/sim-bridge";
+import { useTimetableStore } from "#/store/timetable-store";
 
 /** why: one place, so the operate panel and the keyboard cannot disagree. */
 
@@ -46,6 +52,33 @@ export function toggleSummary(): void {
 
 export function toggleLog(): void {
 	useOperateStore.getState().toggleLog();
+}
+
+/**
+ * why: RailOS writes this file when operation stops. A page cannot write one
+ * unasked, so the signaller saves it from the panel, at any time.
+ */
+export async function savePerformanceLog(): Promise<void> {
+	const store = useOperateStore.getState();
+	const { view } = store;
+	if (!view) return;
+	const log = await fetchFullLog();
+	if (!log) {
+		store.setNotice(saveProblem(new Error("The simulation is not running.")));
+		return;
+	}
+	const { timetable } = useTimetableStore.getState();
+	const text = performanceLogText({
+		log,
+		timetableTitle: timetable.title,
+		startTime: timetable.startTime,
+		// why: the view as it is after the wait, so the summary matches the lines just read.
+		view: useOperateStore.getState().view ?? view,
+	});
+	downloadBlob(
+		new Blob([text], { type: "text/plain" }),
+		performanceLogFileName(new Date(), timetable.title),
+	);
 }
 
 export function toggleActionsDue(): void {

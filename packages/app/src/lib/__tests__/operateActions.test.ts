@@ -5,17 +5,28 @@ import {
 	keepRoute,
 	lockRoute,
 	runOrPause,
+	savePerformanceLog,
 	toggleRouteCancel,
 } from "#/lib/operateActions";
 import { useOperateStore } from "#/store/operate-store";
+import { useTimetableStore } from "#/store/timetable-store";
 import { simView } from "./test-helpers";
 
 const sent = vi.hoisted((): unknown[] => []);
 const quiet = vi.hoisted((): unknown[] => []);
+const fullLog = vi.hoisted(
+	(): { value: { lines: unknown[]; cut: boolean } | null } => ({ value: null }),
+);
+const saved = vi.hoisted((): { blob: Blob; name: string }[] => []);
+vi.mock("#/lib/documentFile", async (importOriginal) => ({
+	...(await importOriginal<typeof import("#/lib/documentFile")>()),
+	downloadBlob: (blob: Blob, name: string) => saved.push({ blob, name }),
+}));
 const answer = vi.hoisted((): { ok: boolean; canLock?: true } => ({
 	ok: true,
 }));
 vi.mock("#/store/sim-bridge", () => ({
+	fetchFullLog: async () => fullLog.value,
 	quietSimCommand: async (cmd: unknown) => {
 		sent.push(cmd);
 		quiet.push(cmd);
@@ -36,6 +47,8 @@ const to = { gx: 6, gy: 0 };
 beforeEach(() => {
 	sent.length = 0;
 	quiet.length = 0;
+	saved.length = 0;
+	fullLog.value = null;
 	answer.ok = true;
 	delete answer.canLock;
 	useOperateStore.getState().reset();
@@ -256,5 +269,55 @@ describe("locking a route that is too close to stop for", () => {
 		await applyOperateIntent({ type: "cancelRoute", at });
 		useOperateStore.getState().reset();
 		expect(lockPrompt()).toBeNull();
+	});
+});
+
+describe("saving the performance log", () => {
+	it("downloads the whole log, then the summary", async () => {
+		useOperateStore.setState({
+			view: simView({ time: 6 * 3600 + 600, run: "running" }),
+		});
+		fullLog.value = {
+			lines: [
+				{ time: 1, level: "info", text: "06:00:01: 1A01 created at Bay" },
+			],
+			cut: false,
+		};
+		await savePerformanceLog();
+		const [file] = saved;
+		expect(file?.name).toMatch(/^Log \d\d-\d\d-\d{4} \d\d\.\d\d\.\d\d.*\.txt$/);
+		expect(file?.blob.type).toBe("text/plain");
+		const text = await file?.blob.text();
+		expect(text).toContain("06:00:01: 1A01 created at Bay");
+		expect(text).toContain("Performance summary:");
+		expect(text?.startsWith("Performance Log:\n")).toBe(true);
+		expect(useOperateStore.getState().notice).toBeNull();
+	});
+
+	it("names the timetable in the file", async () => {
+		useOperateStore.setState({ view: simView() });
+		useTimetableStore.setState({
+			timetable: {
+				...useTimetableStore.getState().timetable,
+				title: "Peak",
+			},
+		});
+		fullLog.value = { lines: [], cut: false };
+		await savePerformanceLog();
+		expect(saved[0]?.name).toMatch(/; Peak\.txt$/);
+		expect(await saved[0]?.blob.text()).toContain("Timetable: Peak\n");
+	});
+
+	it("says so, and saves nothing, when the engine cannot give the log", async () => {
+		useOperateStore.setState({ view: simView() });
+		await savePerformanceLog();
+		expect(saved).toEqual([]);
+		expect(useOperateStore.getState().notice).toMatch(/^Nothing was saved\./);
+	});
+
+	it("does nothing before there is a view", async () => {
+		fullLog.value = { lines: [], cut: false };
+		await savePerformanceLog();
+		expect(saved).toEqual([]);
 	});
 });

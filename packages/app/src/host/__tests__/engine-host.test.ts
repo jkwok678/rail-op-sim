@@ -181,6 +181,28 @@ describe("engine host", () => {
 		expect(latestView(received)?.run).toBe("running");
 	});
 
+	it("sends every line of the log when asked", () => {
+		const { host, received } = setUp();
+		host.send({ type: "load", map: lineMap(), timetable: emptyTimetable });
+		host.send({ type: "requestLog", id: 4 });
+		expect(received.at(-1)).toEqual({
+			type: "full_log",
+			id: 4,
+			lines: [],
+			cut: false,
+		});
+	});
+
+	it("refuses a log request before anything is loaded", () => {
+		const { host, received } = setUp();
+		host.send({ type: "requestLog", id: 5 });
+		expect(received.at(-1)).toMatchObject({
+			type: "command_result",
+			id: 5,
+			result: { ok: false },
+		});
+	});
+
 	it("resumes a loaded snapshot paused at its clock time", () => {
 		const map = new RailMap();
 		deserializeMap(lineMap(), map);

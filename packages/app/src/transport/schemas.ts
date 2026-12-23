@@ -86,6 +86,7 @@ export const hostToEngineSchema = z.discriminatedUnion("type", [
 	}),
 	z.object({ type: z.literal("command"), id: z.number(), cmd: simCommand }),
 	z.object({ type: z.literal("requestSnapshot"), id: z.number() }),
+	z.object({ type: z.literal("requestLog"), id: z.number() }),
 	z.object({ type: z.literal("dispose") }),
 ]) satisfies z.ZodType<HostToEngine>;
 
@@ -167,6 +168,12 @@ export const engineToHostSchema = z.discriminatedUnion("type", [
 		result: commandResult,
 	}),
 	z.object({ type: z.literal("snapshot"), snapshot: engineSnapshot }),
+	z.object({
+		type: z.literal("full_log"),
+		id: z.number(),
+		lines: z.array(logLine),
+		cut: z.boolean(),
+	}),
 	z.object({ type: z.literal("error"), message: z.string() }),
 ]) satisfies z.ZodType<EngineToHost>;
 

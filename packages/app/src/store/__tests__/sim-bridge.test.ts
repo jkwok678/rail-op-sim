@@ -255,6 +255,45 @@ describe("the notice a command leaves", () => {
 	});
 });
 
+describe("asking for the whole log", () => {
+	afterEach(() => closeSimSession());
+
+	it("resolves with the lines the engine sends", async () => {
+		const { bridge, engine } = setUp();
+		engine.onMessage((m) => {
+			if (m.type !== "requestLog") return;
+			const lines = [{ time: 1, level: "info" as const, text: "hello" }];
+			engine.send({ type: "full_log", id: m.id, lines, cut: true });
+		});
+		await expect(bridge.requestLog()).resolves.toEqual({
+			lines: [{ time: 1, level: "info", text: "hello" }],
+			cut: true,
+		});
+	});
+
+	it("resolves null when the engine refuses, or the session ends first", async () => {
+		const { bridge, engine } = setUp();
+		engine.onMessage((m) => {
+			if (m.type !== "requestLog") return;
+			const result = { ok: false as const, message: "no" };
+			engine.send({ type: "command_result", id: m.id, result });
+		});
+		await expect(bridge.requestLog()).resolves.toBeNull();
+
+		const ended = setUp();
+		const pending = ended.bridge.requestLog();
+		ended.bridge.dispose();
+		await expect(pending).resolves.toBeNull();
+	});
+
+	it("resolves null once the engine has failed", async () => {
+		const { bridge, engine } = setUp();
+		const pending = bridge.requestLog();
+		engine.send({ type: "error", message: "broken" });
+		await expect(pending).resolves.toBeNull();
+	});
+});
+
 describe("resuming a session", () => {
 	afterEach(() => closeSimSession());
 

@@ -119,6 +119,65 @@ describe("engine snapshots", () => {
 		expect(kept.at(-1)?.text).toBe(`line ${SNAPSHOT_LOG_LIMIT + 4}`);
 	});
 
+	describe("the full log", () => {
+		const manyLines = (n: number) =>
+			Array.from({ length: n }, (_, i) => ({
+				time: i,
+				level: "info" as const,
+				text: `line ${i}`,
+			}));
+
+		it("holds every line the engine has, past what a snapshot keeps", () => {
+			const { map, tt } = scenario();
+			const snap = createEngine({ map, timetable: tt }).snapshot();
+			const engine = createEngine({
+				map,
+				timetable: tt,
+				snapshot: { ...snap, log: manyLines(SNAPSHOT_LOG_LIMIT + 5) },
+			});
+			expect(engine.fullLog().lines).toHaveLength(SNAPSHOT_LOG_LIMIT + 5);
+			expect(engine.fullLog().cut).toBe(false);
+			expect(engine.snapshot().logCut).toBe(true);
+			expect(engine.snapshot().log).toHaveLength(SNAPSHOT_LOG_LIMIT);
+		});
+
+		it("says it is cut after a resume from a snapshot that was", () => {
+			const { map, tt } = scenario();
+			const snap = createEngine({ map, timetable: tt }).snapshot();
+			const resumed = createEngine({
+				map,
+				timetable: tt,
+				snapshot: { ...snap, log: manyLines(10), logCut: true },
+			});
+			expect(resumed.fullLog()).toMatchObject({ cut: true });
+			expect(resumed.fullLog().lines).toHaveLength(10);
+			expect(resumed.snapshot().logCut).toBe(true);
+		});
+
+		it("is not cut while the engine has all its lines", () => {
+			const { map, tt } = scenario();
+			const engine = createEngine({ map, timetable: tt });
+			engine.handle({ type: "run" });
+			engine.advance(90);
+			expect(engine.snapshot().logCut).toBe(false);
+			expect(engine.fullLog().cut).toBe(false);
+			expect(engine.fullLog().lines).toEqual(engine.drainLog());
+		});
+
+		it("is taken as cut from an old session whose log was at the limit", () => {
+			const { map, tt } = scenario();
+			const { state } = createEngine({ map, timetable: tt }).snapshot();
+			expect(parseEngineSnapshot({ state, log: [] }).logCut).toBe(false);
+			expect(
+				parseEngineSnapshot({ state, log: manyLines(SNAPSHOT_LOG_LIMIT) })
+					.logCut,
+			).toBe(true);
+			expect(parseEngineSnapshot({ state, log: [], logCut: true }).logCut).toBe(
+				true,
+			);
+		});
+	});
+
 	it("refuses a snapshot taken on another railway", () => {
 		const { map, tt } = scenario();
 		const snap = createEngine({ map, timetable: tt }).snapshot();
