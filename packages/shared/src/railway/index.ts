@@ -181,6 +181,8 @@ export type {
 	TrackKind,
 	TrackKindLabels,
 	TrackKindMeta,
+	Turn,
+	TurnedTrack,
 } from "./track";
 export {
 	aspectToLabel,
@@ -214,6 +216,10 @@ export {
 	TRACK_COLOR_SPEED,
 	TRACK_KINDS,
 	Track,
+	TURNS,
+	turnLink,
+	turnParapet,
+	turnTrack,
 } from "./track";
 export type {
 	FontInfo,

@@ -1671,7 +1671,7 @@ describe("tight-radius switch geometry", () => {
 // ============================================================================
 
 describe("split-switch geometry", () => {
-	it("SWITCHSPLIT3 routes stem→branches and refuses the phantom 2↔7", () => {
+	it("SWITCHSPLIT3 routes stem→branches and refuses the phantom 3↔7", () => {
 		const map = new Map_();
 		map.addTrack(
 			{
@@ -1721,16 +1721,16 @@ describe("split-switch geometry", () => {
 		const bottom = trackAt(map, 0, -16);
 		const sw = trackAt(map, 0, 0);
 
-		expect(findPathBetween(map, left, diag)).toHaveLength(3);
-		expect(findPathBetween(map, left, bottom)).toHaveLength(3);
-		expect(findPathBetween(map, diag, bottom)).toBeNull();
+		expect(findPathBetween(map, diag, left)).toHaveLength(3);
+		expect(findPathBetween(map, diag, bottom)).toHaveLength(3);
+		expect(findPathBetween(map, left, bottom)).toBeNull();
 
-		// Trailing on a branch uniquely infers the stem (2↔7 is not a rail).
-		const trail = defined(setPreferredDirectionsAlongPath(map, diag, sw));
+		// why: trailing on a branch leaves only the stem to go to, as 3↔7 is not a rail.
+		const trail = defined(setPreferredDirectionsAlongPath(map, left, sw));
 		expect(trail.facingSwitchEndpoint).toBe(false);
 		expect(trail.applied).toBe(2);
-		expect(sw.getPreferredDirections()).toEqual([{ entry: 2, exit: 3 }]);
-		expect(sw.addPreferredDirection(2, 7)).toBe(false);
+		expect(sw.getPreferredDirections()).toEqual([{ entry: 3, exit: 2 }]);
+		expect(sw.addPreferredDirection(3, 7)).toBe(false);
 	});
 });
 

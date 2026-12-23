@@ -1,3 +1,5 @@
+export type { Turn, TurnedTrack } from "./pieceTurns";
+export { TURNS, turnLink, turnParapet, turnTrack } from "./pieceTurns";
 export type { SignalAspectValue } from "./signal-aspects";
 export { SignalAspect } from "./signal-aspects";
 export type { PreferredDirection, TrackDirectionality } from "./track";
