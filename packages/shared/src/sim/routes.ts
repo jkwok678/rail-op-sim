@@ -40,7 +40,7 @@ import {
 import { heldMessage, isLocked, LOCKED_MESSAGE, routeInto } from "./routeLock";
 import type { CommandResult, Route, RouteKind, SimState, Train } from "./types";
 
-/** why: timetable seconds a route spends setting before it locks the rails. */
+/** why: timetable seconds a route spends setting before it locks the rails. Below ×1 it is shortened to keep the real time, as in RailOS. */
 const SIGNALS_DELAY = 0.5;
 /** why: moving points take longer to set than signals alone. */
 const POINTS_DELAY = 2.5;
@@ -499,7 +499,11 @@ export function setRoute(
 			: found.lies.length > 0
 				? POINTS_DELAY
 				: SIGNALS_DELAY;
-	state.pending = { route, commitAt: state.time + delay, lies: found.lies };
+	state.pending = {
+		route,
+		commitAt: state.time + delay * Math.min(1, state.speed),
+		lies: found.lies,
+	};
 	if (delay === 0) commitPendingRoute(graph, state);
 	return { ok: true };
 }

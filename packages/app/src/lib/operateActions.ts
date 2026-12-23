@@ -15,6 +15,10 @@ export function changeSpeed(direction: 1 | -1): void {
 	void simCommand({ type: "setSpeed", speed: stepSpeed(speed, direction) });
 }
 
+export function jumpClock(minutes: number): void {
+	void simCommand({ type: "jumpClock", minutes });
+}
+
 export function chooseRouteKind(kind: RouteKind): void {
 	useOperateStore.getState().setRouteKind(kind);
 }

@@ -6,6 +6,8 @@ describe("isSpeed", () => {
 	it("accepts only the offered clock speeds", () => {
 		expect(isSpeed(1)).toBe(true);
 		expect(isSpeed(0.25)).toBe(true);
+		expect(isSpeed(0.125)).toBe(true);
+		expect(isSpeed(0.0625)).toBe(true);
 		expect(isSpeed(3)).toBe(false);
 	});
 });
@@ -15,7 +17,9 @@ describe("stepSpeed", () => {
 		expect(stepSpeed(1, 1)).toBe(2);
 		expect(stepSpeed(1, -1)).toBe(0.5);
 		expect(stepSpeed(16, 1)).toBe(16);
-		expect(stepSpeed(0.25, -1)).toBe(0.25);
+		expect(stepSpeed(0.25, -1)).toBe(0.125);
+		expect(stepSpeed(0.125, -1)).toBe(0.0625);
+		expect(stepSpeed(0.0625, -1)).toBe(0.0625);
 	});
 });
 

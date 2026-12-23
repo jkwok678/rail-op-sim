@@ -4,13 +4,14 @@ import {
 	type RouteKind,
 	type TrainView,
 } from "@rail-op-sim/shared";
-import { Fragment, useCallback, useMemo } from "react";
+import { Fragment, useCallback, useMemo, useState } from "react";
 import { ActionsDue } from "#/components/sim/operate/ActionsDue";
 import { Button } from "#/components/ui/button";
 import { Spinner } from "#/components/ui/spinner";
 import {
 	changeSpeed,
 	chooseRouteKind,
+	jumpClock,
 	runOrPause,
 	setAllAutoRoutes,
 	toggleCallOn,
@@ -41,6 +42,12 @@ const ROUTE_KINDS: { kind: RouteKind; label: string; swatch: string }[] = [
 	{ kind: "unrestricted", label: "Unrestricted", swatch: "bg-red-500" },
 ];
 
+const JUMPS: { minutes: number; label: string; name: string }[] = [
+	{ minutes: 1, label: "+1m", name: "Move the clock on 1 minute" },
+	{ minutes: 10, label: "+10m", name: "Move the clock on 10 minutes" },
+	{ minutes: 60, label: "+1h", name: "Move the clock on 1 hour" },
+];
+
 export function OperatePanel() {
 	const notice = useOperateStore((s) => s.notice);
 	const showLog = useOperateStore((s) => s.showLog);
@@ -51,6 +58,7 @@ export function OperatePanel() {
 			className="flex min-h-0 flex-1 flex-col text-xs"
 		>
 			<ClockControls />
+			<ClockJump />
 			<RouteControls />
 			{notice ? (
 				<p
@@ -108,7 +116,7 @@ function ClockControls() {
 			</Button>
 			<span
 				role="status"
-				className="w-8 text-center tabular-nums"
+				className="w-10 text-center tabular-nums"
 				aria-label="Clock speed"
 			>
 				{speedLabel(view?.speed ?? 1)}
@@ -126,6 +134,55 @@ function ClockControls() {
 				{running ? <Pause /> : <Play />}
 				{running ? "Pause" : "Run"}
 			</Button>
+		</div>
+	);
+}
+
+/** why: RailOS lets the clock be moved on only before the start or while paused. Running again drops a jump that was not applied. */
+function ClockJump() {
+	const run = useOperateStore((s) => s.view?.run);
+	const errored = useErrored();
+	if (errored || (run !== "prestart" && run !== "paused")) return null;
+	return <ClockJumpControls />;
+}
+
+/** why: the clock cannot go back once it has moved, so the jump is built up here, where Reset can still undo it as in RailOS. */
+function ClockJumpControls() {
+	const time = useOperateStore((s) => s.view?.time ?? 0);
+	const [minutes, setMinutes] = useState(0);
+	return (
+		<div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-1">
+			<span className="flex-1 text-muted-foreground">Move clock on</span>
+			{JUMPS.map((jump) => (
+				<Button
+					key={jump.minutes}
+					variant="outline"
+					size="xs"
+					aria-label={jump.name}
+					onClick={() => setMinutes((m) => m + jump.minutes)}
+				>
+					{jump.label}
+				</Button>
+			))}
+			{minutes > 0 ? (
+				<div className="flex w-full items-center gap-2">
+					<span role="status" className="flex-1 tabular-nums">
+						New time {formatSimTime(time + minutes * 60, true)}
+					</span>
+					<Button variant="ghost" size="xs" onClick={() => setMinutes(0)}>
+						Reset
+					</Button>
+					<Button
+						size="xs"
+						onClick={() => {
+							jumpClock(minutes);
+							setMinutes(0);
+						}}
+					>
+						Set clock
+					</Button>
+				</div>
+			) : null}
 		</div>
 	);
 }

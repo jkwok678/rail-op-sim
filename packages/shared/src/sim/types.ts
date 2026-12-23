@@ -252,6 +252,7 @@ export type SimCommand =
 	| { type: "run" }
 	| { type: "pause" }
 	| { type: "setSpeed"; speed: number }
+	| { type: "jumpClock"; minutes: number }
 	| { type: "checkRouteStart"; at: Cell; kind: RouteKind }
 	| {
 			type: "setRoute";

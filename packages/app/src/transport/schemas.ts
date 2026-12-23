@@ -34,6 +34,7 @@ const simCommand = z.discriminatedUnion("type", [
 	z.object({ type: z.literal("run") }),
 	z.object({ type: z.literal("pause") }),
 	z.object({ type: z.literal("setSpeed"), speed: z.number() }),
+	z.object({ type: z.literal("jumpClock"), minutes: z.number() }),
 	z.object({ type: z.literal("checkRouteStart"), at: cell, kind: routeKind }),
 	z.object({
 		type: z.literal("setRoute"),
