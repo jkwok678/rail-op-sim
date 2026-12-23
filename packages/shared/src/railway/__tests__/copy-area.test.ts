@@ -20,8 +20,9 @@ import { Map_ } from "../map";
 import {
 	areaBetween,
 	copyArea,
+	countPieces,
 	deleteArea,
-	type MapArea,
+	moveArea,
 	placePiece,
 } from "../map/area";
 import { setPreferredDirectionsAlongPath } from "../map/map-connectivity";
@@ -67,15 +68,6 @@ const nameAt = (map: Map_, x: number, y: number) =>
 	map.getNamedElementAt(x, y)?.getText()?.getReadableText() ?? null;
 const labels = (map: Map_) =>
 	map.getTextList().map((text) => text.getReadableText());
-
-/** why: what the app does for a move, so the track around the gap keeps its directions. */
-function cutAndPlace(map: Map_, area: MapArea, x: number, y: number): void {
-	const piece = copyArea(map, area, CUT);
-	map.deferPreferredDirectionRevalidation(() => {
-		deleteArea(map, area);
-		placePiece(map, piece, { x, y });
-	});
-}
 
 /** A line with directions from exit to exit through a station, a signal, points, a crossing and a siding name. */
 function busyMap(): Map_ {
@@ -180,7 +172,7 @@ describe("copyArea", () => {
 	);
 });
 
-describe("placePiece after a cut", () => {
+describe("moveArea", () => {
 	it.each([
 		["everything", areaBetween(0, -1, 9, 3)],
 		["half the station", areaBetween(3, 0, 6, 1)],
@@ -191,7 +183,7 @@ describe("placePiece after a cut", () => {
 	])("gives the same map when put back where it was: %s", (_, area) => {
 		const map = busyMap();
 		const before = unorderedMap(serializeMap(map));
-		cutAndPlace(map, area, area.left, area.bottom);
+		moveArea(map, area, { x: area.left, y: area.bottom });
 		expect(unorderedMap(serializeMap(map))).toEqual(before);
 	});
 
@@ -199,7 +191,7 @@ describe("placePiece after a cut", () => {
 		const map = busyMap();
 		const area = areaBetween(1, -1, 8, 3);
 		const original = copyArea(map, area, CUT);
-		cutAndPlace(map, area, 21, 9);
+		moveArea(map, area, { x: 21, y: 9 });
 
 		const moved = copyArea(map, areaBetween(21, 9, 28, 13), CUT);
 		const directions = (x: number) =>
@@ -214,10 +206,28 @@ describe("placePiece after a cut", () => {
 		expect(map.getTotalTrack()).toBe(10);
 	});
 
+	it("moves onto part of itself", () => {
+		const map = busyMap();
+		const area = areaBetween(1, 0, 8, 3);
+		const original = copyArea(map, area, CUT);
+		moveArea(map, area, { x: 3, y: 1 });
+		const moved = copyArea(map, areaBetween(3, 1, 10, 4), CUT);
+		for (const track of [
+			...original.contents.tracks,
+			...moved.contents.tracks,
+		]) {
+			delete track.preferredDirections;
+		}
+		expect(unorderedMap(moved.contents)).toEqual(
+			unorderedMap(original.contents),
+		);
+		expect(map.getTotalTrack()).toBe(10);
+	});
+
 	it("takes the name with part of a station, and off the rest", () => {
 		const map = newMap();
 		addStation(map, [0, 1, 2, 3], 0, "Alton");
-		cutAndPlace(map, areaBetween(2, 0, 3, 0), 10, 10);
+		moveArea(map, areaBetween(2, 0, 3, 0), { x: 10, y: 10 });
 		expect([0, 1].map((x) => nameAt(map, x, 0))).toEqual([null, null]);
 		expect([10, 11].map((x) => nameAt(map, x, 10))).toEqual(["Alton", "Alton"]);
 		expect(labels(map)).toEqual(["Alton"]);
@@ -227,7 +237,7 @@ describe("placePiece after a cut", () => {
 	it("keeps one name for the station when the part moved still touches the rest", () => {
 		const map = newMap();
 		addStation(map, [0, 1, 2, 3], 0, "Alton");
-		cutAndPlace(map, areaBetween(2, 0, 3, 0), 1, 1);
+		moveArea(map, areaBetween(2, 0, 3, 0), { x: 1, y: 1 });
 		for (const [x, y] of [
 			[0, 0],
 			[1, 0],
@@ -243,7 +253,7 @@ describe("placePiece after a cut", () => {
 		const map = newMap();
 		addStation(map, [0], 0, "Alton");
 		map.createAddText(5, 5, "Alton", FONT);
-		cutAndPlace(map, areaBetween(0, 0, 0, 0), 10, 10);
+		moveArea(map, areaBetween(0, 0, 0, 0), { x: 10, y: 10 });
 		expect(labels(map)).toEqual(["Alton", "Alton"]);
 	});
 });
@@ -421,7 +431,7 @@ it("undoes a cut and its placing exactly, and redoes it", () => {
 	addStation(map, [20, 21], 5, "Barton");
 	const before = serializeMap(map);
 	beginRecording();
-	cutAndPlace(map, areaBetween(3, 0, 8, 3), 20, 5);
+	moveArea(map, areaBetween(3, 0, 8, 3), { x: 20, y: 5 });
 	const entries = endRecording();
 	const after = serializeMap(map);
 	expect(after).not.toEqual(before);
@@ -429,4 +439,21 @@ it("undoes a cut and its placing exactly, and redoes it", () => {
 	expect(serializeMap(map)).toEqual(before);
 	redoEntries(map, entries);
 	expect(serializeMap(map)).toEqual(after);
+});
+
+describe("countPieces", () => {
+	it("counts each piece, and a label that is not a station's", () => {
+		const map = busyMap();
+		// why: ten pieces of track, a named location, a concourse, a parapet and the note.
+		expect(countPieces(map, areaBetween(0, -1, 9, 3))).toBe(14);
+		expect(countPieces(map, areaBetween(2, 2, 3, 3))).toBe(0);
+		expect(countPieces(map, areaBetween(7, 1, 7, 1))).toBe(1);
+	});
+
+	it("leaves out the cells of the excepted area", () => {
+		const map = busyMap();
+		const area = areaBetween(1, 0, 4, 0);
+		expect(countPieces(map, area, areaBetween(0, 0, 2, 0))).toBe(2);
+		expect(countPieces(map, area, area)).toBe(0);
+	});
 });

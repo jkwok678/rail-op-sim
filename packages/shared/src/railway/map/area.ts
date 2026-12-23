@@ -226,14 +226,16 @@ function takesNameOfNeighbour(element: NamedElement): boolean {
 	return !(element instanceof Track) || element.hasPlatform();
 }
 
-/** why: a move must delete and place inside one deferPreferredDirectionRevalidation, or the track around the gap loses its directions before the piece fills it. */
+export function areaOfPiece(
+	{ width, height }: MapPiece,
+	{ x, y }: Point,
+): MapArea {
+	return { left: x, bottom: y, right: x + width - 1, top: y + height - 1 };
+}
+
+/** why: a move must delete and place inside one deferPreferredDirectionRevalidation, as moveArea does, or the track around the gap loses its directions before the piece fills it. */
 export function placePiece(map: Map_, piece: MapPiece, at: Point): void {
-	const area: MapArea = {
-		left: at.x,
-		bottom: at.y,
-		right: at.x + piece.width - 1,
-		top: at.y + piece.height - 1,
-	};
+	const area = areaOfPiece(piece, at);
 	map.deferPreferredDirectionRevalidation(() => {
 		deleteArea(map, area);
 		const nameTaken = takeNamesOff(map, stationNames(piece));
@@ -252,4 +254,29 @@ export function placePiece(map: Map_, piece: MapPiece, at: Point): void {
 			map.linkNewElementToText(element.getLocationX(), element.getLocationY());
 		});
 	});
+}
+
+/** why: the piece is taken before anything is deleted, so an area may move onto part of itself. */
+export function moveArea(map: Map_, area: MapArea, to: Point): void {
+	const piece = copyArea(map, area, { names: true });
+	map.deferPreferredDirectionRevalidation(() => {
+		deleteArea(map, area);
+		placePiece(map, piece, to);
+	});
+}
+
+/** why: the label of a station goes with the station, wherever it lies, so only other labels count. */
+export function countPieces(
+	map: Map_,
+	area: MapArea,
+	except: MapArea | null = null,
+): number {
+	const nameable = nameableElements(map);
+	const names = new Set(nameable.map((element) => element.getText()));
+	const labels = map.getTextList().filter((text) => !names.has(text));
+	return [...nameable, ...map.getParapetList(), ...labels].filter((piece) => {
+		const x = piece.getLocationX();
+		const y = piece.getLocationY();
+		return isInArea(area, x, y) && !(except && isInArea(except, x, y));
+	}).length;
 }

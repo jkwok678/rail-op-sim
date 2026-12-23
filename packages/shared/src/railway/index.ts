@@ -41,10 +41,13 @@ export { Map_ as Map } from "./map";
 export type { MapArea, MapPiece } from "./map/area";
 export {
 	areaBetween,
+	areaOfPiece,
 	copyArea,
+	countPieces,
 	deleteArea,
 	deleteCell,
 	isInArea,
+	moveArea,
 	placePiece,
 } from "./map/area";
 export type {
