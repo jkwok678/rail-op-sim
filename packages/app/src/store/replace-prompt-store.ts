@@ -14,7 +14,7 @@ export interface ReplacePrompt {
 }
 
 /** why: a dialog that is already open asks inside itself; anything else gets a dialog of its own. */
-export type PromptHost = "dialog" | "welcome" | "railosImport";
+export type PromptHost = "dialog" | "welcome" | "railosImport" | "saves";
 
 export interface ReplacePromptState {
 	open: boolean;

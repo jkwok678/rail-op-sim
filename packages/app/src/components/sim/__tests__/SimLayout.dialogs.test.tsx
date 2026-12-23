@@ -67,4 +67,22 @@ describe("SimLayout dialogs", () => {
 		expect(screen.queryByRole("dialog")).toBeNull();
 		expect(useEditorStore.getState().pendingNameTarget).toBeNull();
 	});
+
+	it("opens the saves from the status bar and holds the keys while they are up", async () => {
+		renderLayout();
+		const { showGrid } = useEditorStore.getState();
+		await act(async () => {
+			fireEvent.click(screen.getByRole("button", { name: "Saves" }));
+		});
+		expect(screen.getByRole("dialog", { name: "Saves" })).toBeTruthy();
+		fireEvent.keyDown(document, { key: "g" });
+		expect(useEditorStore.getState().showGrid).toBe(showGrid);
+
+		await act(async () => {
+			fireEvent.click(screen.getByRole("button", { name: "Close" }));
+		});
+		expect(screen.queryByRole("dialog")).toBeNull();
+		fireEvent.keyDown(document, { key: "g" });
+		expect(useEditorStore.getState().showGrid).toBe(!showGrid);
+	});
 });

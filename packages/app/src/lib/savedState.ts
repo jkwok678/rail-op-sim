@@ -71,6 +71,10 @@ export function parseSavedState(value: unknown): SavedState {
 	return readParts(envelope.parse(value));
 }
 
+/** why: `parseSavedState` drops a session it cannot read, so only what was stored says there was one. */
+export const storedSession = (value: unknown): boolean =>
+	(envelope.parse(value).operate ?? null) !== null;
+
 /** why: version 1 predates resume, so it reopens in railway mode with no session. */
 const legacyRecord = z.object({
 	name: z.string(),

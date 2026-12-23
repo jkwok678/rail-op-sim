@@ -5,7 +5,7 @@ import {
 	useModeStore,
 } from "#/store/mode-store";
 
-const MODE_LABEL: Record<AppMode, string> = {
+export const MODE_LABEL: Record<AppMode, string> = {
 	railway: "Railway",
 	timetable: "Timetable",
 	operate: "Operate",

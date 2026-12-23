@@ -1,5 +1,6 @@
 import type { Icon } from "@phosphor-icons/react";
 import {
+	Archive,
 	ArrowCounterClockwise,
 	ArrowLeft,
 	Clock,
@@ -24,8 +25,10 @@ import {
 } from "#/components/ui/dialog";
 import { Spinner } from "#/components/ui/spinner";
 import { pickFiles } from "#/lib/documentFile";
+import { showSaves } from "#/lib/savesActions";
 import type { RestoredSession } from "#/lib/sessionActions";
 import {
+	errorText,
 	type LoadedRailway,
 	type LoadedTimetable,
 	loadScenario,
@@ -50,9 +53,6 @@ const MODE_LABEL = {
 	timetable: "Writing a timetable",
 	operate: "Operating",
 } as const;
-
-const errorText = (err: unknown) =>
-	err instanceof Error ? err.message : String(err);
 
 /**
  * why: every choice runs through `finish`, so a refusal keeps the dialog open
@@ -264,6 +264,16 @@ function HomeStep({
 					onClick={onOperate}
 				/>
 			</div>
+			<Button
+				variant="outline"
+				size="sm"
+				className="justify-self-start"
+				disabled={disabled}
+				onClick={() => void showSaves()}
+			>
+				<Archive />
+				Saves…
+			</Button>
 			{resume ? (
 				<p className="text-muted-foreground">
 					Building or loading something new replaces the work you can resume.

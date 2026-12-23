@@ -20,6 +20,7 @@ import { useEditorStore } from "#/store/editor-store";
 import { useModeStore } from "#/store/mode-store";
 import { useOperateStore } from "#/store/operate-store";
 import { useReplacePromptStore } from "#/store/replace-prompt-store";
+import { useSavesStore } from "#/store/saves-store";
 import { useTimetableStore } from "#/store/timetable-store";
 
 const applyEscape: Record<EscapeAction["type"], () => void> = {
@@ -190,6 +191,12 @@ function useTimetableGateState() {
 	};
 }
 
+function useDocumentsLocked(): boolean {
+	const replacePromptOpen = useReplacePromptStore((s) => s.open);
+	const savesOpen = useSavesStore((s) => s.open);
+	return replacePromptOpen || savesOpen;
+}
+
 /**
  * why: `useHotkeys` re-syncs options every render, so subscribing to the
  * hovered track would re-render on every pointer move.
@@ -218,7 +225,7 @@ function useShortcutGateState(): ShortcutGateState {
 		trainDialogOpen: useOperateStore(
 			(s) => s.trainDialog !== null || s.lockPrompt !== null,
 		),
-		replacePromptOpen: useReplacePromptStore((s) => s.open),
+		documentsLocked: useDocumentsLocked(),
 	};
 }
 
