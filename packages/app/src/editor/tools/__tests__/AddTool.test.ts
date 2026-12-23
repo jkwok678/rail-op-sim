@@ -1,4 +1,5 @@
 import {
+	BridgeUnderpassType,
 	createTrackData,
 	ParapetType,
 	Platform,
@@ -114,6 +115,37 @@ describe("AddTool", () => {
 		expect(h.map.getTrackAt(0, 0)).toBeNull();
 		expect(h.layers.track.removeCell).toHaveBeenCalledWith(0, 0);
 		expect(h.commits.map((c) => c.label)).toContain("Delete element");
+	});
+
+	it("right-click keeps a station's name until its last part goes", () => {
+		for (const x of [0, 1]) h.map.createAddConcourse(x, 0);
+		h.map.addTrack(
+			createTrackData("bridgeUnderpass", BridgeUnderpassType.BRIDGE1),
+			2,
+			0,
+		);
+		const label = h.map.createAddText(0, 2, "Alton", {
+			family: "Arial",
+			pointSize: 12,
+		});
+		h.map.linkLocalText(0, 0, label);
+		expect(h.map.getTrackAt(2, 0)?.getText()).toBe(label);
+
+		tool.rightClick(at(0, 0, 2));
+		expect(h.map.getConcourseAt(0, 0)).toBeNull();
+		expect(h.map.getConcourseAt(1, 0)?.getText()).toBe(label);
+		tool.rightClick(at(2, 0, 2));
+		expect(h.map.getConcourseAt(1, 0)?.getText()).toBe(label);
+		tool.rightClick(at(1, 0, 2));
+		expect(h.map.getTextList()).toEqual([]);
+	});
+
+	it("right-click takes a named location first, and leaves the track", () => {
+		h.map.addTrack(createTrackData("straight", StraightType.STRAIGHTH), 0, 0);
+		h.map.createAddNamedLocation(0, 0);
+		tool.rightClick(at(0, 0, 2));
+		expect(h.map.getNamedLocationAt(0, 0)).toBeNull();
+		expect(h.map.getTrackAt(0, 0)).not.toBeNull();
 	});
 
 	it("right-click on an empty cell redraws nothing", () => {
