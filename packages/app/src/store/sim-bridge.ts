@@ -7,6 +7,7 @@ import type {
 	Timetable,
 } from "@rail-op-sim/shared";
 import { debugLog } from "#/lib/debugLogger";
+import { beepForWarnings } from "#/lib/warningSound";
 import { useOperateStore } from "#/store/operate-store";
 import { postMessageTransport } from "#/transport/postmessage-transport";
 import { engineToHostSchema } from "#/transport/schemas";
@@ -39,6 +40,8 @@ export function startSimBridge(
 	let nextId = 1;
 	/** why: once set, nothing more will be answered, so later commands are refused outright. */
 	let failure: string | null = null;
+	/** why: how many of the first log lines are the saved ones of a resumed session. */
+	let replaying = snapshot?.log.length ?? 0;
 
 	/** why: settle every waiting command, so no caller hangs on an answer that cannot come. */
 	const fail = (message: string): void => {
@@ -73,9 +76,19 @@ export function startSimBridge(
 			case "state_changes":
 				store().applyChanges(message.changes);
 				return;
-			case "log":
-				store().appendLog(message.lines);
+			case "log": {
+				// why: a resumed engine sends the saved log again ahead of anything new, and none of it is news.
+				const old = Math.min(replaying, message.lines.length);
+				replaying -= old;
+				if (old > 0) store().appendLog(message.lines.slice(0, old), true);
+				const fresh = message.lines.slice(old);
+				if (fresh.length === 0) return;
+				store().appendLog(fresh);
+				if (fresh.some((line) => line.screen !== undefined)) {
+					beepForWarnings();
+				}
 				return;
+			}
 			case "timetables":
 				store().mergeTimetables(message.rows);
 				return;

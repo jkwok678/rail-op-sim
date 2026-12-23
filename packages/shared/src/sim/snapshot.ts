@@ -230,6 +230,8 @@ const logLine = z.object({
 	time,
 	level: z.enum(["info", "warning", "error"]),
 	text: z.string(),
+	// why: sessions saved before warnings reached the screen have no such field.
+	screen: z.string().optional(),
 }) satisfies z.ZodType<LogLine>;
 
 const maxLateness = z.object({

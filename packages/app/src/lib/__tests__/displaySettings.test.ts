@@ -68,6 +68,13 @@ describe("rememberDisplaySettings", () => {
 		expect(shown().flashWarnings).toBe(false);
 	});
 
+	it("remembers the warning sound switch, on by default", () => {
+		expect(DEFAULT_DISPLAY_SETTINGS.warningSound).toBe(true);
+		const { store } = open();
+		store.setState({ warningSound: false });
+		expect(shown().warningSound).toBe(false);
+	});
+
 	it("keeps the good values when one is damaged or missing", () => {
 		localStorage.setItem(
 			KEY,

@@ -21,6 +21,15 @@ const LOG_LIMIT = 2000;
 /** why: a sequence number, so a list can key a line that has no id of its own. */
 export type NumberedLogLine = LogLine & { seq: number };
 
+/** why: RailOS keeps ten warning lines. */
+const WARNING_LIMIT = 10;
+
+/** why: the on-screen text of one line RailOS sends to its warning lines, keyed by the log line it came from. */
+export interface ScreenWarning {
+	seq: number;
+	text: string;
+}
+
 export type SessionStatus = "idle" | "loading" | "ready" | "error";
 
 export interface TrainMenuState {
@@ -52,6 +61,10 @@ export interface OperateState {
 	error: string | null;
 	view: SimView | null;
 	log: NumberedLogLine[];
+	/** why: oldest first and at most ten, so a removed or pushed-out line does not come back. */
+	warnings: ScreenWarning[];
+	/** why: the warnings stopped the clock by being hovered, so leaving them is what starts it again. */
+	clockHeldByWarnings: boolean;
 	/** why: static per working, and only resent when that working changes. */
 	timetables: Record<number, TrainTimetableRow[]>;
 	routeKind: RouteKind;
@@ -75,7 +88,10 @@ export interface OperateState {
 	setStatus: (status: SessionStatus, error?: string | null) => void;
 	setView: (view: SimView) => void;
 	applyChanges: (changes: SimViewChanges) => void;
-	appendLog: (lines: LogLine[]) => void;
+	/** why: lines `replayed` from a saved session are logged but not shown as warnings, so a resume is quiet. */
+	appendLog: (lines: LogLine[], replayed?: boolean) => void;
+	removeWarning: (seq: number) => void;
+	setClockHeldByWarnings: (held: boolean) => void;
 	mergeTimetables: (rows: Record<number, TrainTimetableRow[]>) => void;
 	setRouteKind: (kind: RouteKind) => void;
 	setCancelArmed: (armed: boolean) => void;
@@ -108,6 +124,8 @@ const initial: OperateData = {
 	error: null,
 	view: null,
 	log: [],
+	warnings: [],
+	clockHeldByWarnings: false,
 	timetables: {},
 	routeKind: "preferred",
 	cancelArmed: false,
@@ -154,12 +172,23 @@ export const useOperateStore = create<OperateState>((set) => ({
 		set((s) => (s.view ? withView(s, applyViewChanges(s.view, changes)) : s)),
 	mergeTimetables: (rows) =>
 		set((s) => ({ timetables: { ...s.timetables, ...rows } })),
-	appendLog: (lines) =>
+	appendLog: (lines, replayed = false) =>
 		set((s) => {
 			const first = (s.log[s.log.length - 1]?.seq ?? 0) + 1;
 			const numbered = lines.map((line, i) => ({ ...line, seq: first + i }));
-			return { log: [...s.log, ...numbered].slice(-LOG_LIMIT) };
+			const shown = replayed
+				? []
+				: numbered.flatMap(({ seq, screen }) =>
+						screen === undefined ? [] : [{ seq, text: screen }],
+					);
+			return {
+				log: [...s.log, ...numbered].slice(-LOG_LIMIT),
+				warnings: [...s.warnings, ...shown].slice(-WARNING_LIMIT),
+			};
 		}),
+	removeWarning: (seq) =>
+		set((s) => ({ warnings: s.warnings.filter((w) => w.seq !== seq) })),
+	setClockHeldByWarnings: (clockHeldByWarnings) => set({ clockHeldByWarnings }),
 	setRouteKind: (routeKind) =>
 		set({
 			routeKind,
