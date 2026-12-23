@@ -160,6 +160,18 @@ describe("PictureLayer", () => {
 		expect(layer.hitTest(40, 10)).toBe(picture);
 	});
 
+	it("leaves a picture where a drag has it when another finishes decoding", async () => {
+		const { layer, done } = heldLayer();
+		const map = new Map_();
+		const picture = map.addPicture(station, 1, 0);
+		map.addPicture(bridge, 20, 0);
+		layer.sync(map);
+		await done("station");
+		layer.moveTo(picture, 200, 50);
+		await done("bridge");
+		expect(layer.hitTest(210, 60)).toBe(picture);
+	});
+
 	it("shows a ghost of an image on no map, and frees it when it is put down", async () => {
 		const { layer, decode, done, drawn } = heldLayer();
 		layer.setGhost(station);
