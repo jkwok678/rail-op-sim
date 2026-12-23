@@ -149,6 +149,19 @@ export function startEngineHost<In>(
 					result: { ok: true },
 				});
 				return;
+			case "requestLog": {
+				if (!engine) {
+					transport.send({
+						type: "command_result",
+						id: message.id,
+						result: { ok: false, message: "Nothing is loaded." },
+					});
+					return;
+				}
+				const { lines, cut } = engine.fullLog();
+				transport.send({ type: "full_log", id: message.id, lines, cut });
+				return;
+			}
 			case "dispose":
 				stop();
 				engine = null;

@@ -13,6 +13,7 @@ import {
 	chooseRouteKind,
 	jumpClock,
 	runOrPause,
+	savePerformanceLog,
 	setAllAutoRoutes,
 	toggleCallOn,
 	toggleLog,
@@ -52,6 +53,7 @@ const JUMPS: { minutes: number; label: string; name: string }[] = [
 export function OperatePanel() {
 	const notice = useOperateStore((s) => s.notice);
 	const showLog = useOperateStore((s) => s.showLog);
+	const live = useOperateStore((s) => s.view !== null && s.status !== "error");
 
 	return (
 		<aside
@@ -74,9 +76,19 @@ export function OperatePanel() {
 			<PerformanceSummary />
 			<div className="flex items-center justify-between border-t border-border px-3 py-1">
 				<span className="font-medium">Performance log</span>
-				<Button variant="ghost" size="xs" onClick={toggleLog}>
-					{showLog ? "Hide" : "Show"}
-				</Button>
+				<span className="flex items-center gap-1">
+					<Button
+						variant="ghost"
+						size="xs"
+						disabled={!live}
+						onClick={savePerformanceLog}
+					>
+						Save log
+					</Button>
+					<Button variant="ghost" size="xs" onClick={toggleLog}>
+						{showLog ? "Hide" : "Show"}
+					</Button>
+				</span>
 			</div>
 			{showLog ? <PerformanceLog /> : null}
 		</aside>

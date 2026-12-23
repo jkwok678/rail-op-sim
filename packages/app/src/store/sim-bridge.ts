@@ -1,6 +1,7 @@
 import type {
 	CommandResult,
 	EngineSnapshot,
+	FullLog,
 	SerializedMap,
 	SimCommand,
 	Timetable,
@@ -21,6 +22,8 @@ export interface SimBridge {
 	command(cmd: SimCommand): Promise<CommandResult>;
 	/** why: resolves once the store holds the session as it is now. */
 	requestSnapshot(): Promise<CommandResult>;
+	/** why: null when the engine cannot answer, as the session has failed or ended. */
+	requestLog(): Promise<FullLog | null>;
 	dispose(): void;
 }
 
@@ -32,6 +35,7 @@ export function startSimBridge(
 ): SimBridge {
 	const store = useOperateStore.getState;
 	const waiting = new Map<number, (result: CommandResult) => void>();
+	const waitingLog = new Map<number, (log: FullLog | null) => void>();
 	let nextId = 1;
 	/** why: once set, nothing more will be answered, so later commands are refused outright. */
 	let failure: string | null = null;
@@ -41,6 +45,8 @@ export function startSimBridge(
 		store().setStatus("error", message);
 		for (const resolve of waiting.values()) resolve({ ok: false, message });
 		waiting.clear();
+		for (const resolve of waitingLog.values()) resolve(null);
+		waitingLog.clear();
 	};
 
 	const request = (
@@ -76,6 +82,16 @@ export function startSimBridge(
 			case "command_result":
 				waiting.get(message.id)?.(message.result);
 				waiting.delete(message.id);
+				// why: a log request the engine could not answer is refused as a command is.
+				waitingLog.get(message.id)?.(null);
+				waitingLog.delete(message.id);
+				return;
+			case "full_log":
+				waitingLog.get(message.id)?.({
+					lines: message.lines,
+					cut: message.cut,
+				});
+				waitingLog.delete(message.id);
 				return;
 			case "snapshot":
 				store().setSnapshot(message.snapshot);
@@ -101,6 +117,14 @@ export function startSimBridge(
 	return {
 		command: (cmd) => request((id) => ({ type: "command", id, cmd })),
 		requestSnapshot: () => request((id) => ({ type: "requestSnapshot", id })),
+		requestLog() {
+			if (failure !== null) return Promise.resolve(null);
+			const id = nextId++;
+			return new Promise((resolve) => {
+				waitingLog.set(id, resolve);
+				transport.send({ type: "requestLog", id });
+			});
+		},
 		dispose() {
 			stopListening();
 			stopListeningForErrors();
@@ -108,6 +132,8 @@ export function startSimBridge(
 				resolve({ ok: false, message: "The session has ended." });
 			}
 			waiting.clear();
+			for (const resolve of waitingLog.values()) resolve(null);
+			waitingLog.clear();
 			transport.send({ type: "dispose" });
 			transport.close();
 			store().reset();
@@ -198,6 +224,11 @@ export function closeSimSession(): void {
 /** why: a session that cannot answer is left to whoever reads the store, which already says it failed. */
 export async function refreshSnapshot(): Promise<void> {
 	await active?.requestSnapshot();
+}
+
+/** why: the page's own log is cut to its latest lines, so the file asks the engine for the whole of it. */
+export async function fetchFullLog(): Promise<FullLog | null> {
+	return (await active?.requestLog()) ?? null;
 }
 
 /** why: leaves the panel's notice alone, for a command the signaller did not give themselves. */

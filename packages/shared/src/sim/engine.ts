@@ -76,6 +76,12 @@ export interface EngineOptions {
 	snapshot?: EngineSnapshot | undefined;
 }
 
+export interface FullLog {
+	lines: LogLine[];
+	/** why: true when the session was resumed from a snapshot that had already lost its first lines. */
+	cut: boolean;
+}
+
 export interface Engine {
 	readonly graph: RailGraph;
 	readonly timetable: Timetable;
@@ -101,6 +107,8 @@ export interface Engine {
 	readonly version: number;
 	/** why: everything needed to resume this session later, including the log already shown. */
 	snapshot(): EngineSnapshot;
+	/** why: the snapshot and the page keep only the latest lines, and a file of the log wants all this engine has. */
+	fullLog(): FullLog;
 }
 
 export function emptyCounters(): Counters {
@@ -439,6 +447,7 @@ export function createEngine({
 		services: indexServices(timetable),
 		log,
 	};
+	const logCutBefore = snapshot?.logCut ?? false;
 	const maxLateness = trackMaxLateness(log.lines, snapshot?.maxLateness);
 	let drained = 0;
 	let version = 0;
@@ -467,7 +476,8 @@ export function createEngine({
 		},
 		view: () => buildView(ctx, maxLateness),
 		drainChanges: trackViewChanges(ctx, maxLateness),
-		snapshot: () => takeSnapshot(state, log.lines, maxLateness()),
+		snapshot: () => takeSnapshot(state, log.lines, maxLateness(), logCutBefore),
+		fullLog: () => ({ lines: [...log.lines], cut: logCutBefore }),
 		drainTimetables: () => drainEngineTimetables(ctx, sentWorking),
 		drainLog() {
 			const lines = log.lines.slice(drained);

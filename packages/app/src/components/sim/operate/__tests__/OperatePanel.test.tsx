@@ -15,6 +15,12 @@ import { useModeStore } from "#/store/mode-store";
 import { useOperateStore } from "#/store/operate-store";
 
 const sent = vi.hoisted((): unknown[] => []);
+vi.mock("#/lib/operateActions", async (importOriginal) => ({
+	...(await importOriginal<typeof import("#/lib/operateActions")>()),
+	savePerformanceLog: () => {
+		sent.push("save log");
+	},
+}));
 vi.mock("#/store/sim-bridge", () => ({
 	simCommand: async (cmd: unknown) => {
 		sent.push(cmd);
@@ -98,6 +104,22 @@ describe("OperatePanel", () => {
 			).disabled,
 		).toBe(true);
 		expect(screen.getByRole("log").textContent).toContain("ERROR: oops");
+	});
+
+	it("offers to save the log once the session is up, and not after it fails", () => {
+		useOperateStore.setState({ status: "ready", view: view() });
+		render(<OperatePanel />);
+		fireEvent.click(screen.getByRole("button", { name: "Save log" }));
+		expect(sent).toEqual(["save log"]);
+		cleanup();
+		useOperateStore.setState({ status: "error", error: "boom" });
+		render(<OperatePanel />);
+		expect(
+			expectInstance(
+				screen.getByRole("button", { name: "Save log" }),
+				HTMLButtonElement,
+			).disabled,
+		).toBe(true);
 	});
 
 	it("restarts the session from the error state", () => {
