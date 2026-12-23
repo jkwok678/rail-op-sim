@@ -2,7 +2,7 @@ import { moveActionTo } from "#/lib/timetableNav";
 import { useTimetableStore } from "#/store/timetable-store";
 
 /** why: the buttons and the keys both read this, so a key cannot do what its button refuses. */
-export function useServiceTools() {
+export function useServiceToolbar() {
 	const services = useTimetableStore((s) => s.timetable.services);
 	const selectedRef = useTimetableStore((s) => s.selectedServiceRef);
 	const canPaste = useTimetableStore((s) => s.copiedService !== null);

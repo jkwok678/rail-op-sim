@@ -8,7 +8,7 @@ import {
 import type { ReactNode } from "react";
 import { Button } from "#/components/ui/button";
 import { placement } from "#/editor/placement";
-import { useServiceTools } from "#/hooks/useServiceTools";
+import { useServiceToolbar } from "#/hooks/useServiceToolbar";
 import { useShortcutDisplay } from "#/hooks/useShortcutDisplay";
 import type { ShortcutId } from "#/lib/shortcuts";
 import { useTimetableStore } from "#/store/timetable-store";
@@ -41,8 +41,8 @@ function ToolButton({
 	);
 }
 
-export function ServiceTools() {
-	const { canCopy, canPaste, canMoveUp, canMoveDown } = useServiceTools();
+export function ServiceToolbar() {
+	const { canCopy, canPaste, canMoveUp, canMoveDown } = useServiceToolbar();
 	const store = useTimetableStore.getState;
 	const map = placement.current?.map ?? null;
 

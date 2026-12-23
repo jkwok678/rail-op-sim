@@ -9,7 +9,7 @@ import {
 } from "@rail-op-sim/shared";
 import { useCallback } from "react";
 import { Button } from "#/components/ui/button";
-import { ServiceTools } from "./ServiceTools";
+import { ServiceToolbar } from "./ServiceToolbar";
 import { scrollNearest } from "./scrollNearest";
 
 export function ServiceList({
@@ -38,7 +38,7 @@ export function ServiceList({
 
 	return (
 		<div className="flex w-48 shrink-0 flex-col border-r border-border">
-			<ServiceTools />
+			<ServiceToolbar />
 			<div className="flex-1 overflow-y-auto">
 				{services.map((service, at) => {
 					const errors = issuesForService(issues, service.ref).filter(

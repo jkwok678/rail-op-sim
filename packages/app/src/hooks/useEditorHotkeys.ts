@@ -1,6 +1,6 @@
 import { type UseHotkeyDefinition, useHotkeys } from "@tanstack/react-hotkeys";
 import { placement } from "#/editor/placement";
-import { useServiceTools } from "#/hooks/useServiceTools";
+import { useServiceToolbar } from "#/hooks/useServiceToolbar";
 import { loadDocument, saveDocument } from "#/lib/documentActions";
 import { type EscapeAction, resolveEscape } from "#/lib/escape";
 import {
@@ -218,7 +218,7 @@ function useTimetableGateState() {
 	const selectedActionIndex = useTimetableStore((s) => s.selectedActionIndex);
 	const issues = useTimetableStore((s) => s.issues);
 	const timetablePicking = useTimetableStore((s) => s.pendingCellPick !== null);
-	const serviceTools = useServiceTools();
+	const serviceToolbar = useServiceToolbar();
 	const selectedActionCount =
 		services.find((service) => service.ref === selectedServiceRef)?.actions
 			.length ?? 0;
@@ -233,10 +233,10 @@ function useTimetableGateState() {
 			moveActionTo(selectedActionCount, selectedActionIndex, 1) !== null,
 		timetableCanNextIssue:
 			nextIssueTarget(issues, selectedServiceRef, selectedActionIndex) !== null,
-		timetableCanCopyService: serviceTools.canCopy,
-		timetableCanPasteService: serviceTools.canPaste,
-		timetableCanMoveServiceUp: serviceTools.canMoveUp,
-		timetableCanMoveServiceDown: serviceTools.canMoveDown,
+		timetableCanCopyService: serviceToolbar.canCopy,
+		timetableCanPasteService: serviceToolbar.canPaste,
+		timetableCanMoveServiceUp: serviceToolbar.canMoveUp,
+		timetableCanMoveServiceDown: serviceToolbar.canMoveDown,
 		timetablePicking,
 	};
 }
