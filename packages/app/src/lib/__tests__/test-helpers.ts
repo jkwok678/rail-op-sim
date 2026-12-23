@@ -3,6 +3,8 @@ import {
 	type SimView,
 	type TrainView,
 } from "@rail-op-sim/shared";
+import { vi } from "vitest";
+import type { Lesson, LessonCard } from "#/lib/lesson";
 
 // Shared assertions for the app tests, matching packages/shared's
 // railway/__tests__/test-helpers.ts. They narrow a nullable lookup to its
@@ -58,6 +60,37 @@ export function trainView(overrides: Partial<TrainView> = {}): TrainView {
 		callingOnAllowed: false,
 		...overrides,
 	};
+}
+
+export const lessonCard = (
+	overrides: Partial<LessonCard> = {},
+): LessonCard => ({
+	step: 1,
+	title: "Begin",
+	text: "Read this.",
+	stuck: false,
+	canRestart: false,
+	...overrides,
+});
+
+/** A lesson with nothing to teach, whose card the test sets with `report`. */
+export function lessonStub(overrides: Partial<Lesson> = {}) {
+	let show: (card: LessonCard) => void = () => {};
+	const next = vi.fn();
+	const stop = vi.fn();
+	const lesson: Lesson = {
+		steps: 3,
+		modes: ["railway"],
+		finish: { label: "Go on", run: vi.fn() },
+		restart: vi.fn(),
+		watch(report) {
+			show = report;
+			report(lessonCard());
+			return { next, stop };
+		},
+		...overrides,
+	};
+	return { lesson, next, stop, report: (card: LessonCard) => show(card) };
 }
 
 export function expectInstance<T>(

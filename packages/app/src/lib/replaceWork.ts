@@ -12,6 +12,7 @@ import {
 	type WorkAtStake,
 } from "#/store/replace-prompt-store";
 import { useTimetableStore } from "#/store/timetable-store";
+import { endTutorial } from "#/store/tutorial-store";
 import { useWelcomeStore } from "#/store/welcome-store";
 
 /**
@@ -94,6 +95,8 @@ export async function replaceWork(
 
 	// why: a session still on offer to resume was run on documents that are now gone.
 	useWelcomeStore.setState({ resume: null });
+	// why: a tutorial teaches on the documents being replaced, and in railway mode the mode does not change to end it.
+	endTutorial();
 	const { mode, setMode } = useModeStore.getState();
 	// why: a running session would be stranded on documents that are gone, and the prompt has already named it.
 	if (mode === "operate") setMode("railway", { discardSession: true });

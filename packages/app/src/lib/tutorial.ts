@@ -1,4 +1,5 @@
 import type { SimView, ViewSeg } from "@rail-op-sim/shared";
+import type { LessonCard } from "#/lib/lesson";
 import { shortcutDisplay } from "#/lib/shortcuts";
 import type { OperateState } from "#/store/operate-store";
 
@@ -74,15 +75,6 @@ export type TutorialSession = Pick<
 	OperateState,
 	"view" | "status" | "cancelArmed"
 >;
-
-export interface TutorialCard {
-	/** why: from 1, and out of `TUTORIAL_STEPS`. */
-	step: number;
-	title: string;
-	text: string;
-	/** why: the lesson can only go on in a fresh session. */
-	stuck: boolean;
-}
 
 /** why: a route the other way over the signal would not clear it. */
 const setFrom = (view: SimView | null, signal: number, to: number): boolean =>
@@ -210,7 +202,7 @@ function problem(
 export function tutorialCard(
 	progress: TutorialProgress,
 	session: TutorialSession,
-): TutorialCard {
+): Omit<LessonCard, "canRestart"> {
 	const { view } = session;
 	const index = STEPS.findIndex(({ done }) => !done(progress, view));
 	const step = STEPS[index];

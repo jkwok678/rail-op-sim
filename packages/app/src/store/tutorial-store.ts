@@ -1,52 +1,52 @@
 import { create } from "zustand";
-import {
-	NOTHING_DONE,
-	noteProgress,
-	type TutorialProgress,
-} from "#/lib/tutorial";
+import { shallow } from "zustand/shallow";
+import type { Lesson, LessonCard, LessonWatch } from "#/lib/lesson";
 import { useModeStore } from "#/store/mode-store";
-import { useOperateStore } from "#/store/operate-store";
 
-/** why: kept in memory only, so a reload resumes the session as normal without the tutorial. */
+/** why: kept in memory only, so a reload resumes the work as normal without the tutorial. */
 export interface TutorialState {
-	/** why: null while no tutorial is running. */
-	progress: TutorialProgress | null;
+	/** why: null, with its card, while no tutorial is running. */
+	lesson: Lesson | null;
+	card: LessonCard | null;
 }
 
 export const useTutorialStore = create<TutorialState>(() => ({
-	progress: null,
+	lesson: null,
+	card: null,
 }));
 
-let stopWatching: () => void = () => {};
+let watch: LessonWatch | null = null;
+let stopWatchingMode: () => void = () => {};
 
 export function endTutorial(): void {
-	stopWatching();
-	stopWatching = () => {};
-	useTutorialStore.setState({ progress: null });
+	watch?.stop();
+	watch = null;
+	stopWatchingMode();
+	useTutorialStore.setState({ lesson: null, card: null });
 }
 
-/** why: opening other work also leaves operate mode first, so that one change ends the tutorial for both. */
-export function beginTutorial(): void {
+/** why: a lesson reports on every change it sees, up to ten times a second, and most leave the card the same. */
+function showCard(card: LessonCard): void {
+	if (shallow(card, useTutorialStore.getState().card)) return;
+	useTutorialStore.setState({ card });
+}
+
+export function beginLesson(lesson: Lesson): void {
 	endTutorial();
-	useTutorialStore.setState({ progress: NOTHING_DONE });
-	const stops = [
-		useOperateStore.subscribe(({ view }, { view: before }) => {
-			if (view === before) return;
-			useTutorialStore.setState(({ progress }) => ({
-				progress: progress && noteProgress(progress, before, view),
-			}));
-		}),
-		useModeStore.subscribe(({ mode }) => {
-			if (mode !== "operate") endTutorial();
-		}),
-	];
-	stopWatching = () => {
-		for (const stop of stops) stop();
-	};
+	useTutorialStore.setState({ lesson });
+	watch = lesson.watch(showCard);
+	stopWatchingMode = useModeStore.subscribe(({ mode }) => {
+		if (!lesson.modes.includes(mode)) endTutorial();
+	});
 }
 
-export function finishIntro(): void {
-	useTutorialStore.setState(({ progress }) => ({
-		progress: progress && { ...progress, introRead: true },
-	}));
+export function nextStep(): void {
+	watch?.next();
+}
+
+/** why: ended first, because what follows may be another lesson. */
+export function finishLesson(): void {
+	const { lesson } = useTutorialStore.getState();
+	endTutorial();
+	lesson?.finish.run();
 }

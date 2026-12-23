@@ -14,6 +14,7 @@ import {
 	setAllAutoRoutes,
 	toggleRouteCancel,
 } from "#/lib/operateActions";
+import { operateLesson } from "#/lib/operateLesson";
 import {
 	NOTHING_DONE,
 	noteProgress,
@@ -30,9 +31,9 @@ import {
 	simCommand,
 } from "#/store/sim-bridge";
 import {
-	beginTutorial,
+	beginLesson,
 	endTutorial,
-	finishIntro,
+	nextStep,
 	useTutorialStore,
 } from "#/store/tutorial-store";
 import { memoryTransports } from "#/transport/__tests__/memory";
@@ -62,11 +63,7 @@ function openSession() {
 	openSimSession(railway.map, timetable.timetable, host);
 }
 
-const card = () =>
-	tutorialCard(
-		defined(useTutorialStore.getState().progress, "tutorial"),
-		useOperateStore.getState(),
-	);
+const card = () => defined(useTutorialStore.getState().card, "tutorial");
 const step = () => card().step;
 const time = () => defined(useOperateStore.getState().view).time;
 
@@ -110,7 +107,7 @@ const hasRoute = () =>
 beforeEach(() => {
 	useModeStore.setState({ mode: "operate", confirmLeaveOperate: () => true });
 	openSession();
-	beginTutorial();
+	beginLesson(operateLesson);
 });
 
 afterEach(() => {
@@ -136,7 +133,7 @@ describe("doing what the tutorial says", () => {
 		const titles = [card().title];
 		const reached = () => titles.push(card().title);
 
-		finishIntro();
+		nextStep();
 		reached();
 		await setRoute(SIGNAL_1, SIGNAL_2);
 		reached();
@@ -208,7 +205,7 @@ describe("doing things early or in another order", () => {
 	});
 
 	it("goes back to the route when it is cancelled before the train comes, and does not ask for a cancel again", async () => {
-		finishIntro();
+		nextStep();
 		await setRoute(SIGNAL_1, SIGNAL_2);
 		await cancelAt(SIGNAL_1);
 		expect(step()).toBe(2);
@@ -326,9 +323,9 @@ describe("when the lesson cannot go on", () => {
 describe("the end of the tutorial", () => {
 	it("comes with leaving operate, and nothing is watched after it", () => {
 		useModeStore.getState().setMode("railway");
-		expect(useTutorialStore.getState().progress).toBeNull();
+		expect(useTutorialStore.getState().card).toBeNull();
 		useOperateStore.getState().setView(simView({ run: "running" }));
-		expect(useTutorialStore.getState().progress).toBeNull();
+		expect(useTutorialStore.getState().card).toBeNull();
 	});
 
 	it("leaves the session as it is when ended by hand", () => {

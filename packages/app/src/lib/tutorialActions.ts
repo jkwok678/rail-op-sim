@@ -1,11 +1,11 @@
+import { operateLesson } from "#/lib/operateLesson";
 import {
 	loadScenario,
 	operateWith,
 	type WelcomeResult,
 } from "#/lib/welcomeActions";
 import { TUTORIAL } from "#/scenarios";
-import { beginTutorial, endTutorial } from "#/store/tutorial-store";
-import { useWelcomeStore } from "#/store/welcome-store";
+import { beginLesson } from "#/store/tutorial-store";
 
 export async function startTutorial(): Promise<WelcomeResult> {
 	const { railway, timetable } = await loadScenario(
@@ -13,13 +13,6 @@ export async function startTutorial(): Promise<WelcomeResult> {
 		TUTORIAL.defaultTimetable,
 	);
 	const result = await operateWith(railway, timetable);
-	if (result.ok) beginTutorial();
+	if (result.ok) beginLesson(operateLesson);
 	return result;
-}
-
-export function chooseRailway(): void {
-	endTutorial();
-	const { show, setStep } = useWelcomeStore.getState();
-	show();
-	setStep("operate");
 }
