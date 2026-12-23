@@ -1,4 +1,9 @@
-import { describeCell, timetableTextList } from "@rail-op-sim/shared";
+import {
+	type Cell,
+	describeCell,
+	timetableSpreadsheet,
+	timetableTextList,
+} from "@rail-op-sim/shared";
 import { placement } from "#/editor/placement";
 import { debugLog } from "#/lib/debugLogger";
 import { downloadBlob } from "#/lib/documentFile";
@@ -12,15 +17,29 @@ function exportFileName(title: string | undefined, extension: string): string {
 	return `Timetable ${fileStamp(new Date())}${name ? `; ${name}` : ""}.${extension}`;
 }
 
+function describePlace(cell: Cell) {
+	const map = placement.current?.map;
+	return map ? describeCell(map, cell) : { name: null, isExit: false };
+}
+
 export function exportTimetableTextList(): void {
 	const { timetable } = useTimetableStore.getState();
-	const map = placement.current?.map;
-	const text = timetableTextList(timetable, (cell) =>
-		map ? describeCell(map, cell) : { name: null, isExit: false },
-	);
 	downloadBlob(
-		new Blob([text], { type: "text/plain" }),
+		new Blob([timetableTextList(timetable, describePlace)], {
+			type: "text/plain",
+		}),
 		exportFileName(timetable.title, "txt"),
 	);
 	debugLog("saveload", "exported the timetable as a text list");
+}
+
+export function exportTimetableSpreadsheet(): void {
+	const { timetable } = useTimetableStore.getState();
+	downloadBlob(
+		new Blob([timetableSpreadsheet(timetable, describePlace)], {
+			type: "text/csv",
+		}),
+		exportFileName(timetable.title, "csv"),
+	);
+	debugLog("saveload", "exported the timetable as a spreadsheet");
 }

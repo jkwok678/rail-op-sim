@@ -141,6 +141,7 @@ export {
 } from "./timetable/serialization";
 export { insertServiceBelow, moveService } from "./timetable/serviceOrder";
 export { shiftService } from "./timetable/shiftService";
+export { timetableSpreadsheet } from "./timetable/spreadsheet";
 export { timetableTextList } from "./timetable/textList";
 export {
 	dayOffset,
