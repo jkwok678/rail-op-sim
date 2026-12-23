@@ -22,10 +22,11 @@ const renderer: Renderer = Object.create(null);
 const loadError = () => useTimetableStore.getState().loadError;
 const notice = () => useOperateStore.getState().notice;
 
-function drawsCanvas(blob: Blob | null): void {
+function drawsCanvas(blob: Blob | null): HTMLCanvasElement {
 	const canvas = document.createElement("canvas");
 	canvas.toBlob = (done) => done(blob);
 	vi.mocked(drawMapImage).mockReturnValue(canvas);
+	return canvas;
 }
 
 describe("saveMapImage", () => {
@@ -80,6 +81,12 @@ describe("saveMapImage", () => {
 		await saveMapImage("plain");
 		expect(loadError()).toBe("Nothing was saved. The map is empty.");
 		expect(downloadBlob).not.toHaveBeenCalled();
+	});
+
+	it.each([png, null])("gives the canvas's memory back", async (blob) => {
+		const canvas = drawsCanvas(blob);
+		await saveMapImage("grid");
+		expect([canvas.width, canvas.height]).toEqual([0, 0]);
 	});
 
 	it("says so when the browser gives no picture", async () => {

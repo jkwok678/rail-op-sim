@@ -46,7 +46,14 @@ async function makeImage(kind: MapImageKind): Promise<Blob> {
 	const controller = placement.current;
 	const renderer = mapRenderer.current;
 	if (!controller || !renderer) throw new Error("The map is not ready.");
-	return encodePng(drawMapImage(renderer, controller.map, contentFor(kind)));
+	const canvas = drawMapImage(renderer, controller.map, contentFor(kind));
+	try {
+		return await encodePng(canvas);
+	} finally {
+		// why: a large image takes up to 1 GB, which some browsers hold on to until the canvas is made empty.
+		canvas.width = 0;
+		canvas.height = 0;
+	}
 }
 
 /** why: each mode shows its problems in a different place. A save that worked clears only a save's own message. */
