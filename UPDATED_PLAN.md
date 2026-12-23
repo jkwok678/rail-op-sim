@@ -111,6 +111,7 @@ Numbers are PLAN.md's. M2–M19 were sketched for a vertex/edge graph; what was 
 - [x] Named saves in the browser: save as, open, rename and delete, from every mode and the welcome screen (§14)
 - [x] Llandudno Junction as a ready-made railway, with eight timetables
 - [x] Error boundaries, loading and empty states, shortcut reference
+- [x] Side panels open over the map below 1024px, with a button to hide them
 - [x] Property tests for determinism and interlocking safety
 - [x] Security headers and a nonce-based content security policy (`ce5e7ec`)
 
@@ -165,7 +166,6 @@ Each of these gives a warning, because we have nowhere to keep it yet.
 
 ### Polish
 - [ ] Step-by-step tutorial
-- [ ] Layout for small screens
 
 ### Later
 - [ ] Multiplayer: a server host and a WebSocket transport behind the existing `SimTransport`

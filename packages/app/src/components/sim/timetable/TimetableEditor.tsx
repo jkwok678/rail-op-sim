@@ -48,7 +48,7 @@ import { HeadcodeField, NumberField, TextField, TimeField } from "./fields";
 import { HistoryButtons } from "./HistoryButtons";
 import { contentRowKeys, useStableRowKeys } from "./rowKeys";
 
-/** why: the editor is docked beside the canvas so a map pick stays clickable and the panel cannot cover the cell, and the map is read from the placement controller so the store can re-validate without importing Pixi. */
+/** why: the map is read from the placement controller so the store can re-validate without importing Pixi. */
 export function TimetableEditor() {
 	const timetable = useTimetableStore((s) => s.timetable);
 	const issues = useTimetableStore((s) => s.issues);
@@ -72,7 +72,7 @@ export function TimetableEditor() {
 	return (
 		<aside
 			aria-label="Timetable editor"
-			className="flex w-[34rem] shrink-0 flex-col border-l border-border bg-background text-xs"
+			className="flex min-h-0 flex-1 flex-col text-xs"
 			onBlur={() => store().endFieldEdit()}
 		>
 			<Header />

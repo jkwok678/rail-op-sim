@@ -22,6 +22,7 @@ import { ReplaceWorkDialog } from "./ReplaceWorkDialog";
 import { SavesDialog } from "./SavesDialog";
 import { SectionEditPanel } from "./SectionEditPanel";
 import { ShortcutsDialog } from "./ShortcutsDialog";
+import { CellPickNotice, SidePanel } from "./SidePanel";
 import { SimCanvas } from "./SimCanvas";
 import { StatusBar } from "./StatusBar";
 import { TextInputDialog } from "./TextInputDialog";
@@ -92,35 +93,31 @@ function RailwayOverlays({ loadError }: { loadError: string | null }) {
 function ModeSidePanel({ mode }: { mode: AppMode }) {
 	if (mode === "timetable") {
 		return (
-			<ErrorBoundary
-				name="The timetable editor"
-				fallback={(args) => (
-					<PanelCrash
-						name="The timetable editor"
-						{...args}
-						className="w-[34rem] shrink-0 border-l border-border"
-					/>
-				)}
-			>
-				<TimetableEditor />
-			</ErrorBoundary>
+			<SidePanel key={mode} panel={mode}>
+				<ErrorBoundary
+					name="The timetable editor"
+					fallback={(args) => (
+						<PanelCrash name="The timetable editor" {...args} />
+					)}
+				>
+					<TimetableEditor />
+				</ErrorBoundary>
+			</SidePanel>
 		);
 	}
 	if (mode === "operate") {
 		return (
 			<>
-				<ErrorBoundary
-					name="The operate panel"
-					fallback={(args) => (
-						<PanelCrash
-							name="The operate panel"
-							{...args}
-							className="w-[24rem] shrink-0 border-l border-border"
-						/>
-					)}
-				>
-					<OperatePanel />
-				</ErrorBoundary>
+				<SidePanel key={mode} panel={mode}>
+					<ErrorBoundary
+						name="The operate panel"
+						fallback={(args) => (
+							<PanelCrash name="The operate panel" {...args} />
+						)}
+					>
+						<OperatePanel />
+					</ErrorBoundary>
+				</SidePanel>
 				{/* why: the menu and dialogs only appear on demand, and leaving operate mode remounts them, so a crash has nothing to show. */}
 				<ErrorBoundary name="The train menu" fallback={() => null}>
 					<TrainContextMenu />
@@ -146,7 +143,7 @@ export function SimLayout() {
 
 	return (
 		<div className="h-dvh w-full grid grid-rows-[1fr_auto]">
-			<div className="flex min-h-0">
+			<div className="relative flex min-h-0">
 				<div className="relative min-w-0 flex-1 overflow-hidden">
 					<ErrorBoundary
 						name="The canvas"
@@ -173,6 +170,7 @@ export function SimLayout() {
 						<ErrorBoundary name="The import notice" fallback={() => null}>
 							<ImportWarningsNotice />
 						</ErrorBoundary>
+						<CellPickNotice />
 					</div>
 					{mode === "railway" ? (
 						<RailwayOverlays loadError={loadError} />

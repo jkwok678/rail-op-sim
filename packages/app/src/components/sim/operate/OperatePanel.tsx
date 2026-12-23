@@ -55,7 +55,7 @@ export function OperatePanel() {
 	return (
 		<aside
 			aria-label="Operate panel"
-			className="flex w-[24rem] shrink-0 flex-col border-l border-border bg-background text-xs"
+			className="flex min-h-0 flex-1 flex-col text-xs"
 		>
 			<ClockControls />
 			<RouteControls />
