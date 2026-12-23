@@ -25,6 +25,8 @@ export interface PictureLayer {
 	/** why: set apart from its position, so an image that is on no map yet is decoded once and not at each visit of the pointer. */
 	setGhost(image: PictureImage | null): void;
 	moveGhost(at: WorldPoint | null): void;
+	/** why: a saved image is drawn once, so it has to wait for the pictures the map on screen can add as they come. */
+	settled(): Promise<void>;
 	destroy(): void;
 }
 
@@ -52,8 +54,7 @@ type ImageState =
 	  };
 
 /** why: its real size is unknown, so the box is as large as the name needs. */
-function createEmptyBox({ name }: PictureImage): Drawing {
-	const color = normalizeCssColor("var(--muted-foreground)");
+function createEmptyBox({ name }: PictureImage, color: string): Drawing {
 	const box = new Container();
 	const label = new PixiText({
 		text: name.slice(0, MAX_NAME_LENGTH),
@@ -72,8 +73,9 @@ function createEmptyBox({ name }: PictureImage): Drawing {
 function createDrawing(
 	image: PictureImage,
 	state: ImageState | undefined,
+	boxColor: () => string,
 ): Drawing | null {
-	if (state?.kind === "failed") return createEmptyBox(image);
+	if (state?.kind === "failed") return createEmptyBox(image, boxColor());
 	if (state?.kind !== "ready") return null;
 	const sprite = new Sprite(state.texture);
 	const width = state.width * RAILOS_PIXEL;
@@ -102,12 +104,17 @@ function covers({ view, width, height }: Drawing, x: number, y: number) {
 	return x >= left && x < left + width && y >= top && y < top + height;
 }
 
-export function createPictureLayer(decode = decodePicture): PictureLayer {
+export function createPictureLayer(
+	decode = decodePicture,
+	/** why: a function, because the colour of the page changes with its theme. */
+	boxColor = () => normalizeCssColor("var(--muted-foreground)"),
+): PictureLayer {
 	const container = new Container();
 	container.label = "picture-layer";
 
 	const states = new Map<PictureImage, ImageState>();
 	const drawings = new Map<Picture, Drawing>();
+	const decodes = new Set<Promise<void>>();
 	/** why: another picture that finishes decoding during a drag draws them all again. */
 	const movedTo = new Map<Picture, WorldPoint>();
 	let pictures: readonly Picture[] = [];
@@ -131,7 +138,7 @@ export function createPictureLayer(decode = decodePicture): PictureLayer {
 
 	function drawGhost(): void {
 		if (!ghost) return;
-		ghostView = createDrawing(ghost, states.get(ghost))?.view ?? null;
+		ghostView = createDrawing(ghost, states.get(ghost), boxColor)?.view ?? null;
 		if (!ghostView) return;
 		ghostView.alpha = GHOST_ALPHA;
 		ghostView.label = "picture-ghost";
@@ -143,7 +150,7 @@ export function createPictureLayer(decode = decodePicture): PictureLayer {
 		removeDrawings();
 		for (const picture of pictures) {
 			const { image } = picture;
-			const drawing = createDrawing(image, states.get(image));
+			const drawing = createDrawing(image, states.get(image), boxColor);
 			if (!drawing) continue;
 			const { x, y } =
 				movedTo.get(picture) ??
@@ -176,6 +183,11 @@ export function createPictureLayer(decode = decodePicture): PictureLayer {
 		redraw();
 	}
 
+	function startLoading(image: PictureImage): void {
+		const decode = load(image).finally(() => decodes.delete(decode));
+		decodes.add(decode);
+	}
+
 	function dropUnused(used: ReadonlySet<PictureImage>): void {
 		for (const [image, state] of states) {
 			if (used.has(image)) continue;
@@ -191,7 +203,7 @@ export function createPictureLayer(decode = decodePicture): PictureLayer {
 		if (ghost) used.add(ghost);
 		dropUnused(used);
 		for (const image of used) {
-			if (!states.has(image)) void load(image);
+			if (!states.has(image)) startLoading(image);
 		}
 		redraw();
 	}
@@ -227,6 +239,10 @@ export function createPictureLayer(decode = decodePicture): PictureLayer {
 		moveGhost(at) {
 			ghostAt = at;
 			placeGhost();
+		},
+
+		async settled() {
+			await Promise.all(decodes);
 		},
 
 		destroy() {

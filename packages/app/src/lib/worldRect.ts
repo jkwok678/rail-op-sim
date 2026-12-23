@@ -1,4 +1,9 @@
-import type { HomeView, Map as Map_ } from "@rail-op-sim/shared";
+import {
+	type HomeView,
+	type Map as Map_,
+	type Picture,
+	pictureSize,
+} from "@rail-op-sim/shared";
 import { CELL_SIZE, gridToWorld } from "#/lib/grid";
 
 /** why: world pixels, +Y down as Pixi draws them. */
@@ -48,6 +53,24 @@ export const rectHomeView = (rect: WorldRect): HomeView => ({
 	top: -rect.top / CELL_SIZE,
 });
 
+export const unionRect = (a: WorldRect, b: WorldRect): WorldRect => ({
+	left: Math.min(a.left, b.left),
+	top: Math.min(a.top, b.top),
+	right: Math.max(a.right, b.right),
+	bottom: Math.max(a.bottom, b.bottom),
+});
+
+function pictureRect(picture: Picture): WorldRect {
+	const { x, y } = gridToWorld(picture.getLocationX(), picture.getLocationY());
+	const { width, height } = pictureSize(picture.image);
+	return {
+		left: x,
+		top: y,
+		right: x + width * CELL_SIZE,
+		bottom: y + height * CELL_SIZE,
+	};
+}
+
 /** why: a label counts by its position alone, because its drawn width is known only to the renderer. Null when the map is empty. */
 export function railwayRect(map: Map_): WorldRect | null {
 	const cells: Cell[] = [];
@@ -62,5 +85,8 @@ export function railwayRect(map: Map_): WorldRect | null {
 	map.getConcourseList().forEach(include);
 	map.getParapetList().forEach(include);
 	map.getTextList().forEach(include);
-	return cellsRect(cells);
+	const rects = map.getPictures().map(pictureRect);
+	const rect = cellsRect(cells);
+	if (rect) rects.push(rect);
+	return rects.length > 0 ? rects.reduce(unionRect) : null;
 }

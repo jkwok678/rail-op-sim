@@ -4,7 +4,6 @@ import {
 	imageSize,
 	imageTiles,
 	MAX_IMAGE_SIDE,
-	unionRect,
 } from "#/lib/mapImageSize";
 
 const cells = (columns: number, rows: number) => ({
@@ -59,17 +58,6 @@ describe("growToCells", () => {
 		expect(
 			growToCells({ left: -17, top: -49, right: 50.5, bottom: 16.1 }),
 		).toEqual({ left: -48, top: -80, right: 80, bottom: 48 });
-	});
-});
-
-describe("unionRect", () => {
-	it("covers both", () => {
-		expect(
-			unionRect(
-				{ left: 0, top: 5, right: 10, bottom: 15 },
-				{ left: -3, top: 8, right: 7, bottom: 40 },
-			),
-		).toEqual({ left: -3, top: 5, right: 10, bottom: 40 });
 	});
 });
 

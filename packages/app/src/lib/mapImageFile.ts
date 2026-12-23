@@ -3,6 +3,7 @@ import { downloadBlob, isSaveProblem, saveProblem } from "#/lib/documentFile";
 import { fileStamp } from "#/lib/fileStamp";
 import { MAP_FILE_STEM } from "#/lib/mapFile";
 import type { MapImageContent } from "#/renderer/mapImage";
+import { useEditorStore } from "#/store/editor-store";
 import { useModeStore } from "#/store/mode-store";
 import { useOperateStore } from "#/store/operate-store";
 import { useTimetableStore } from "#/store/timetable-store";
@@ -28,7 +29,9 @@ function contentFor(kind: MapImageKind): MapImageContent {
 	if (kind !== "operating") return { kind };
 	const { view } = useOperateStore.getState();
 	if (!view) throw new Error("The simulation is not running.");
-	return { kind, view };
+	// why: the setting alone, as an image is never zoomed out.
+	const { showLongServiceRefs: longServiceRefs } = useEditorStore.getState();
+	return { kind, view, longServiceRefs };
 }
 
 /** why: a canvas the browser found too big gives no picture, and no reason either. */
@@ -41,18 +44,28 @@ const encodePng = (canvas: HTMLCanvasElement): Promise<Blob> =>
 	});
 
 async function makeImage(kind: MapImageKind): Promise<Blob> {
-	const { drawMapImage } = await loadMapImage();
-	// why: read after the wait, so the map, the view and the renderer are all of the same moment.
-	const controller = placement.current;
-	const renderer = mapRenderer.current;
-	if (!controller || !renderer) throw new Error("The map is not ready.");
-	const canvas = drawMapImage(renderer, controller.map, contentFor(kind));
+	const { decodeMapPictures, drawMapImage } = await loadMapImage();
+	const map = placement.current?.map;
+	if (!map) throw new Error("The map is not ready.");
+	const pictures = await decodeMapPictures(map);
 	try {
-		return await encodePng(canvas);
+		// why: read after the waits, so the view and the renderer are of the moment the map is drawn.
+		const renderer = mapRenderer.current;
+		if (!renderer) throw new Error("The map is not ready.");
+		const { signalsOnRight } = useEditorStore.getState();
+		const canvas = drawMapImage(renderer, map, contentFor(kind), {
+			pictures,
+			signalsOnRight,
+		});
+		try {
+			return await encodePng(canvas);
+		} finally {
+			// why: a large image takes up to 1 GB, which some browsers hold on to until the canvas is made empty.
+			canvas.width = 0;
+			canvas.height = 0;
+		}
 	} finally {
-		// why: a large image takes up to 1 GB, which some browsers hold on to until the canvas is made empty.
-		canvas.width = 0;
-		canvas.height = 0;
+		pictures.destroy();
 	}
 }
 

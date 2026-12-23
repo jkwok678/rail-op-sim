@@ -1,4 +1,4 @@
-import type { Map as Map_, SimView } from "@rail-op-sim/shared";
+import type { Map as Map_, PictureImage, SimView } from "@rail-op-sim/shared";
 import {
 	Container,
 	type GenerateTextureOptions,
@@ -12,14 +12,18 @@ import {
 	type ImageTile,
 	imageSize,
 	imageTiles,
-	unionRect,
 } from "#/lib/mapImageSize";
 import { crossingArt, operateArt } from "#/lib/operateArt";
 import { LIGHT_THEME, themeColorMap } from "#/lib/svgColors";
-import { railwayRect, type WorldRect } from "#/lib/worldRect";
+import { railwayRect, unionRect, type WorldRect } from "#/lib/worldRect";
+import { decodePicture } from "#/renderer/decodePicture";
 import { createDirectionLayer } from "#/renderer/layers/DirectionLayer";
 import { createElementLayer } from "#/renderer/layers/ElementLayer";
 import { createGroundLayer } from "#/renderer/layers/GroundLayer";
+import {
+	createPictureLayer,
+	type PictureLayer,
+} from "#/renderer/layers/PictureLayer";
 import { createRouteLayer } from "#/renderer/layers/RouteLayer";
 import { createTextLayer } from "#/renderer/layers/TextLayer";
 import { createTrackLayer } from "#/renderer/layers/TrackLayer";
@@ -28,7 +32,7 @@ import { createTextureCache, type TextureCache } from "#/renderer/textureCache";
 
 export type MapImageContent =
 	| { kind: "plain" | "grid" | "directions" }
-	| { kind: "operating"; view: SimView };
+	| { kind: "operating"; view: SimView; longServiceRefs: boolean };
 
 /** why: the parts of Pixi's renderer this uses, so a test can stand in for it without a graphics card. */
 export interface ImageRenderer {
@@ -67,7 +71,7 @@ function addDirections(world: Container, map: Map_): void {
 function addOperation(
 	world: Container,
 	{ track, elements }: ReturnType<typeof addRailway>,
-	view: SimView,
+	{ view, longServiceRefs }: Extract<MapImageContent, { kind: "operating" }>,
 ): Container {
 	const routes = createRouteLayer();
 	const trains = createTrainLayer();
@@ -77,6 +81,7 @@ function addOperation(
 	elements.setLevelCrossingArt(crossingArt(view, false, false));
 	routes.drawSetRoutes(view.routes);
 	routes.drawLockedRoutes(view.lockedRoutes);
+	trains.showLongRefs(longServiceRefs);
 	trains.draw(view.trains);
 	return trains.container;
 }
@@ -92,7 +97,7 @@ function addContent(
 	const { container: labels } = railway.text;
 	if (content.kind === "directions") addDirections(world, map);
 	return content.kind === "operating"
-		? [labels, addOperation(world, railway, content.view)]
+		? [labels, addOperation(world, railway, content)]
 		: [labels];
 }
 
@@ -159,26 +164,55 @@ function joinTiles(
 	return canvas;
 }
 
+export interface MapImageOptions {
+	/** why: decoded beforehand, so the map and the simulation cannot change between one layer and the next. The caller destroys it. */
+	pictures: PictureLayer;
+	signalsOnRight: boolean;
+}
+
+export async function decodeMapPictures(map: Map_): Promise<PictureLayer> {
+	const pictures = createPictureLayer(
+		decodePicture,
+		() => LIGHT_THEME.mutedForeground,
+	);
+	let waitedFor: PictureImage[];
+	// why: another railway can be opened, or a picture added, during the wait.
+	do {
+		waitedFor = map.getPictureImages();
+		pictures.sync(map);
+		await pictures.settled();
+	} while (map.getPictureImages().some((image) => !waitedFor.includes(image)));
+	pictures.sync(map);
+	return pictures;
+}
+
 /** why: a second set of layers, always in the light theme, so the map on screen never changes. */
 export function drawMapImage(
 	renderer: ImageRenderer,
 	map: Map_,
 	content: MapImageContent,
+	{ pictures, signalsOnRight }: MapImageOptions,
 ): HTMLCanvasElement {
 	const railway = railwayRect(map);
 	if (!railway) throw new Error("The map is empty.");
 	const stage = new Container();
 	const world = stage.addChild(new Container());
-	const textures = createTextureCache("light", themeColorMap(LIGHT_THEME));
+	const textures = createTextureCache(
+		"light",
+		themeColorMap(LIGHT_THEME),
+		signalsOnRight,
+	);
+	world.addChild(pictures.container);
 	try {
 		const overhanging = addContent(world, textures, map, content);
-		const rect = reachOf(railway, overhanging);
+		const rect = reachOf(railway, [pictures.container, ...overhanging]);
 		const size = imageSize(rect);
 		if (!size) throw new Error("The railway is too big for one image.");
 		world.position.set(-rect.left, -rect.top);
 		if (content.kind === "grid") addGrid(world, rect);
 		return joinTiles(renderer, stage, size);
 	} finally {
+		world.removeChild(pictures.container);
 		stage.destroy({ children: true });
 		textures.destroy();
 	}

@@ -3,7 +3,11 @@ import { createTrackData, StraightType, type Track } from "@rail-op-sim/shared";
 import { Container } from "pixi.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PlacementController } from "#/editor/PlacementController";
-import { resetStores, stubLayers } from "#/editor/tools/__tests__/toolHarness";
+import {
+	resetStores,
+	stubLayers,
+	stubTextures,
+} from "#/editor/tools/__tests__/toolHarness";
 import { strokes } from "#/renderer/__tests__/strokes";
 import { heatmapColor } from "#/renderer/heatmap";
 import { createHeatmapLayer } from "#/renderer/layers/HeatmapLayer";
@@ -46,11 +50,12 @@ describe("the heatmap on the map", () => {
 			trackLayer: layers.track,
 			elementLayer: layers.element,
 			textLayer: layers.text,
+			pictureLayer: layers.picture,
 			linkHighlightLayer: layers.linkHighlight,
 			trackColorLayer: layers.trackColor,
 			heatmapLayer,
 			directionLayer: layers.direction,
-			textures: { get: () => null },
+			textures: stubTextures(() => null),
 			viewport: {
 				isPanning: false,
 				state: { zoom: 1 },
@@ -58,6 +63,7 @@ describe("the heatmap on the map", () => {
 				fitToView() {},
 				centreOn() {},
 				frame() {},
+				visibleRect: () => null,
 			},
 		});
 		controller.attach();

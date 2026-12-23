@@ -22,13 +22,6 @@ export interface ImageTile {
 	height: number;
 }
 
-export const unionRect = (a: WorldRect, b: WorldRect): WorldRect => ({
-	left: Math.min(a.left, b.left),
-	top: Math.min(a.top, b.top),
-	right: Math.max(a.right, b.right),
-	bottom: Math.max(a.bottom, b.bottom),
-});
-
 /** why: a whole number of cells is a whole number of pixels at either scale, so nothing is blurred and no tile leaves a gap. */
 export function growToCells(rect: WorldRect): WorldRect {
 	const half = CELL_SIZE / 2;

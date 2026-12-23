@@ -11,7 +11,11 @@ import { useOperateStore } from "#/store/operate-store";
 import { useTimetableStore } from "#/store/timetable-store";
 import { simView } from "./test-helpers";
 
-vi.mock("#/renderer/mapImage", () => ({ drawMapImage: vi.fn() }));
+const pictures = vi.hoisted(() => ({ destroy: vi.fn() }));
+vi.mock("#/renderer/mapImage", () => ({
+	decodeMapPictures: async () => pictures,
+	drawMapImage: vi.fn(),
+}));
 vi.mock("#/lib/documentFile", async (original) => ({
 	...(await original<typeof import("#/lib/documentFile")>()),
 	downloadBlob: vi.fn(),
@@ -53,7 +57,9 @@ describe("saveMapImage", () => {
 			renderer,
 			placement.current?.map,
 			{ kind: "grid" },
+			{ pictures, signalsOnRight: false },
 		);
+		expect(pictures.destroy).toHaveBeenCalledOnce();
 		expect(downloadBlob).toHaveBeenCalledWith(
 			png,
 			expect.stringMatching(/^railway \d\d-\d\d-\d{4} \d\d\.\d\d\.\d\d\.png$/),
@@ -80,6 +86,7 @@ describe("saveMapImage", () => {
 		});
 		await saveMapImage("plain");
 		expect(loadError()).toBe("Nothing was saved. The map is empty.");
+		expect(pictures.destroy).toHaveBeenCalledOnce();
 		expect(downloadBlob).not.toHaveBeenCalled();
 	});
 

@@ -22,3 +22,18 @@ export function pictureMap(...images: PictureImage[]): SerializedMap {
 	});
 	return serializeMap(map);
 }
+
+/** A PNG as far as its size, which is all that is read without drawing it. */
+export function pngOfSize(
+	name: string,
+	width: number,
+	height: number,
+): PictureImage {
+	const bytes = new Uint8Array(33);
+	bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]);
+	bytes.set([0x49, 0x48, 0x44, 0x52], 12);
+	const view = new DataView(bytes.buffer);
+	view.setUint32(16, width);
+	view.setUint32(20, height);
+	return createPictureImage(name, bytes);
+}

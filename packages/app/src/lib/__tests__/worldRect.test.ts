@@ -8,7 +8,8 @@ import {
 } from "@rail-op-sim/shared";
 import { describe, expect, it } from "vitest";
 import { addLine } from "#/editor/tools/__tests__/toolHarness";
-import { railwayRect } from "#/lib/worldRect";
+import { railwayRect, unionRect } from "#/lib/worldRect";
+import { pngOfSize } from "./pictures.fixture";
 
 const font = { family: "sans-serif", pointSize: 12 };
 
@@ -26,6 +27,16 @@ describe("railwayRect", () => {
 			right: 3344,
 			bottom: 16,
 		});
+	});
+
+	it("covers a picture to its far corner, alone or beyond the track", () => {
+		const map = new RailMap();
+		// 64 × 32 of its pixels are 4 × 2 cells, down and right of the corner.
+		map.addPicture(pngOfSize("plan.png", 64, 32), 9.5, 1.5);
+		const picture = { left: 304, top: -48, right: 432, bottom: 16 };
+		expect(railwayRect(map)).toEqual(picture);
+		addLine(map, 0, 2);
+		expect(railwayRect(map)).toEqual({ ...picture, left: -48 });
 	});
 
 	it.each<[string, (map: RailMap) => void]>([
@@ -57,5 +68,16 @@ describe("railwayRect", () => {
 			right: 144,
 			bottom: 16,
 		});
+	});
+});
+
+describe("unionRect", () => {
+	it("covers both", () => {
+		expect(
+			unionRect(
+				{ left: 0, top: 5, right: 10, bottom: 15 },
+				{ left: -3, top: 8, right: 7, bottom: 40 },
+			),
+		).toEqual({ left: -3, top: 5, right: 10, bottom: 40 });
 	});
 });

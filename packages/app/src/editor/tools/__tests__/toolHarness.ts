@@ -71,6 +71,7 @@ export function stubLayers() {
 			moveTo: vi.fn(),
 			setGhost: vi.fn(),
 			moveGhost: vi.fn(),
+			settled: vi.fn(async () => {}),
 			destroy: vi.fn(),
 		},
 		linkHighlight: {

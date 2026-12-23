@@ -780,20 +780,20 @@ export class PlacementController {
 		return selectedArea !== null && this.addTool.fillArea(selectedArea, piece);
 	}
 
-	applyAreaValues(values: AreaValues): void {
-		this.selectTool.applyAreaValues(values);
-	}
-
-	allowBothDirections(): void {
-		this.selectTool.allowBothDirections();
-	}
-
 	setHome(): void {
 		const view = this.viewport.visibleRect(FIT_PADDING);
 		if (!view) return;
 		this.commit("Set home view", {}, () =>
 			this.map.setHome(rectHomeView(view)),
 		);
+	}
+
+	applyAreaValues(values: AreaValues): void {
+		this.selectTool.applyAreaValues(values);
+	}
+
+	allowBothDirections(): void {
+		this.selectTool.allowBothDirections();
 	}
 
 	clearSectionHighlight(): void {

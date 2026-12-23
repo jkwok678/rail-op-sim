@@ -14,6 +14,7 @@ import {
 import { Container, Graphics } from "pixi.js";
 import type { GridCell, ToolContext } from "#/editor/tools/Tool";
 import { gridToWorld } from "#/lib/grid";
+import { normalizeCssColor } from "#/lib/svgColors";
 import {
 	dashedAreaOutline,
 	GESTURE_INVALID_COLOR,
@@ -89,7 +90,7 @@ export class HeldPiece {
 		deserializeMap(this.piece.contents, this.map);
 		const track = createTrackLayer(ctx.textures);
 		const element = createElementLayer(ctx.textures);
-		const text = createTextLayer();
+		const text = createTextLayer(() => normalizeCssColor("var(--foreground)"));
 		this.layers = [track, element, text];
 
 		const art = new Container({ alpha: PIECE_ALPHA });
