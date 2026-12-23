@@ -33,10 +33,11 @@ export function trackLocation(track: Track): string | null {
 	return name || null;
 }
 
-/** why: an exit can be named although no train calls there, so its name is not among the bookable ones. */
+/** why: an exit can be named although no train calls there, so its name is not among the bookable ones. A bridge or underpass can be named after its station too, but RailOS gives that name to no track, so it is not a place for a train. */
 export function trackName(track: Track): string | null {
-	const text = track.getText() ?? track.getLinkedNamedLocation()?.getText();
-	return text?.getReadableText().trim() || null;
+	const place = trackLocation(track);
+	if (place !== null || track.data.kind !== "exit") return place;
+	return track.getText()?.getReadableText().trim() || null;
 }
 
 export interface CellInfo {

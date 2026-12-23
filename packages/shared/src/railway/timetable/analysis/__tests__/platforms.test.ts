@@ -61,6 +61,13 @@ describe("countPlatforms", () => {
 		);
 	});
 
+	it("does not count a bridge named after its station", () => {
+		const map = line("X-P--X", { 2: "Alpha" });
+		place(map, 4, 1, "bridgeUnderpass", "UNDERPASS1");
+		nameCells(map, [4], "Alpha", 1);
+		expect(countPlatforms(map)).toEqual(new Map([["Alpha", 1]]));
+	});
+
 	it("leaves out a railway with no names", () => {
 		expect(countPlatforms(linkedLine()).size).toBe(0);
 	});

@@ -22,18 +22,19 @@ export const useClashRanges = create<ClashRanges>(() => ({
 interface AnalysisResult {
 	analysis: TimetableAnalysis;
 	timetable: Timetable;
+	loadCount: number;
 	trackStatus: TrackStatus | null;
 }
 
 export interface TimetableAnalysisState {
 	/** why: what is analysed must be fit to run: a finished railway and a timetable with no errors. */
 	blockedReason: string | null;
-	/** why: null until it is first run, and once closed. */
+	/** why: null until it is first run, once closed, and once another timetable is loaded, whose services it does not name. */
 	analysis: TimetableAnalysis | null;
 	outOfDate: boolean;
 	run: () => void;
-	/** why: runs again at once, so the results always match the numbers beside them. */
-	setRanges: (ranges: Partial<ClashRanges>) => void;
+	/** why: runs again at once if it can, so the results match the numbers beside them. */
+	setRanges: (changes: Partial<ClashRanges>) => void;
 	save: () => void;
 	close: () => void;
 }
@@ -42,16 +43,20 @@ export function useTimetableAnalysis(): TimetableAnalysisState {
 	const timetable = useTimetableStore((s) => s.timetable);
 	const issues = useTimetableStore((s) => s.issues);
 	const trackStatus = useEditorStore((s) => s.trackStatus);
-	const [result, setResult] = useState<AnalysisResult | null>(null);
+	const loadCount = useTimetableStore((s) => s.loadCount);
+	const ranges = useClashRanges();
+	const [latest, setLatest] = useState<AnalysisResult | null>(null);
+	const result = latest?.loadCount === loadCount ? latest : null;
 
 	const blockedReason = operateBlockedReason(trackStatus, timetable, issues);
 
 	const run = () => {
 		const map = placement.current?.map;
 		if (!map) return;
-		setResult({
+		setLatest({
 			analysis: analyseTimetable(timetable, map, useClashRanges.getState()),
 			timetable,
+			loadCount,
 			trackStatus,
 		});
 	};
@@ -61,15 +66,18 @@ export function useTimetableAnalysis(): TimetableAnalysisState {
 		analysis: result?.analysis ?? null,
 		outOfDate:
 			result !== null &&
-			(result.timetable !== timetable || result.trackStatus !== trackStatus),
+			(result.timetable !== timetable ||
+				result.trackStatus !== trackStatus ||
+				result.analysis.arrivals.withinMinutes !== ranges.arrivals ||
+				result.analysis.departures.withinMinutes !== ranges.departures),
 		run,
-		setRanges: (ranges) => {
-			useClashRanges.setState(ranges);
+		setRanges: (changes) => {
+			useClashRanges.setState(changes);
 			if (blockedReason === null) run();
 		},
 		save: () => {
 			if (result) exportTimetableAnalysis(result.analysis, result.timetable);
 		},
-		close: () => setResult(null),
+		close: () => setLatest(null),
 	};
 }

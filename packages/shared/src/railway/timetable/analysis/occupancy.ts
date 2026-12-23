@@ -1,7 +1,12 @@
 import { startsStanding } from "../stopTimes";
 import type { SimTime } from "../time";
 import type { Action, ServiceRef } from "../types";
-import type { Place, Working, WorkingEvent } from "../workings";
+import {
+	eventEndTime,
+	type Place,
+	type Working,
+	type WorkingEvent,
+} from "../workings";
 
 export interface PresentTrain {
 	ref: ServiceRef;
@@ -179,7 +184,7 @@ function visitsOf(
 function lastMinuteOf(workings: readonly Working[]): number {
 	let last = 0;
 	for (const { events } of workings) {
-		for (const { time } of events) last = Math.max(last, time ?? 0);
+		for (const event of events) last = Math.max(last, eventEndTime(event) ?? 0);
 	}
 	return minuteOf(last);
 }
@@ -205,7 +210,14 @@ function trainsIn(visits: readonly Visit[]): PresentTrain[] {
 function sameTrains(a: PresentTrain[], b: PresentTrain[]): boolean {
 	return (
 		a.length === b.length &&
-		a.every((train, i) => train.ref === b[i]?.ref && train.run === b[i]?.run)
+		a.every((train, i) => {
+			const other = b[i];
+			return (
+				train.ref === other?.ref &&
+				train.run === other.run &&
+				train.remainsHere === other.remainsHere
+			);
+		})
 	);
 }
 

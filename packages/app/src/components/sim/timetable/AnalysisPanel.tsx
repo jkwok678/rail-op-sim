@@ -128,7 +128,7 @@ export function AnalysisPanel({
 					className="flex items-center gap-1 border-b border-border py-0.5 pr-1 pl-2 text-amber-600 dark:text-amber-400"
 				>
 					<span className="flex-1">
-						Out of date: the timetable or railway has changed.
+						Out of date: the timetable, railway or minutes have changed.
 					</span>
 					<AnalyseButton blockedReason={blockedReason} run={run}>
 						Run again

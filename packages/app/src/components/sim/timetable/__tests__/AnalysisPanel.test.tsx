@@ -75,17 +75,25 @@ const NOTHING: TimetableAnalysis = {
 	directions: [],
 };
 
-const service = (ref: string): Service => ({ ref, actions: [] });
+const service = (ref: string): Service => ({
+	ref,
+	actions: [
+		{ kind: "startNewService", time: 0, fromRef: "9Z99" },
+		{ kind: "changeDirection", time: 0 },
+	],
+});
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const panel = () =>
 	screen.queryByRole("region", { name: "Timetable analysis" });
 const analyse = () => fireEvent.click(button("Analyse timetable"));
 
 beforeEach(() => {
-	vi.mocked(analyseTimetable).mockReturnValue({
-		...NOTHING,
+	vi.mocked(analyseTimetable).mockImplementation((_, _map, ranges) => ({
+		arrivals: { withinMinutes: ranges.arrivals, rows: [] },
+		departures: { withinMinutes: ranges.departures, rows: [] },
 		occupancy: OCCUPANCY,
-	});
+		directions: [],
+	}));
 	useEditorStore.setState({ trackStatus: RAILWAY });
 	useClashRanges.setState({ arrivals: 0, departures: 0 });
 	useTimetableStore.setState({
@@ -274,5 +282,52 @@ it.each([
 	expect(control.title).toContain(reason);
 	fireEvent.click(control);
 	expect(analyseTimetable).not.toHaveBeenCalled();
+	expect(panel()).toBeNull();
+});
+
+it("stays out of date when the minutes changed while it could not run, even once the timetable is back as it was", () => {
+	useTimetableStore.getState().replaceTimetable(
+		{
+			...createEmptyTimetable(),
+			services: [service("1A01"), service("2B01")],
+		},
+		new Map_(),
+	);
+	render(<TimetableEditor />);
+	analyse();
+	act(() => {
+		useTimetableStore.getState().setTitle("Sunday", new Map_());
+		useEditorStore.setState({ trackStatus: null });
+	});
+	fireEvent.change(
+		screen.getByRole("spinbutton", {
+			name: "Arrivals close together: minutes apart",
+		}),
+		{ target: { value: "5" } },
+	);
+	act(() => {
+		useTimetableStore.getState().undo(new Map_());
+		useEditorStore.setState({ trackStatus: RAILWAY });
+	});
+	expect(analyseTimetable).toHaveBeenCalledTimes(1);
+	expect(screen.getByRole("status").textContent).toContain("Out of date");
+	fireEvent.click(button("Save analysis"));
+	expect(exportTimetableAnalysis).not.toHaveBeenCalled();
+	fireEvent.click(button("Run again"));
+	expect(screen.queryByRole("status")).toBeNull();
+});
+
+it("closes when another timetable is loaded, but not when this one is edited", () => {
+	render(<TimetableEditor />);
+	analyse();
+	act(() => useTimetableStore.getState().removeService("2B01", new Map_()));
+	expect(panel()).not.toBeNull();
+	fireEvent.click(button("2B01 (repeat 2)"));
+	expect(useTimetableStore.getState().selectedServiceRef).toBeNull();
+	act(() =>
+		useTimetableStore
+			.getState()
+			.replaceTimetable(createEmptyTimetable(), new Map_()),
+	);
 	expect(panel()).toBeNull();
 });

@@ -27,18 +27,13 @@ export function DirectionList({
 function DirectionItem({ finding }: { finding: DirectionFinding }) {
 	const { check, ref, actionIndex, location } = finding;
 	const selectService = useTimetableStore((s) => s.selectService);
-	const selectAction = useTimetableStore((s) => s.selectAction);
 	return (
 		<li className="px-2 py-0.5">
 			<button
 				type="button"
 				className="text-left underline"
 				title={`Open this action in ${ref}`}
-				onClick={() => {
-					// why: choosing a service clears the chosen action.
-					selectService(ref);
-					selectAction(actionIndex);
-				}}
+				onClick={() => selectService(ref, actionIndex)}
 			>
 				{location === null ? ref : `${ref} at ${location}`}
 			</button>

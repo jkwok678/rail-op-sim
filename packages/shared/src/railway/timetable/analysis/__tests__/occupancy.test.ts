@@ -159,6 +159,32 @@ describe("trains at a location together", () => {
 		).toBe("* Alpha 09:20-12:00: 1A01 stays, 1A02 stays, 9Z99");
 	});
 
+	it("counts a departure as the last time in the timetable", () => {
+		const stays = train("1A01", enters("09:00"), calls("09:10", "09:12"), {
+			kind: "finishRemainHere",
+		});
+		const waits = train("1A02", enters("09:00"), calls("09:05", "10:00"), {
+			kind: "finishRemainHere",
+		});
+		expect(rows([stays, waits])).toEqual([
+			"* Alpha 09:10-10:00: 1A01 stays, 1A02 stays",
+		]);
+	});
+
+	it("says a train remains from when it does, not from a pass the minute before", () => {
+		const returns = train(
+			"1A01",
+			enters("09:00"),
+			{ kind: "pass", location: "Alpha", time: t("09:10") },
+			arrives("09:11"),
+			{ kind: "finishRemainHere" },
+		);
+		expect(rows([WATCHER, returns])).toEqual([
+			"* Alpha 09:10-09:10: 1A01, 9Z99",
+			"* Alpha 09:11-12:00: 1A01 stays, 9Z99",
+		]);
+	});
+
 	it("skips a service under signaller control", () => {
 		const shunter = train(
 			"1A01",
