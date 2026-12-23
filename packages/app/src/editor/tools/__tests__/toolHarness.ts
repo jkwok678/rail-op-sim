@@ -81,6 +81,7 @@ export function stubLayers() {
 			show: vi.fn(),
 			sync: vi.fn(),
 			hide: vi.fn(),
+			setCovered: vi.fn(),
 			destroy: vi.fn(),
 		},
 		direction: {

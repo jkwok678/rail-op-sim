@@ -10,6 +10,7 @@ import {
 } from "@rail-op-sim/shared";
 import { useHotkey } from "@tanstack/react-hotkeys";
 import { useCallback, useMemo, useRef, useState } from "react";
+import { HeatmapControls } from "#/components/sim/HeatmapControls";
 import { RestoreAllDefaults } from "#/components/sim/RestoreAllDefaults";
 import {
 	parsePositivePair,
@@ -20,12 +21,9 @@ import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
 import { KbdGroup } from "#/components/ui/kbd";
 import { placement } from "#/editor/placement";
+import { cssHex } from "#/lib/cssHex";
 import { SHORTCUTS, shortcutKeys } from "#/lib/shortcuts";
 import { useEditorStore } from "#/store/editor-store";
-
-/** why: Pixi colours are 0xRRGGBB numbers, and the legend needs a CSS hex. */
-const cssHex = (color: number): string =>
-	`#${color.toString(16).padStart(6, "0")}`;
 
 /** why: a track is tinted only where it deviates from the defaults, matching getTrackColorState, so an untinted track is its own row. */
 const COLOR_LEGEND: { color: string | null; label: string; meaning: string }[] =
@@ -407,7 +405,8 @@ function useSectionForm(
 	return { values, setValues, handleApply, handleDefaults, handleCancel };
 }
 
-export function SectionEditPanel() {
+function SectionEditor() {
+	const heatmapOn = useEditorStore((s) => s.heatmap !== null);
 	const sectionStart = useEditorStore((s) => s.sectionStart);
 	const sectionEnd = useEditorStore((s) => s.sectionEnd);
 	const sectionTracks = useEditorStore((s) => s.sectionTracks);
@@ -437,44 +436,55 @@ export function SectionEditPanel() {
 	if (!visible || !sectionStart || !sectionEnd) return null;
 
 	return (
-		<div className="absolute right-4 top-16 z-10 max-h-[calc(100%-5rem)] w-80 overflow-y-auto rounded-none border border-border bg-background/95 p-3 shadow-sm backdrop-blur-sm text-xs">
-			<div ref={panelRef}>
-				<div className="font-medium mb-2">Section Editor</div>
-				<div className="text-muted-foreground mb-2 space-y-0.5">
-					<div>
-						{sectionTracks.length} track{sectionTracks.length !== 1 ? "s" : ""}{" "}
-						selected — total {totalLength} m
-					</div>
-					<div>
-						Start ({sectionStart.gx}, {sectionStart.gy}) → End ({sectionEnd.gx},{" "}
-						{sectionEnd.gy})
-					</div>
+		<div ref={panelRef} className="mt-3 border-t border-border pt-2">
+			<div className="font-medium mb-2">Section Editor</div>
+			<div className="text-muted-foreground mb-2 space-y-0.5">
+				<div>
+					{sectionTracks.length} track{sectionTracks.length !== 1 ? "s" : ""}{" "}
+					selected — total {totalLength} m
 				</div>
-				<TrackValueFields
-					idPrefix="section"
-					mainLengthLabel="Main Length — total (m)"
-					values={form.values}
-					hasSecondary={hasSecondary}
-					onChange={(patch) =>
-						form.setValues((prev) => ({ ...prev, ...patch }))
-					}
-				/>
-				<SectionUnitConverter />
-				<TrackStatusLegend />
-				<div className="flex gap-1.5 mt-3">
-					<Button variant="outline" size="xs" onClick={form.handleDefaults}>
-						Defaults
-					</Button>
-					<Button variant="outline" size="xs" onClick={form.handleCancel}>
-						Cancel
-						<KbdGroup className="ml-1" keys={shortcutKeys("escape")} />
-					</Button>
-					<Button variant="default" size="xs" onClick={form.handleApply}>
-						Apply
-						<KbdGroup className="ml-1" keys={shortcutKeys("applySection")} />
-					</Button>
+				<div>
+					Start ({sectionStart.gx}, {sectionStart.gy}) → End ({sectionEnd.gx},{" "}
+					{sectionEnd.gy})
 				</div>
 			</div>
+			<TrackValueFields
+				idPrefix="section"
+				mainLengthLabel="Main Length — total (m)"
+				values={form.values}
+				hasSecondary={hasSecondary}
+				onChange={(patch) => form.setValues((prev) => ({ ...prev, ...patch }))}
+			/>
+			<SectionUnitConverter />
+			{heatmapOn ? null : <TrackStatusLegend />}
+			<div className="flex gap-1.5 mt-3">
+				<Button variant="outline" size="xs" onClick={form.handleDefaults}>
+					Defaults
+				</Button>
+				<Button variant="outline" size="xs" onClick={form.handleCancel}>
+					Cancel
+					<KbdGroup className="ml-1" keys={shortcutKeys("escape")} />
+				</Button>
+				<Button variant="default" size="xs" onClick={form.handleApply}>
+					Apply
+					<KbdGroup className="ml-1" keys={shortcutKeys("applySection")} />
+				</Button>
+			</div>
+		</div>
+	);
+}
+
+export function SectionEditPanel() {
+	// why: a heatmap is of the whole railway, so its buttons and key do not wait for a section.
+	const shown = useEditorStore(
+		(s) => s.tool === "section" || s.sectionTracks.length > 0,
+	);
+	if (!shown) return null;
+
+	return (
+		<div className="absolute right-4 top-16 z-10 max-h-[calc(100%-5rem)] w-80 overflow-y-auto rounded-none border border-border bg-background/95 p-3 shadow-sm backdrop-blur-sm text-xs">
+			<HeatmapControls />
+			<SectionEditor />
 			{/* why: outside the part where Enter applies the section, and not about the section. */}
 			<RestoreAllDefaults />
 		</div>

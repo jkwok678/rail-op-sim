@@ -28,6 +28,7 @@ export {
 	isValidSubtype,
 	KIND_META,
 	kindToLabel,
+	oppositeLink,
 	signalFacingExit,
 	subtypeToCode,
 	supportsLevelCrossing,

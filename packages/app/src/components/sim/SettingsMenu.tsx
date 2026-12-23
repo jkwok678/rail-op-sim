@@ -59,6 +59,8 @@ export function SettingsMenu() {
 	const toggleShowGrid = useEditorStore((s) => s.toggleShowGrid);
 	const warningSound = useEditorStore((s) => s.warningSound);
 	const toggleWarningSound = useEditorStore((s) => s.toggleWarningSound);
+	const heatmapRedHigh = useEditorStore((s) => s.heatmapRedHigh);
+	const toggleHeatmapRedHigh = useEditorStore((s) => s.toggleHeatmapRedHigh);
 	const saveFormat = useEditorStore((s) => s.saveFormat);
 	const setSaveFormat = useEditorStore((s) => s.setSaveFormat);
 
@@ -106,6 +108,11 @@ export function SettingsMenu() {
 						label="Warning sound"
 						checked={warningSound}
 						onToggle={toggleWarningSound}
+					/>
+					<SettingToggle
+						label="Heatmaps: red is high"
+						checked={heatmapRedHigh}
+						onToggle={toggleHeatmapRedHigh}
 					/>
 					<Separator className="my-1" />
 					<div className="flex w-full items-center justify-between gap-2 px-2 py-1.5">

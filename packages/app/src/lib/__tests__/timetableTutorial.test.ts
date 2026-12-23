@@ -43,6 +43,7 @@ import {
 	timetableCard,
 } from "#/lib/timetableTutorial";
 import { loadScenario } from "#/lib/welcomeActions";
+import { createHeatmapLayer } from "#/renderer/layers/HeatmapLayer";
 import { TUTORIAL } from "#/scenarios";
 import { type AddKind, useEditorStore } from "#/store/editor-store";
 import { useModeStore } from "#/store/mode-store";
@@ -213,6 +214,7 @@ beforeEach(() => {
 		textLayer: layers.text,
 		linkHighlightLayer: layers.linkHighlight,
 		trackColorLayer: layers.trackColor,
+		heatmapLayer: createHeatmapLayer(),
 		directionLayer: layers.direction,
 		textures: stubTextures(),
 		viewport: {

@@ -68,6 +68,7 @@ function createSceneLayers(
 	);
 	const trackLayer = scene.createTrackLayer(textures);
 	const trackColorLayer = scene.createTrackColorLayer(trackLayer);
+	const heatmapLayer = scene.createHeatmapLayer();
 	const elementLayer = scene.createElementLayer(textures);
 	const textLayer = scene.createTextLayer(() =>
 		// why: Pixi v8 cannot parse the oklch() values shadcn ships.
@@ -82,6 +83,7 @@ function createSceneLayers(
 		trackColorLayer.container,
 		elementLayer.underlay,
 		trackLayer.container,
+		heatmapLayer.container,
 		elementLayer.container,
 		textLayer.container,
 		linkHighlightLayer.container,
@@ -124,6 +126,7 @@ function createSceneLayers(
 		textures,
 		trackLayer,
 		trackColorLayer,
+		heatmapLayer,
 		elementLayer,
 		textLayer,
 		linkHighlightLayer,
@@ -199,6 +202,7 @@ function assembleScene(
 			textLayer: layers.textLayer,
 			linkHighlightLayer: layers.linkHighlightLayer,
 			trackColorLayer: layers.trackColorLayer,
+			heatmapLayer: layers.heatmapLayer,
 			directionLayer: layers.directionLayer,
 			textures: layers.textures,
 			viewport,
