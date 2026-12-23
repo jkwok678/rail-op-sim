@@ -1,7 +1,12 @@
 import type { CellInfo } from "./locations";
 import type { SimTime } from "./time";
 import type { Action, ActionOf, Cell } from "./types";
-import type { Place, Working, WorkingEvent } from "./workings";
+import {
+	eventEndTime,
+	type Place,
+	type Working,
+	type WorkingEvent,
+} from "./workings";
 
 /** why: only the railway knows a cell's name, and which cells are exits. */
 export type CellLookup = (cell: Cell) => CellInfo;
@@ -132,7 +137,7 @@ function eventLines(
 					[
 						wordsFor(action.kind, action, { event, run, lookup, place }),
 						// why: a train that stays has no time of its own, so RailOS gives it the one before.
-						event.time ?? previous?.time ?? null,
+						event.time ?? (previous ? eventEndTime(previous) : null),
 					],
 				];
 	return timed.flatMap(([words, time]) =>

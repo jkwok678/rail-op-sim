@@ -34,6 +34,12 @@ export interface WorkingEvent {
 	linked: LinkedRun | null;
 }
 
+/** why: a stop holds the train until its departure, so that is when it ends. */
+export const eventEndTime = ({
+	time,
+	stopTimes,
+}: WorkingEvent): SimTime | null => stopTimes?.depart ?? time;
+
 /** why: one run of one service, with the times and headcodes the signaller sees rather than those of the first run. */
 export interface Working {
 	service: Service;
@@ -119,18 +125,31 @@ function formedRef(action: Action): ServiceRef | null {
 	return "nextRef" in action ? action.nextRef : null;
 }
 
-/** why: many actions name no place, and a service can take over a train without naming a stop, so the place is followed back through the services before it. */
-class PlaceFinder {
-	private readonly found = new Map<Service, (Place | null)[]>();
+interface Course {
+	places: (Place | null)[];
+	stopTimes: (StopTimes | null)[];
+}
+
+/** why: many actions name no place, and a service can take over a train without naming a stop, so the place is followed back through the services before it. Whether a lone time is an arrival depends on that place, so the two are read together. */
+class CourseReader {
+	private readonly found = new Map<Service, Course>();
 
 	constructor(private readonly services: ServicesByRef) {}
 
-	placesOf(service: Service): (Place | null)[] {
+	courseOf(service: Service): Course {
 		const known = this.found.get(service);
 		if (known) return known;
 		// why: two services that each take over from the other would be followed for ever.
-		this.found.set(service, []);
-		let at = this.startOf(service);
+		this.found.set(service, { places: [], stopTimes: [] });
+		const [start] = service.actions;
+		const takenOverAt =
+			start && "fromRef" in start
+				? this.handedOver(start.fromRef, service)
+				: null;
+		const station = typeof takenOverAt === "string" ? takenOverAt : null;
+		const stopTimes = readStopTimes(service, station);
+		// why: a first stop the train is standing at says more than a cell does.
+		let at = station ?? startOf(service, stopTimes) ?? takenOverAt;
 		const places = service.actions.map((action): Place | null => {
 			if (action.kind === "pass") return action.location;
 			if (action.kind === "finishExit") {
@@ -140,28 +159,31 @@ class PlaceFinder {
 			if (action.kind === "stop") at = action.location;
 			return at;
 		});
-		this.found.set(service, places);
-		return places;
-	}
-
-	private startOf(service: Service): Place | null {
-		const [start] = service.actions;
-		if (!start) return null;
-		const firstStop = service.actions.findIndex((a) => a.kind === "stop");
-		const stop = service.actions[firstStop];
-		const times = readStopTimes(service)[firstStop];
-		// why: a train that only leaves its first stop was already standing there.
-		if (stop?.kind === "stop" && times?.arrive === null) return stop.location;
-		if ("rear" in start) return start.rear;
-		return "fromRef" in start ? this.handedOver(start.fromRef, service) : null;
+		const course = { places, stopTimes };
+		this.found.set(service, course);
+		return course;
 	}
 
 	private handedOver(from: ServiceRef, to: Service): Place | null {
 		const previous = this.services.get(from);
 		if (!previous) return null;
 		const at = previous.actions.findIndex((a) => formedRef(a) === to.ref);
-		return this.placesOf(previous)[at] ?? null;
+		return this.courseOf(previous).places[at] ?? null;
 	}
+}
+
+function startOf(
+	{ actions }: Service,
+	stopTimes: readonly (StopTimes | null)[],
+): Place | null {
+	const [start] = actions;
+	const firstStop = actions.findIndex((a) => a.kind === "stop");
+	const stop = actions[firstStop];
+	// why: a train that only leaves its first stop was already standing there.
+	if (stop?.kind === "stop" && stopTimes[firstStop]?.arrive === null) {
+		return stop.location;
+	}
+	return start && "rear" in start ? start.rear : null;
 }
 
 function later(time: SimTime | null | undefined, offset: number) {
@@ -171,8 +193,7 @@ function later(time: SimTime | null | undefined, offset: number) {
 function workingOf(
 	service: Service,
 	context: RunContext,
-	stopTimes: (StopTimes | null)[],
-	places: (Place | null)[],
+	{ places, stopTimes }: Course,
 ): Working {
 	const offset = repeatOffset(service, context.run);
 	return {
@@ -204,13 +225,12 @@ export function workingsOf({ services }: Timetable): Working[] {
 	for (const service of services) {
 		if (!byRef.has(service.ref)) byRef.set(service.ref, service);
 	}
-	const finder = new PlaceFinder(byRef);
+	const reader = new CourseReader(byRef);
 	return services.flatMap((service) => {
 		const lastRun = lastRunOf(service);
-		const stopTimes = readStopTimes(service);
-		const places = finder.placesOf(service);
+		const course = reader.courseOf(service);
 		return Array.from({ length: lastRun + 1 }, (_, run) =>
-			workingOf(service, { run, lastRun, services: byRef }, stopTimes, places),
+			workingOf(service, { run, lastRun, services: byRef }, course),
 		);
 	});
 }
