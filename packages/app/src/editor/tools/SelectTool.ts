@@ -46,6 +46,10 @@ function editTrack(track: Track, edit: ElementEdit): void {
 	if (edit.aspect !== null) track.setAspect(edit.aspect);
 }
 
+/** why: the browser keeps about 5 MB for all tabs, and one picture can be more than half of that. */
+const ONLY_IN_THIS_TAB =
+	"This copy can be pasted here, but not in another tab. It is too big for the browser to share, or the browser blocks it.";
+
 /**
  * why: every mode other than railway puts the tool back here, where the
  * controller sends it no clicks, so selecting stays a railway mode thing.
@@ -150,7 +154,10 @@ export class SelectTool implements EditorTool {
 			at,
 			original: null,
 		};
-		this.clipboard.write(this.copied.piece);
+		const { loadError, setLoadError } = stores.timetable.getState();
+		if (!this.clipboard.write(this.copied.piece)) {
+			if (how === "copy") setLoadError(ONLY_IN_THIS_TAB);
+		} else if (loadError === ONLY_IN_THIS_TAB) setLoadError(null);
 		this.pickUp(
 			how === "copy"
 				? this.copied

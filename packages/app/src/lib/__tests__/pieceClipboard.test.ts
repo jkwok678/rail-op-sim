@@ -268,4 +268,20 @@ describe("PieceClipboard", () => {
 		expect(localStorage).toHaveLength(1);
 		expect(defined(localStorage.getItem(KEY))).toContain('"width":2');
 	});
+
+	it("does not take a piece whose parts cannot be built together", () => {
+		const upright = {
+			...trackAt(0, 0),
+			data: createTrackData("straight", StraightType.STRAIGHTV),
+		};
+		const piece = pieceWith({ tracks: [trackAt(0, 0), upright] });
+		a.write(piece);
+		expect(b.readFromOtherTab()).toBeNull();
+	});
+
+	it("says whether other tabs can read the piece", () => {
+		expect(a.write(line(1))).toBe(true);
+		failOnce("setItem");
+		expect(a.write(line(1))).toBe(false);
+	});
 });

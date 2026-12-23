@@ -1,4 +1,6 @@
 import {
+	deserializeMap,
+	Map as Map_,
 	type MapPiece,
 	parseSerializedMap,
 	type SerializedMap,
@@ -37,7 +39,10 @@ function parseEntry(entry: string): MapPiece | null {
 	try {
 		const { width, height, contents } = entrySchema.parse(JSON.parse(entry));
 		const piece = { width, height, contents: parseSerializedMap(contents) };
-		return fitsItsSize(piece) ? piece : null;
+		if (!fitsItsSize(piece)) return null;
+		// why: the schema checks shapes, not that the parts fit together. One that cannot be built would otherwise stay in this tab and fail at every paste.
+		deserializeMap(piece.contents, new Map_());
+		return piece;
 	} catch {
 		return null;
 	}
@@ -64,7 +69,9 @@ export class PieceClipboard {
 	/** why: what was stored when this tab last copied or pasted. Anything else came from another tab since. */
 	private known: string | null = null;
 
-	write({ width, height, contents }: MapPiece): void {
+	/** why: says whether other tabs can read it, as only the caller can tell the author. */
+	write({ width, height, contents }: MapPiece): boolean {
+		let stored = true;
 		try {
 			// why: the id tells this copy from another of the same piece.
 			const id = crypto.randomUUID();
@@ -73,8 +80,10 @@ export class PieceClipboard {
 		} catch {
 			// why: an older piece left here could be turned in its own tab, and would then pass for newer than this one.
 			removeEntry();
+			stored = false;
 		}
 		this.known = readEntry();
+		return stored;
 	}
 
 	/** why: a turn is not a copy, so it must not replace what another tab has copied since. */

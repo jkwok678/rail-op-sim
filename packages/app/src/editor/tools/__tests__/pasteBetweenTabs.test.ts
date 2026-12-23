@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setElementName } from "#/editor/nameable";
 import { SelectTool } from "#/editor/tools/SelectTool";
 import { useEditorStore } from "#/store/editor-store";
+import { useTimetableStore } from "#/store/timetable-store";
 import { addLine, at, makeHarness, resetStores } from "./toolHarness";
 
 const editor = () => useEditorStore.getState();
@@ -73,6 +74,18 @@ describe("Paste between tabs", () => {
 			expect(a.map.getTotalTrack()).toBe(before);
 		},
 	);
+
+	it("says when a copy is too big for other tabs, until one is not", () => {
+		const loadError = () => useTimetableStore.getState().loadError;
+		vi.spyOn(Storage.prototype, "setItem").mockImplementationOnce(() => {
+			throw new DOMException("full", "QuotaExceededError");
+		});
+		a.copy(2);
+		expect(loadError()).toMatch(/not in another tab/);
+		expect(a.pasted()).toEqual([2, 1]);
+		a.copy(2);
+		expect(loadError()).toBeNull();
+	});
 
 	it("pastes nothing when no tab has copied", () => {
 		expect(a.pasted()).toBeNull();
