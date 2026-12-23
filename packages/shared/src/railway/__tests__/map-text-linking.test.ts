@@ -60,6 +60,32 @@ describe("linkLocalText", () => {
 		expect(track.getNamed()).toBe(false);
 	});
 
+	it("goes from one named location on track to the next", () => {
+		const map = new Map_();
+		map.setImageSize(1);
+		for (const x of [0, 1, 2]) {
+			map.addTrack(
+				{
+					kind: "straight",
+					subtype: StraightType.STRAIGHTH,
+					platform1: false,
+					platform2: false,
+					levelCrossing: false,
+				},
+				x,
+				0,
+			);
+			map.createAddNamedLocation(x, 0);
+		}
+		const text = new Text(0, 0, "Goods loop", testFont);
+		linkLocalText(map, 0, 0, text);
+		expect(map.getNamedLocationList().map((el) => el.getText())).toEqual([
+			text,
+			text,
+			text,
+		]);
+	});
+
 	it("links to Concourse", () => {
 		const map = new Map_();
 		map.createAddConcourse(0, 0);
