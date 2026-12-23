@@ -10,6 +10,34 @@ export const SIM_DT = 0.1;
 /** why: ordered slowest first, so stepping the clock moves exactly one rung. */
 export const SPEEDS = [0.0625, 0.125, 0.25, 0.5, 1, 2, 4, 8, 16] as const;
 
+export type ClockSpeed = (typeof SPEEDS)[number];
+
+/** why: matches RailOS `InterfaceUnit.cpp:20051-20088`. */
+const SPEED_LOG_TEXT: Record<ClockSpeed, string> = {
+	0.0625: "Timetable clock speed changed to one sixteenth normal",
+	0.125: "Timetable clock speed changed to one eighth normal",
+	0.25: "Timetable clock speed changed to quarter normal",
+	0.5: "Timetable clock speed changed to half normal",
+	1: "Timetable clock speed changed to normal",
+	2: "Timetable clock speed changed to twice normal",
+	4: "Timetable clock speed changed to four times normal",
+	8: "Timetable clock speed changed to eight times normal",
+	16: "Timetable clock speed changed to sixteen times normal",
+};
+
+export function clockSpeedLogText(speed: ClockSpeed): string {
+	return SPEED_LOG_TEXT[speed];
+}
+
+/** why: matches RailOS `InterfaceUnit.cpp:20092-20111`. */
+export function clockJumpLogText(minutes: number): string {
+	const hours = Math.floor(minutes / 60);
+	const mins = minutes % 60;
+	if (hours === 0) return `Timetable clock incremented by ${mins}m`;
+	if (mins === 0) return `Timetable clock incremented by ${hours}h`;
+	return `Timetable clock incremented by ${hours}h ${mins}m`;
+}
+
 export function stepSpeed(speed: number, direction: 1 | -1): number {
 	const i = SPEEDS.findIndex((s) => s >= speed);
 	const at = i === -1 ? SPEEDS.length - 1 : i;
@@ -17,7 +45,7 @@ export function stepSpeed(speed: number, direction: 1 | -1): number {
 	return SPEEDS[next] ?? speed;
 }
 
-export function isSpeed(speed: number): boolean {
+export function isSpeed(speed: number): speed is ClockSpeed {
 	return isOneOf(SPEEDS, speed);
 }
 

@@ -10,6 +10,8 @@ import {
 	afterPause,
 	afterRun,
 	canJumpClock,
+	clockJumpLogText,
+	clockSpeedLogText,
 	isJumpMinutes,
 	isSpeed,
 	SIM_DT,
@@ -355,18 +357,25 @@ function handleEngineCommand(
 		}
 		case "setSpeed":
 			if (!isSpeed(cmd.speed)) return fail("That is not a clock speed.");
-			state.speed = cmd.speed;
+			if (cmd.speed !== state.speed) {
+				state.speed = cmd.speed;
+				log.info(state.time, clockSpeedLogText(cmd.speed));
+			}
 			return ok;
-		case "jumpClock":
+		case "jumpClock": {
 			if (!isJumpMinutes(cmd.minutes)) return fail("That is not a clock jump.");
 			if (!canJumpClock(state.run)) {
 				return fail("The clock can only be moved while paused.");
 			}
+			const before = state.time;
 			// why: only the time moves. Every stored time is absolute and compared with >=, so each one finishes on the next step and late services come on late, as in RailOS. `carry` is left alone.
 			state.time += cmd.minutes * 60;
 			// why: a lock that came due is released at once, so the saved state never holds one past its time.
 			releaseLocks(state);
+			// why: RailOS stamps the increment log with the pre-jump time (`PauseEntryRestartTime`).
+			log.info(before, clockJumpLogText(cmd.minutes));
 			return ok;
+		}
 		default: {
 			const result = routeSimCommand(ctx, cmd);
 			// why: before the clock starts, barriers move at once, so a cancelled route's crossings go straight back up.

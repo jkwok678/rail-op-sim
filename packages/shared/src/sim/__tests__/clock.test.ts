@@ -51,4 +51,30 @@ describe("engine clock", () => {
 		expect(engine.handle({ type: "setSpeed", speed: 3 }).ok).toBe(false);
 		expect(engine.state.speed).toBe(4);
 	});
+
+	it("logs each speed change with RailOS wording and skips unchanged speeds", () => {
+		const engine = engineFor(line("X--X"));
+		const cases: [number, string][] = [
+			[0.0625, "Timetable clock speed changed to one sixteenth normal"],
+			[0.125, "Timetable clock speed changed to one eighth normal"],
+			[0.25, "Timetable clock speed changed to quarter normal"],
+			[0.5, "Timetable clock speed changed to half normal"],
+			[1, "Timetable clock speed changed to normal"],
+			[2, "Timetable clock speed changed to twice normal"],
+			[4, "Timetable clock speed changed to four times normal"],
+			[8, "Timetable clock speed changed to eight times normal"],
+			[16, "Timetable clock speed changed to sixteen times normal"],
+		];
+		for (const [speed, text] of cases) {
+			expect(engine.handle({ type: "setSpeed", speed })).toEqual({ ok: true });
+			const lines = engine.drainLog();
+			expect(lines).toHaveLength(1);
+			expect(lines[0]?.level).toBe("info");
+			expect(lines[0]?.text).toBe(`06:00:00: ${text}`);
+		}
+		expect(engine.handle({ type: "setSpeed", speed: 16 })).toEqual({
+			ok: true,
+		});
+		expect(engine.drainLog()).toEqual([]);
+	});
 });
