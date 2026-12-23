@@ -10,24 +10,24 @@ The detail for **Phase D** of [PARITY_PLAN.md](PARITY_PLAN.md): editing an area 
 
 | PR | What | Size | Depends on | Status |
 |---|---|---|---|---|
-| D0 | Fix four split points that join the wrong rails | S | – | In review |
-| D1 | Select an area, and delete it | M | – | In review |
-| D2a | Copy and place an area in `shared`, with nothing on screen yet | M | D1 | In review |
-| D2b | Cut, copy and paste on the map | M | D2a | In review |
-| D2c | Paste into a railway in another tab | S | D2b | In review |
-| D3a | The table of which piece becomes which | M | D0 | In review |
-| D3b | Mirror, flip and rotate an area | M | D2b, D3a | In review |
-| D4a | Fill an area | S | D1 | In review |
-| D4b | Set an area's speed, length and directions | M | D1 | In review |
-| D5a | Fit to view frames the railway | S | – | In review |
-| D5b | Home view | M | D5a | In review |
-| D6 | Speed and length heatmaps | M | – | In review |
-| D7 | Save the map as an image | M | D5a | In review |
-| D8a | Pictures in the railway file and on the map | M | – | In review |
-| D8b | Place, move and remove pictures | M | D8a | In review |
-| D8c | Import pictures from RailOS, and move them with an area | S | D8b, D3b | In review |
-| D9a | Right-hand signals | S | – | In review |
-| D9b | Long service references | S | – | In review |
+| D0 | Fix four split points that join the wrong rails | S | – | Merged |
+| D1 | Select an area, and delete it | M | – | Merged |
+| D2a | Copy and place an area in `shared`, with nothing on screen yet | M | D1 | Merged |
+| D2b | Cut, copy and paste on the map | M | D2a | Merged |
+| D2c | Paste into a railway in another tab | S | D2b | Merged |
+| D3a | The table of which piece becomes which | M | D0 | Merged |
+| D3b | Mirror, flip and rotate an area | M | D2b, D3a | Merged |
+| D4a | Fill an area | S | D1 | Merged |
+| D4b | Set an area's speed, length and directions | M | D1 | Merged |
+| D5a | Fit to view frames the railway | S | – | Merged |
+| D5b | Home view | M | D5a | Merged |
+| D6 | Speed and length heatmaps | M | – | Merged |
+| D7 | Save the map as an image | M | D5a | Merged |
+| D8a | Pictures in the railway file and on the map | M | – | Merged |
+| D8b | Place, move and remove pictures | M | D8a | Merged |
+| D8c | Import pictures from RailOS, and move them with an area | S | D8b, D3b | Merged |
+| D9a | Right-hand signals | S | – | Merged |
+| D9b | Long service references | S | – | Merged |
 
 **Order:** D0 and D5a first, as both fix faults. Then D1 → D2a → D2b → D3a → D3b, the main line of work. Then D4a and D4b. The rest can go in any order.
 
