@@ -567,6 +567,8 @@ Each milestone delivers a visible, testable increment. Milestones are ordered by
 
 ### Milestone 6: Save & Load
 
+**Status:** ✅ Done. Files, an autosave and named saves, built differently from the sketch below.
+
 **Deliverable**: Save a track network to IndexedDB, reload it later. Sessions persist across browser restarts.
 
 - [ ] Implement `lib/serialization.ts`:
@@ -906,7 +908,6 @@ Restated, as M20 was, against what the codebase actually is: a grid of cells wit
   - continuation auto-signals (§5.10);
   - manual level crossings (§5.12): left-click to lower or raise, never auto-raised, a warning while one is left down. A manually lowered crossing is green (`levelCrossing…Manual.svg`, laid out like the automatic tiles below);
   - failures and TSRs (§9), in Milestones 25 and 26. A failed signal shows `signal<Dir>Failed.svg`, a failed ground signal `shunt<Dir>Failed.svg` (RailOS's `FailedSigTable`);
-  - saved sessions (§14).
 - Dropped: a train length in the timetable's `TrainSpec`. RailOS draws every train as two elements, and so do we (`TRAIN_CELLS`).
 
 ### Milestone 23: Timetable Engine — Advanced Operations

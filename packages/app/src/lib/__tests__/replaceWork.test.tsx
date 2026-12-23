@@ -95,6 +95,14 @@ describe("replacing work", () => {
 		expect(useReplacePromptStore.getState().open).toBe(false);
 	});
 
+	it("stops offering to resume a session run on the documents it replaced", async () => {
+		useWelcomeStore.setState({
+			resume: { mode: "operate", operate: null, savedAt: 1 },
+		});
+		await newRailway();
+		expect(useWelcomeStore.getState().resume).toBeNull();
+	});
+
 	it("names what will be lost and changes nothing until confirmed", async () => {
 		addWork();
 		render(<ReplaceWorkDialog />);

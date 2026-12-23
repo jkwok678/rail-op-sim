@@ -13,6 +13,7 @@ import {
 	deleteSave,
 	listSaves,
 	readSave,
+	renameSave,
 	type SaveContents,
 	writeSave,
 } from "#/lib/db";
@@ -100,6 +101,19 @@ describe("saves", () => {
 		expect(await storedRow("documents", "a")).toBeUndefined();
 		expect(await storedRow("operate", "a")).toBeUndefined();
 		expect(await readSave("b")).not.toBeNull();
+	});
+
+	it("renames a save and nothing else", async () => {
+		await write("a", { mode: "operate", operate: snapshot() });
+		const [before, contents] = [(await listSaves())[0], await readSave("a")];
+		at(5000);
+		await renameSave("a", "Mine");
+		expect(await listSaves()).toEqual([{ ...before, name: "Mine" }]);
+		expect(await readSave("a")).toEqual(contents);
+	});
+
+	it("cannot rename a save that is gone", async () => {
+		await expect(renameSave("nope", "Mine")).rejects.toThrow("no longer there");
 	});
 
 	it("keeps createdAt when overwriting", async () => {

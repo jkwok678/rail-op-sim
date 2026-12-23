@@ -141,6 +141,14 @@ export function startEngineHost<In>(
 				publishSnapshot(true);
 				return;
 			}
+			case "requestSnapshot":
+				publishSnapshot(true);
+				transport.send({
+					type: "command_result",
+					id: message.id,
+					result: { ok: true },
+				});
+				return;
 			case "dispose":
 				stop();
 				engine = null;

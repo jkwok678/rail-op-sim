@@ -22,8 +22,8 @@ export interface ShortcutGateState {
 	/** why: calling-on (§5.13) is offered only while some train can take it. */
 	canCallOn?: boolean;
 	trainDialogOpen?: boolean;
-	/** why: the prompt lists what will be lost, so no key may change or reload the documents behind it. */
-	replacePromptOpen?: boolean;
+	/** why: a dialog that is saving or replacing the documents is open, so no key may change or reload them behind it. */
+	documentsLocked?: boolean;
 }
 
 /** why: the map is read-only outside railway mode, so its keys die with the toolbar. */
@@ -91,7 +91,7 @@ export function liveShortcuts(
 	// why: `ignoreInputs` misses a tab to a button, and the shortcuts overlay has no input, so letters would reach the canvas behind it.
 	const typingDialogOpen =
 		state.editDialogOpen ||
-		Boolean(state.trainDialogOpen || state.replacePromptOpen);
+		Boolean(state.trainDialogOpen || state.documentsLocked);
 	const overlayOpen = typingDialogOpen || state.shortcutsOpen;
 	const editing = state.mode !== "operate";
 	// why: leaving a session throws it away. R and T sit among the signalling keys, so a slip would end it. The switcher's buttons remain the way out.
@@ -107,12 +107,12 @@ export function liveShortcuts(
 		modeOperate: !overlayOpen,
 		// why: the key that opens the reference has to close it, so it cannot be gated on that overlay. Only the edit dialogs, where the user is typing, block it.
 		help: !typingDialogOpen,
-		undo: editing && state.canUndo && !state.replacePromptOpen,
-		redo: editing && state.canRedo && !state.replacePromptOpen,
+		undo: editing && state.canUndo && !state.documentsLocked,
+		redo: editing && state.canRedo && !state.documentsLocked,
 		// why: Escape has to work because an overlay is open. Save and load stay live behind overlays, but not while operating: loading would swap the map under the worker session.
 		escape: true,
 		save: editing,
-		load: editing && !state.replacePromptOpen,
+		load: editing && !state.documentsLocked,
 	};
 
 	return recordOf(SHORTCUT_ORDER, (id) => exceptions[id] ?? !overlayOpen);

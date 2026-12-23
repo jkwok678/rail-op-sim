@@ -133,7 +133,7 @@ function frameRailway(): void {
 	});
 }
 
-const errorText = (err: unknown) =>
+export const errorText = (err: unknown) =>
 	err instanceof Error ? err.message : String(err);
 
 /** why: the operate snapshot is handed over before the mode changes, because entering operate opens the session. */

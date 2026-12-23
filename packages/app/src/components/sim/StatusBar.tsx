@@ -1,10 +1,11 @@
-import { House, Keyboard, Moon, Sun } from "@phosphor-icons/react";
+import { Archive, House, Keyboard, Moon, Sun } from "@phosphor-icons/react";
 import { formatSimTime } from "@rail-op-sim/shared";
 import { useMemo } from "react";
 import { Button } from "#/components/ui/button";
 import { useTheme } from "#/hooks/useTheme";
 import { describeConnectivity } from "#/lib/connectivity";
 import { runLabel, speedLabel } from "#/lib/operateText";
+import { showSaves } from "#/lib/savesActions";
 import { useEditorStore } from "#/store/editor-store";
 import { useModeStore } from "#/store/mode-store";
 import { useOperateStore } from "#/store/operate-store";
@@ -58,6 +59,15 @@ export function StatusBar() {
 					title="Home"
 				>
 					<House />
+				</Button>
+				<Button
+					variant="ghost"
+					size="icon-xs"
+					onClick={() => void showSaves()}
+					aria-label="Saves"
+					title="Saves"
+				>
+					<Archive />
 				</Button>
 				<Button
 					variant="ghost"

@@ -32,7 +32,9 @@ export function capturePlace(): SavedPlace {
 	return { mode, operate: resumable ? snapshot : null };
 }
 
-function captureDocuments(controller: PlacementController): SavedDocuments {
+export function captureDocuments(
+	controller: PlacementController,
+): SavedDocuments {
 	return {
 		map: controller.serialize(),
 		timetable: useTimetableStore.getState().timetable,

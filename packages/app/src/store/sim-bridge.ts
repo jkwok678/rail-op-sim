@@ -19,6 +19,8 @@ import type {
 
 export interface SimBridge {
 	command(cmd: SimCommand): Promise<CommandResult>;
+	/** why: resolves once the store holds the session as it is now. */
+	requestSnapshot(): Promise<CommandResult>;
 	dispose(): void;
 }
 
@@ -39,6 +41,19 @@ export function startSimBridge(
 		store().setStatus("error", message);
 		for (const resolve of waiting.values()) resolve({ ok: false, message });
 		waiting.clear();
+	};
+
+	const request = (
+		message: (id: number) => HostToEngine,
+	): Promise<CommandResult> => {
+		if (failure !== null) {
+			return Promise.resolve({ ok: false, message: failure });
+		}
+		const id = nextId++;
+		return new Promise((resolve) => {
+			waiting.set(id, resolve);
+			transport.send(message(id));
+		});
 	};
 
 	const stopListening = transport.onMessage((message: EngineToHost) => {
@@ -84,16 +99,8 @@ export function startSimBridge(
 	transport.send({ type: "load", map, timetable, snapshot });
 
 	return {
-		command(cmd) {
-			if (failure !== null) {
-				return Promise.resolve({ ok: false, message: failure });
-			}
-			const id = nextId++;
-			return new Promise((resolve) => {
-				waiting.set(id, resolve);
-				transport.send({ type: "command", id, cmd });
-			});
-		},
+		command: (cmd) => request((id) => ({ type: "command", id, cmd })),
+		requestSnapshot: () => request((id) => ({ type: "requestSnapshot", id })),
 		dispose() {
 			stopListening();
 			stopListeningForErrors();
@@ -186,6 +193,11 @@ export function closeSimSession(): void {
 	active?.dispose();
 	active = null;
 	last = null;
+}
+
+/** why: a session that cannot answer is left to whoever reads the store, which already says it failed. */
+export async function refreshSnapshot(): Promise<void> {
+	await active?.requestSnapshot();
 }
 
 /** why: leaves the panel's notice alone, for a command the signaller did not give themselves. */

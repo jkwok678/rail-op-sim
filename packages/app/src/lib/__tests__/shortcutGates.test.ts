@@ -77,7 +77,7 @@ describe("liveShortcuts", () => {
 
 	it("freezes the documents while asking to replace them", () => {
 		const live = liveShortcuts(
-			state({ canUndo: true, canRedo: true, replacePromptOpen: true }),
+			state({ canUndo: true, canRedo: true, documentsLocked: true }),
 		);
 		expect(live.undo).toBe(false);
 		expect(live.redo).toBe(false);

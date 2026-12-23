@@ -84,6 +84,7 @@ export const hostToEngineSchema = z.discriminatedUnion("type", [
 		snapshot: z.optional(parsedBy(parseEngineSnapshot)),
 	}),
 	z.object({ type: z.literal("command"), id: z.number(), cmd: simCommand }),
+	z.object({ type: z.literal("requestSnapshot"), id: z.number() }),
 	z.object({ type: z.literal("dispose") }),
 ]) satisfies z.ZodType<HostToEngine>;
 

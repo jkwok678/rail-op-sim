@@ -92,6 +92,8 @@ export async function replaceWork(
 		return { replaced: false };
 	}
 
+	// why: a session still on offer to resume was run on documents that are now gone.
+	useWelcomeStore.setState({ resume: null });
 	const { mode, setMode } = useModeStore.getState();
 	// why: a running session would be stranded on documents that are gone, and the prompt has already named it.
 	if (mode === "operate") setMode("railway", { discardSession: true });

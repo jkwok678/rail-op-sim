@@ -71,8 +71,11 @@ class SaveDatabase extends Dexie {
 
 let database: SaveDatabase | null = null;
 
+/** why: without it every call quietly does nothing, which a list would show as having no saves. */
+export const canStoreSaves = (): boolean => typeof indexedDB !== "undefined";
+
 function getDatabase(): SaveDatabase | null {
-	if (typeof indexedDB === "undefined") return null;
+	if (!canStoreSaves()) return null;
 	if (!database) database = new SaveDatabase();
 	return database;
 }
@@ -172,6 +175,12 @@ export async function listSaves(): Promise<SaveRecord[]> {
 	const db = getDatabase();
 	if (!db) return [];
 	return db.saves.orderBy("updatedAt").reverse().toArray();
+}
+
+/** why: the dates stay, because the work saved under the name is no newer. */
+export async function renameSave(id: string, name: string): Promise<void> {
+	const renamed = await getDatabase()?.saves.update(id, { name });
+	if (!renamed) throw new Error("That save is no longer there.");
 }
 
 export async function deleteSave(id: string): Promise<void> {

@@ -18,6 +18,7 @@ import { TrainContextMenu } from "./operate/TrainContextMenu";
 import { TrainDialogs } from "./operate/TrainDialogs";
 import { PaletteCrash, ToolbarCrash } from "./PanelFallbacks";
 import { ReplaceWorkDialog } from "./ReplaceWorkDialog";
+import { SavesDialog } from "./SavesDialog";
 import { SectionEditPanel } from "./SectionEditPanel";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { SimCanvas } from "./SimCanvas";
@@ -178,6 +179,7 @@ export function SimLayout() {
 						/>
 						<ShortcutsDialog />
 						<WelcomeDialog />
+						<SavesDialog />
 						<ReplaceWorkDialog />
 						<TrackInfoTooltip />
 						<TrainInfoTooltip />
