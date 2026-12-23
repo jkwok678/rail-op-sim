@@ -1,5 +1,6 @@
 import {
 	createTrackData,
+	deleteCell,
 	ElementAlreadyExistsError,
 	isOneOf,
 	kindToPhrase,
@@ -136,15 +137,7 @@ export class AddTool implements EditorTool {
 
 	/** why: Delete names the whole cell, so it does in one undo step what right-clicking until the cell is empty does in several. */
 	deleteCell(gx: number, gy: number): void {
-		const { map } = this.ctx;
-		this.deleteWholeElement(gx, gy, () => {
-			// why: taking the platform off first keeps the name on the rest of its station.
-			map.removePlatform(gx, gy);
-			const deleted = map.deleteElement(gx, gy);
-			// why: the first delete takes only a named location that sits on the track.
-			if (map.getTrackAt(gx, gy)) map.deleteElement(gx, gy);
-			return deleted;
-		});
+		this.deleteWholeElement(gx, gy, () => deleteCell(this.ctx.map, gx, gy));
 	}
 
 	private removeLevelCrossing(gx: number, gy: number): boolean {
