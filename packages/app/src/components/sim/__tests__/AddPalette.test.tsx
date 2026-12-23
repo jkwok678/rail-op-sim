@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { SignalAspect, type SignalAspectValue } from "@rail-op-sim/shared";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { AddPalette } from "#/components/sim/AddPalette";
 import { useEditorStore } from "#/store/editor-store";
@@ -76,5 +76,37 @@ describe("AddPalette signal tiles", () => {
 		});
 		render(<AddPalette />);
 		expect(screen.getByRole("button", { name: "STRAIGHTH" })).toBeDefined();
+	});
+});
+
+describe("choosing a piece in AddPalette", () => {
+	const click = (name: string) =>
+		fireEvent.click(screen.getByRole("button", { name }));
+
+	afterEach(() => {
+		cleanup();
+		useEditorStore.setState(useEditorStore.getInitialState(), true);
+	});
+
+	it("arms a kind with one piece straight away", () => {
+		useEditorStore.setState({ tool: "add" });
+		render(<AddPalette />);
+		click("Level Crossing");
+		expect(useEditorStore.getState()).toMatchObject({
+			selectedKind: "levelCrossing",
+			selectedSubtype: "LEVELCROSSING",
+		});
+		expect(screen.getByText("Click on canvas to place.")).toBeTruthy();
+	});
+
+	it("keeps the aspect when a signal is chosen after it", () => {
+		showSignals(SignalAspect.FOUR_ASPECT);
+		click("2-aspect");
+		click("SIGNALLEFT (2-aspect)");
+		expect(useEditorStore.getState()).toMatchObject({
+			selectedKind: "signal",
+			selectedSubtype: "SIGNALLEFT",
+			selectedAspect: SignalAspect.TWO_ASPECT,
+		});
 	});
 });

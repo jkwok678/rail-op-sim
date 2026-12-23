@@ -1,4 +1,5 @@
 import {
+	type MapArea,
 	SignalAspect,
 	type SignalAspectValue,
 	type TrackKind,
@@ -74,6 +75,16 @@ export type SelectedElement = {
 		| null;
 	/** why: null for a piece that cannot have a name, so the panel offers none. */
 	name: { kind: NameableKind; text: string } | null;
+};
+
+/** why: what the panel says about the piece; the piece itself is drawn and placed by the select tool. */
+export type HeldPieceInfo = {
+	/** why: a move takes the original away, and a copy leaves it. */
+	moving: boolean;
+	width: number;
+	height: number;
+	/** why: how many pieces placing it here would replace. */
+	replaced: number;
 };
 
 /** why: serialisable, so the tooltip can read it without a pixi or model reference. */
@@ -232,6 +243,13 @@ export interface EditorState extends DisplaySettings {
 	selectedElement: SelectedElement | null;
 	setSelectedElement: (element: SelectedElement | null) => void;
 
+	selectedArea: MapArea | null;
+	setSelectedArea: (area: MapArea | null) => void;
+
+	/** why: null drops the piece, so Escape and a tool change need not know the tool that holds it. */
+	heldPiece: HeldPieceInfo | null;
+	setHeldPiece: (held: HeldPieceInfo | null) => void;
+
 	directionStart: { gx: number; gy: number } | null;
 	setDirectionStart: (loc: { gx: number; gy: number } | null) => void;
 
@@ -269,6 +287,8 @@ export const useEditorStore = create<EditorState>((set) => ({
 	sectionEnd: null,
 	sectionTracks: [],
 	selectedElement: null,
+	selectedArea: null,
+	heldPiece: null,
 	directionStart: null,
 	directionHint: null,
 	directionMode: "set",
@@ -284,6 +304,8 @@ export const useEditorStore = create<EditorState>((set) => ({
 			sectionEnd: null,
 			sectionTracks: [],
 			selectedElement: null,
+			selectedArea: null,
+			heldPiece: null,
 			directionStart: null,
 			directionHint: null,
 			// why: erase is destructive and should not still be armed when the direction tool is picked up again.
@@ -411,8 +433,23 @@ export const useEditorStore = create<EditorState>((set) => ({
 			"store",
 			`setSelectedElement: ${element ? `(${element.gx},${element.gy})` : "null"}`,
 		);
-		set({ selectedElement: element });
+		// why: the two share a panel and the Delete key. A click on empty ground clears both.
+		set({ selectedElement: element, selectedArea: null });
 	},
+
+	setSelectedArea: (area) =>
+		// why: undo and redo clear the area, and must leave a selected element alone.
+		set(
+			area
+				? { selectedArea: area, selectedElement: null }
+				: { selectedArea: null },
+		),
+
+	setHeldPiece: (held) =>
+		// why: the held piece uses the same corner as the panel of a selected element.
+		set(
+			held ? { heldPiece: held, selectedElement: null } : { heldPiece: null },
+		),
 
 	setDirectionStart: (loc) => {
 		debugLog(

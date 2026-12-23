@@ -21,6 +21,12 @@ import { useModeStore } from "#/store/mode-store";
 import { useOperateStore } from "#/store/operate-store";
 import { useTimetableStore } from "#/store/timetable-store";
 
+export function stubTextures(
+	texture: () => Texture | null = () => Texture.WHITE,
+): ToolTextures {
+	return { get: texture, getColored: texture, getFile: texture };
+}
+
 function hiddenContainer(): Container {
 	const container = new Container();
 	container.visible = false;
@@ -61,6 +67,7 @@ export function stubLayers() {
 			container: hiddenContainer(),
 			selection: new Container(),
 			setElementSelection: vi.fn(),
+			setAreaSelection: vi.fn(),
 			sync: vi.fn(),
 			syncSelection: vi.fn(),
 			setLinkPreview: vi.fn(),
@@ -108,6 +115,9 @@ export interface Harness {
 	setCursor: ReturnType<typeof vi.fn>;
 	/** What `isPanning()` returns. */
 	panning: { value: boolean };
+	/** The cell `pointerCell()` returns. */
+	pointer: { cell: GridCell | null };
+	world: Container;
 }
 
 /**
@@ -121,9 +131,9 @@ export function makeHarness(map = newMap()): Harness {
 	const publishTrackStatus = vi.fn();
 	const setCursor = vi.fn();
 	const panning = { value: false };
-	const textures: ToolTextures = {
-		get: () => Texture.WHITE,
-	};
+	const textures = stubTextures();
+	const world = new Container();
+	const pointer: Harness["pointer"] = { cell: null };
 	const ctx: ToolContext = {
 		map,
 		layers,
@@ -134,6 +144,7 @@ export function makeHarness(map = newMap()): Harness {
 			mode: useModeStore,
 		},
 		ghost,
+		world,
 		textures,
 		commit: (label, refresh, fn) => {
 			commits.push({ label, refresh });
@@ -141,6 +152,7 @@ export function makeHarness(map = newMap()): Harness {
 		},
 		publishTrackStatus,
 		isPanning: () => panning.value,
+		pointerCell: () => pointer.cell,
 		setCursor,
 	};
 	return {
@@ -152,6 +164,8 @@ export function makeHarness(map = newMap()): Harness {
 		publishTrackStatus,
 		setCursor,
 		panning,
+		pointer,
+		world,
 	};
 }
 

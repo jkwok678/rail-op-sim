@@ -23,6 +23,7 @@ import {
 import {
 	addLevelCrossing as addLevelCrossingFn,
 	addPlatform as addPlatformFn,
+	checkCanAddPlatform as checkCanAddPlatformFn,
 	removeLevelCrossing as removeLevelCrossingFn,
 	removePlatform as removePlatformFn,
 } from "./map-platform";
@@ -238,7 +239,8 @@ export class Map_ {
 		record(
 			"listPush",
 			() => {
-				const i = list.indexOf(item);
+				// why: undo takes back the newest first, so searching from the end keeps undoing a filled area fast.
+				const i = list.lastIndexOf(item);
 				if (i !== -1) list.splice(i, 1);
 			},
 			() => {
@@ -643,6 +645,10 @@ export class Map_ {
 
 	changeDeleteText(readableBit: string, ok: boolean, text: Text): void {
 		changeDeleteText(this, readableBit, ok, text);
+	}
+
+	checkCanAddPlatform(side: Platform, x: number, y: number): boolean {
+		return checkCanAddPlatformFn(this, side, x, y);
 	}
 
 	addPlatform(side: Platform, x: number, y: number): void {

@@ -6,6 +6,7 @@ import { useEditorStore } from "#/store/editor-store";
 import { type AppMode, useModeStore } from "#/store/mode-store";
 import { useTimetableStore } from "#/store/timetable-store";
 import { AddPalette } from "./AddPalette";
+import { AreaPanel } from "./AreaPanel";
 import { CanvasCrash } from "./CanvasCrash";
 import { ElementPanel } from "./ElementPanel";
 import { ExitInfoTooltip } from "./ExitInfoTooltip";
@@ -73,6 +74,18 @@ function RailwayOverlays({ loadError }: { loadError: string | null }) {
 				)}
 			>
 				<ElementPanel />
+			</ErrorBoundary>
+			<ErrorBoundary
+				name="The area panel"
+				fallback={(args) => (
+					<PanelCrash
+						name="The area panel"
+						{...args}
+						className="absolute right-4 top-16 z-10 w-80 border shadow-sm"
+					/>
+				)}
+			>
+				<AreaPanel />
 			</ErrorBoundary>
 			{loadError ? (
 				<div

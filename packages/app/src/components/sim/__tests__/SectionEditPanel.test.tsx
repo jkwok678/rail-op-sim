@@ -1,5 +1,9 @@
 // @vitest-environment jsdom
-import { createTrackData, StraightType } from "@rail-op-sim/shared";
+import {
+	CrossoverType,
+	createTrackData,
+	StraightType,
+} from "@rail-op-sim/shared";
 import {
 	act,
 	cleanup,
@@ -8,6 +12,7 @@ import {
 	screen,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { ReplaceWorkDialog } from "#/components/sim/ReplaceWorkDialog";
 import { SectionEditPanel } from "#/components/sim/SectionEditPanel";
 import { mountPlacementController } from "#/editor/__tests__/mountController";
 import { placement } from "#/editor/placement";
@@ -108,6 +113,92 @@ describe("SectionEditPanel", () => {
 			fireEvent.change(total(), { target: { value: "1" } });
 			press(/^Apply/);
 			expect(tracks.map((t) => t.getTrackMainLength())).toEqual([1, 1, 1]);
+		});
+	});
+
+	describe("Restore all defaults", () => {
+		const press = async (name: string) =>
+			act(async () => {
+				fireEvent.click(screen.getByRole("button", { name }));
+			});
+
+		/** A section of one track, and a changed crossover out of it. */
+		function mountWithChanges() {
+			const { controller } = mountPlacementController();
+			const { map } = controller;
+			addLine(map, 0, 0);
+			const near = defined(map.getTrackAt(0, 0));
+			near.setTrackMainSpeed(80);
+			near.addPreferredDirection(3, 5);
+			const far = map.addTrack(
+				createTrackData("crossover", CrossoverType.CROSSOVER1),
+				50,
+				0,
+			);
+			far.setTrackMainLength(30);
+			far.setTrackSecondarySpeed(40);
+			far.setTrackSecondaryLength(50);
+			useEditorStore.setState({
+				sectionStart: { gx: 0, gy: 0 },
+				sectionEnd: { gx: 0, gy: 0 },
+				sectionTracks: [{ gx: 0, gy: 0 }],
+			});
+			render(
+				<>
+					<SectionEditPanel />
+					<ReplaceWorkDialog />
+				</>,
+			);
+			const values = () => [
+				near.mainSpeedLengthToString(),
+				far.mainSpeedLengthToString(),
+				far.secondarySpeedLengthToString(),
+			];
+			return { controller, near, values };
+		}
+		const CHANGED = ["80,100", "200,30", "40,50"];
+		const DEFAULTS = ["200,100", "200,100", "200,100"];
+
+		it("asks first, and does nothing when cancelled", async () => {
+			const { values } = mountWithChanges();
+			await press("Restore all defaults");
+			const dialog = screen.getByRole("alertdialog", {
+				name: "Restore all defaults?",
+			});
+			expect(dialog.textContent).toContain("out of view");
+			expect(dialog.textContent).not.toContain("cannot bring it back");
+			await press("Cancel");
+			expect(screen.queryByRole("alertdialog")).toBeNull();
+			expect(values()).toEqual(CHANGED);
+			expect(useEditorStore.getState().canUndo).toBe(false);
+			expect(speedInput().value).toBe("80");
+		});
+
+		it("restores every track but not directions, in one step that undo takes back", async () => {
+			const { controller, near, values } = mountWithChanges();
+			await press("Restore all defaults");
+			await press("Restore all defaults");
+			expect(values()).toEqual(DEFAULTS);
+			expect(near.getPreferredDirections()).toEqual([{ entry: 3, exit: 5 }]);
+			expect(screen.queryByText("Section Editor")).toBeNull();
+
+			act(() => controller.undo());
+			expect(values()).toEqual(CHANGED);
+			expect(near.hasPreferredDirection()).toBe(true);
+			expect(useEditorStore.getState().canUndo).toBe(false);
+			act(() => controller.redo());
+			expect(values()).toEqual(DEFAULTS);
+		});
+
+		it("leaves no step when everything is at its default", () => {
+			const { controller } = mountPlacementController();
+			controller.map.addTrack(
+				createTrackData("straight", StraightType.STRAIGHTH),
+				0,
+				0,
+			);
+			controller.restoreAllDefaults();
+			expect(useEditorStore.getState().canUndo).toBe(false);
 		});
 	});
 });
