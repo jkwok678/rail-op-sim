@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { entriesOf, withEntries } from "./entries";
 import { SERIALIZED_TIMETABLE_VERSION } from "./serialization";
 import { parseSimTime, type SimTime } from "./time";
 import type { Action, Timetable } from "./types";
@@ -159,11 +160,23 @@ const serviceSchema = z.object(
 	{ error: expected("a service") },
 );
 
+const commentSchema = z.object(
+	{
+		text,
+		// why: a comment changes nothing on the railway, so one with a bad place goes to the end and the file still opens.
+		above: num.catch(Number.POSITIVE_INFINITY),
+	},
+	{ error: expected("a comment") },
+);
+
 const timetableSchema = z.object({
 	version: z.literal(SERIALIZED_TIMETABLE_VERSION),
 	title: z.exactOptional(text),
 	startTime: simTime,
 	services: z.array(serviceSchema, { error: expected("a list of services") }),
+	comments: z.exactOptional(
+		z.array(commentSchema, { error: expected("a list of comments") }),
+	),
 }) satisfies z.ZodType<Timetable>;
 
 /** why: a broken file can have hundreds of bad actions; the first few say enough. */
@@ -193,7 +206,7 @@ export function parseTimetable(input: unknown): Timetable {
 		);
 	}
 	const result = timetableSchema.safeParse(input);
-	if (result.success) return result.data;
+	if (result.success) return withEntries(result.data, entriesOf(result.data));
 	const listed = result.error.issues
 		.slice(0, MAX_LISTED_ISSUES)
 		.map((issue) => `${describePath(issue.path, input)}: ${issue.message}`);
