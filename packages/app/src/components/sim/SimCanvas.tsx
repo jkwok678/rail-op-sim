@@ -30,7 +30,8 @@ export function SimCanvas() {
 	const isEmpty = useEditorStore((s) => (s.trackStatus?.total ?? 0) === 0);
 
 	return (
-		<div className="size-full relative overflow-hidden bg-background">
+		// why: `isolate` keeps the pan and zoom controls under a side panel lying over the map.
+		<div className="isolate size-full relative overflow-hidden bg-background">
 			<div ref={containerRef} className="absolute inset-0" />
 			<ErrorBoundary name="Pan controls" fallback={() => null}>
 				<PanControls viewportRef={viewportRef} />
