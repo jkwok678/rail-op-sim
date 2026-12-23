@@ -9,6 +9,7 @@ import {
 	type SerializedMap,
 	serializeMap,
 	type Text,
+	type Turn,
 	undoEntries,
 } from "@rail-op-sim/shared";
 import { Container } from "pixi.js";
@@ -725,6 +726,10 @@ export class PlacementController {
 
 	paste(): void {
 		this.selectTool.paste();
+	}
+
+	turnSelection(turn: Turn): void {
+		this.selectTool.turn(turn);
 	}
 
 	deleteSelection(): void {

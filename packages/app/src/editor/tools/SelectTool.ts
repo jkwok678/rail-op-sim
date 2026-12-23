@@ -8,6 +8,8 @@ import {
 	placePiece,
 	type SignalAspectValue,
 	type Track,
+	type Turn,
+	turnPiece,
 } from "@rail-op-sim/shared";
 import { setElementName } from "#/editor/nameable";
 import { commitArea } from "#/editor/tools/commitArea";
@@ -153,6 +155,12 @@ export class SelectTool implements EditorTool {
 		);
 	}
 
+	turn(turn: Turn): void {
+		const area = this.ctx.stores.editor.getState().selectedArea;
+		if (this.held) this.turnHeld(this.held, turn);
+		else if (area) this.turnArea(area, turn);
+	}
+
 	/** why: a piece in hand stays there, or cut, paste and click would turn a move into a copy. */
 	paste(): void {
 		if (!this.copied || this.held) return;
@@ -204,6 +212,30 @@ export class SelectTool implements EditorTool {
 		debugLog("placement", `applyEdit — element at (${gx},${gy})`);
 	}
 
+	private turnHeld(held: HeldPiece, turn: Turn): void {
+		held.turn(turn);
+		// why: the piece in hand always came from the last copy, so pasting again gives what was placed.
+		if (this.copied) {
+			this.copied = {
+				...this.copied,
+				piece: turnPiece(this.copied.piece, turn),
+			};
+		}
+	}
+
+	private turnArea(area: MapArea, turn: Turn): void {
+		const { map } = this.ctx;
+		const piece = turnPiece(copyArea(map, area, { names: true }), turn);
+		const at = { x: area.left, y: area.bottom };
+		if (piece.width === area.right - area.left + 1) {
+			commitArea(this.ctx, "Turn area", () => moveArea(map, area, at, piece));
+			return;
+		}
+		// why: the new shape covers cells outside the area, so the author chooses where it goes.
+		this.pickUpArea("cut");
+		if (this.held) this.turnHeld(this.held, turn);
+	}
+
 	private pickUp(pickUp: PickUp): void {
 		this.drag = null;
 		this.dropPiece();
@@ -224,8 +256,14 @@ export class SelectTool implements EditorTool {
 		this.dropPiece();
 		if (!original) {
 			commitArea(this.ctx, "Paste area", () => placePiece(map, piece, at));
-		} else if (original.left !== at.x || original.bottom !== at.y) {
-			commitArea(this.ctx, "Move area", () => moveArea(map, original, at));
+		} else if (
+			held.turned ||
+			original.left !== at.x ||
+			original.bottom !== at.y
+		) {
+			commitArea(this.ctx, "Move area", () =>
+				moveArea(map, original, at, piece),
+			);
 		}
 		stores.editor.getState().setSelectedArea(area);
 	}

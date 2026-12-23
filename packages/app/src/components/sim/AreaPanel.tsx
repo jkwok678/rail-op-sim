@@ -3,6 +3,8 @@ import {
 	type MapArea,
 	SignalAspect,
 	type SignalAspectValue,
+	TURNS,
+	type Turn,
 } from "@rail-op-sim/shared";
 import { type ReactNode, useState } from "react";
 import { Button } from "#/components/ui/button";
@@ -97,6 +99,31 @@ function ActionButton({
 	);
 }
 
+const TURN_LABELS: Record<Turn, string> = {
+	mirror: "Mirror",
+	flip: "Flip",
+	left: "Rotate left",
+	right: "Rotate right",
+	half: "Rotate 180°",
+};
+
+function TurnButtons() {
+	return (
+		<div className="flex flex-wrap gap-1.5 mt-3">
+			{TURNS.map((turn) => (
+				<Button
+					key={turn}
+					variant="outline"
+					size="xs"
+					onClick={() => placement.current?.turnSelection(turn)}
+				>
+					{TURN_LABELS[turn]}
+				</Button>
+			))}
+		</div>
+	);
+}
+
 function HeldPiecePanel({ held }: { held: HeldPieceInfo }) {
 	const { moving, width, height, replaced } = held;
 	return (
@@ -107,6 +134,7 @@ function HeldPiecePanel({ held }: { held: HeldPieceInfo }) {
 					{`${plural(replaced, "piece")} will be replaced`}
 				</div>
 			</div>
+			<TurnButtons />
 			<p className="mt-3">Click the map to place it. Press Escape to cancel.</p>
 		</Panel>
 	);
@@ -159,6 +187,7 @@ export function AreaPanel() {
 					onClick={() => placement.current?.deleteSelection()}
 				/>
 			</div>
+			<TurnButtons />
 			{filling && <FillList onClose={() => setAreaToFill(null)} />}
 		</Panel>
 	);

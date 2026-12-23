@@ -7,6 +7,9 @@ import {
 	type MapArea,
 	type MapPiece,
 	type Point,
+	type Turn,
+	turnPiece,
+	turnPoint,
 } from "@rail-op-sim/shared";
 import { Container, Graphics } from "pixi.js";
 import type { GridCell, ToolContext } from "#/editor/tools/Tool";
@@ -57,7 +60,9 @@ function dimmed(area: MapArea): Graphics {
 
 /** why: a piece that follows the pointer, drawn from a map of its own by the layers that draw the railway. */
 export class HeldPiece {
-	readonly piece: MapPiece;
+	piece: MapPiece;
+	/** why: a turned cut put down where it came from still changes the map. */
+	turned = false;
 	readonly original: MapArea | null;
 
 	private readonly map = new Map_();
@@ -65,7 +70,7 @@ export class HeldPiece {
 	private readonly container = new Container({ label: "held-piece" });
 	private readonly follower = new Container();
 	private readonly outline = new Graphics();
-	private readonly grabbed: Point;
+	private grabbed: Point;
 	private at: Point;
 
 	constructor(
@@ -108,6 +113,22 @@ export class HeldPiece {
 		const at = this.placeUnder(cell);
 		if (at.x === this.at.x && at.y === this.at.y) return;
 		this.at = at;
+		this.show();
+	}
+
+	/** why: about the grabbed cell, so the same part of the piece stays under the pointer. */
+	turn(turn: Turn): void {
+		const { piece, grabbed, at } = this;
+		this.piece = turnPiece(piece, turn);
+		this.grabbed = turnPoint(grabbed, piece, turn);
+		this.at = {
+			x: at.x + grabbed.x - this.grabbed.x,
+			y: at.y + grabbed.y - this.grabbed.y,
+		};
+		this.turned = true;
+		this.map.clearAll();
+		deserializeMap(this.piece.contents, this.map);
+		this.redraw();
 		this.show();
 	}
 

@@ -3,6 +3,7 @@
 import {
 	createTrackData,
 	ExitType,
+	isInArea,
 	Platform,
 	SignalAspect,
 	SignalType,
@@ -787,6 +788,133 @@ describe("PlacementController dispatch", () => {
 			press(5, 5, { toGx: 8 });
 			expect(held()).not.toBeNull();
 			expect(editor().selectedArea?.right).toBe(2);
+		});
+
+		describe("turning", () => {
+			const subtypeAt = (gx: number, gy: number) =>
+				controller.map.getTrackAt(gx, gy)?.data.subtype;
+			const drawnSubtypes = () =>
+				controller.map.getTrackList().map((track) => track.data.subtype);
+
+			it("flips an area where it lies in one undo step, and keeps it selected", () => {
+				const before = controller.serialize();
+				const { selectedArea } = editor();
+				controller.turnSelection("flip");
+				expect(held()).toBeNull();
+				expect(
+					trackAt([
+						[0, 0],
+						[0, 1],
+						[2, 1],
+					]),
+				).toEqual([false, true, true]);
+				expect(nameAt(0, 1)).toBe("Alton");
+				expect(editor().selectedArea).toEqual(selectedArea);
+				expect(editor().undoLabel).toBe("Turn area");
+
+				const after = controller.serialize();
+				controller.undo();
+				expect(controller.serialize()).toEqual(before);
+				expect(editor().canUndo).toBe(true);
+				controller.redo();
+				expect(controller.serialize()).toEqual(after);
+			});
+
+			it("rotates a square where it lies", () => {
+				press(0, 0, { toGx: 2, toGy: 2 });
+				controller.turnSelection("right");
+				expect(held()).toBeNull();
+				expect([0, 1, 2].map((gy) => subtypeAt(0, gy))).toEqual(
+					Array(3).fill(StraightType.STRAIGHTV),
+				);
+				expect(controller.map.getTotalTrack()).toBe(3);
+			});
+
+			it("picks up an area that is not square, already rotated, and moves it in one step", () => {
+				const before = controller.serialize();
+				controller.turnSelection("right");
+				expect(held()).toMatchObject({ moving: true, width: 2, height: 3 });
+				expect(controller.serialize()).toEqual(before);
+
+				move(20, 5);
+				press(20, 5);
+				const area = defined(editor().selectedArea);
+				expect(isInArea(area, 20, 5)).toBe(true);
+				expect([area.right - area.left, area.top - area.bottom]).toEqual([
+					1, 2,
+				]);
+				expect(drawnSubtypes()).toEqual(Array(3).fill(StraightType.STRAIGHTV));
+				expect(nameAt(area.left, area.bottom)).toBe("Alton");
+				expect(editor().undoLabel).toBe("Move area");
+				controller.undo();
+				expect(controller.serialize()).toEqual(before);
+			});
+
+			it("keeps the grabbed track under the pointer in the hand", () => {
+				move(2, 0);
+				controller.copySelection();
+				move(10, 5);
+				controller.turnSelection("left");
+				press(10, 5);
+				// why: grabbed by the right end of the line, which a left turn makes the top.
+				expect([3, 4, 5, 6].map((gy) => subtypeAt(10, gy))).toEqual([
+					...Array(3).fill(StraightType.STRAIGHTV),
+					undefined,
+				]);
+			});
+
+			it("gives the turned copy, without names, when pasted again", () => {
+				controller.cutSelection();
+				controller.turnSelection("right");
+				move(20, 5);
+				press(20, 5);
+				move(30, 5);
+				controller.paste();
+				expect(held()).toMatchObject({ moving: false, width: 2, height: 3 });
+				press(30, 5);
+				const { left, bottom } = defined(editor().selectedArea);
+				expect(subtypeAt(left, bottom)).toBe(StraightType.STRAIGHTV);
+				expect(nameAt(left, bottom)).toBeUndefined();
+				expect(controller.map.getTextList()).toHaveLength(1);
+			});
+
+			it("changes the map when a turned cut is put back where it was", () => {
+				move(1, 0);
+				controller.cutSelection();
+				controller.turnSelection("flip");
+				move(1, 1);
+				press(1, 1);
+				expect(editor().selectedArea?.bottom).toBe(0);
+				expect(editor().undoLabel).toBe("Move area");
+				expect(trackAt([[1, 1]])).toEqual([true]);
+			});
+
+			it("draws the turned piece", () => {
+				controller.cutSelection();
+				const outline = () =>
+					defined(follower().children.at(-1)).getLocalBounds();
+				expect(outline().width).toBeGreaterThan(outline().height);
+				controller.turnSelection("left");
+				expect(outline().width).toBeLessThan(outline().height);
+			});
+
+			it("is cancelled with nothing to undo", () => {
+				const { historyRevision } = editor();
+				controller.turnSelection("left");
+				editor().setHeldPiece(null);
+				expect(editor().historyRevision).toBe(historyRevision);
+			});
+
+			it.each(["flip", "right"] as const)(
+				"does nothing to an area with nothing in it, %s",
+				(turn) => {
+					press(10, 10, { toGx: 12 });
+					const { historyRevision } = editor();
+					controller.turnSelection(turn);
+					expect(held()).toBeNull();
+					expect(editor().historyRevision).toBe(historyRevision);
+				},
+			);
 		});
 
 		it("is drawn again when the theme changes", () => {

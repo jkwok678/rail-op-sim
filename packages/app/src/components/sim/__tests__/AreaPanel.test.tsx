@@ -16,6 +16,14 @@ import { useEditorStore } from "#/store/editor-store";
 
 const AREA = { left: 0, bottom: -1, right: 11, top: 6 };
 
+const TURN_BUTTONS = [
+	"Mirror",
+	"Flip",
+	"Rotate right",
+	"Rotate left",
+	"Rotate 180°",
+];
+
 describe("AreaPanel", () => {
 	let controller: PlacementController;
 
@@ -84,12 +92,42 @@ describe("AreaPanel", () => {
 			expect(
 				screen.getByText(/Click the map to place it.*Escape/),
 			).toBeTruthy();
-			expect(screen.queryByRole("button")).toBeNull();
+			expect(
+				screen.getAllByRole("button").map((button) => button.textContent),
+			).toEqual(TURN_BUTTONS);
 
 			act(() => useEditorStore.getState().setHeldPiece(null));
 			expect(
 				screen.getByRole("region", { name: "Selected area" }),
 			).toBeTruthy();
+		},
+	);
+
+	it.each(["Mirror", "Flip", "Rotate 180°"])(
+		"%s turns the area where it lies, and keeps it selected",
+		(name) => {
+			select();
+			fireEvent.click(screen.getByRole("button", { name }));
+			expect(useEditorStore.getState().undoLabel).toBe("Turn area");
+			expect(
+				screen.getByRole("region", { name: "Selected area" }),
+			).toBeTruthy();
+			expect(screen.getByText("4 track pieces")).toBeTruthy();
+		},
+	);
+
+	it.each(["Rotate left", "Rotate right"])(
+		"%s picks up an area that is not square, and turns it on in the hand",
+		(name) => {
+			select();
+			fireEvent.click(screen.getByRole("button", { name }));
+			expect(
+				screen.getByRole("region", { name: "Moving an area" }),
+			).toBeTruthy();
+			expect(screen.getByText("8 × 12 cells")).toBeTruthy();
+			fireEvent.click(screen.getByRole("button", { name }));
+			expect(screen.getByText("12 × 8 cells")).toBeTruthy();
+			expect(useEditorStore.getState().canUndo).toBe(false);
 		},
 	);
 
