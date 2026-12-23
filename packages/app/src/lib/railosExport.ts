@@ -1,12 +1,9 @@
 import { encodeRailosText, writeRailosTimetable } from "@rail-op-sim/shared";
 import { debugLog } from "#/lib/debugLogger";
 import { downloadBlob } from "#/lib/documentFile";
+import { fileSafe } from "#/lib/fileSafe";
 import { useImportNoticeStore } from "#/store/import-notice-store";
 import { useTimetableStore } from "#/store/timetable-store";
-
-/** why: the characters Windows refuses in a file name, since RailOS runs there. */
-const fileSafe = (title: string): string =>
-	title.replace(/[\\/:*?"<>|\p{Cc}]/gu, "-").replace(/^\s+|[\s.]+$/g, "");
 
 /** why: a separate download, not a save format, because a .ttb can lose parts of the timetable and never stands in for a save. */
 export function exportRailosTimetable(): void {
