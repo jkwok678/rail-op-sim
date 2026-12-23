@@ -1,4 +1,4 @@
-import type { RunState, TrainView } from "@rail-op-sim/shared";
+import { isWrecked, type RunState, type TrainView } from "@rail-op-sim/shared";
 
 /** why: kept pure so the panel's wording tests as a table. */
 
@@ -26,9 +26,9 @@ const WAITING: Record<NonNullable<TrainView["wait"]>, string> = {
 	signal: "At signal",
 	train: "Behind train",
 	buffers: "At buffers",
-	points: "Points against",
 	station: "At platform",
 	signaller: "Signaller hold",
+	power: "No power",
 };
 
 export function trainStatusLabel(train: TrainView): string {
@@ -43,6 +43,8 @@ export function trainStatusLabel(train: TrainView): string {
 			return "SPAD";
 		case "crashed":
 			return "Crashed";
+		case "derailed":
+			return "Derailed";
 		case "finished":
 			return "Finished";
 	}
@@ -52,8 +54,8 @@ export function needsAttention(train: TrainView): boolean {
 	return (
 		train.signallerControl ||
 		train.status === "spad" ||
-		train.status === "crashed" ||
+		isWrecked(train) ||
 		(train.status === "waiting" &&
-			(train.wait === "signal" || train.wait === "points"))
+			(train.wait === "signal" || train.wait === "power"))
 	);
 }

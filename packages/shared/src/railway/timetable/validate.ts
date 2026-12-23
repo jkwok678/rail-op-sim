@@ -239,13 +239,16 @@ function validateTrainSpec(service: Service, out: IssueList): void {
 		["maxSpeedKmh", "maximum speed"],
 		["massTonnes", "mass"],
 		["brakeForceTonnes", "brake force"],
-		["powerKw", "power"],
 	];
 	for (const [field, label] of positive) {
 		const value = spec[field];
 		if (typeof value !== "number" || !(value > 0)) {
 			out.error("train-spec", `A train's ${label} must be above zero.`, where);
 		}
+	}
+	// why: RailOS allows no power, for stock that waits for another train to take it away.
+	if (typeof spec.powerKw !== "number" || !(spec.powerKw >= 0)) {
+		out.error("train-spec", "A train's power cannot be negative.", where);
 	}
 	if (typeof spec.startSpeedKmh !== "number" || spec.startSpeedKmh < 0) {
 		out.error(

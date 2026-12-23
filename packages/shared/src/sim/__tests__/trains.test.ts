@@ -1,14 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { defined } from "../../railway/__tests__/test-helpers";
-import {
-	addTrain,
-	CELL,
-	cell,
-	engineFor,
-	frontCell,
-	line,
-	passingLoop,
-} from "./fixtures";
+import { addTrain, CELL, cell, engineFor, frontCell, line } from "./fixtures";
 
 function running(map: ReturnType<typeof line>) {
 	const engine = engineFor(map);
@@ -133,28 +125,6 @@ describe("braking", () => {
 		expect(train.speed * 3.6).toBeCloseTo(60);
 		engine.advance(10);
 		expect(frontCell(engine, train).gx).toBeGreaterThan(0);
-	});
-});
-
-describe("other trains and points", () => {
-	it("stops behind another train", () => {
-		const engine = running(line("X--------->-X"));
-		const ahead = addTrain(engine, cell(8), cell(9));
-		const behind = addTrain(engine, cell(1), cell(2));
-		engine.advance(200);
-		expect(ahead.wait).toBe("signal");
-		expect(behind.wait).toBe("train");
-		expect(frontCell(engine, behind)).toEqual(cell(7));
-	});
-
-	it("stops for points lying against it, then runs through once thrown", () => {
-		const engine = running(passingLoop());
-		const train = addTrain(engine, cell(3, 1), cell(4, 1));
-		engine.advance(10);
-		expect(train.wait).toBe("points");
-		engine.handle({ type: "togglePoints", at: cell(5) });
-		engine.advance(200);
-		expect(engine.state.trains).toHaveLength(0);
 	});
 });
 

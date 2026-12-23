@@ -53,6 +53,10 @@ describe("operate panel words", () => {
 		).toBe("Signaller hold");
 		expect(trainStatusLabel(train({ status: "dwelling" }))).toBe("At platform");
 		expect(trainStatusLabel(train({ status: "spad" }))).toBe("SPAD");
+		expect(trainStatusLabel(train({ status: "derailed" }))).toBe("Derailed");
+		expect(trainStatusLabel(train({ status: "waiting", wait: "power" }))).toBe(
+			"No power",
+		);
 	});
 
 	it("flags trains that need the signaller", () => {
@@ -64,6 +68,10 @@ describe("operate panel words", () => {
 			false,
 		);
 		expect(needsAttention(train({ status: "crashed" }))).toBe(true);
+		expect(needsAttention(train({ status: "derailed" }))).toBe(true);
+		expect(needsAttention(train({ status: "waiting", wait: "power" }))).toBe(
+			true,
+		);
 		expect(needsAttention(train({}))).toBe(false);
 	});
 });

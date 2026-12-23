@@ -56,6 +56,13 @@ describe("random play", () => {
 		const reached = scenarios.filter((s) => runScenario(s, false).handLowered);
 		expect(reached.length).toBeGreaterThan(5);
 	}, 30_000);
+
+	/** why: a run stops proving anything once it is excused, so most must never be. */
+	it("mostly keeps signalled trains out of trouble", () => {
+		const scenarios = fc.sample(scenarioArb(true), { numRuns: 200, seed: 1 });
+		const excused = scenarios.filter((s) => runScenario(s, true).disrupted);
+		expect(excused.length).toBeLessThan(40);
+	}, 60_000);
 });
 
 describe("cases the properties found", () => {
@@ -129,5 +136,63 @@ describe("cases the properties found", () => {
 			true,
 		);
 		expect(engine.state.counters.spads).toBe(1);
+	});
+
+	it("a train that no signal let on meets a signalled one head on, both reaching the points in one step", () => {
+		const { engine, disrupted } = runScenario(
+			{
+				fixture: "signalled loop",
+				services: [],
+				placed: [
+					{ rear: cell(6), front: cell(5) },
+					{ rear: cell(0), front: cell(1) },
+				],
+				running: true,
+				ops: [
+					new SimOp({
+						op: "setRoute",
+						from: cell(1),
+						to: cell(4, 1),
+						kind: "auto",
+						via: [],
+					}),
+					new SimOp({ op: "advance", steps: 211 }),
+				],
+			},
+			true,
+		);
+		expect(engine.state.trains.map((train) => train.status)).toEqual([
+			"crashed",
+			"crashed",
+		]);
+		expect(disrupted).toBe(true);
+	});
+
+	/** why: the derailment used to be dealt with after the crash and hide it, so the wreck counted as one train on track another held. */
+	it("a train derails in the same step as another runs into it", () => {
+		const { engine } = runScenario(
+			{
+				fixture: "signalled loop",
+				services: [],
+				placed: [
+					{ rear: cell(5), front: cell(4) },
+					{ rear: cell(4, 1), front: cell(3, 1) },
+				],
+				running: true,
+				ops: [
+					new SimOp({
+						op: "lockAhead",
+						pick: 0,
+						to: cell(0),
+						kind: "auto",
+					}),
+				],
+			},
+			false,
+		);
+		expect(engine.state.trains.map((train) => train.status)).toEqual([
+			"crashed",
+			"crashed",
+		]);
 	});
 });

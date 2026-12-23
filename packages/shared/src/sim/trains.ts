@@ -1,7 +1,9 @@
 /**
  * why: a train is a fixed number of cells laid back from its front. Each step it brakes
  * toward the nearest thing it must stop for. It never reads the timetable; the
- * runner tells it where it is due to stop.
+ * runner tells it where it is due to stop. As in RailOS, a train obeys signals and
+ * little else: it does not look out for points set against it, nor, when it runs
+ * to its timetable, for a train ahead.
  */
 
 import { linkIndexForOffset } from "../railway/map/map-connectivity";
@@ -44,6 +46,12 @@ export const TRAIN_CELLS = 2;
 /** why: power can ask for more, but adhesion will not give it. */
 const MAX_ACCEL = 1.0;
 const G = 9.81;
+/** why: RailOS takes 80% of a train's power as reaching the rail. */
+const POWER_AT_RAIL = 0.8;
+/** why: how fast a train with no power slows down, in m/s², as in RailOS. */
+const COASTING_BRAKE = 0.03;
+/** why: as in RailOS, buffers met at up to 1 km/h stop a train without harm. */
+const BUFFER_SPEED_MS = 1 / 3.6;
 /** why: closer than this counts as arrived, so the train does not creep up to the stop forever. */
 const SNAP_M = 0.05;
 /** why: the approach speed the brakes can always stop from, inside one step. */
@@ -57,7 +65,9 @@ export type MoveEvent =
 	| { type: "stopped"; train: Train; reason: WaitReason }
 	| { type: "spad"; train: Train; seg: Seg }
 	| { type: "crash"; train: Train; others: Train[] }
-	| { type: "crossingCrash"; train: Train; seg: Seg };
+	| { type: "crossingCrash"; train: Train; seg: Seg }
+	| { type: "bufferCrash"; train: Train; seg: Seg }
+	| { type: "derailed"; train: Train; seg: Seg };
 
 interface Ahead {
 	/** why: metres to the nearest stop, or infinity when nothing ahead requires one. */
@@ -71,6 +81,12 @@ interface Ahead {
 const PLANNING_BRAKE_FRACTION = 0.5;
 const planningBrake = (train: Train): number =>
 	train.brakeRate * PLANNING_BRAKE_FRACTION;
+
+export const hasPower = (train: Train): boolean => train.powerW > 0;
+
+/** why: a wreck stays where it is until the signaller removes it. */
+export const isWrecked = (train: Pick<Train, "status">): boolean =>
+	train.status === "crashed" || train.status === "derailed";
 
 function effectiveMaxSpeed(train: Train): number {
 	const base =
@@ -176,13 +192,91 @@ function horizon(train: Train): number {
 const locationOf = (graph: RailGraph, seg: Seg | null): string | null =>
 	seg ? nodeOf(graph, seg.node).location : null;
 
-function lookAhead(
+/** why: what a train goes by as it looks ahead, gathered once for the whole look. */
+interface Outlook {
+	graph: RailGraph;
+	state: SimState;
+	train: Train;
+	/** why: the track every other train holds. */
+	others: ReadonlyMap<number, number>;
+	stopAt: string | null;
+	allowedRedSignalNode: number | null;
+}
+
+function outlookOf(
 	graph: RailGraph,
 	state: SimState,
 	train: Train,
-	others: ReadonlyMap<number, number>,
 	stopAt: string | null,
-): Ahead {
+): Outlook {
+	return {
+		graph,
+		state,
+		train,
+		others: trainKeys(
+			graph,
+			state.trains.filter((t) => t !== train),
+		),
+		stopAt,
+		allowedRedSignalNode:
+			train.control.mode === "signaller"
+				? train.control.allowedRedSignalNode
+				: clearedCallOnNode(graph, state, train),
+	};
+}
+
+function isRedAgainst(outlook: Outlook, seg: Seg): boolean {
+	const { graph, state, allowedRedSignalNode } = outlook;
+	return (
+		isFacingSignal(graph, seg) &&
+		state.aspects[seg.node] === 0 &&
+		seg.node !== allowedRedSignalNode
+	);
+}
+
+const trainOn = ({ graph, others }: Outlook, seg: Seg): boolean =>
+	others.has(occKeyOf(graph, seg));
+
+/** why: as far as the next signal, whatever it shows, because beyond it the signal does the protecting. */
+function clearToNextSignal(outlook: Outlook): boolean {
+	const { graph, state, train } = outlook;
+	let seg = nextSeg(graph, state.lies, front(train));
+	for (let i = 0; seg && i < graph.nodes.length; i++) {
+		if (trainOn(outlook, seg)) return false;
+		if (isFacingSignal(graph, seg)) return true;
+		seg = nextSeg(graph, state.lies, seg);
+	}
+	return true;
+}
+
+/**
+ * why: a train standing right behind another does not start into it. Once held
+ * it waits for the line to be clear as far as the next signal, or it would set
+ * off as soon as the one ahead moved a cell and run into the back of it.
+ */
+function isHeldBehindTrain(outlook: Outlook): boolean {
+	const { graph, state, train } = outlook;
+	if (train.control.mode !== "timetable") return false;
+	if (train.speed > 0) return false;
+	const next = nextSeg(graph, state.lies, front(train));
+	if (!next || isRedAgainst(outlook, next)) return false;
+	return (
+		trainOn(outlook, next) ||
+		(train.wait === "train" && !clearToNextSignal(outlook))
+	);
+}
+
+/** why: a train due to leave a platform asks this first, so it is not logged as gone while it cannot move. */
+export function heldBehindTrain(
+	graph: RailGraph,
+	state: SimState,
+	train: Train,
+): boolean {
+	return isHeldBehindTrain(outlookOf(graph, state, train, null));
+}
+
+function lookAhead(outlook: Outlook): Ahead {
+	const { graph, state, train } = outlook;
 	let seg = front(train);
 	let dist = segLength(graph, seg) - train.frontM;
 	let limit = Math.min(
@@ -191,21 +285,12 @@ function lookAhead(
 	);
 	const bp = planningBrake(train);
 	const reach = horizon(train);
-	const allowedRedSignalNode =
-		train.control.mode === "signaller"
-			? train.control.allowedRedSignalNode
-			: clearedCallOnNode(graph, state, train);
+	if (isHeldBehindTrain(outlook)) {
+		return { authority: 0, reason: "train", limit };
+	}
 	while (dist < reach) {
 		const next = nextSeg(graph, state.lies, seg);
-		const reason = stopReason(
-			graph,
-			state,
-			others,
-			stopAt,
-			seg,
-			next,
-			allowedRedSignalNode,
-		);
+		const reason = stopReason(outlook, seg, next);
 		if (reason) return { authority: Math.max(0, dist), reason, limit };
 		if (!next) break;
 		const lim = speedLimit(graph, next);
@@ -217,34 +302,23 @@ function lookAhead(
 }
 
 /** why: `next` null means the train is leaving the railway, which is not itself a reason to stop. */
-function stopReason(
-	graph: RailGraph,
-	state: SimState,
-	others: ReadonlyMap<number, number>,
-	stopAt: string | null,
-	seg: Seg,
-	next: Seg | null,
-	allowedRedSignalNode: number | null,
-): WaitReason {
-	const here = locationOf(graph, seg);
-	if (stopAt && here === stopAt && locationOf(graph, next) !== stopAt) {
-		return "station";
-	}
+function stopReason(outlook: Outlook, seg: Seg, next: Seg | null): WaitReason {
+	const { graph, train, stopAt } = outlook;
+	const dueHere = stopAt !== null && locationOf(graph, seg) === stopAt;
+	if (dueHere && locationOf(graph, next) !== stopAt) return "station";
 	if (!next) return leavesMap(graph, seg) ? null : "buffers";
-	if (
-		isFacingSignal(graph, next) &&
-		state.aspects[next.node] === 0 &&
-		next.node !== allowedRedSignalNode
-	) {
-		return "signal";
-	}
-	// why: RailOS trains do not look out for a train on a diagonal that crosses theirs, so one with no signal in between runs into it.
-	if (others.has(occKeyOf(graph, next))) return "train";
-	if (liesAgainst(graph, state.lies, next)) return "points";
-	return null;
+	if (isRedAgainst(outlook, next)) return "signal";
+	// why: RailOS trains stop behind another only at a platform they are due to call at, or when the signaller drives them. Anywhere else, only a signal keeps them apart.
+	const looksOut = dueHere || train.control.mode === "signaller";
+	return looksOut && trainOn(outlook, next) ? "train" : null;
 }
 
-function nextSpeed(train: Train, ahead: Ahead, dt: number): number {
+function nextSpeed(
+	graph: RailGraph,
+	train: Train,
+	ahead: Ahead,
+	dt: number,
+): number {
 	const bp = planningBrake(train);
 	const room = ahead.authority - SNAP_M;
 	const curve =
@@ -257,11 +331,18 @@ function nextSpeed(train: Train, ahead: Ahead, dt: number): number {
 	const target = Math.min(ahead.limit, curve);
 	const v = train.speed;
 	if (v > target) return Math.max(target, v - train.brakeRate * dt);
+	if (!hasPower(train)) return Math.min(target, coastedSpeed(graph, train, dt));
 	const accel = Math.min(
 		MAX_ACCEL,
-		train.powerW / (train.massKg * Math.max(v, 0.1)),
+		(train.powerW * POWER_AT_RAIL) / (train.massKg * Math.max(v, 0.1)),
 	);
 	return Math.min(target, v + accel * dt);
+}
+
+/** why: a train coming in or going out keeps its speed, as in RailOS, so it never stands half off the railway. */
+function coastedSpeed(graph: RailGraph, train: Train, dt: number): number {
+	if (nodeOf(graph, front(train).node).kind === "exit") return train.speed;
+	return Math.max(0, train.speed - COASTING_BRAKE * dt);
 }
 
 function applySignallerOrder(train: Train, ahead: Ahead): Ahead {
@@ -287,6 +368,16 @@ function canStopAtBoundary(train: Train, authority: number): boolean {
 	);
 }
 
+/**
+ * why: RailOS stops a train dead only at a platform it is due to call at, and
+ * at the end of a step the signaller ordered. Anything else that it is too
+ * fast to stop for, it runs into.
+ */
+function stopsDead(train: Train, reason: WaitReason): boolean {
+	if (reason === "train") return train.control.mode === "timetable";
+	return reason === "station" || reason === "signaller";
+}
+
 function stopTrainAtBoundary(
 	train: Train,
 	ahead: Ahead,
@@ -307,6 +398,7 @@ function stopTrainAtBoundary(
 		train.control.order = { kind: "stop" };
 		train.wait = ahead.reason ?? "signaller";
 	}
+	if (!hasPower(train)) train.wait = "power";
 	return ahead.authority;
 }
 
@@ -320,13 +412,18 @@ function settleTrainMotion(
 ): number {
 	const reachesStop =
 		move >= ahead.authority - 1e-6 &&
-		(canStopAtBoundary(train, ahead.authority) || ahead.reason !== "signal");
+		(canStopAtBoundary(train, ahead.authority) ||
+			stopsDead(train, ahead.reason));
 	if (reachesStop) {
 		return stopTrainAtBoundary(train, ahead, wasMoving, isStopping, events);
 	}
 	if (move > 0) {
 		train.status = "running";
 		train.wait = null;
+	} else if (!hasPower(train)) {
+		if (wasMoving) events.push({ type: "stopped", train, reason: "power" });
+		train.status = "waiting";
+		train.wait = "power";
 	} else if (isStopping && train.speed === 0) {
 		train.status = "waiting";
 		train.wait =
@@ -366,19 +463,15 @@ export function moveTrain(
 ): void {
 	if (train.status !== "running" && train.status !== "waiting") return;
 
-	const others = trainKeys(
-		graph,
-		state.trains.filter((t) => t !== train),
-	);
 	const ahead = applySignallerOrder(
 		train,
-		lookAhead(graph, state, train, others, stopAt),
+		lookAhead(outlookOf(graph, state, train, stopAt)),
 	);
 	const isStopping =
 		train.control.mode === "signaller" && train.control.order.kind === "stop";
 
 	const wasMoving = train.speed > 0;
-	train.speed = nextSpeed(train, ahead, dt);
+	train.speed = nextSpeed(graph, train, ahead, dt);
 	const move = settleTrainMotion(
 		train,
 		ahead,
@@ -449,9 +542,18 @@ function advanceFront(
 		const current = front(train);
 		const len = segLength(graph, current);
 		if (train.frontM <= len + 1e-9 || leavesMap(graph, current)) return;
+		// why: only once the whole cell is behind the front, as in RailOS, so a train that stops at its end has not derailed yet.
+		if (liesAgainst(graph, state.lies, current)) {
+			train.frontM = len;
+			events.push({ type: "derailed", train, seg: current });
+			return;
+		}
 		const next = nextSeg(graph, state.lies, current);
 		if (!next) {
 			train.frontM = len;
+			if (train.speed > BUFFER_SPEED_MS) {
+				events.push({ type: "bufferCrash", train, seg: current });
+			}
 			return;
 		}
 		train.frontM -= len;
@@ -492,11 +594,7 @@ export function safeEntrySpeed(
 	state: SimState,
 	train: Train,
 ): number {
-	const others = trainKeys(
-		graph,
-		state.trains.filter((t) => t !== train),
-	);
-	const ahead = lookAhead(graph, state, train, others, null);
+	const ahead = lookAhead(outlookOf(graph, state, train, null));
 	const stop = Math.sqrt(2 * planningBrake(train) * ahead.authority);
 	return Math.min(train.speed, ahead.limit, stop);
 }

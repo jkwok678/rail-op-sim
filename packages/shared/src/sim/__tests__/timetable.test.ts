@@ -566,7 +566,7 @@ describe("splits and joins", () => {
 			depart: t("06:00"),
 			minDwellSeconds: 120,
 		};
-		const { log } = runLog(
+		const { engine } = runLog(
 			map,
 			timetable([
 				service("1A01", [
@@ -586,17 +586,13 @@ describe("splits and joins", () => {
 					{ train: undefined },
 				),
 			]),
-			600,
+			100,
 		);
-		const at = (headcode: string) => {
-			const entry = log.find((l) =>
-				l.includes(`${headcode} departed from Bay`),
-			);
-			if (!entry) throw new Error(log.join("\n"));
-			const [h = 0, m = 0, s = 0] = entry.slice(0, 8).split(":").map(Number);
-			return h * 3600 + m * 60 + s;
+		const releaseAt = (headcode: string) => {
+			const train = engine.state.trains.find((tr) => tr.headcode === headcode);
+			return defined(train?.working.releaseAt, `${headcode} releaseAt`);
 		};
-		expect(at("1A01") - at("2B01")).toBe(30);
+		expect(releaseAt("1A01") - releaseAt("2B01")).toBe(30);
 	});
 
 	it("couples an adjacent train on and drops it from the railway", () => {
@@ -766,6 +762,7 @@ describe("splits and joins", () => {
 				]),
 				service("1B01", [
 					enter("06:00", 0, 1),
+					{ kind: "stop", location: "Bay", arrive: t("06:00") },
 					{ kind: "finishJoin", time: t("06:00"), otherRef: "1A01" },
 				]),
 			]),

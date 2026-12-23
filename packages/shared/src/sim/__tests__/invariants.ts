@@ -493,6 +493,16 @@ function clearAhead(
 	});
 }
 
+/** why: points cannot move under a train, so any but its front cell lying against it means it ran through them and stayed on. */
+function checkDerailed(graph: RailGraph, state: SimState, out: string[]) {
+	for (const train of state.trains) {
+		for (const seg of train.segs.slice(0, -1)) {
+			if (!liesAgainst(graph, state.lies, seg)) continue;
+			out.push(`I12: train ${train.id} ran through points set against it`);
+		}
+	}
+}
+
 /** why: every violation is listed, so one failing case shows every invariant it broke. */
 export function checkInvariants(
 	engine: Engine,
@@ -510,15 +520,17 @@ export function checkInvariants(
 	checkLocks(graph, prev, state, out);
 	checkCorners(graph, state, out);
 	checkTrainShape(graph, state, out);
+	checkDerailed(graph, state, out);
 	checkNoRouteUnderTrain(graph, state, out);
 	checkRoutesJoined(graph, state, out);
 	checkRouteEnds(graph, state, out);
 	checkReferences(state, out);
 	checkDepartures(graph, state, out);
 	checkAspects(graph, state, out);
-	if (safe && (state.counters.spads > 0 || state.counters.crashedTrains > 0)) {
+	const { spads, crashedTrains, derailments } = state.counters;
+	if (safe && spads + crashedTrains + derailments > 0) {
 		out.push(
-			`safe: ${state.counters.spads} SPADs and ${state.counters.crashedTrains} crashed trains`,
+			`safe: ${spads} SPADs, ${crashedTrains} crashed trains and ${derailments} derailments`,
 		);
 	}
 	return out;

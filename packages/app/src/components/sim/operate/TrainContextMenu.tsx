@@ -1,4 +1,9 @@
-import { isOneOf, type SimCommand, type TrainView } from "@rail-op-sim/shared";
+import {
+	isOneOf,
+	isWrecked,
+	type SimCommand,
+	type TrainView,
+} from "@rail-op-sim/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Separator } from "#/components/ui/separator";
 import { type TrainDialogKind, useOperateStore } from "#/store/operate-store";
@@ -80,7 +85,7 @@ const MENU_WIDTH = 224;
 const DEFAULT_MENU_HEIGHT = 380;
 const EDGE_MARGIN = 8;
 
-const BLOCKED_WAITS = new Set(["signal", "train", "points", "buffers"]);
+const BLOCKED_WAITS = new Set(["signal", "train", "buffers", "power"]);
 
 interface TrainMenuContext {
 	train: TrainView;
@@ -125,7 +130,8 @@ function movementMenuItems({
 		{
 			id: "moveForwards",
 			label: "Move Forwards",
-			enabled: canMove && train.signallerMode !== "move",
+			enabled:
+				canMove && train.signallerMode !== "move" && waitingFor !== "power",
 			group: 2,
 		},
 		{
@@ -210,7 +216,7 @@ export function trainMenuItems(
 ): TrainMenuItem[] {
 	const ctx: TrainMenuContext = {
 		train,
-		alive: train.status !== "crashed",
+		alive: !isWrecked(train),
 		stopped: train.speedKmh < 0.01,
 		controlled: train.signallerControl,
 		timetableRowCount,
@@ -251,7 +257,7 @@ function dispatchTrainMenuItem(
 		sendMenuCommand(id, train.id);
 		return;
 	}
-	if (id === "removeTrain" && train.status === "crashed") {
+	if (id === "removeTrain" && isWrecked(train)) {
 		sendMenuCommand(id, train.id);
 		return;
 	}

@@ -30,6 +30,9 @@ import { releaseOnReversal, releaseUnder } from "./routes";
 import type { ServiceIndex } from "./serviceIndex";
 import {
 	cellsInto,
+	hasPower,
+	heldBehindTrain,
+	isWrecked,
 	safeEntrySpeed,
 	segsOccupied,
 	startPosition,
@@ -192,6 +195,33 @@ function startHeldByRoute(
 	return routes.some((route) => !routeAdmits(graph, route, segs));
 }
 
+/**
+ * why: a train coming in also needs the first cell inside, because it does not
+ * look out for a train standing there or for points set against it.
+ */
+function startBlocked(
+	graph: RailGraph,
+	state: SimState,
+	segs: readonly Seg[],
+): string | null {
+	const lead = segs.at(-1);
+	const inside =
+		lead && nodeOf(graph, lead.node).kind === "exit"
+			? nextSeg(graph, state.lies, lead)
+			: null;
+	const needed = inside ? [...segs, inside] : segs;
+	if (segsOccupied(graph, state.trains, needed)) {
+		return "its start position is occupied";
+	}
+	if (needed.some((seg) => lockedHolder(graph, state, seg))) {
+		return "its start is on locked track";
+	}
+	if (needed.some((seg) => liesAgainst(graph, state.lies, seg))) {
+		return "the points there are set against it";
+	}
+	return null;
+}
+
 function reportBlocked(
 	ctx: RunnerContext,
 	run: ServiceRun,
@@ -220,12 +250,9 @@ function dispatch(
 		run.status = "done";
 		return;
 	}
-	if (segsOccupied(graph, state.trains, position.segs)) {
-		reportBlocked(ctx, run, headcode, "its start position is occupied");
-		return;
-	}
-	if (position.segs.some((seg) => lockedHolder(graph, state, seg))) {
-		reportBlocked(ctx, run, headcode, "its start is on locked track");
+	const blocked = startBlocked(graph, state, position.segs);
+	if (blocked) {
+		reportBlocked(ctx, run, headcode, blocked);
 		return;
 	}
 	if (startHeldByRoute(graph, state, position.segs)) {
@@ -331,7 +358,7 @@ export function stopTarget(ctx: RunnerContext, train: Train): string | null {
 
 export function nextActionText(ctx: RunnerContext, train: Train): string {
 	const w = train.working;
-	if (train.status === "crashed") return "crashed";
+	if (isWrecked(train)) return train.status;
 	if (w.done) return "finished";
 	const a = actionsOf(ctx, w)[w.index];
 	return a ? describeAction(a, w.at, offsetOf(ctx, w)) : "";
@@ -512,7 +539,7 @@ export function timetableStepState(
 	status: TrainStatus,
 ): TrainTimetableState {
 	if (i < index || (workingDone && status === "finished")) return "done";
-	if (!workingDone && status !== "crashed" && i === index) return "next";
+	if (!workingDone && !isWrecked({ status }) && i === index) return "next";
 	return "upcoming";
 }
 
@@ -594,7 +621,7 @@ function departFromStop(
 	const w = train.working;
 	const booked = (a.depart ?? a.arrive ?? 0) + offsetOf(ctx, w);
 	w.releaseAt ??= releaseTime(w, booked, minDwell(a));
-	if (ctx.state.time < w.releaseAt) return;
+	if (!isClearToLeave(ctx, train, w.releaseAt)) return;
 	ctx.log.timed(
 		ctx.state.time,
 		booked,
@@ -608,7 +635,35 @@ function departFromStop(
 function leaveWhenReady(ctx: RunnerContext, train: Train): void {
 	const w = train.working;
 	w.releaseAt ??= releaseTime(w, Number.NEGATIVE_INFINITY, DEFAULT_DWELL);
-	if (ctx.state.time >= w.releaseAt) setOff(ctx, train);
+	if (isClearToLeave(ctx, train, w.releaseAt)) setOff(ctx, train);
+}
+
+/**
+ * why: a train that is due away but cannot move has not departed, so its
+ * lateness keeps growing. `wait` is kept up from the moment it arrives,
+ * because a train that has stood right ahead of it holds it until the line is
+ * clear to the next signal, even if that one leaves first.
+ */
+function isClearToLeave(
+	ctx: RunnerContext,
+	train: Train,
+	releaseAt: number,
+): boolean {
+	const { graph, state, log } = ctx;
+	const behind = heldBehindTrain(graph, state, train);
+	train.wait = behind ? "train" : null;
+	if (state.time < releaseAt) return false;
+	if (hasPower(train) && !behind) return true;
+	const why = behind
+		? "can't depart because there is a train in front"
+		: "can't depart because it has no power";
+	reportOnce(train, () =>
+		log.warning(
+			state.time,
+			`${train.headcode} ${why} at ${standingAt(ctx, train)}`,
+		),
+	);
+	return false;
 }
 
 function setOff(ctx: RunnerContext, train: Train): void {
@@ -617,6 +672,7 @@ function setOff(ctx: RunnerContext, train: Train): void {
 	w.arrivedAt = null;
 	w.releaseAt = null;
 	w.extraDwell = 0;
+	w.heldReported = false;
 	w.lastActionAt = ctx.state.time;
 	train.status = "waiting";
 	train.wait = null;

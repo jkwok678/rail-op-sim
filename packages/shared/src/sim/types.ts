@@ -74,9 +74,9 @@ export type WaitReason =
 	| "signal"
 	| "train"
 	| "buffers"
-	| "points"
 	| "station"
 	| "signaller"
+	| "power"
 	| null;
 
 export type TrainStatus =
@@ -85,6 +85,7 @@ export type TrainStatus =
 	| "waiting"
 	| "spad"
 	| "crashed"
+	| "derailed"
 	| "finished";
 
 export type SignallerMode = "stop" | "move" | "step";
@@ -134,6 +135,7 @@ export interface Train {
 	headcode: string;
 	description: string;
 	massKg: number;
+	/** why: the engine's own output, as the timetable gives it. Less than this reaches the rail. */
 	powerW: number;
 	/** why: full-service deceleration, in m/s². */
 	brakeRate: number;
@@ -195,6 +197,7 @@ export interface Counters {
 	spads: number;
 	/** why: routes locked in front of a moving train. Each put a signal back to red that the train may not stop at. */
 	spadRisks: number;
+	derailments: number;
 	crashedTrains: number;
 	/**
 	 * why: minutes the barriers were down beyond the traffic. All of a down

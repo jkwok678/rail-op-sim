@@ -9,13 +9,7 @@ import {
 	type Seg,
 	segLength,
 } from "./graph";
-import {
-	holderOf,
-	liesAgainst,
-	nextSeg,
-	sameSeg,
-	trainKeys,
-} from "./occupancy";
+import { holderOf, nextSeg, sameSeg, trainKeys } from "./occupancy";
 import {
 	actionsOf,
 	becomeService,
@@ -29,6 +23,7 @@ import {
 	reverse,
 	segLengthOf,
 } from "./timetable";
+import { hasPower, isWrecked } from "./trains";
 import type {
 	CommandResult,
 	SimCommand,
@@ -40,13 +35,21 @@ import type {
 const ok = (message?: string): CommandResult =>
 	message ? { ok: true, message } : { ok: true };
 const fail = (message: string): CommandResult => ({ ok: false, message });
+const NO_POWER = "The train has no power.";
 
-/** why: a signal, train, points, or buffers still blocks a train the signaller is driving. A station wait does not. */
+/** why: null when the train still runs. */
+function wreckRefusal(train: Train, cannot: string): string | null {
+	if (!isWrecked(train)) return null;
+	const kind = train.status === "derailed" ? "Derailed" : "Crashed";
+	return `${kind} trains cannot ${cannot}.`;
+}
+
+/** why: a signal, a train, buffers or no power still blocks a train the signaller is driving. A station wait does not. */
 const OBSTRUCTION_WAIT = new Set<WaitReason>([
 	"signal",
 	"train",
-	"points",
 	"buffers",
+	"power",
 ]);
 
 function isFinishAction(a: Action): boolean {
@@ -79,9 +82,8 @@ export function canRestoreTimetable(
 	graph: RailGraph,
 	train: Train,
 ): { ok: true } | { ok: false; reason: string } {
-	if (train.status === "crashed") {
-		return { ok: false, reason: "Crashed trains cannot be controlled." };
-	}
+	const wrecked = wreckRefusal(train, "be controlled");
+	if (wrecked) return { ok: false, reason: wrecked };
 	if (train.control.mode !== "signaller") {
 		return { ok: false, reason: "Train is already under timetable control." };
 	}
@@ -127,7 +129,7 @@ export function availableFollowOnService(
 	train: Train,
 ): FollowOnCandidate | null {
 	if (
-		train.status === "crashed" ||
+		isWrecked(train) ||
 		train.control.mode !== "timetable" ||
 		train.working.done ||
 		train.speed > 0 ||
@@ -200,12 +202,12 @@ export function handleTrainCommand(
 function requireControllableTrain(
 	ctx: RunnerContext,
 	trainId: number,
-	crashedMessage = "Crashed trains cannot be controlled.",
+	cannot = "be controlled",
 ): Train | CommandResult {
 	const train = findTrain(ctx, trainId);
 	if (!train) return fail("Train not found.");
-	if (train.status === "crashed") return fail(crashedMessage);
-	return train;
+	const wrecked = wreckRefusal(train, cannot);
+	return wrecked ? fail(wrecked) : train;
 }
 
 function takeControl(ctx: RunnerContext, trainId: number): CommandResult {
@@ -290,14 +292,11 @@ function restoreTimetable(ctx: RunnerContext, trainId: number): CommandResult {
 }
 
 function moveForwards(ctx: RunnerContext, trainId: number): CommandResult {
-	const train = requireControllableTrain(
-		ctx,
-		trainId,
-		"Crashed trains cannot be moved.",
-	);
+	const train = requireControllableTrain(ctx, trainId, "be moved");
 	if ("ok" in train) return train;
 	if (train.control.mode !== "signaller")
 		return fail("Take signaller control before ordering movement.");
+	if (train.speed <= 0 && !hasPower(train)) return fail(NO_POWER);
 
 	train.control.order = { kind: "move" };
 	if (train.speed <= 0) {
@@ -327,10 +326,8 @@ function stopTrain(ctx: RunnerContext, trainId: number): CommandResult {
 }
 
 function changeDirection(ctx: RunnerContext, trainId: number): CommandResult {
-	const train = findTrain(ctx, trainId);
-	if (!train) return fail("Train not found.");
-	if (train.status === "crashed")
-		return fail("Crashed trains cannot change direction.");
+	const train = requireControllableTrain(ctx, trainId, "change direction");
+	if ("ok" in train) return train;
 	if (train.control.mode !== "signaller")
 		return fail("Take signaller control before changing direction.");
 	if (train.speed > 0)
@@ -387,21 +384,17 @@ function stepDistanceAhead(
 	if (holderOf(graph, others, next) !== undefined) {
 		return "Track ahead is occupied by another train.";
 	}
-	if (liesAgainst(graph, state.lies, next)) {
-		return "Points ahead are set against the train.";
-	}
 	return rem + segLength(graph, next);
 }
 
 function stepForward(ctx: RunnerContext, trainId: number): CommandResult {
-	const train = findTrain(ctx, trainId);
-	if (!train) return fail("Train not found.");
-	if (train.status === "crashed")
-		return fail("Crashed trains cannot step forward.");
+	const train = requireControllableTrain(ctx, trainId, "step forward");
+	if ("ok" in train) return train;
 	if (train.control.mode !== "signaller")
 		return fail("Take signaller control before stepping forward.");
 	if (train.speed > 0)
 		return fail("Train must be stopped before stepping forward.");
+	if (!hasPower(train)) return fail(NO_POWER);
 	const front = train.segs.at(-1);
 	if (!front) return fail("Train is not on the railway.");
 
@@ -419,13 +412,13 @@ function stepForward(ctx: RunnerContext, trainId: number): CommandResult {
 }
 
 function passRed(ctx: RunnerContext, trainId: number): CommandResult {
-	const train = findTrain(ctx, trainId);
-	if (!train) return fail("Train not found.");
-	if (train.status === "crashed") return fail("Crashed trains cannot move.");
+	const train = requireControllableTrain(ctx, trainId, "move");
+	if ("ok" in train) return train;
 	if (train.control.mode !== "signaller")
 		return fail("Take signaller control before passing a red signal.");
 	if (train.speed > 0)
 		return fail("Train must be stopped before passing a red signal.");
+	if (!hasPower(train)) return fail(NO_POWER);
 
 	const { graph, state } = ctx;
 	const front = train.segs.at(-1);
@@ -448,7 +441,7 @@ function passRed(ctx: RunnerContext, trainId: number): CommandResult {
 function removeTrain(ctx: RunnerContext, trainId: number): CommandResult {
 	const train = findTrain(ctx, trainId);
 	if (!train) return fail("Train not found.");
-	if (train.status !== "crashed") {
+	if (!isWrecked(train)) {
 		if (train.control.mode !== "signaller") {
 			return fail("Take signaller control before removing a train.");
 		}
@@ -495,10 +488,8 @@ function joinOrientation(other: Train, next: Seg): "front" | "rear" | null {
 }
 
 function signallerJoin(ctx: RunnerContext, trainId: number): CommandResult {
-	const train = findTrain(ctx, trainId);
-	if (!train) return fail("Train not found.");
-	if (train.status === "crashed")
-		return fail("Crashed trains cannot join another train.");
+	const train = requireControllableTrain(ctx, trainId, "join another train");
+	if ("ok" in train) return train;
 	if (train.control.mode !== "signaller")
 		return fail("Take signaller control before joining trains.");
 	if (train.speed > 0) return fail("Train must be stopped before joining.");
@@ -514,8 +505,7 @@ function signallerJoin(ctx: RunnerContext, trainId: number): CommandResult {
 		(t) => t !== train && t.segs.some((s) => occKeyOf(graph, s) === nextKey),
 	);
 	if (!other) return fail("There is no train immediately ahead to join.");
-	if (other.status === "crashed")
-		return fail("Cannot join to a crashed train.");
+	if (isWrecked(other)) return fail(`Cannot join to a ${other.status} train.`);
 	if (other.speed > 0)
 		return fail("The train ahead must be stopped before joining.");
 	if (other.control.mode !== "signaller") {
@@ -590,10 +580,12 @@ function skipActions(
 	trainId: number,
 	toIndex: number,
 ): CommandResult {
-	const train = findTrain(ctx, trainId);
-	if (!train) return fail("Train not found.");
-	if (train.status === "crashed")
-		return fail("Crashed trains cannot skip timetabled actions.");
+	const train = requireControllableTrain(
+		ctx,
+		trainId,
+		"skip timetabled actions",
+	);
+	if ("ok" in train) return train;
 	if (train.control.mode !== "timetable")
 		return fail(
 			"Restore timetable control before skipping timetabled actions.",
@@ -642,11 +634,7 @@ function checkBecomeNewServicePreconditions(
 			candidate: NonNullable<ReturnType<typeof availableFollowOnService>>;
 	  }
 	| CommandResult {
-	const train = requireControllableTrain(
-		ctx,
-		trainId,
-		"Crashed trains cannot become a new service.",
-	);
+	const train = requireControllableTrain(ctx, trainId, "become a new service");
 	if ("ok" in train) return train;
 	if (train.control.mode !== "timetable") {
 		return fail(

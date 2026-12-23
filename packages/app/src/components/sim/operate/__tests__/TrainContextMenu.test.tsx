@@ -119,9 +119,28 @@ describe("trainMenuItems", () => {
 		expect(isEnabled(joinItems, "signallerJoin")).toBe(true);
 		expect(isEnabled(joinItems, "restoreTimetable")).toBe(false);
 
-		// Crashed trains can always be removed even without signaller control.
-		const crashed = train({ status: "crashed", speedKmh: 0 });
-		expect(isEnabled(trainMenuItems(crashed, 4), "removeTrain")).toBe(true);
+		// A wreck can always be removed, even without signaller control.
+		for (const status of ["crashed", "derailed"] as const) {
+			const wreck = trainMenuItems(train({ status, speedKmh: 0 }), 4);
+			expect(isEnabled(wreck, "removeTrain")).toBe(true);
+			expect(isEnabled(wreck, "takeControl")).toBe(false);
+		}
+	});
+
+	it("does not offer to move a train that has no power", () => {
+		const items = trainMenuItems(
+			train({
+				status: "waiting",
+				wait: "power",
+				speedKmh: 0,
+				signallerControl: true,
+				signallerMode: "stop",
+			}),
+			4,
+		);
+		expect(isEnabled(items, "moveForwards")).toBe(false);
+		expect(isEnabled(items, "stepForward")).toBe(false);
+		expect(isEnabled(items, "changeDirection")).toBe(true);
 	});
 });
 
