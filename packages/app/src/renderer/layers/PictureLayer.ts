@@ -9,7 +9,7 @@ import {
 } from "pixi.js";
 import { CELL_SIZE, gridToWorld } from "#/lib/grid";
 import { normalizeCssColor } from "#/lib/svgColors";
-import { decodePicture } from "#/renderer/decodePicture";
+import { type DecodedPicture, decodePicture } from "#/renderer/decodePicture";
 
 /** why: RailOS draws its cells 16 pixels wide, and authors size their pictures for that. */
 const PICTURE_PIXEL = CELL_SIZE / 16;
@@ -67,6 +67,15 @@ function createDrawing(
 	return sprite;
 }
 
+function textureOf({ bitmap }: DecodedPicture): Texture {
+	try {
+		return new Texture({ source: new ImageSource({ resource: bitmap }) });
+	} catch (err) {
+		bitmap.close();
+		throw err;
+	}
+}
+
 function release(state: ImageState): void {
 	if (state.kind !== "ready") return;
 	state.texture.destroy(true);
@@ -108,8 +117,7 @@ export function createPictureLayer(decode = decodePicture): PictureLayer {
 		let next: ImageState;
 		try {
 			const decoded = await decode(image);
-			const source = new ImageSource({ resource: decoded.bitmap });
-			next = { kind: "ready", texture: new Texture({ source }), ...decoded };
+			next = { kind: "ready", texture: textureOf(decoded), ...decoded };
 		} catch (err) {
 			console.warn(`The picture “${image.name}” cannot be drawn`, err);
 			next = { kind: "failed" };

@@ -118,6 +118,25 @@ describe("PictureLayer", () => {
 		expect(bitmap.close).toHaveBeenCalledOnce();
 	});
 
+	it("frees one that no texture can be made of", async () => {
+		const close = vi.fn();
+		const bitmap = Object.defineProperty(bitmapOf(1, 1), "width", {
+			get() {
+				throw new Error("lost");
+			},
+		});
+		const layer = createPictureLayer(async () => ({
+			bitmap: Object.assign(bitmap, { close }),
+			width: 1,
+			height: 1,
+		}));
+		const map = new Map_();
+		map.addPicture(station, 0, 0);
+		layer.sync(map);
+		await settle();
+		expect(close).toHaveBeenCalledOnce();
+	});
+
 	it("drops one removed while it was decoding", async () => {
 		const { layer, done, drawn } = heldLayer();
 		const map = new Map_();
