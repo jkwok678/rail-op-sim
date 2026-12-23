@@ -4,6 +4,7 @@ import type { Timetable } from "../types";
 import { cellText } from "../workingLines";
 import { type Place, type Working, workingsOf } from "../workings";
 import { type ClashCheck, type ClashRanges, findClashes } from "./clashes";
+import { checkDirections, type DirectionFinding } from "./directions";
 import { crowdedStretches, type OccupancyRow } from "./occupancy";
 import { countPlatforms } from "./platforms";
 
@@ -12,6 +13,7 @@ export interface TimetableAnalysis {
 	arrivals: ClashCheck;
 	departures: ClashCheck;
 	occupancy: OccupancyRow[];
+	directions: DirectionFinding[];
 }
 
 function isSignallerControlled({ events: [start] }: Working): boolean {
@@ -43,5 +45,6 @@ export function analyseTimetable(
 	return {
 		...findClashes(workings, nameOf, platforms, within),
 		occupancy: crowdedStretches(workings, locationOf, platforms),
+		directions: checkDirections(timetable, map),
 	};
 }

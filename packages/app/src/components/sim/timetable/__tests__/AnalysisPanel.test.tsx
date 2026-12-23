@@ -72,6 +72,7 @@ const NOTHING: TimetableAnalysis = {
 	arrivals: { withinMinutes: 0, rows: [] },
 	departures: { withinMinutes: 0, rows: [] },
 	occupancy: [],
+	directions: [],
 };
 
 const service = (ref: string): Service => ({ ref, actions: [] });
@@ -198,6 +199,40 @@ it("saves the results, but not once they are out of date", () => {
 	expect(save.title).toContain("run it again first");
 	fireEvent.click(save);
 	expect(exportTimetableAnalysis).toHaveBeenCalledTimes(1);
+});
+
+it("words each direction finding as a hint, and opens its action", () => {
+	const finding = { ref: "2B01", actionIndex: 1, location: "Alpha" };
+	vi.mocked(analyseTimetable).mockReturnValue({
+		...NOTHING,
+		directions: [
+			{ ...finding, check: "changeMayBeMissing" },
+			{ ...finding, check: "changeMayBeUnneeded", actionIndex: 2 },
+			{
+				check: "startsFacingBuffers",
+				ref: "1A01",
+				actionIndex: 0,
+				location: null,
+			},
+		],
+	});
+	render(<TimetableEditor />);
+	analyse();
+	const section = within(screen.getByRole("region", { name: "Directions" }));
+	expect(
+		section.getAllByRole("listitem").map((row) => row.textContent),
+	).toEqual([
+		"2B01 at Alphachange of direction may be missing",
+		"2B01 at Alphachange of direction may not be needed",
+		"1A01may start facing buffers",
+	]);
+	const [first] = section.getAllByRole("button");
+	if (!first) throw new Error("no finding to open");
+	fireEvent.click(first);
+	expect(useTimetableStore.getState()).toMatchObject({
+		selectedServiceRef: "2B01",
+		selectedActionIndex: 1,
+	});
 });
 
 it("says when there is nothing to report", () => {

@@ -102,7 +102,7 @@ describe("the export files", () => {
 	it("downloads the analysis of the timetable it was made from", async () => {
 		const nothing = { withinMinutes: 0, rows: [] };
 		exportTimetableAnalysis(
-			{ arrivals: nothing, departures: nothing, occupancy: [] },
+			{ arrivals: nothing, departures: nothing, occupancy: [], directions: [] },
 			{ version: 1, title: "Sunday", startTime: 0, services: [] },
 		);
 		const [blob, fileName] = vi.mocked(downloadBlob).mock.lastCall ?? [];

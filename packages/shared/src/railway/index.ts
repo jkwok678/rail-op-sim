@@ -135,6 +135,7 @@ export type {
 	ClashRow,
 	ClashTrain,
 } from "./timetable/analysis/clashes";
+export type { DirectionFinding } from "./timetable/analysis/directions";
 export type {
 	OccupancyRow,
 	PresentTrain,

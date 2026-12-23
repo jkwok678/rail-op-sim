@@ -5,6 +5,7 @@ import { Button } from "#/components/ui/button";
 import type { TimetableAnalysisState } from "#/hooks/useTimetableAnalysis";
 import { platformWords, Section, TrainButton } from "./AnalysisSection";
 import { ClashSections } from "./ClashSections";
+import { DirectionList } from "./DirectionList";
 
 const LABEL = "Analyse timetable";
 
@@ -143,6 +144,13 @@ export function AnalysisPanel({
 					<OccupancyList rows={analysis.occupancy} />
 				</Section>
 				<ClashSections analysis={analysis} setRanges={setRanges} />
+				<Section
+					title="Directions"
+					note="Worth checking, but there may be a good reason for each"
+					empty={analysis.directions.length === 0}
+				>
+					<DirectionList findings={analysis.directions} />
+				</Section>
 			</div>
 		</section>
 	);

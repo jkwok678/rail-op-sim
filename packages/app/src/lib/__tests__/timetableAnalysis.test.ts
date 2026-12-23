@@ -15,12 +15,19 @@ const read = (name: string) =>
 		"latin1",
 	);
 
-it("finds where Lea Valley has too many trains for its platforms, in well under a second", () => {
+const SAME_MINUTE = { arrivals: 0, departures: 0 };
+
+function leaValley() {
 	const { timetable } = convertRailosTimetable(
 		read("Lea Valley Lines 2022.ttb"),
 		{ title: "Lea Valley" },
 	);
 	const { map } = convertRailosRailway(read("Lea Valley.rly"));
+	return { timetable, map };
+}
+
+it("finds where Lea Valley has more trains than platforms, in well under a second", () => {
+	const { timetable, map } = leaValley();
 	const start = performance.now();
 	const { arrivals, departures, occupancy } = analyseTimetable(timetable, map, {
 		arrivals: 3,
@@ -61,4 +68,37 @@ it("finds where Lea Valley has too many trains for its platforms, in well under 
 		"Hertford East 21:03: 3 trains, 2",
 		"Hertford East 27:59: 3 trains, 2",
 	]);
+});
+
+it("questions only empty trains and freight in Lea Valley", () => {
+	const { timetable, map } = leaValley();
+	const { directions } = analyseTimetable(timetable, map, SAME_MINUTE);
+	const counts = new Map<string, number>();
+	for (const { check, location } of directions) {
+		const key = `${check} ${location}`;
+		counts.set(key, (counts.get(key) ?? 0) + 1);
+	}
+	expect([...counts].sort()).toEqual([
+		["changeMayBeUnneeded Broxbourne Down Loop", 7],
+		["changeMayBeUnneeded Chingford", 22],
+		["changeMayBeUnneeded London Fields", 2],
+		["changeMayBeUnneeded Stratford", 2],
+	]);
+});
+
+it("finds a change of direction taken out of Lea Valley", () => {
+	const { timetable, map } = leaValley();
+	const services = timetable.services.map((service) => ({
+		...service,
+		actions: service.actions.filter(({ kind }) => kind !== "changeDirection"),
+	}));
+	const { directions } = analyseTimetable(
+		{ ...timetable, services },
+		map,
+		SAME_MINUTE,
+	);
+	expect(directions).toHaveLength(150);
+	expect(new Set(directions.map(({ check }) => check))).toEqual(
+		new Set(["changeMayBeMissing"]),
+	);
 });

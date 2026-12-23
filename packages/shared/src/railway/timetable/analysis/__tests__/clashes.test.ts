@@ -277,6 +277,33 @@ describe("the analysis file", () => {
 			"Nothing to report for arrivals",
 			"Nothing to report for departures",
 			"Nothing to report for trains at locations",
+			"Nothing to report for train facing directions",
+			"Nothing to report for missing changes of direction",
+			"Nothing to report for questionable changes of direction",
+		]);
+	});
+
+	it("lists each direction finding with its service, time and place", () => {
+		const astray = train(
+			"1A01",
+			enters("09:00"),
+			passes("Alpha", "09:10"),
+			passes("Beta", "09:20"),
+			passes("Alpha", "09:30"),
+			exits("09:40"),
+		);
+		const written = timetable([astray]);
+		const analysis = analyseTimetable(written, railway(), {
+			arrivals: 0,
+			departures: 0,
+		});
+		const lines = timetableAnalysisFile(analysis, written).split("\r\n");
+		const from = lines.findIndex((l) => l.startsWith("Possibly missing"));
+		expect(lines.slice(from + 2, from + 6)).toEqual([
+			"",
+			"Service,Time,Location",
+			"",
+			"1A01,09:30,Alpha",
 		]);
 	});
 });

@@ -1,8 +1,9 @@
 import { toCsv } from "../../../util/csv";
 import { formatSimTime } from "../time";
-import type { ServiceRef, Timetable } from "../types";
+import { actionTime, type ServiceRef, type Timetable } from "../types";
 import type { TimetableAnalysis } from "./analyse";
 import type { ClashCheck } from "./clashes";
+import type { DirectionFinding } from "./directions";
 import type { OccupancyRow } from "./occupancy";
 
 type RunName = (train: { ref: ServiceRef; run: number }) => string;
@@ -97,10 +98,38 @@ const occupancySection = (
 	subject: "trains at locations",
 });
 
+/** why: one row for each finding, where RailOS prints the whole journey with a mark beside the action. */
+const directionSection =
+	(check: DirectionFinding["check"], subject: string, about: string[]) =>
+	(
+		{ directions }: TimetableAnalysis,
+		_runName: RunName,
+		{ services }: Timetable,
+	): FileSection => {
+		const byRef = new Map(services.map((service) => [service.ref, service]));
+		return {
+			about,
+			columns: [["Service", "Time", "Location"]],
+			rows: directions
+				.filter((finding) => finding.check === check)
+				.map(({ ref, actionIndex, location }) => {
+					const action = byRef.get(ref)?.actions[actionIndex];
+					const time = action ? actionTime(action) : null;
+					return [
+						ref,
+						time === null ? "" : formatSimTime(time),
+						location ?? "",
+					];
+				}),
+			subject,
+		};
+	};
+
 /** why: in RailOS's order. */
 const SECTIONS: ((
 	analysis: TimetableAnalysis,
 	runName: RunName,
+	timetable: Timetable,
 ) => FileSection)[] = [
 	({ arrivals }, runName) =>
 		clashSection(arrivals, runName, {
@@ -119,6 +148,17 @@ const SECTIONS: ((
 			code: "exit",
 		}),
 	({ occupancy }, runName) => occupancySection(occupancy, runName),
+	directionSection("startsFacingBuffers", "train facing directions", [
+		"Train facing direction on creation analysis: services facing buffers on creation with no immediate change of direction.",
+	]),
+	directionSection("changeMayBeMissing", "missing changes of direction", [
+		"Possibly missing changes of direction: the location is visited twice with no change of direction between.",
+		"These should be checked to see if there is a good reason for leaving the change out.",
+	]),
+	directionSection("changeMayBeUnneeded", "questionable changes of direction", [
+		"Questionable change of direction analysis: no location is visited both before and after the change, not counting where it happens.",
+		"These are probably valid for movements to and from depots but all should be checked.",
+	]),
 ];
 
 function sectionRows({
@@ -141,8 +181,9 @@ function sectionRows({
 /** why: the layout of RailOS's analysis file. Its railway title is left out, as our railways have none, and so is the pointer to its manual. */
 export function timetableAnalysisFile(
 	analysis: TimetableAnalysis,
-	{ title, services }: Timetable,
+	timetable: Timetable,
 ): string {
+	const { title, services } = timetable;
 	const repeating = new Set(
 		services.flatMap(({ ref, repeat }) => (repeat?.count ? [ref] : [])),
 	);
@@ -154,6 +195,8 @@ export function timetableAnalysisFile(
 		[`Timetable analysis${title ? ` for timetable: '${title}'` : ""}`],
 		[],
 		[],
-		...SECTIONS.flatMap((section) => sectionRows(section(analysis, runName))),
+		...SECTIONS.flatMap((section) =>
+			sectionRows(section(analysis, runName, timetable)),
+		),
 	]);
 }
