@@ -1,4 +1,5 @@
 import {
+	type AreaValues,
 	beginRecording,
 	deserializeMap,
 	endRecording,
@@ -745,12 +746,24 @@ export class PlacementController {
 		return selectedArea !== null && this.addTool.fillArea(selectedArea, piece);
 	}
 
+	applyAreaValues(values: AreaValues): void {
+		this.selectTool.applyAreaValues(values);
+	}
+
+	allowBothDirections(): void {
+		this.selectTool.allowBothDirections();
+	}
+
 	clearSectionHighlight(): void {
 		this.sectionTool.clearSectionHighlight();
 	}
 
 	restoreSection(): void {
 		this.sectionTool.restoreSection();
+	}
+
+	restoreAllDefaults(): void {
+		this.sectionTool.restoreAllDefaults();
 	}
 
 	serialize(): SerializedMap {

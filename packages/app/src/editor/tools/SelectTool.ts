@@ -1,4 +1,6 @@
 import {
+	type AreaValues,
+	allowBothDirections,
 	areaBetween,
 	copyArea,
 	countPieces,
@@ -7,6 +9,7 @@ import {
 	moveArea,
 	placePiece,
 	type SignalAspectValue,
+	setAreaValues,
 	type Track,
 	type Turn,
 	turnPiece,
@@ -181,6 +184,27 @@ export class SelectTool implements EditorTool {
 		const { map, stores } = this.ctx;
 		commitArea(this.ctx, "Delete area", () => deleteArea(map, area));
 		stores.editor.getState().setSelectedArea(null);
+	}
+
+	applyAreaValues(values: AreaValues): void {
+		const { map, stores } = this.ctx;
+		const area = stores.editor.getState().selectedArea;
+		if (!area) return;
+		commitArea(this.ctx, "Change speed & length", () =>
+			setAreaValues(map, area, values),
+		);
+	}
+
+	allowBothDirections(): void {
+		const { map, stores } = this.ctx;
+		const editor = stores.editor.getState();
+		const area = editor.selectedArea;
+		if (!area || !editor.trackStatus?.connected) return;
+		commitArea(this.ctx, "Allow both directions", () =>
+			allowBothDirections(map, area),
+		);
+		// why: the arrows are the only sign on the map that anything happened.
+		if (!editor.showDirections) editor.toggleShowDirections();
 	}
 
 	applyEdit(edit: ElementEdit): void {

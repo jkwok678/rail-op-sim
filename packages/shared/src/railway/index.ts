@@ -38,8 +38,9 @@ export {
 	ZeroTrackError,
 } from "./errors";
 export { Map_ as Map } from "./map";
-export type { MapArea, MapPiece } from "./map/area";
+export type { AreaValues, MapArea, MapPiece } from "./map/area";
 export {
+	allowBothDirections,
 	areaBetween,
 	areaOfPiece,
 	copyArea,
@@ -49,6 +50,7 @@ export {
 	isInArea,
 	moveArea,
 	placePiece,
+	setAreaValues,
 	turnPiece,
 	turnPoint,
 } from "./map/area";

@@ -106,6 +106,51 @@ export function deleteArea(map: Map_, area: MapArea): void {
 	}
 }
 
+/** why: null leaves what each track has. */
+export interface AreaValues {
+	speed: number | null;
+	length: number | null;
+}
+
+function forEachTrackIn(
+	map: Map_,
+	area: MapArea,
+	fn: (track: Track) => void,
+): void {
+	map.forEachTrack((track) => {
+		if (isInArea(area, track.getLocationX(), track.getLocationY())) fn(track);
+	});
+}
+
+export function setAreaValues(
+	map: Map_,
+	area: MapArea,
+	{ speed, length }: AreaValues,
+): void {
+	forEachTrackIn(map, area, (track) => {
+		// why: the setters for the second rail ignore a track that has only one.
+		if (speed !== null) {
+			track.setTrackMainSpeed(speed);
+			track.setTrackSecondarySpeed(speed);
+		}
+		if (length !== null) {
+			track.setTrackMainLength(length);
+			track.setTrackSecondaryLength(length);
+		}
+	});
+}
+
+export function allowBothDirections(map: Map_, area: MapArea): void {
+	forEachTrackIn(map, area, (track) => {
+		// why: a track refuses every pair it cannot carry, which keeps one-way track one-way.
+		for (let entry = 0; entry <= 8; entry++) {
+			for (let exit = 0; exit <= 8; exit++) {
+				track.addPreferredDirection(entry, exit);
+			}
+		}
+	});
+}
+
 function savedNamedElements(saved: SerializedMap): SerializedNamedElement[] {
 	return [...saved.tracks, ...saved.namedLocations, ...saved.concourses];
 }

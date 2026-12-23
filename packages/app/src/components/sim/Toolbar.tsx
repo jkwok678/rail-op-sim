@@ -14,7 +14,7 @@ import {
 	Ruler,
 	TextT,
 } from "@phosphor-icons/react";
-import { useMemo, useRef } from "react";
+import { useRef } from "react";
 import { Button } from "#/components/ui/button";
 import { KbdGroup } from "#/components/ui/kbd";
 import {
@@ -24,6 +24,7 @@ import {
 } from "#/components/ui/tooltip";
 import { placement } from "#/editor/placement";
 import { useShortcutKeys } from "#/hooks/useShortcutDisplay";
+import { connectionProblem } from "#/lib/connectionProblem";
 import type { ShortcutId } from "#/lib/shortcuts";
 import { type Tool, useEditorStore } from "#/store/editor-store";
 
@@ -103,25 +104,8 @@ export function Toolbar() {
 	const pos = useEditorStore((s) => s.toolbarPos);
 	const setPos = useEditorStore((s) => s.setToolbarPos);
 
-	const railwayConnected = trackStatus?.connected ?? false;
-
 	// why: the tooltip names the fault blocking the direction tool, not merely that one exists.
-	const incompleteReason = useMemo(() => {
-		if (!trackStatus || trackStatus.total === 0) {
-			return "Set direction — place some track first";
-		}
-		const { dangling, unpairedLinked, firstIssue } = trackStatus;
-		const where = firstIssue
-			? ` (first at ${firstIssue.gx}, ${firstIssue.gy})`
-			: "";
-		if (dangling > 0) {
-			return `Set direction — ${dangling} ${dangling === 1 ? "track has" : "tracks have"} an open end${where}`;
-		}
-		if (unpairedLinked > 0) {
-			return `Set direction — ${unpairedLinked} unpaired ${unpairedLinked === 1 ? "portal" : "portals"}${where}`;
-		}
-		return "Set direction — join the tracks first";
-	}, [trackStatus]);
+	const directionProblem = connectionProblem(trackStatus);
 
 	// why: the pointer-to-corner offset is captured at drag start so the toolbar does not jump under the cursor.
 	const dragOffset = useRef<{ dx: number; dy: number } | null>(null);
@@ -175,8 +159,8 @@ export function Toolbar() {
 			</button>
 			{TOOLS.map(({ tool: t, label, Icon, shortcut }) => {
 				// why: a disabled button swallows pointer events, so a focusable span keeps the tooltip that explains the fault.
-				const disabled = t === "direction" && !railwayConnected;
-				const tooltip = disabled ? incompleteReason : label;
+				const disabled = t === "direction" && directionProblem !== null;
+				const tooltip = disabled ? `${label} — ${directionProblem}` : label;
 				const button = (
 					<Button
 						variant={tool === t ? "secondary" : "ghost"}

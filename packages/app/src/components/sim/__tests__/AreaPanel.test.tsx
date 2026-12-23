@@ -1,5 +1,9 @@
 // @vitest-environment jsdom
-import { SignalAspect } from "@rail-op-sim/shared";
+import {
+	createTrackData,
+	SignalAspect,
+	StraightType,
+} from "@rail-op-sim/shared";
 import {
 	act,
 	cleanup,
@@ -12,6 +16,7 @@ import { AreaPanel } from "#/components/sim/AreaPanel";
 import { mountPlacementController } from "#/editor/__tests__/mountController";
 import type { PlacementController } from "#/editor/PlacementController";
 import { addLine } from "#/editor/tools/__tests__/toolHarness";
+import { expectInstance } from "#/lib/__tests__/test-helpers";
 import { useEditorStore } from "#/store/editor-store";
 
 const AREA = { left: 0, bottom: -1, right: 11, top: 6 };
@@ -130,6 +135,120 @@ describe("AreaPanel", () => {
 			expect(useEditorStore.getState().canUndo).toBe(false);
 		},
 	);
+
+	describe("speed and length", () => {
+		const SPEED = "Speed (km/h)";
+		const LENGTH = "Length per track (m)";
+		const box = (label: string) =>
+			expectInstance(screen.getByLabelText(label), HTMLInputElement);
+		const type = (label: string, value: string) =>
+			fireEvent.change(box(label), { target: { value } });
+		const apply = () =>
+			fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+		const valuesAt = (x: number) =>
+			controller.map.getTrackAt(x, 0)?.mainSpeedLengthToString();
+
+		beforeEach(select);
+
+		it("starts blank, says the length is for each track, and changes nothing", () => {
+			expect(
+				screen.getByRole("form", { name: "Speed and length for each track" }),
+			).toBeTruthy();
+			for (const label of [SPEED, LENGTH]) {
+				expect(box(label).value).toBe("");
+				expect(box(label).placeholder).toBe("No change");
+			}
+			apply();
+			expect(screen.queryByRole("alert")).toBeNull();
+			expect(useEditorStore.getState().canUndo).toBe(false);
+		});
+
+		it("applies both boxes as one step, and is blank again after", () => {
+			type(SPEED, "80");
+			type(LENGTH, "250");
+			apply();
+			expect([0, 1, 2].map(valuesAt)).toEqual(["80,250", "80,250", "80,250"]);
+			expect(box(SPEED).value).toBe("");
+			act(() => controller.undo());
+			expect(valuesAt(1)).toBe("200,100");
+			expect(useEditorStore.getState().canUndo).toBe(false);
+		});
+
+		it("leaves no step when every track already has the value", () => {
+			type(SPEED, "200");
+			apply();
+			expect(useEditorStore.getState().canUndo).toBe(false);
+		});
+
+		it.each(["0", "-5", "5e", "Infinity"])(
+			"refuses a length of %s, and applies neither box",
+			(bad) => {
+				type(SPEED, "80");
+				type(LENGTH, bad);
+				apply();
+				expect(screen.getByRole("alert").textContent).toContain("more than 0");
+				expect(box(LENGTH).getAttribute("aria-invalid")).toBe("true");
+				expect(box(SPEED).getAttribute("aria-invalid")).toBe("false");
+				expect(valuesAt(1)).toBe("200,100");
+
+				type(LENGTH, "");
+				apply();
+				expect(screen.queryByRole("alert")).toBeNull();
+				expect(valuesAt(1)).toBe("80,100");
+			},
+		);
+
+		it("forgets what was typed when another area is drawn", () => {
+			type(SPEED, "80");
+			act(() =>
+				useEditorStore.getState().setSelectedArea({ ...AREA, right: 3 }),
+			);
+			expect(box(SPEED).value).toBe("");
+		});
+	});
+
+	describe("Allow both directions", () => {
+		const button = () =>
+			expectInstance(
+				screen.getByRole("button", { name: "Allow both directions" }),
+				HTMLButtonElement,
+			);
+		// Any edit publishes the state of the track that beforeEach laid.
+		const publish = () => act(() => controller.restoreAllDefaults());
+
+		it("directs every track in one step, and shows the arrows", () => {
+			publish();
+			act(() =>
+				useEditorStore.getState().setSelectedArea({ ...AREA, left: -1 }),
+			);
+			fireEvent.click(button());
+			expect(controller.map.isRailwayComplete()).toBe(true);
+			expect(useEditorStore.getState().showDirections).toBe(true);
+			expect(useEditorStore.getState().undoLabel).toBe("Allow both directions");
+			act(() => controller.undo());
+			expect(controller.map.getTrackAt(1, 0)?.hasPreferredDirection()).toBe(
+				false,
+			);
+			expect(useEditorStore.getState().canUndo).toBe(false);
+		});
+
+		it("is off, and says why, until the railway is joined", () => {
+			controller.map.addTrack(
+				createTrackData("straight", StraightType.STRAIGHTH),
+				0,
+				5,
+			);
+			publish();
+			select();
+			expect(button().disabled).toBe(true);
+			const reason = screen.getByText(
+				"Not yet: 1 track has an open end (first at 0, 5)",
+			);
+			expect(button().getAttribute("aria-describedby")).toBe(reason.id);
+			act(() => controller.allowBothDirections());
+			expect(useEditorStore.getState().canUndo).toBe(false);
+		});
+	});
 
 	describe("Fill", () => {
 		const click = (name: string) =>

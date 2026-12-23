@@ -17,6 +17,7 @@ import {
 	type HeldPieceInfo,
 	useEditorStore,
 } from "#/store/editor-store";
+import { AreaTrackForm } from "./AreaTrackForm";
 import { PieceList } from "./PieceList";
 
 function countTrackIn(area: MapArea): number {
@@ -72,7 +73,7 @@ function Panel({ title, children }: { title: string; children: ReactNode }) {
 		<section
 			aria-label={title}
 			// why: the panel opens while the area is still being dragged, and must not take the pointer from the map.
-			className="absolute right-4 top-16 z-10 w-80 rounded-none border border-border bg-background/95 p-3 shadow-sm backdrop-blur-sm text-xs [body:has(canvas:active)_&]:pointer-events-none"
+			className="absolute right-4 top-16 z-10 max-h-[calc(100%-5rem)] w-80 overflow-y-auto rounded-none border border-border bg-background/95 p-3 shadow-sm backdrop-blur-sm text-xs [body:has(canvas:active)_&]:pointer-events-none"
 		>
 			<div className="font-medium mb-2">{title}</div>
 			{children}
@@ -188,7 +189,12 @@ export function AreaPanel() {
 				/>
 			</div>
 			<TurnButtons />
-			{filling && <FillList onClose={() => setAreaToFill(null)} />}
+			{/* why: one at a time, so the panel stays short enough for a small screen. */}
+			{filling ? (
+				<FillList onClose={() => setAreaToFill(null)} />
+			) : (
+				<AreaTrackForm area={area} />
+			)}
 		</Panel>
 	);
 }

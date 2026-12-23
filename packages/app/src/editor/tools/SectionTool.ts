@@ -153,6 +153,15 @@ export class SectionTool implements EditorTool {
 		debugLog("placement", `restoreSection — ${count} tracks reset to defaults`);
 	}
 
+	restoreAllDefaults(): void {
+		this.commitValues("Restore all defaults", () =>
+			this.ctx.map.forEachTrack((track) => track.restoreDefaults()),
+		);
+		// why: the open form still holds the old values, and applying it would bring them back.
+		this.ctx.stores.editor.getState().clearSectionSelection();
+		this.clearSectionHighlight();
+	}
+
 	clearSectionHighlight(): void {
 		this.ctx.layers.linkHighlight.clearSectionHighlight();
 	}
@@ -163,22 +172,27 @@ export class SectionTool implements EditorTool {
 	): number {
 		const { map, layers, stores } = this.ctx;
 		const { sectionTracks } = stores.editor.getState();
+		this.commitValues(label, () => {
+			for (const coord of sectionTracks) {
+				const track = map.getTrackAt(coord.gx, coord.gy);
+				if (track) mutate(track);
+			}
+		});
+		// why: the purple route tint would cover the speed and length colours just applied.
+		layers.linkHighlight.setSectionRouteVisible(false);
+		return sectionTracks.length;
+	}
+
+	private commitValues(label: string, edit: () => void): void {
+		const { map, layers } = this.ctx;
 		this.ctx.commit(
 			label,
 			{ track: true, trackColor: true, status: true },
-			() => {
-				for (const coord of sectionTracks) {
-					const track = map.getTrackAt(coord.gx, coord.gy);
-					if (track) mutate(track);
-				}
-			},
+			edit,
 		);
 		layers.track.sync(map);
 		layers.trackColor.show(map);
-		// why: the purple route tint would cover the speed and length colours just applied.
-		layers.linkHighlight.setSectionRouteVisible(false);
 		this.ctx.publishTrackStatus();
-		return sectionTracks.length;
 	}
 
 	private cancelSelection(reason: string): void {
