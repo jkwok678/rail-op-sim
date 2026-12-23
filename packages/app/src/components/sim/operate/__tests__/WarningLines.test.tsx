@@ -68,36 +68,83 @@ describe("WarningLines", () => {
 		).toEqual(["two"]);
 	});
 
-	it("stops the running clock while a line is hovered and starts it after", () => {
+	it("stops the running clock while the warning list is hovered and starts it after", () => {
 		add("one");
 		useOperateStore.setState({ view: simView({ run: "running" }) });
 		render(<WarningLines />);
-		const line = screen.getByTestId("warning-line");
-		fireEvent.pointerEnter(line);
+		const list = screen.getByRole("list");
+		expect(list.className).toContain("pointer-events-auto");
+		fireEvent.pointerEnter(list);
 		expect(quietSimCommand).toHaveBeenLastCalledWith({ type: "pause" });
 		useOperateStore.setState({ view: simView({ run: "paused" }) });
-		fireEvent.pointerLeave(line);
+		fireEvent.pointerLeave(list);
 		expect(quietSimCommand).toHaveBeenLastCalledWith({ type: "run" });
+	});
+
+	it("keeps the list non-interactive when empty", () => {
+		render(<WarningLines />);
+		expect(screen.getByRole("list").className).toContain("pointer-events-none");
+	});
+
+	it("keeps the clock paused when moving the pointer across warning lines", () => {
+		add("one", "two");
+		useOperateStore.setState({ view: simView({ run: "running" }) });
+		render(<WarningLines />);
+		const list = screen.getByRole("list");
+		const [newest, older] = screen.getAllByTestId("warning-line");
+		if (!newest || !older) throw new Error("missing warning lines");
+		fireEvent.pointerEnter(list);
+		useOperateStore.setState({ view: simView({ run: "paused" }) });
+		// why: React derives pointerLeave/pointerEnter from pointerout/pointerover using relatedTarget.
+		fireEvent.pointerLeave(newest, { relatedTarget: list });
+		fireEvent.pointerEnter(older, { relatedTarget: list });
+		fireEvent.pointerLeave(older, { relatedTarget: newest });
+		fireEvent.pointerEnter(newest, { relatedTarget: older });
+		expect(quietSimCommand).toHaveBeenCalledTimes(1);
+		expect(quietSimCommand).toHaveBeenLastCalledWith({ type: "pause" });
+	});
+
+	it("ignores touch pointer entry on the warning list", () => {
+		add("one");
+		useOperateStore.setState({ view: simView({ run: "running" }) });
+		render(<WarningLines />);
+		fireEvent.pointerEnter(screen.getByRole("list"), { pointerType: "touch" });
+		expect(quietSimCommand).not.toHaveBeenCalled();
 	});
 
 	it("starts the clock again when the pointer leaves before the pause shows", () => {
 		add("one");
 		useOperateStore.setState({ view: simView({ run: "running" }) });
 		render(<WarningLines />);
-		const line = screen.getByTestId("warning-line");
-		fireEvent.pointerEnter(line);
-		fireEvent.pointerLeave(line);
+		const list = screen.getByRole("list");
+		fireEvent.pointerEnter(list);
+		fireEvent.pointerLeave(list);
 		expect(quietSimCommand).toHaveBeenNthCalledWith(1, { type: "pause" });
 		expect(quietSimCommand).toHaveBeenNthCalledWith(2, { type: "run" });
+	});
+
+	it("re-pauses when re-entered before the view reflects the hover-triggered run", async () => {
+		add("one");
+		useOperateStore.setState({ view: simView({ run: "running" }) });
+		render(<WarningLines />);
+		const list = screen.getByRole("list");
+		fireEvent.pointerEnter(list);
+		useOperateStore.setState({ view: simView({ run: "paused" }) });
+		fireEvent.pointerLeave(list);
+		await Promise.resolve();
+		fireEvent.pointerEnter(list);
+		expect(quietSimCommand).toHaveBeenNthCalledWith(1, { type: "pause" });
+		expect(quietSimCommand).toHaveBeenNthCalledWith(2, { type: "run" });
+		expect(quietSimCommand).toHaveBeenNthCalledWith(3, { type: "pause" });
 	});
 
 	it("leaves a clock the player paused alone", () => {
 		add("one");
 		useOperateStore.setState({ view: simView({ run: "paused" }) });
 		render(<WarningLines />);
-		const line = screen.getByTestId("warning-line");
-		fireEvent.pointerEnter(line);
-		fireEvent.pointerLeave(line);
+		const list = screen.getByRole("list");
+		fireEvent.pointerEnter(list);
+		fireEvent.pointerLeave(list);
 		expect(quietSimCommand).not.toHaveBeenCalled();
 	});
 
@@ -105,7 +152,7 @@ describe("WarningLines", () => {
 		add("one");
 		useOperateStore.setState({ view: simView({ run: "running" }) });
 		render(<WarningLines />);
-		fireEvent.pointerEnter(screen.getByTestId("warning-line"));
+		fireEvent.pointerEnter(screen.getByRole("list"));
 		useOperateStore.setState({ view: simView({ run: "paused" }) });
 		fireEvent.contextMenu(screen.getByTestId("warning-line"));
 		expect(quietSimCommand).toHaveBeenLastCalledWith({ type: "run" });

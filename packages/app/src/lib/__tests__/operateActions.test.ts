@@ -2,10 +2,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	applyOperateIntent,
 	changeSpeed,
+	chooseRouteKind,
+	holdClockForWarnings,
+	jumpClock,
 	keepRoute,
 	lockRoute,
 	runOrPause,
 	savePerformanceLog,
+	setAllAutoRoutes,
+	toggleCallOn,
 	toggleRouteCancel,
 } from "#/lib/operateActions";
 import { useOperateStore } from "#/store/operate-store";
@@ -22,15 +27,22 @@ vi.mock("#/lib/documentFile", async (importOriginal) => ({
 	...(await importOriginal<typeof import("#/lib/documentFile")>()),
 	downloadBlob: (blob: Blob, name: string) => saved.push({ blob, name }),
 }));
+const primed = vi.hoisted(() => vi.fn());
+vi.mock("#/lib/warningSound", () => ({
+	primeWarningSound: primed,
+}));
 const answer = vi.hoisted((): { ok: boolean; canLock?: true } => ({
 	ok: true,
 }));
+const quietAnswer = vi.hoisted((): { ok: boolean } => ({ ok: true }));
 vi.mock("#/store/sim-bridge", () => ({
 	fetchFullLog: async () => fullLog.value,
 	quietSimCommand: async (cmd: unknown) => {
 		sent.push(cmd);
 		quiet.push(cmd);
-		return { ok: true };
+		return quietAnswer.ok
+			? { ok: true }
+			: { ok: false, message: "already running" };
 	},
 	simCommand: async (cmd: unknown) => {
 		sent.push(cmd);
@@ -48,8 +60,10 @@ beforeEach(() => {
 	sent.length = 0;
 	quiet.length = 0;
 	saved.length = 0;
+	primed.mockClear();
 	fullLog.value = null;
 	answer.ok = true;
+	quietAnswer.ok = true;
 	delete answer.canLock;
 	useOperateStore.getState().reset();
 });
@@ -74,6 +88,117 @@ describe("clock actions", () => {
 		expect(useOperateStore.getState().cancelArmed).toBe(true);
 		toggleRouteCancel();
 		expect(useOperateStore.getState().cancelArmed).toBe(false);
+	});
+
+	it("primes warning audio on operate gestures other than runOrPause", async () => {
+		useOperateStore.setState({ view: simView({ run: "paused", speed: 1 }) });
+		changeSpeed(1);
+		expect(primed).toHaveBeenCalledTimes(1);
+		jumpClock(5);
+		expect(primed).toHaveBeenCalledTimes(2);
+		chooseRouteKind("auto");
+		expect(primed).toHaveBeenCalledTimes(3);
+		await setAllAutoRoutes();
+		expect(primed).toHaveBeenCalledTimes(4);
+		toggleRouteCancel();
+		expect(primed).toHaveBeenCalledTimes(5);
+		toggleCallOn();
+		expect(primed).toHaveBeenCalledTimes(6);
+		await applyOperateIntent({ type: "togglePoints", at });
+		expect(primed).toHaveBeenCalledTimes(7);
+		await applyOperateIntent({ type: "none" });
+		expect(primed).toHaveBeenCalledTimes(7);
+	});
+});
+
+describe("warning hover clock hold", () => {
+	it("clears the hold when the player toggles run/pause while hovering", () => {
+		useOperateStore.setState({ view: simView({ run: "running" }) });
+		holdClockForWarnings(true);
+		useOperateStore.setState({ view: simView({ run: "paused" }) });
+		sent.length = 0;
+		runOrPause();
+		expect(sent).toEqual([{ type: "run" }]);
+		expect(useOperateStore.getState().clockHeldByWarnings).toBe(false);
+		holdClockForWarnings(false);
+		expect(sent).toEqual([{ type: "run" }]);
+	});
+
+	it("clears the hold when runOrPause pauses before the hover-pause shows", () => {
+		useOperateStore.setState({ view: simView({ run: "running" }) });
+		holdClockForWarnings(true);
+		sent.length = 0;
+		runOrPause();
+		expect(sent).toEqual([{ type: "pause" }]);
+		expect(useOperateStore.getState().clockHeldByWarnings).toBe(false);
+		holdClockForWarnings(false);
+		expect(sent).toEqual([{ type: "pause" }]);
+	});
+
+	it("clears an in-flight hover resume when runOrPause is pressed", () => {
+		useOperateStore.setState({ view: simView({ run: "running" }) });
+		holdClockForWarnings(true);
+		useOperateStore.setState({ view: simView({ run: "paused" }) });
+		holdClockForWarnings(false);
+		expect(useOperateStore.getState().warningResume).toBe("sent");
+		sent.length = 0;
+		runOrPause();
+		expect(useOperateStore.getState().warningResume).toBe("none");
+		expect(sent).toEqual([{ type: "run" }]);
+		holdClockForWarnings(true);
+		expect(sent).toEqual([{ type: "run" }]);
+	});
+
+	it("re-pauses while a hover-triggered run is in flight and clears once running arrives", async () => {
+		useOperateStore.setState({ view: simView({ run: "running" }) });
+		holdClockForWarnings(true);
+		useOperateStore.setState({ view: simView({ run: "paused" }) });
+		holdClockForWarnings(false);
+		expect(useOperateStore.getState().warningResume).toBe("sent");
+		await Promise.resolve();
+		expect(useOperateStore.getState().warningResume).toBe("acked");
+		// why: re-entering before the view updates to running still re-pauses.
+		holdClockForWarnings(true);
+		expect(sent).toEqual([
+			{ type: "pause" },
+			{ type: "run" },
+			{ type: "pause" },
+		]);
+		expect(useOperateStore.getState().warningResume).toBe("none");
+		expect(useOperateStore.getState().clockHeldByWarnings).toBe(true);
+
+		// why: once the clock reports running after an acked resume, warningResume resets.
+		holdClockForWarnings(false);
+		await Promise.resolve();
+		expect(useOperateStore.getState().warningResume).toBe("acked");
+		useOperateStore.getState().setView(simView({ run: "running" }));
+		expect(useOperateStore.getState().warningResume).toBe("none");
+	});
+
+	it("does not clear warningResume on an older running view update before run is acked", () => {
+		useOperateStore.setState({ view: simView({ run: "running" }) });
+		holdClockForWarnings(true);
+		holdClockForWarnings(false);
+		expect(useOperateStore.getState().warningResume).toBe("sent");
+		useOperateStore.getState().setView(simView({ run: "running" }));
+		expect(useOperateStore.getState().warningResume).toBe("sent");
+		useOperateStore.getState().setView(simView({ run: "paused" }));
+		sent.length = 0;
+		holdClockForWarnings(true);
+		expect(sent).toEqual([{ type: "pause" }]);
+	});
+
+	it("clears warningResume when the hover-triggered run is refused", async () => {
+		useOperateStore.setState({ view: simView({ run: "running" }) });
+		holdClockForWarnings(true);
+		useOperateStore.setState({ view: simView({ run: "paused" }) });
+		quietAnswer.ok = false;
+		holdClockForWarnings(false);
+		await Promise.resolve();
+		expect(useOperateStore.getState().warningResume).toBe("none");
+		sent.length = 0;
+		holdClockForWarnings(true);
+		expect(sent).toEqual([]);
 	});
 });
 
