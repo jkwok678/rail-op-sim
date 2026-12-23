@@ -49,6 +49,18 @@ describe("countPlatforms", () => {
 		expect(countPlatforms(map)).toEqual(new Map([["Alpha", 2]]));
 	});
 
+	it("counts an exit with a name as one", () => {
+		const map = line("X-P-X", { 2: "Alpha" });
+		nameCells(map, [0], "Alpha");
+		nameCells(map, [4], "East");
+		expect(countPlatforms(map)).toEqual(
+			new Map([
+				["Alpha", 2],
+				["East", 1],
+			]),
+		);
+	});
+
 	it("leaves out a railway with no names", () => {
 		expect(countPlatforms(linkedLine()).size).toBe(0);
 	});

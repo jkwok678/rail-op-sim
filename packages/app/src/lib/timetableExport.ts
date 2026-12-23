@@ -1,6 +1,9 @@
 import {
 	type Cell,
 	describeCell,
+	type Timetable,
+	type TimetableAnalysis,
+	timetableAnalysisFile,
 	timetableSpreadsheet,
 	timetableTextList,
 } from "@rail-op-sim/shared";
@@ -12,9 +15,13 @@ import { fileStamp } from "#/lib/fileStamp";
 import { useTimetableStore } from "#/store/timetable-store";
 
 /** why: RailOS names it `Timetable dd-mm-yyyy hh.nn.ss; Railway; Timetable.txt`. Our railways have no title. */
-function exportFileName(title: string | undefined, extension: string): string {
+function exportFileName(
+	title: string | undefined,
+	extension: string,
+	contents = "Timetable",
+): string {
 	const name = fileSafe(title ?? "");
-	return `Timetable ${fileStamp(new Date())}${name ? `; ${name}` : ""}.${extension}`;
+	return `${contents} ${fileStamp(new Date())}${name ? `; ${name}` : ""}.${extension}`;
 }
 
 function describePlace(cell: Cell) {
@@ -42,4 +49,18 @@ export function exportTimetableSpreadsheet(): void {
 		exportFileName(timetable.title, "csv"),
 	);
 	debugLog("saveload", "exported the timetable as a spreadsheet");
+}
+
+/** why: the timetable is the one that was analysed, which may not be the one open now. */
+export function exportTimetableAnalysis(
+	analysis: TimetableAnalysis,
+	timetable: Timetable,
+): void {
+	downloadBlob(
+		new Blob([timetableAnalysisFile(analysis, timetable)], {
+			type: "text/csv",
+		}),
+		exportFileName(timetable.title, "csv", "Conflict Analysis"),
+	);
+	debugLog("saveload", "exported the timetable analysis");
 }

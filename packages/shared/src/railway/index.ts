@@ -128,6 +128,13 @@ export {
 	analyseTimetable,
 	type TimetableAnalysis,
 } from "./timetable/analysis/analyse";
+export { timetableAnalysisFile } from "./timetable/analysis/analysisFile";
+export type {
+	ClashCheck,
+	ClashRanges,
+	ClashRow,
+	ClashTrain,
+} from "./timetable/analysis/clashes";
 export type {
 	OccupancyRow,
 	PresentTrain,

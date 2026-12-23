@@ -15,15 +15,31 @@ const read = (name: string) =>
 		"latin1",
 	);
 
-it("finds where Lea Valley has more trains than platforms, in well under a second", () => {
+it("finds where Lea Valley has too many trains for its platforms, in well under a second", () => {
 	const { timetable } = convertRailosTimetable(
 		read("Lea Valley Lines 2022.ttb"),
 		{ title: "Lea Valley" },
 	);
 	const { map } = convertRailosRailway(read("Lea Valley.rly"));
 	const start = performance.now();
-	const { occupancy } = analyseTimetable(timetable, map);
+	const { arrivals, departures, occupancy } = analyseTimetable(timetable, map, {
+		arrivals: 3,
+		departures: 3,
+	});
 	expect(performance.now() - start).toBeLessThan(1000);
+
+	for (const [{ rows }, starred] of [
+		[arrivals, 48],
+		[departures, 46],
+	] as const) {
+		expect(rows.filter((row) => row.platforms === null)).toEqual([]);
+		expect(rows.filter((row) => row.full)).toHaveLength(starred);
+		const spans = rows.map(({ trains }) => {
+			const times = trains.map((train) => train.time);
+			return Math.max(...times) - Math.min(...times);
+		});
+		expect(Math.max(...spans)).toBe(3 * 60);
+	}
 
 	const names = new Set(getLocationNames(map));
 	expect(occupancy.filter((row) => !names.has(row.location))).toEqual([]);

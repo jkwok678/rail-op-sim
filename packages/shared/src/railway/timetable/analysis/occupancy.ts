@@ -46,7 +46,7 @@ function groupBy<T, K>(
 	return groups;
 }
 
-const minuteOf = (time: SimTime): number => Math.floor(time / 60);
+export const minuteOf = (time: SimTime): number => Math.floor(time / 60);
 
 class RunVisits {
 	readonly visits: Visit[] = [];
@@ -160,7 +160,7 @@ const STEPS: Record<Action["kind"], Step> = {
 };
 
 /** why: a train may leave by any of several exits, and RailOS takes the first. */
-const placeOf = ({ action, place }: WorkingEvent): Place | null =>
+export const placeOf = ({ action, place }: WorkingEvent): Place | null =>
 	action.kind === "finishExit" ? (action.exits[0] ?? null) : place;
 
 function visitsOf(
@@ -241,6 +241,18 @@ function worthReporting(stretches: readonly Stretch[]): Stretch[] {
 	});
 }
 
+export function rowsByLocation<T extends { location: string }, Row>(
+	items: readonly T[],
+	platformCounts: ReadonlyMap<string, number>,
+	rowsAt: (here: T[], location: string, platforms: number | null) => Row[],
+): Row[] {
+	return [...groupBy(items, (item) => item.location)]
+		.sort(([a], [b]) => a.localeCompare(b))
+		.flatMap(([location, here]) =>
+			rowsAt(here, location, platformCounts.get(location) ?? null),
+		);
+}
+
 export function crowdedStretches(
 	workings: readonly Working[],
 	locationOf: LocationOf,
@@ -250,18 +262,14 @@ export function crowdedStretches(
 	const visits = workings.flatMap((working) =>
 		visitsOf(working, locationOf, lastMinute),
 	);
-	const byLocation = groupBy(visits, (visit) => visit.location);
-	return [...byLocation]
-		.sort(([a], [b]) => a.localeCompare(b))
-		.flatMap(([location, here]) => {
-			const platforms = platformCounts.get(location) ?? null;
-			return worthReporting(stretchesOf(here)).map(({ from, to, trains }) => ({
-				location,
-				from: from * 60,
-				to: to * 60,
-				trains,
-				platforms,
-				overfull: platforms !== null && trains.length > platforms,
-			}));
-		});
+	return rowsByLocation(visits, platformCounts, (here, location, platforms) =>
+		worthReporting(stretchesOf(here)).map(({ from, to, trains }) => ({
+			location,
+			from: from * 60,
+			to: to * 60,
+			trains,
+			platforms,
+			overfull: platforms !== null && trains.length > platforms,
+		})),
+	);
 }

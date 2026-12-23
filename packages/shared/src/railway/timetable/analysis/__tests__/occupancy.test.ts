@@ -7,6 +7,8 @@ import { analyseTimetable } from "../analyse";
 
 const railway = () => line("X-P-P-X", { 2: "Alpha", 4: "Beta" });
 
+const SAME_MINUTE = { arrivals: 0, departures: 0 };
+
 const START = { kind: "startNew", rear: cell(0), front: cell(1) } as const;
 
 const enters = (time: string): Action => ({ ...START, time: t(time) });
@@ -48,7 +50,7 @@ const WATCHER = train(
 );
 
 function rows(services: Service[], map = railway()): string[] {
-	return analyseTimetable(timetable(services), map).occupancy.map(
+	return analyseTimetable(timetable(services), map, SAME_MINUTE).occupancy.map(
 		({ location, from, to, trains, overfull }) =>
 			`${overfull ? "* " : ""}${location} ${formatSimTime(from)}-${formatSimTime(to)}: ${trains
 				.map(({ ref, run, remainsHere }) =>
@@ -171,7 +173,9 @@ describe("trains at a location together", () => {
 		const services = ["1A01", "1A02"].map((ref) =>
 			train(ref, enters("10:00"), calls("10:05", "10:06", "Gone")),
 		);
-		expect(analyseTimetable(timetable(services), railway())).toMatchObject({
+		expect(
+			analyseTimetable(timetable(services), railway(), SAME_MINUTE),
+		).toMatchObject({
 			occupancy: [{ location: "Gone", platforms: null, overfull: false }],
 		});
 	});

@@ -7,7 +7,11 @@ export function platformWords(platforms: number | null): string {
 	return `, ${platforms} platform${platforms === 1 ? "" : "s"}`;
 }
 
-export function TrainButton({ train }: { train: PresentTrain }) {
+export function TrainButton({
+	train,
+}: {
+	train: Pick<PresentTrain, "ref" | "run"> & Partial<PresentTrain>;
+}) {
 	const selectService = useTimetableStore((s) => s.selectService);
 	return (
 		<button
@@ -27,16 +31,19 @@ export function Section({
 	title,
 	note,
 	empty,
+	controls,
 	children,
 }: {
 	title: string;
 	note: string;
 	empty: boolean;
+	controls?: ReactNode;
 	children: ReactNode;
 }) {
 	return (
 		<section aria-label={title}>
 			<h3 className="px-2 pt-1 font-medium">{title}</h3>
+			{controls}
 			<p className="px-2 text-muted-foreground">
 				{empty ? "Nothing to report" : note}
 			</p>
