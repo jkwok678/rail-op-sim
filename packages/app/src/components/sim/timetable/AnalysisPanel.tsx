@@ -1,13 +1,10 @@
-import { ListMagnifyingGlass, X } from "@phosphor-icons/react";
-import {
-	formatSimTime,
-	type OccupancyRow,
-	type PresentTrain,
-} from "@rail-op-sim/shared";
+import { FloppyDisk, ListMagnifyingGlass, X } from "@phosphor-icons/react";
+import { formatSimTime, type OccupancyRow } from "@rail-op-sim/shared";
 import type { ReactNode } from "react";
 import { Button } from "#/components/ui/button";
 import type { TimetableAnalysisState } from "#/hooks/useTimetableAnalysis";
-import { useTimetableStore } from "#/store/timetable-store";
+import { platformWords, Section, TrainButton } from "./AnalysisSection";
+import { ClashSections } from "./ClashSections";
 
 const LABEL = "Analyse timetable";
 
@@ -72,46 +69,27 @@ function OccupancyItem({ row }: { row: OccupancyRow }) {
 	);
 }
 
-function platformWords(platforms: number | null): string {
-	if (platforms === null) return "";
-	return `, ${platforms} platform${platforms === 1 ? "" : "s"}`;
-}
-
-function TrainButton({ train }: { train: PresentTrain }) {
-	const selectService = useTimetableStore((s) => s.selectService);
+function SaveButton({
+	outOfDate,
+	save,
+}: Pick<TimetableAnalysisState, "outOfDate" | "save">) {
 	return (
-		<button
-			type="button"
-			className="text-left underline"
-			title={`Open ${train.ref}`}
-			onClick={() => selectService(train.ref)}
+		<Button
+			variant="ghost"
+			size="icon-xs"
+			// why: a disabled button takes no pointer, so its title would never show the reason.
+			aria-disabled={outOfDate}
+			className="aria-disabled:opacity-50"
+			onClick={outOfDate ? undefined : save}
+			aria-label="Save analysis"
+			title={
+				outOfDate
+					? "Save analysis. It is out of date, so run it again first."
+					: "Save analysis as a CSV file"
+			}
 		>
-			{train.ref}
-			{train.run > 0 ? ` (repeat ${train.run})` : null}
-			{train.remainsHere ? " remains here" : null}
-		</button>
-	);
-}
-
-function Section({
-	title,
-	note,
-	empty,
-	children,
-}: {
-	title: string;
-	note: string;
-	empty: boolean;
-	children: ReactNode;
-}) {
-	return (
-		<section aria-label={title}>
-			<h3 className="px-2 pt-1 font-medium">{title}</h3>
-			<p className="px-2 text-muted-foreground">
-				{empty ? "Nothing to report" : note}
-			</p>
-			{empty ? null : children}
-		</section>
+			<FloppyDisk />
+		</Button>
 	);
 }
 
@@ -120,6 +98,8 @@ export function AnalysisPanel({
 	outOfDate,
 	blockedReason,
 	run,
+	setRanges,
+	save,
 	close,
 }: TimetableAnalysisState) {
 	if (!analysis) return null;
@@ -130,6 +110,7 @@ export function AnalysisPanel({
 		>
 			<div className="flex items-center gap-1 border-b border-border py-0.5 pr-1 pl-2">
 				<h2 className="flex-1 text-xs font-medium">Analysis</h2>
+				<SaveButton outOfDate={outOfDate} save={save} />
 				<Button
 					variant="ghost"
 					size="icon-xs"
@@ -161,6 +142,7 @@ export function AnalysisPanel({
 				>
 					<OccupancyList rows={analysis.occupancy} />
 				</Section>
+				<ClashSections analysis={analysis} setRanges={setRanges} />
 			</div>
 		</section>
 	);

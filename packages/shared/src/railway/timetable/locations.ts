@@ -33,17 +33,21 @@ export function trackLocation(track: Track): string | null {
 	return name || null;
 }
 
+/** why: an exit can be named although no train calls there, so its name is not among the bookable ones. */
+export function trackName(track: Track): string | null {
+	const text = track.getText() ?? track.getLinkedNamedLocation()?.getText();
+	return text?.getReadableText().trim() || null;
+}
+
 export interface CellInfo {
 	name: string | null;
 	isExit: boolean;
 }
 
-/** why: an exit can be named although no train calls there, so its name is not among the bookable ones. */
 export function describeCell(map: Map_, cell: Cell): CellInfo {
 	const track = trackAtCell(map, cell);
-	const text = track?.getText() ?? track?.getLinkedNamedLocation()?.getText();
 	return {
-		name: text?.getReadableText().trim() || null,
+		name: track && trackName(track),
 		isExit: track?.data.kind === "exit",
 	};
 }

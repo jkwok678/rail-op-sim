@@ -10,6 +10,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { downloadBlob } from "#/lib/documentFile";
 import {
+	exportTimetableAnalysis,
 	exportTimetableSpreadsheet,
 	exportTimetableTextList,
 } from "#/lib/timetableExport";
@@ -97,6 +98,18 @@ describe("the export files", () => {
 			expect(await blob?.text()).toContain("Start time: 06:00\n");
 		},
 	);
+
+	it("downloads the analysis of the timetable it was made from", async () => {
+		const nothing = { withinMinutes: 0, rows: [] };
+		exportTimetableAnalysis(
+			{ arrivals: nothing, departures: nothing, occupancy: [] },
+			{ version: 1, title: "Sunday", startTime: 0, services: [] },
+		);
+		const [blob, fileName] = vi.mocked(downloadBlob).mock.lastCall ?? [];
+		expect(fileName).toBe("Conflict Analysis 05-12-2026 09.04.07; Sunday.csv");
+		expect(blob?.type).toBe("text/csv");
+		expect(await blob?.text()).toContain("Nothing to report for arrivals");
+	});
 
 	it("downloads the spreadsheet, with the mark Excel needs", async () => {
 		useTimetableStore.setState({

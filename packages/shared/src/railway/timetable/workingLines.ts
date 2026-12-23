@@ -30,7 +30,7 @@ type Words = {
 };
 
 /** why: written as the performance log writes it, so the two can be compared. */
-const cellText = ({ gx, gy }: Cell): string => `(${gx}, ${gy})`;
+export const cellText = ({ gx, gy }: Cell): string => `(${gx}, ${gy})`;
 
 const placeText = (place: Place | null, lookup: CellLookup): string => {
 	if (place === null) return "an unknown place";

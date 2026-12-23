@@ -1,7 +1,7 @@
 import type { Map_ } from "../../map/map";
 import { neighborThroughLink } from "../../map/map-connectivity";
 import type { Track } from "../../track/track";
-import { trackLocation } from "../locations";
+import { trackName } from "../locations";
 
 /** why: up, left, right and down. RailOS does not follow a platform round a diagonal. */
 const STRAIGHT_LINKS = [1, 3, 5, 7] as const;
@@ -17,7 +17,7 @@ function straightNeighbours(map: Map_, track: Track): Track[] {
 export function countPlatforms(map: Map_): ReadonlyMap<string, number> {
 	const nameOf = new Map<Track, string>();
 	map.forEachTrack((track) => {
-		const name = trackLocation(track);
+		const name = trackName(track);
 		if (name) nameOf.set(track, name);
 	});
 	const counts = new Map<string, number>();

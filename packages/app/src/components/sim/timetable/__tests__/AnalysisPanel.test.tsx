@@ -17,10 +17,13 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { TimetableEditor } from "#/components/sim/timetable/TimetableEditor";
+import { useClashRanges } from "#/hooks/useTimetableAnalysis";
+import { exportTimetableAnalysis } from "#/lib/timetableExport";
 import { useEditorStore } from "#/store/editor-store";
 import { useTimetableStore } from "#/store/timetable-store";
 
 vi.mock("#/editor/placement", () => ({ placement: { current: { map: {} } } }));
+vi.mock("#/lib/timetableExport", () => ({ exportTimetableAnalysis: vi.fn() }));
 vi.mock("@rail-op-sim/shared", async (original) => ({
 	...(await original<typeof import("@rail-op-sim/shared")>()),
 	getLocationNames: () => [],
@@ -65,6 +68,12 @@ const OCCUPANCY: TimetableAnalysis["occupancy"] = [
 	},
 ];
 
+const NOTHING: TimetableAnalysis = {
+	arrivals: { withinMinutes: 0, rows: [] },
+	departures: { withinMinutes: 0, rows: [] },
+	occupancy: [],
+};
+
 const service = (ref: string): Service => ({ ref, actions: [] });
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const panel = () =>
@@ -72,8 +81,12 @@ const panel = () =>
 const analyse = () => fireEvent.click(button("Analyse timetable"));
 
 beforeEach(() => {
-	vi.mocked(analyseTimetable).mockReturnValue({ occupancy: OCCUPANCY });
+	vi.mocked(analyseTimetable).mockReturnValue({
+		...NOTHING,
+		occupancy: OCCUPANCY,
+	});
 	useEditorStore.setState({ trackStatus: RAILWAY });
+	useClashRanges.setState({ arrivals: 0, departures: 0 });
 	useTimetableStore.setState({
 		timetable: {
 			...createEmptyTimetable(),
@@ -113,8 +126,82 @@ it("opens a train's service, and closes", () => {
 	expect(panel()).toBeNull();
 });
 
+it("lists arrivals close together, starred first, with times and letters", () => {
+	const trains = [
+		{ ref: "1A01", run: 0, time: 36000, letter: "A" },
+		{ ref: "2B01", run: 1, time: 36060, letter: "A" },
+	];
+	vi.mocked(analyseTimetable).mockReturnValue({
+		...NOTHING,
+		arrivals: {
+			withinMinutes: 1,
+			rows: [
+				{ location: "Alpha", trains, platforms: 3, full: false },
+				{ location: "Beta", trains, platforms: 2, full: true },
+			],
+		},
+	});
+	render(<TimetableEditor />);
+	analyse();
+	const arrivals = screen.getByRole("region", {
+		name: "Arrivals close together",
+	});
+	expect(
+		within(arrivals)
+			.getAllByRole("listitem")
+			.map((row) => row.textContent),
+	).toEqual([
+		"* Beta2 trains, 2 platforms1A0110:00 A2B01 (repeat 1)10:01 A",
+		"Alpha2 trains, 3 platforms1A0110:00 A2B01 (repeat 1)10:01 A",
+	]);
+	fireEvent.click(within(arrivals).getAllByRole("button")[1] ?? arrivals);
+	expect(useTimetableStore.getState().selectedServiceRef).toBe("2B01");
+});
+
+it("runs again when the minutes change, and keeps them once closed", () => {
+	const minutes = () =>
+		screen.getByRole("spinbutton", {
+			name: "Arrivals close together: minutes apart",
+		});
+	const ranges = () => vi.mocked(analyseTimetable).mock.lastCall?.[2];
+	render(<TimetableEditor />);
+	analyse();
+	fireEvent.change(minutes(), { target: { value: "3" } });
+	expect(ranges()).toEqual({ arrivals: 3, departures: 0 });
+	expect(screen.queryByRole("status")).toBeNull();
+
+	for (const value of ["", "100", "1.5", "-1"]) {
+		fireEvent.change(minutes(), { target: { value } });
+		expect(minutes().getAttribute("aria-invalid")).toBe("true");
+	}
+	expect(analyseTimetable).toHaveBeenCalledTimes(2);
+
+	fireEvent.click(button("Close analysis"));
+	analyse();
+	expect(ranges()).toEqual({ arrivals: 3, departures: 0 });
+	expect(minutes()).toHaveProperty("value", "3");
+});
+
+it("saves the results, but not once they are out of date", () => {
+	render(<TimetableEditor />);
+	analyse();
+	const { timetable } = useTimetableStore.getState();
+	fireEvent.click(button("Save analysis"));
+	expect(exportTimetableAnalysis).toHaveBeenCalledExactlyOnceWith(
+		{ ...NOTHING, occupancy: OCCUPANCY },
+		timetable,
+	);
+
+	act(() => useTimetableStore.getState().setTitle("Sunday", new Map_()));
+	const save = button("Save analysis");
+	expect(save.getAttribute("aria-disabled")).toBe("true");
+	expect(save.title).toContain("run it again first");
+	fireEvent.click(save);
+	expect(exportTimetableAnalysis).toHaveBeenCalledTimes(1);
+});
+
 it("says when there is nothing to report", () => {
-	vi.mocked(analyseTimetable).mockReturnValue({ occupancy: [] });
+	vi.mocked(analyseTimetable).mockReturnValue(NOTHING);
 	render(<TimetableEditor />);
 	analyse();
 	expect(panel()?.textContent).toContain("Nothing to report");
