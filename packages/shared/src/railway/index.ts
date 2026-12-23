@@ -125,6 +125,11 @@ export {
 	writeRailosTimetable,
 } from "./railos";
 export {
+	expandRepeats,
+	type RepeatGroup,
+	repeatGroup,
+} from "./timetable/expandRepeats";
+export {
 	cellToLocation,
 	getExitCells,
 	getLocationNames,

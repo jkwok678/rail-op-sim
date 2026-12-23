@@ -608,6 +608,99 @@ describe("reversing a service", () => {
 	});
 });
 
+describe("expanding repeats", () => {
+	const expand = () =>
+		screen.getByRole<HTMLButtonElement>("button", { name: "Expand repeats" });
+	const repeat = { intervalMinutes: 30, headcodeIncrement: 2, count: 2 };
+	const time = parseSimTime("07:00");
+	const pair = (linkedRepeat = repeat): Timetable => {
+		const [first] = timetable().services;
+		return {
+			...timetable(),
+			services: [
+				{
+					...defined(first, "services[0]"),
+					actions: [
+						...defined(first, "services[0]").actions.slice(0, -1),
+						{ kind: "finishNewService", time, nextRef: "2B01" },
+					],
+					repeat,
+				},
+				{
+					ref: "2B01",
+					actions: [
+						{ kind: "startNewService", time, fromRef: "1A01" },
+						{ kind: "finishRemainHere" },
+					],
+					repeat: linkedRepeat,
+				},
+			],
+		};
+	};
+
+	it("says how many services it will make, and waits for the answer", () => {
+		seed(pair(), "2B01");
+		render(<TimetableEditor />);
+		fireEvent.click(expand());
+		expect(
+			screen.getByText("2B01 and 1 linked service will become 6 services."),
+		).toBeDefined();
+		fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+		expect(screen.queryByText(/will become/)).toBeNull();
+		expect(document.activeElement).toBe(expand());
+		expect(store().timetable).toEqual(pair());
+	});
+
+	it("is one step to undo, and the service stays selected throughout", () => {
+		seed(pair(), "2B01");
+		render(<TimetableEditor />);
+		act(() => store().selectAction(1));
+		fireEvent.click(expand());
+		fireEvent.click(screen.getByRole("button", { name: "Expand" }));
+		const refs = ["1A01", "1A03", "1A05", "2B01", "2B03", "2B05"];
+		const selected = { selectedServiceRef: "2B01", selectedActionIndex: 1 };
+		expect(store().timetable.services.map((s) => s.ref)).toEqual(refs);
+		expect(store()).toMatchObject(selected);
+		expect(screen.queryByText(/will become/)).toBeNull();
+		expect(expand().parentElement?.title).toBe("This service does not repeat");
+
+		act(() => store().undo(null));
+		expect(store().timetable).toEqual(pair());
+		expect(store()).toMatchObject(selected);
+
+		act(() => store().redo(null));
+		expect(store().timetable.services.map((s) => s.ref)).toEqual(refs);
+		expect(store()).toMatchObject(selected);
+	});
+
+	it("drops the question when another service is chosen", () => {
+		seed(pair(), "2B01");
+		render(<TimetableEditor />);
+		fireEvent.click(expand());
+		act(() => store().selectService("1A01"));
+		expect(screen.queryByText(/will become/)).toBeNull();
+	});
+
+	it.each([
+		["does not repeat", timetable(), "This service does not repeat"],
+		[
+			"is in a timetable with problems",
+			{ ...pair(), services: pair().services.slice(0, 1) },
+			"Fix the timetable's problems",
+		],
+		[
+			"is linked to one that repeats differently",
+			pair({ ...repeat, count: 1 }),
+			"2B01 is linked to these repeats",
+		],
+	])("rests when the service %s, and says why", (_, tt, reason) => {
+		seed(tt, "1A01");
+		render(<TimetableEditor />);
+		expect(expand().disabled).toBe(true);
+		expect(expand().parentElement?.title).toContain(reason);
+	});
+});
+
 describe("changing the kind of a start or finish", () => {
 	const choose = (from: string, to: string) => {
 		fireEvent.click(screen.getByRole("button", { name: new RegExp(from) }));

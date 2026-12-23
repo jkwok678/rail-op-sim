@@ -135,6 +135,16 @@ export function selectionAfter(
 	const grown = to.services.length - from.services.length;
 	const changed = to.services.findIndex((s, i) => s !== from.services[i]);
 	if (grown < 0) return selectionAfterRemoval(to, changed, selection);
+	const isChosen = (s: Service) => s.ref === selectedServiceRef;
+	const chosen = from.services.find(isChosen);
+	const chosenNow = to.services.find(isChosen);
+	// why: expanding repeats changes linked services too, and the first of them may not be the one the author chose.
+	if (chosen && chosenNow && chosen !== chosenNow) {
+		return {
+			selectedServiceRef,
+			selectedActionIndex: actionAfter(chosen, chosenNow, selectedActionIndex),
+		};
+	}
 	const target = to.services[changed];
 	const before = new Set(from.services);
 	// why: after a move, the first difference may be the neighbour that was passed, not the service that moved.

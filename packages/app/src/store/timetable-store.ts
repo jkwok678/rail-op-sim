@@ -4,6 +4,7 @@ import {
 	createDefaultTrainSpec,
 	createEmptyTimetable,
 	createsTrain,
+	expandRepeats,
 	insertServiceBelow,
 	type Map as Map_,
 	moveService,
@@ -78,6 +79,8 @@ export interface TimetableState {
 		seconds: number,
 		map: Map_ | null,
 	) => SimTime | null;
+
+	expandRepeats: (ref: ServiceRef, map: Map_ | null) => void;
 
 	/** why: every tool that makes a service comes through here, so all of them place it, name it and select it alike. */
 	insertService: (service: Service, map: Map_ | null) => ServiceRef;
@@ -326,6 +329,11 @@ export const useTimetableStore = create<TimetableState>((set, get) => {
 			get().endFieldEdit();
 			debugLog("store", `timetable shiftService: ${ref} by ${seconds}s`);
 			return null;
+		},
+
+		expandRepeats: (ref, map) => {
+			commit(map, (timetable) => expandRepeats(timetable, ref));
+			debugLog("store", `timetable expandRepeats: ${ref}`);
 		},
 
 		addAction: (ref, action, map, index) => {

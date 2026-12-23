@@ -6,6 +6,7 @@ import {
 	type Service,
 } from "@rail-op-sim/shared";
 import { useId, useState } from "react";
+import { ExpandRepeats } from "#/components/sim/timetable/ExpandRepeats";
 import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
 import { placement } from "#/editor/placement";
@@ -110,11 +111,12 @@ export function ServiceTools({ service }: { service: Service }) {
 					{problem}
 				</p>
 			) : null}
-			<div className="mt-1 flex items-center gap-1.5">
+			<div className="mt-1 flex flex-wrap items-center gap-1.5">
 				<span className="flex-1 text-[10px] text-muted-foreground">
 					New services from this one
 				</span>
 				<ReverseButton service={service} />
+				<ExpandRepeats service={service} />
 			</div>
 		</div>
 	);
