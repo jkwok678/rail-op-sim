@@ -33,7 +33,7 @@ export interface RouteLayer {
 	drawMarks(marks: readonly Cell[]): void;
 }
 
-function strokePath(g: Graphics, points: Point[]): void {
+export function strokePath(g: Graphics, points: Point[]): void {
 	const [first, ...rest] = points;
 	if (!first) return;
 	g.moveTo(first.x, first.y);

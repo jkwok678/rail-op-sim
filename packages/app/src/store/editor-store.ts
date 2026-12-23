@@ -9,6 +9,7 @@ import { debugLog } from "#/lib/debugLogger";
 import {
 	DEFAULT_DISPLAY_SETTINGS,
 	type DisplaySettings,
+	type HeatmapKind,
 	rememberDisplaySettings,
 } from "#/lib/displaySettings";
 import { preloadFormat } from "#/lib/documentFile";
@@ -158,6 +159,9 @@ export interface EditorState extends DisplaySettings {
 	/** why: in the store, not layout state, so the Escape cascade can see it and yield. */
 	showShortcuts: boolean;
 
+	/** why: only on while the section tool is, whose panel holds the buttons and the key. */
+	heatmap: HeatmapKind | null;
+
 	hoveredTrackInfo: HoveredTrackInfo | null;
 	hoveredTrainInfo: HoveredTrainInfo | null;
 	hoveredExitInfo: HoveredExitInfo | null;
@@ -193,6 +197,8 @@ export interface EditorState extends DisplaySettings {
 	toggleShowGrid: () => void;
 	toggleFlashWarnings: () => void;
 	toggleWarningSound: () => void;
+	toggleHeatmapRedHigh: () => void;
+	toggleHeatmap: (kind: HeatmapKind) => void;
 	setSaveFormat: (format: MapFileFormat) => void;
 	toggleShortcuts: () => void;
 	setShortcuts: (open: boolean) => void;
@@ -242,6 +248,26 @@ export interface EditorState extends DisplaySettings {
 	setDirectionMode: (mode: DirectionMode) => void;
 }
 
+type TrackInfoSwitches = Pick<EditorState, "showTrackInfo" | "heatmap">;
+
+/** why: colour alone does not work for everyone, so a heatmap brings the numbers with it whatever the setting says. */
+export const isTrackInfoShown = (s: TrackInfoSwitches): boolean =>
+	s.showTrackInfo || s.heatmap !== null;
+
+const withTrackInfoSwitches = (
+	s: EditorState,
+	{
+		showTrackInfo = s.showTrackInfo,
+		heatmap = s.heatmap,
+	}: Partial<TrackInfoSwitches>,
+) => ({
+	showTrackInfo,
+	heatmap,
+	hoveredTrackInfo: isTrackInfoShown({ showTrackInfo, heatmap })
+		? s.hoveredTrackInfo
+		: null,
+});
+
 export const useEditorStore = create<EditorState>((set) => ({
 	tool: "select",
 	selectedKind: null,
@@ -254,6 +280,7 @@ export const useEditorStore = create<EditorState>((set) => ({
 	saveFormat: "json",
 	autosave: { lastSavedAt: null, error: false },
 	showShortcuts: false,
+	heatmap: null,
 	hoveredTrackInfo: null,
 	hoveredTrainInfo: null,
 	hoveredExitInfo: null,
@@ -276,8 +303,9 @@ export const useEditorStore = create<EditorState>((set) => ({
 	setTool: (tool) => {
 		debugLog("store", `setTool: ${tool}`);
 		// why: a half-made gesture, an open dialog, or a section panel would swallow clicks meant for the new tool.
-		set({
+		set((s) => ({
 			tool,
+			...withTrackInfoSwitches(s, tool === "section" ? {} : { heatmap: null }),
 			pendingNameTarget: null,
 			pendingText: null,
 			sectionStart: null,
@@ -290,7 +318,7 @@ export const useEditorStore = create<EditorState>((set) => ({
 			directionMode: "set",
 			// why: the Add palette's selection survives a trip away, so returning resumes with the same piece.
 			...(tool === "add" ? {} : { selectedKind: null, selectedSubtype: null }),
-		});
+		}));
 	},
 
 	selectKind: (kind) => {
@@ -339,10 +367,7 @@ export const useEditorStore = create<EditorState>((set) => ({
 	toggleShowDirections: () =>
 		set((s) => ({ showDirections: !s.showDirections })),
 	toggleShowTrackInfo: () =>
-		set((s) => ({
-			showTrackInfo: !s.showTrackInfo,
-			hoveredTrackInfo: s.showTrackInfo ? null : s.hoveredTrackInfo,
-		})),
+		set((s) => withTrackInfoSwitches(s, { showTrackInfo: !s.showTrackInfo })),
 	toggleShowTrainInfo: () =>
 		set((s) => {
 			const next = !s.showTrainInfo;
@@ -364,6 +389,14 @@ export const useEditorStore = create<EditorState>((set) => ({
 	toggleShowGrid: () => set((s) => ({ showGrid: !s.showGrid })),
 	toggleFlashWarnings: () => set((s) => ({ flashWarnings: !s.flashWarnings })),
 	toggleWarningSound: () => set((s) => ({ warningSound: !s.warningSound })),
+	toggleHeatmapRedHigh: () =>
+		set((s) => ({ heatmapRedHigh: !s.heatmapRedHigh })),
+	toggleHeatmap: (kind) => {
+		debugLog("store", `toggleHeatmap: ${kind}`);
+		set((s) =>
+			withTrackInfoSwitches(s, { heatmap: s.heatmap === kind ? null : kind }),
+		);
+	},
 	setSaveFormat: (format) => {
 		debugLog("store", `setSaveFormat: ${format}`);
 		preloadFormat(format);

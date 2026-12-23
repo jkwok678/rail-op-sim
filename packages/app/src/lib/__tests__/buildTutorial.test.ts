@@ -13,6 +13,7 @@ import { resetStores, stubLayers } from "#/editor/tools/__tests__/toolHarness";
 import { startBuildTutorial } from "#/lib/buildLesson";
 import { BUILD_STEPS } from "#/lib/buildTutorial";
 import { readPracticeLine } from "#/lib/practiceLine";
+import { createHeatmapLayer } from "#/renderer/layers/HeatmapLayer";
 import { type AddKind, useEditorStore } from "#/store/editor-store";
 import { useModeStore } from "#/store/mode-store";
 import { useReplacePromptStore } from "#/store/replace-prompt-store";
@@ -102,6 +103,7 @@ beforeEach(async () => {
 		textLayer: layers.text,
 		linkHighlightLayer: layers.linkHighlight,
 		trackColorLayer: layers.trackColor,
+		heatmapLayer: createHeatmapLayer(),
 		directionLayer: layers.direction,
 		textures: { get: () => Texture.WHITE },
 		viewport: {

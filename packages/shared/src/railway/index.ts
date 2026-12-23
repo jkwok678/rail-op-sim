@@ -190,6 +190,7 @@ export {
 	kindToLabel,
 	kindToPhrase,
 	kindToShortLabel,
+	oppositeLink,
 	SignalAspect,
 	signalFacingExit,
 	subtypeToCode,

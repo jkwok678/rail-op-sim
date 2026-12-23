@@ -15,6 +15,7 @@ import {
 	resolveClickTarget,
 } from "#/editor/PlacementController";
 import { resetStores, stubLayers } from "#/editor/tools/__tests__/toolHarness";
+import { createHeatmapLayer } from "#/renderer/layers/HeatmapLayer";
 import { useEditorStore } from "#/store/editor-store";
 import { useModeStore } from "#/store/mode-store";
 import { useTimetableStore } from "#/store/timetable-store";
@@ -100,6 +101,7 @@ describe("PlacementController dispatch", () => {
 			textLayer: layers.text,
 			linkHighlightLayer: layers.linkHighlight,
 			trackColorLayer: layers.trackColor,
+			heatmapLayer: createHeatmapLayer(),
 			directionLayer: layers.direction,
 			textures: { get: () => Texture.WHITE },
 			viewport,

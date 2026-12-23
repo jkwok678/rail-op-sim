@@ -53,4 +53,14 @@ describe("SettingsMenu", () => {
 		);
 		expect(useEditorStore.getState().showTrainTimetable).toBe(true);
 	});
+
+	it("swaps the ends of the heatmaps", () => {
+		useEditorStore.setState({ heatmapRedHigh: false });
+		render(<SettingsMenu />);
+		fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+		fireEvent.click(
+			screen.getByRole("menuitemcheckbox", { name: "Heatmaps: red is high" }),
+		);
+		expect(useEditorStore.getState().heatmapRedHigh).toBe(true);
+	});
 });

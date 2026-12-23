@@ -2,6 +2,7 @@ import { Container } from "pixi.js";
 import { vi } from "vitest";
 import { PlacementController } from "#/editor/PlacementController";
 import { stubLayers } from "#/editor/tools/__tests__/toolHarness";
+import { createHeatmapLayer } from "#/renderer/layers/HeatmapLayer";
 
 export function mountPlacementController() {
 	const layers = stubLayers();
@@ -13,6 +14,7 @@ export function mountPlacementController() {
 		textLayer: layers.text,
 		linkHighlightLayer: layers.linkHighlight,
 		trackColorLayer: layers.trackColor,
+		heatmapLayer: createHeatmapLayer(),
 		directionLayer: layers.direction,
 		textures: { get: () => null },
 		viewport: {

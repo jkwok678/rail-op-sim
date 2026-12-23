@@ -40,12 +40,14 @@ import { buildHoveredTrainInfo, findTrainAt } from "#/lib/trainInfo";
 import type { WorldRect, ZoomableViewport } from "#/lib/viewportActions";
 import type { DirectionLayer } from "#/renderer/layers/DirectionLayer";
 import type { ElementLayer } from "#/renderer/layers/ElementLayer";
+import type { HeatmapLayer } from "#/renderer/layers/HeatmapLayer";
 import type { LinkHighlightLayer } from "#/renderer/layers/LinkHighlightLayer";
 import type { TextLayer } from "#/renderer/layers/TextLayer";
 import type { TrackColorLayer } from "#/renderer/layers/TrackColorLayer";
 import type { TrackLayer } from "#/renderer/layers/TrackLayer";
 import {
 	type EditorState,
+	isTrackInfoShown,
 	type NameableKind,
 	useEditorStore,
 } from "#/store/editor-store";
@@ -98,6 +100,7 @@ export interface PlacementControllerOptions {
 	textLayer: TextLayer;
 	linkHighlightLayer: LinkHighlightLayer;
 	trackColorLayer: TrackColorLayer;
+	heatmapLayer: HeatmapLayer;
 	directionLayer: DirectionLayer;
 	textures: ToolTextures;
 	viewport: PlacementViewport;
@@ -138,6 +141,7 @@ export class PlacementController {
 	private readonly app: PlacementSurface;
 	private readonly world: Container;
 	private readonly layers: ToolLayers;
+	private readonly heatmapLayer: HeatmapLayer;
 	private readonly stores: PlacementStores;
 	/**
 	 * why: React reaches the viewport through {@link placement}, the same seam
@@ -172,6 +176,7 @@ export class PlacementController {
 		this.world = opts.world;
 		this.viewport = opts.viewport;
 		this.stores = opts.stores ?? DEFAULT_STORES;
+		this.heatmapLayer = opts.heatmapLayer;
 		this.layers = {
 			track: opts.trackLayer,
 			element: opts.elementLayer,
@@ -370,12 +375,21 @@ export class PlacementController {
 				this.tools[state.tool].activate?.();
 			}
 
+			// why: every edit, undo, redo and load moves the revision, so no tool has to know about the heatmap.
+			if (
+				state.heatmap !== prevState.heatmap ||
+				state.heatmapRedHigh !== prevState.heatmapRedHigh ||
+				state.historyRevision !== prevState.historyRevision
+			) {
+				this.syncHeatmap(state, prevState.heatmap !== null);
+			}
+
 			for (const t of Object.values(this.tools)) {
 				t.editorChanged?.(state, prevState);
 			}
 
 			if (
-				(state.showTrackInfo !== prevState.showTrackInfo ||
+				(isTrackInfoShown(state) !== isTrackInfoShown(prevState) ||
 					state.showTrainInfo !== prevState.showTrainInfo ||
 					state.showTrainTimetable !== prevState.showTrainTimetable) &&
 				this.lastPointer
@@ -447,6 +461,15 @@ export class PlacementController {
 				layers.direction.container.visible = false;
 			}
 		}
+	}
+
+	private syncHeatmap(
+		{ heatmap, heatmapRedHigh }: EditorState,
+		wasOn: boolean,
+	): void {
+		if (heatmap) this.heatmapLayer.draw(this.map, heatmap, heatmapRedHigh);
+		else if (wasOn) this.heatmapLayer.clear();
+		this.layers.trackColor.setCovered(heatmap !== null);
 	}
 
 	detach(): void {
@@ -644,8 +667,9 @@ export class PlacementController {
 		clientY: number,
 		cell?: { gx: number; gy: number },
 	): void {
-		const { showTrackInfo, showTrainInfo, showTrainTimetable } =
-			this.stores.editor.getState();
+		const editor = this.stores.editor.getState();
+		const { showTrainInfo, showTrainTimetable } = editor;
+		const showTrackInfo = isTrackInfoShown(editor);
 		const wantTrainHover = showTrainInfo || showTrainTimetable;
 		if (!showTrackInfo && !wantTrainHover) return;
 

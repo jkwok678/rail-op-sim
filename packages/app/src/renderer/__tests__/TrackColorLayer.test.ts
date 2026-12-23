@@ -93,4 +93,28 @@ describe("TrackColorLayer", () => {
 		colorLayer.destroy();
 		trackLayer.destroy();
 	});
+
+	it("gives way while covered, and comes back only if still shown", () => {
+		const syncColors = vi.fn<(map: Map_, active: boolean) => void>();
+		const colorLayer = createTrackColorLayer({ syncColors });
+		const map = new Map_();
+
+		colorLayer.show(map);
+		colorLayer.setCovered(true);
+		expect(syncColors).toHaveBeenLastCalledWith(map, false);
+
+		syncColors.mockClear();
+		colorLayer.show(map);
+		colorLayer.sync(map);
+		expect(syncColors).not.toHaveBeenCalled();
+
+		colorLayer.setCovered(false);
+		expect(syncColors).toHaveBeenLastCalledWith(map, true);
+
+		colorLayer.setCovered(true);
+		colorLayer.hide();
+		syncColors.mockClear();
+		colorLayer.setCovered(false);
+		expect(syncColors).not.toHaveBeenCalled();
+	});
 });

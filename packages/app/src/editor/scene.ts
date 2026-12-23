@@ -9,6 +9,7 @@ export { createPixiApp } from "#/editor/PixiApp";
 export { PlacementController } from "#/editor/PlacementController";
 export { createDirectionLayer } from "#/renderer/layers/DirectionLayer";
 export { createElementLayer } from "#/renderer/layers/ElementLayer";
+export { createHeatmapLayer } from "#/renderer/layers/HeatmapLayer";
 export { createLinkHighlightLayer } from "#/renderer/layers/LinkHighlightLayer";
 export { createTextLayer } from "#/renderer/layers/TextLayer";
 export { createTrackColorLayer } from "#/renderer/layers/TrackColorLayer";

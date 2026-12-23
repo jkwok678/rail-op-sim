@@ -110,4 +110,11 @@ describe("rememberDisplaySettings", () => {
 		store.setState({ showGrid: false });
 		expect(localStorage.getItem(KEY)).toBeNull();
 	});
+
+	it("remembers which end of a heatmap is red, the low one by default", () => {
+		expect(DEFAULT_DISPLAY_SETTINGS.heatmapRedHigh).toBe(false);
+		const { store } = open();
+		store.setState({ heatmapRedHigh: true });
+		expect(shown().heatmapRedHigh).toBe(true);
+	});
 });

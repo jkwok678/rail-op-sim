@@ -71,4 +71,51 @@ describe("SectionEditPanel", () => {
 		});
 		expect(speedInput().value).toBe("40");
 	});
+
+	it("switches between the heatmaps, with a key, before a section is picked", () => {
+		useEditorStore.getState().setTool("section");
+		render(<SectionEditPanel />);
+		const speed = screen.getByRole("button", { name: "Speed" });
+		const length = screen.getByRole("button", { name: "Length" });
+		expect(screen.queryByRole("figure")).toBeNull();
+
+		fireEvent.click(speed);
+		expect(speed.getAttribute("aria-pressed")).toBe("true");
+		expect(
+			screen.getByRole("figure", { name: "Heatmap key, in km/h" }).textContent,
+		).toContain("400");
+
+		fireEvent.click(length);
+		expect(speed.getAttribute("aria-pressed")).toBe("false");
+		expect(length.getAttribute("aria-pressed")).toBe("true");
+		expect(
+			screen.getByRole("figure", { name: "Heatmap key, in m" }).textContent,
+		).toContain("3000");
+
+		fireEvent.click(length);
+		expect(useEditorStore.getState().heatmap).toBeNull();
+		expect(screen.queryByRole("figure")).toBeNull();
+	});
+
+	it("explains the tints only while they are what the map shows", () => {
+		useEditorStore.getState().setTool("section");
+		useEditorStore.setState({
+			sectionStart: { gx: 0, gy: 0 },
+			sectionEnd: { gx: 0, gy: 0 },
+			sectionTracks: [{ gx: 0, gy: 0 }],
+		});
+		render(<SectionEditPanel />);
+		expect(screen.queryByText("Track Status")).not.toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: "Speed" }));
+		expect(screen.queryByText("Track Status")).toBeNull();
+	});
+
+	it("goes away, heatmap and all, when the tool is left", () => {
+		useEditorStore.getState().setTool("section");
+		render(<SectionEditPanel />);
+		fireEvent.click(screen.getByRole("button", { name: "Speed" }));
+		act(() => useEditorStore.getState().setTool("select"));
+		expect(useEditorStore.getState().heatmap).toBeNull();
+		expect(screen.queryByRole("button", { name: "Speed" })).toBeNull();
+	});
 });
