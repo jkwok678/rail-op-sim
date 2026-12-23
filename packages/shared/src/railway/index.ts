@@ -94,7 +94,18 @@ export {
 	deserializeMap,
 	SERIALIZED_MAP_VERSION,
 	serializeMap,
+	withoutPictures,
 } from "./map/map-serialization";
+export {
+	createPictureImage,
+	InvalidPictureError,
+	Picture,
+	type PictureImage,
+	type PictureType,
+	pictureBytes,
+	type SerializedPicturePlace,
+	type SerializedPictures,
+} from "./map/pictures";
 export {
 	convertRailosRailway,
 	convertRailosTimetable,

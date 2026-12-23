@@ -4,6 +4,7 @@ import type { Track } from "../track/track";
 import type { TrackData } from "../track/track-data";
 import type { FontInfo, Point } from "../types";
 import type { Map_ } from "./map";
+import { type SerializedPictures, serializePictures } from "./pictures";
 
 /** why: bump when the on-disk shape changes in a way old readers cannot load. */
 export const SERIALIZED_MAP_VERSION = 1;
@@ -52,6 +53,16 @@ export interface SerializedMap {
 	concourses: SerializedNamedElement[];
 	parapets: SerializedParapet[];
 	texts: SerializedText[];
+	/** why: left out when there are none, so a railway without pictures is the file it always was. */
+	pictures?: SerializedPictures;
+}
+
+/** why: pictures can be 10 MB, and neither the simulation nor a save's other documents need them. */
+export function withoutPictures({
+	pictures: _,
+	...map
+}: SerializedMap): SerializedMap {
+	return map;
 }
 
 export function serializeMap(map: Map_): SerializedMap {
@@ -108,6 +119,7 @@ export function serializeMap(map: Map_): SerializedMap {
 		return e;
 	};
 
+	const images = map.getPictureImages();
 	return {
 		version: SERIALIZED_MAP_VERSION,
 		imageSize: map.getImageSize(),
@@ -120,6 +132,9 @@ export function serializeMap(map: Map_): SerializedMap {
 			y: p.getLocationY(),
 		})),
 		texts,
+		...(images.length > 0 && {
+			pictures: serializePictures(images, map.getPictures()),
+		}),
 	};
 }
 
@@ -191,6 +206,11 @@ export function addSavedContents(
 		}
 		for (const s of data.parapets) {
 			target.addParapet(new Parapet(s.type, s.x + dx, s.y + dy));
+		}
+
+		for (const place of data.pictures?.places ?? []) {
+			const image = data.pictures?.images[place.image];
+			if (image) target.addPicture(image, place.x + dx, place.y + dy);
 		}
 
 		target.makeTrackList();
