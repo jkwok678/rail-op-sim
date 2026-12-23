@@ -21,6 +21,18 @@ export function trackAtCell(map: Map_, cell: Cell): Track | null {
 	return map.getTrackAt(x, y);
 }
 
+/**
+ * why: the same reading as `getLocationNames`, so a service booked to a label
+ * finds the cells that label names.
+ */
+export function trackLocation(track: Track): string | null {
+	if (!track.hasPlatform() && !track.hasLinkedNamedLocation()) return null;
+	const name =
+		track.getText()?.getReadableText().trim() ||
+		track.getLinkedNamedLocation()?.getText()?.getReadableText().trim();
+	return name || null;
+}
+
 export interface CellInfo {
 	name: string | null;
 	isExit: boolean;
