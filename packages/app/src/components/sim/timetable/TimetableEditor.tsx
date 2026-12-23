@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, Plus, Trash } from "@phosphor-icons/react";
 import {
 	type Action,
+	actionEndTime,
 	actionTime,
 	applyPatch,
 	createDefaultTrainSpec,
@@ -14,6 +15,7 @@ import {
 	type Repeat,
 	type Service,
 	type ServiceRef,
+	type SimTime,
 	type TimetableIssue,
 	type TrainSpec,
 } from "@rail-op-sim/shared";
@@ -35,6 +37,7 @@ import {
 	useTimetableStore,
 } from "#/store/timetable-store";
 import { ActionForm } from "./ActionForm";
+import { ActionKindField } from "./ActionKindField";
 import {
 	ACTION_KIND_GROUPS,
 	ACTION_KIND_OPTIONS,
@@ -430,6 +433,12 @@ function AddActionButton({ service }: { service: Service }) {
 	);
 }
 
+/** why: "Remain here" has no time, so a finish chosen in its place takes the one before it. */
+function timeBefore(service: Service, index: number): SimTime | null {
+	const previous = service.actions[index - 1];
+	return previous ? actionEndTime(previous) : null;
+}
+
 function ActionRow({
 	service,
 	action,
@@ -502,6 +511,13 @@ function ActionRow({
 
 			{expanded ? (
 				<div className="space-y-1.5 border-t border-border/50 p-1.5">
+					<ActionKindField
+						action={action}
+						timeBefore={timeBefore(service, index)}
+						onChange={(next) =>
+							store().updateAction(service.ref, index, next, map)
+						}
+					/>
 					<ActionForm
 						action={action}
 						locations={locations}

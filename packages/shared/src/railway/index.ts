@@ -132,6 +132,7 @@ export {
 	locationToCell,
 	trackAtCell,
 } from "./timetable/locations";
+export { reverseService } from "./timetable/reverseService";
 export {
 	createDefaultTrainSpec,
 	createEmptyTimetable,
@@ -175,6 +176,7 @@ export type {
 	TrainSpec,
 } from "./timetable/types";
 export {
+	actionEndTime,
 	actionLocation,
 	actionTime,
 	createsTrain,
