@@ -16,6 +16,7 @@ import { RailosImportControl } from "./RailosImportControl";
 import { SaveImageControl } from "./SaveImageControl";
 import { SaveLoadControls } from "./SaveLoadControls";
 import { SettingsMenu } from "./SettingsMenu";
+import { TimetableExportControl } from "./TimetableExportControl";
 
 const THEME_SWITCH = {
 	light: { label: "Switch to dark mode", Icon: Moon },
@@ -84,6 +85,7 @@ export function StatusBar() {
 				<SaveLoadControls />
 				<SaveImageControl />
 				<RailosExportControl />
+				<TimetableExportControl />
 				<RailosImportControl />
 				<SettingsMenu />
 				<Button

@@ -126,6 +126,7 @@ export {
 } from "./railos";
 export {
 	cellToLocation,
+	describeCell,
 	getExitCells,
 	getLocationNames,
 	getStartableCells,
@@ -140,6 +141,7 @@ export {
 } from "./timetable/serialization";
 export { insertServiceBelow, moveService } from "./timetable/serviceOrder";
 export { shiftService } from "./timetable/shiftService";
+export { timetableTextList } from "./timetable/textList";
 export {
 	dayOffset,
 	formatDuration,

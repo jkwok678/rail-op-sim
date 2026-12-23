@@ -4,6 +4,7 @@ import { Platform, StraightType } from "../../enums";
 import { Map_ } from "../../map/map";
 import {
 	cellToLocation,
+	describeCell,
 	getExitCells,
 	getLocationNames,
 	getStartableCells,
@@ -42,6 +43,18 @@ describe("trackAtCell", () => {
 
 	it("answers null for an empty cell", () => {
 		expect(trackAtCell(railwayFixture(), { gx: 9, gy: 9 })).toBeNull();
+	});
+});
+
+describe("describeCell", () => {
+	it("names a cell, and says whether it is an exit", () => {
+		const map = railwayFixture();
+		nameTrack(map, 5, "Southgate");
+		const at = (gx: number) => describeCell(map, { gx, gy: 0 });
+		expect(at(1)).toEqual({ name: "Ashfield", isExit: false });
+		expect(at(5)).toEqual({ name: "Southgate", isExit: true });
+		expect(at(-1)).toEqual({ name: null, isExit: true });
+		expect(at(99)).toEqual({ name: null, isExit: false });
 	});
 });
 
