@@ -9,7 +9,7 @@ export function useServiceToolbar() {
 	const timetable = useTimetableStore((s) => s.timetable);
 	const selectedServiceRef = useTimetableStore((s) => s.selectedServiceRef);
 	const selectedCommentIndex = useTimetableStore((s) => s.selectedCommentIndex);
-	const canPaste = useTimetableStore((s) => s.copiedEntry !== null);
+	const copied = useTimetableStore((s) => s.copiedEntry);
 	const sorted = useTimetableStore((s) => s.serviceOrder !== "timetable");
 	const entries = useMemo(() => entriesOf(timetable), [timetable]);
 	const found = entries.findIndex((entry) =>
@@ -19,9 +19,11 @@ export function useServiceToolbar() {
 	const canMove = (direction: -1 | 1): boolean =>
 		!sorted && moveActionTo(entries.length, at, direction) !== null;
 	return {
+		noun: selectedCommentIndex === null ? "service" : "comment",
+		pasteNoun: copied?.kind ?? "service",
 		sorted,
 		canCopy: at !== null,
-		canPaste,
+		canPaste: copied !== null,
 		canMoveUp: canMove(-1),
 		canMoveDown: canMove(1),
 	};

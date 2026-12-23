@@ -202,6 +202,84 @@ describe("TimetableEditor service list", () => {
 		expect(scroll).toHaveBeenCalledWith({ block: "nearest" });
 	});
 
+	describe("comments", () => {
+		const button = (name: string | RegExp) =>
+			screen.getByRole<HTMLButtonElement>("button", { name });
+		const field = () => screen.getByLabelText<HTMLInputElement>("Comment");
+		const comments = () => store().timetable.comments;
+
+		beforeEach(() => {
+			Element.prototype.scrollIntoView = () => {};
+			useTimetableStore.setState({ copiedEntry: null });
+			seed({
+				...timetable(),
+				comments: [{ text: "Down trains", above: 1 }],
+			});
+			render(<TimetableEditor />);
+		});
+
+		it("adds one below the selected service and edits it", () => {
+			fireEvent.click(button(/^2B01/));
+			fireEvent.click(button("Add a comment"));
+			expect(field().value).toBe("");
+			expect(button("(empty comment)").getAttribute("aria-current")).toBe(
+				"true",
+			);
+			for (const value of ["U", "Up"]) {
+				fireEvent.change(field(), { target: { value } });
+			}
+			expect(button("Up")).toBeTruthy();
+			expect(comments()).toEqual([
+				{ text: "Down trains", above: 1 },
+				{ text: "Up", above: 2 },
+			]);
+			fireEvent.click(button("Undo"));
+			expect(field().value).toBe("");
+			fireEvent.click(button("Undo"));
+			expect(comments()).toHaveLength(1);
+		});
+
+		it("shows a comment or a service, never both", () => {
+			fireEvent.click(button("Down trains"));
+			expect(field().value).toBe("Down trains");
+			expect(screen.queryByLabelText("Description")).toBeNull();
+			fireEvent.click(button(/^2B01/));
+			expect(screen.queryByLabelText("Comment")).toBeNull();
+			expect(screen.getByLabelText("Description")).toBeTruthy();
+		});
+
+		it("copies, moves, cuts and deletes one from the same buttons", () => {
+			fireEvent.click(button("Down trains"));
+			fireEvent.click(button("Copy comment"));
+			fireEvent.click(button("Move comment up"));
+			expect(comments()).toEqual([{ text: "Down trains", above: 0 }]);
+			expect(button("Move comment up").disabled).toBe(true);
+			fireEvent.click(button("Cut comment"));
+			expect(comments()).toBeUndefined();
+			fireEvent.click(button("Paste comment"));
+			fireEvent.click(button("Delete comment Down trains"));
+			expect(comments()).toBeUndefined();
+		});
+
+		it("lets the last service move past a heading below it", () => {
+			act(() => {
+				const tt = store().timetable;
+				seed({ ...tt, comments: [{ text: "End", above: 3 }] }, "3C01");
+			});
+			fireEvent.click(button("Move service down"));
+			expect(comments()).toEqual([{ text: "End", above: 2 }]);
+			expect(button("Move service down").disabled).toBe(true);
+		});
+
+		it("shows comments first in a sorted list", () => {
+			act(() => store().setServiceOrder("time"));
+			const rows = screen
+				.getAllByRole("button", { name: /^Delete / })
+				.map((b) => b.getAttribute("aria-label"));
+			expect(rows[0]).toBe("Delete comment Down trains");
+		});
+	});
+
 	describe("sorted", () => {
 		const shown = () =>
 			screen
