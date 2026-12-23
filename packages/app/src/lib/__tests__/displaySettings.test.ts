@@ -61,6 +61,13 @@ describe("rememberDisplaySettings", () => {
 		expect(store.getInitialState().showGrid).toBe(true);
 	});
 
+	it("remembers that the warning lights were told to stop flashing", () => {
+		expect(DEFAULT_DISPLAY_SETTINGS.flashWarnings).toBe(true);
+		const { store } = open();
+		store.setState({ flashWarnings: false });
+		expect(shown().flashWarnings).toBe(false);
+	});
+
 	it("keeps the good values when one is damaged or missing", () => {
 		localStorage.setItem(
 			KEY,
