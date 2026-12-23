@@ -14,7 +14,7 @@ import {
 	pickAndReadDocuments,
 	saveProblem,
 } from "#/lib/documentFile";
-import { frameRailway } from "#/lib/frameRailway";
+import { showHome } from "#/lib/frameRailway";
 import { saveMap } from "#/lib/mapActions";
 import { parseMapText } from "#/lib/mapFile";
 import { type ReplaceResult, replaceWork } from "#/lib/replaceWork";
@@ -150,7 +150,7 @@ async function applyRailwayPick(
 				}
 			: {}),
 	});
-	if (map && result.replaced) frameRailway();
+	if (map && result.replaced) showHome();
 	return problemOf(result);
 }
 

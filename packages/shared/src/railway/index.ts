@@ -38,6 +38,7 @@ export {
 	ZeroTrackError,
 } from "./errors";
 export { Map_ as Map } from "./map";
+export type { HomeView } from "./map/home-view";
 export type {
 	ConnectivityReport,
 	DanglingLink,

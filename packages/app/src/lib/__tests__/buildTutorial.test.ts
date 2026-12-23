@@ -111,6 +111,7 @@ beforeEach(async () => {
 			fitToView() {},
 			centreOn() {},
 			frame() {},
+			visibleRect: () => null,
 		},
 	});
 	controller.attach();

@@ -16,9 +16,11 @@ import {
 } from "#/lib/zoomConstants";
 import { PAN_KEY_SPEED } from "./panConstants";
 
+type ViewportSurface = Pick<Application, "canvas" | "screen" | "ticker">;
+
 export interface ViewportControllerOptions {
 	world: Container;
-	app: Application;
+	app: ViewportSurface;
 	onChange?: () => void;
 	minZoom?: number;
 	maxZoom?: number;
@@ -26,7 +28,7 @@ export interface ViewportControllerOptions {
 
 export class ViewportController implements PlacementViewport {
 	private world: Container;
-	private app: Application;
+	private app: ViewportSurface;
 	private canvas: HTMLCanvasElement;
 	private onChange: (() => void) | undefined;
 	private minZoom: number;
@@ -139,13 +141,17 @@ export class ViewportController implements PlacementViewport {
 	 * mode change resizes the layout before the renderer catches up, and the
 	 * framed railway must fit the space it will actually have.
 	 */
-	frame(rect: WorldRect, padding: number): void {
+	private uncoveredSize(): { width: number; height: number } {
 		const box = this.canvas.parentElement?.getBoundingClientRect();
 		const panel = document.querySelector("[data-side-panel]");
 		const width = box?.width
 			? uncoveredWidth(box, panel?.getBoundingClientRect().left)
 			: this.app.screen.width;
-		const height = box?.height || this.app.screen.height;
+		return { width, height: box?.height || this.app.screen.height };
+	}
+
+	frame(rect: WorldRect, padding: number): void {
+		const { width, height } = this.uncoveredSize();
 		const zoom = Math.min(
 			(width - padding * 2) / Math.max(1, rect.right - rect.left),
 			(height - padding * 2) / Math.max(1, rect.bottom - rect.top),
@@ -157,6 +163,18 @@ export class ViewportController implements PlacementViewport {
 			height / 2 - ((rect.top + rect.bottom) / 2) * scale,
 		);
 		this.notify();
+	}
+
+	visibleRect(padding: number): WorldRect | null {
+		const { width, height } = this.uncoveredSize();
+		if (Math.min(width, height) <= padding * 2) return null;
+		const { x, y, zoom } = this.state;
+		return {
+			left: (padding - x) / zoom,
+			top: (padding - y) / zoom,
+			right: (width - padding - x) / zoom,
+			bottom: (height - padding - y) / zoom,
+		};
 	}
 
 	centreOn(wx: number, wy: number): void {

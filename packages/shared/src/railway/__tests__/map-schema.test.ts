@@ -41,6 +41,26 @@ describe("parseSerializedMap", () => {
 		expect(read).not.toThrow(/more/);
 	});
 
+	const home = { left: -3.25, bottom: -2, right: 8, top: 4.5 };
+
+	it("accepts a home view", () => {
+		const saved = { ...savedMap(), home };
+		expect(parseSerializedMap(saved)).toEqual(saved);
+	});
+
+	it.each([
+		["a missing edge", { left: 0, bottom: 0, right: 1 }],
+		["an edge that is not a number", { ...home, top: "4" }],
+		["an infinite edge", { ...home, right: Number.POSITIVE_INFINITY }],
+		["no width", { ...home, right: home.left }],
+		["its top below its bottom", { ...home, top: -3 }],
+		["nothing in it", null],
+	])("refuses a home view with %s", (_, bad) => {
+		const read = () => parseSerializedMap({ ...savedMap(), home: bad });
+		expect(read).toThrow(InvalidMapError);
+		expect(read).toThrow(/home/);
+	});
+
 	it("lists the first problems and counts the rest", () => {
 		const tracks = Array.from({ length: 20 }, () => null);
 		expect(() => parseSerializedMap({ ...savedMap(), tracks })).toThrow(

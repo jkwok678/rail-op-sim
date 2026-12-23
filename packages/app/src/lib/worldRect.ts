@@ -1,4 +1,4 @@
-import type { Map as Map_ } from "@rail-op-sim/shared";
+import type { HomeView, Map as Map_ } from "@rail-op-sim/shared";
 import { CELL_SIZE, gridToWorld } from "#/lib/grid";
 
 /** why: world pixels, +Y down as Pixi draws them. */
@@ -33,6 +33,20 @@ export function cellsRect(cells: readonly Cell[]): WorldRect | null {
 	}
 	return rect;
 }
+
+export const homeViewRect = (home: HomeView): WorldRect => ({
+	left: home.left * CELL_SIZE,
+	top: -home.top * CELL_SIZE,
+	right: home.right * CELL_SIZE,
+	bottom: -home.bottom * CELL_SIZE,
+});
+
+export const rectHomeView = (rect: WorldRect): HomeView => ({
+	left: rect.left / CELL_SIZE,
+	bottom: -rect.bottom / CELL_SIZE,
+	right: rect.right / CELL_SIZE,
+	top: -rect.top / CELL_SIZE,
+});
 
 /** why: a label counts by its position alone, because its drawn width is known only to the renderer. Null when the map is empty. */
 export function railwayRect(map: Map_): WorldRect | null {

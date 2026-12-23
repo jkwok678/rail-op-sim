@@ -374,6 +374,34 @@ describe("useEditorHotkeys", () => {
 		placement.current = null;
 	});
 
+	it("sets the home view with Shift+H and returns to it with Home", () => {
+		const { controller } = mountPlacementController();
+		const view = { left: 32, top: -64, right: 96, bottom: 16 };
+		vi.spyOn(controller.viewport, "visibleRect").mockReturnValue(view);
+		const frame = vi.spyOn(controller.viewport, "frame");
+		const trainInfo = useEditorStore.getState().showTrainInfo;
+		const { rerender } = render(<Harness />);
+		press("H", { shiftKey: true });
+		expect(controller.map.getHome()).toEqual({
+			left: 1,
+			bottom: -0.5,
+			right: 3,
+			top: 2,
+		});
+		expect(useEditorStore.getState().showTrainInfo).toBe(trainInfo);
+
+		useModeStore.setState({ mode: "operate" });
+		controller.map.setHome(null);
+		rerender(<Harness />);
+		press("H", { shiftKey: true });
+		expect(controller.map.getHome()).toBeNull();
+
+		controller.map.setHome({ left: 1, bottom: -0.5, right: 3, top: 2 });
+		press("Home");
+		expect(frame).toHaveBeenCalledExactlyOnceWith(view, FIT_PADDING);
+		placement.current = null;
+	});
+
 	it("suppresses save and load hotkeys in operate mode without letting browser defaults through", () => {
 		const { rerender } = render(<Harness />);
 		press("s", modInit());

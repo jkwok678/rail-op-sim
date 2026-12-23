@@ -10,7 +10,7 @@ import {
 	inferDocumentFormat,
 	preloadFormat,
 } from "#/lib/documentFile";
-import { frameRailway } from "#/lib/frameRailway";
+import { frameRailway, showHome } from "#/lib/frameRailway";
 import { parseMapText } from "#/lib/mapFile";
 import { convertRailosFiles } from "#/lib/railosImport";
 import { replaceWork } from "#/lib/replaceWork";
@@ -174,7 +174,7 @@ export async function startTimetableOn(
 	);
 	if (!replaced) return CANCELLED;
 	showImportWarnings([railway]);
-	frameRailway();
+	showHome();
 	return enterTimetable();
 }
 
@@ -196,7 +196,7 @@ export async function operateWith(
 		"welcome",
 	);
 	if (!result.replaced) return CANCELLED;
-	frameRailway();
+	showHome();
 	showImportWarnings([railway, timetable]);
 	if (useModeStore.getState().setMode("operate")) return OK;
 	return {

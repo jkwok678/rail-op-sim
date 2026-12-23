@@ -3,6 +3,7 @@ import type { ParapetType } from "../enums";
 import type { Track } from "../track/track";
 import type { TrackData } from "../track/track-data";
 import type { FontInfo } from "../types";
+import type { HomeView } from "./home-view";
 import type { Map_ } from "./map";
 
 /** why: bump when the on-disk shape changes in a way old readers cannot load. */
@@ -52,6 +53,7 @@ export interface SerializedMap {
 	concourses: SerializedNamedElement[];
 	parapets: SerializedParapet[];
 	texts: SerializedText[];
+	home?: HomeView;
 }
 
 export function serializeMap(map: Map_): SerializedMap {
@@ -108,6 +110,7 @@ export function serializeMap(map: Map_): SerializedMap {
 		return e;
 	};
 
+	const home = map.getHome();
 	return {
 		version: SERIALIZED_MAP_VERSION,
 		imageSize: map.getImageSize(),
@@ -120,12 +123,14 @@ export function serializeMap(map: Map_): SerializedMap {
 			y: p.getLocationY(),
 		})),
 		texts,
+		...(home ? { home: { ...home } } : {}),
 	};
 }
 
 /** why: the caller resets the map first and re-syncs render layers; this only fills the snapshot in. */
 export function deserializeMap(data: SerializedMap, target: Map_): void {
 	target.setImageSize(data.imageSize);
+	target.setHome(data.home ? { ...data.home } : null);
 
 	// why: each addTrack would otherwise drop pairs whose neighbours have not been loaded yet.
 	target.deferPreferredDirectionRevalidation(() => {

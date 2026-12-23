@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+	beginRecording,
+	endRecording,
+	redoEntries,
+	undoEntries,
+} from "../effect-journal";
+import {
 	ExitType,
 	LinkedType,
 	ParapetType,
@@ -8,6 +14,7 @@ import {
 	SwitchType,
 } from "../enums";
 import { Map_ } from "../map";
+import type { HomeView } from "../map/home-view";
 import { deserializeMap, serializeMap } from "../map/map-serialization";
 import { SignalAspect } from "../track/signal-aspects";
 import type { FontInfo } from "../types";
@@ -291,5 +298,44 @@ describe("preferred directions serialization", () => {
 		const restored = new Map_();
 		deserializeMap(s, restored);
 		expect(restored.getTrackAt(0, 0)?.getPreferredDirections()).toEqual([]);
+	});
+});
+
+describe("home view", () => {
+	const home: HomeView = { left: -3.25, bottom: -2, right: 8, top: 4.5 };
+
+	it("is saved and loaded with the railway", () => {
+		const map = new Map_();
+		map.setHome(home);
+		const restored = new Map_();
+		deserializeMap(serializeMap(map), restored);
+		expect(restored.getHome()).toEqual(home);
+	});
+
+	it("is left out of the file when there is none", () => {
+		expect(serializeMap(new Map_())).not.toHaveProperty("home");
+	});
+
+	it("does not outlive the railway it belongs to", () => {
+		const map = new Map_();
+		map.setHome(home);
+		map.clearAll();
+		expect(map.getHome()).toBeNull();
+		map.setHome(home);
+		deserializeMap(serializeMap(new Map_()), map);
+		expect(map.getHome()).toBeNull();
+	});
+
+	it("records a change for undo, and nothing when it is the same", () => {
+		const map = new Map_();
+		beginRecording();
+		map.setHome(home);
+		map.setHome({ ...home });
+		const entries = endRecording();
+		expect(entries).toHaveLength(1);
+		undoEntries(map, entries);
+		expect(map.getHome()).toBeNull();
+		redoEntries(map, entries);
+		expect(map.getHome()).toEqual(home);
 	});
 });

@@ -6,6 +6,7 @@ import {
 	FIT_PADDING,
 	fitToView,
 	frameCells,
+	goHome,
 	uncoveredWidth,
 	type ZoomableViewport,
 	zoomIn,
@@ -76,6 +77,34 @@ describe("fitToView", () => {
 	});
 });
 
+describe("goHome", () => {
+	const canvas = () => ({
+		map: new RailMap(),
+		viewport: { fitToView: vi.fn(), frame: vi.fn() },
+	});
+
+	it("frames the saved view, wherever the railway is", () => {
+		const { map, viewport } = canvas();
+		addLine(map, 101, 103);
+		map.setHome({ left: -1, bottom: -2, right: 3, top: 0.5 });
+		goHome({ map, viewport });
+		expect(viewport.frame).toHaveBeenCalledExactlyOnceWith(
+			{ left: -32, top: -16, right: 96, bottom: 64 },
+			FIT_PADDING,
+		);
+	});
+
+	it("frames the whole railway when no view was saved", () => {
+		const { map, viewport } = canvas();
+		addLine(map, 101, 103);
+		goHome({ map, viewport });
+		expect(viewport.frame).toHaveBeenCalledExactlyOnceWith(
+			{ left: 3184, top: -16, right: 3344, bottom: 16 },
+			FIT_PADDING,
+		);
+	});
+});
+
 // The hotkeys fire against whatever the singleton controller has, which is null
 // until pixi has mounted — a key pressed during startup must not throw.
 describe("with no viewport yet", () => {
@@ -85,6 +114,7 @@ describe("with no viewport yet", () => {
 			zoomIn(absent);
 			zoomOut(absent);
 			fitToView(null);
+			goHome(null);
 			zoomIn(undefined);
 		}).not.toThrow();
 	});

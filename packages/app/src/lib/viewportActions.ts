@@ -2,6 +2,7 @@ import type { Map as Map_ } from "@rail-op-sim/shared";
 import {
 	type Cell,
 	cellsRect,
+	homeViewRect,
 	railwayRect,
 	type WorldRect,
 } from "#/lib/worldRect";
@@ -43,14 +44,23 @@ export function zoomOut(viewport: ZoomableViewport | null | undefined): void {
 	);
 }
 
+interface FramedCanvas {
+	viewport: FramingViewport;
+	map: Map_;
+}
+
 /** why: a railway can lie anywhere on the grid, often far outside the opening view. */
-export function fitToView(
-	canvas: { viewport: FramingViewport; map: Map_ } | null,
-): void {
+export function fitToView(canvas: FramedCanvas | null): void {
 	if (!canvas) return;
 	const rect = railwayRect(canvas.map);
 	if (rect) canvas.viewport.frame(rect, FIT_PADDING);
 	else canvas.viewport.fitToView(FIT_EXTENT, FIT_PADDING);
+}
+
+export function goHome(canvas: FramedCanvas | null): void {
+	const home = canvas?.map.getHome();
+	if (canvas && home) canvas.viewport.frame(homeViewRect(home), FIT_PADDING);
+	else fitToView(canvas);
 }
 
 export function frameCells(
