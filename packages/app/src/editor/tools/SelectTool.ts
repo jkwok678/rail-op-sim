@@ -187,10 +187,9 @@ export class SelectTool implements EditorTool {
 	}
 
 	dropPiece(): void {
-		const { held } = this;
-		if (!held) return;
+		if (!this.held) return;
+		this.held.destroy();
 		this.held = null;
-		held.destroy();
 		this.ctx.stores.editor.getState().setHeldPiece(null);
 	}
 

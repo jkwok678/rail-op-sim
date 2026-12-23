@@ -129,6 +129,63 @@ export function deserializeMap(data: SerializedMap, target: Map_): void {
 	addSavedContents(data, target, { x: 0, y: 0 });
 }
 
+type AttachLabel = (
+	el: Track | NamedLocation | Concourse,
+	textIndex: number | undefined,
+) => void;
+
+/** why: where each linked track says its partner is, in the coordinates of the saved data. */
+type SavedLinks = Map<Track, [number, number]>;
+
+function addSavedTracks(
+	tracks: SerializedTrack[],
+	target: Map_,
+	offset: Point,
+	attachLabel: AttachLabel,
+): SavedLinks {
+	const links: SavedLinks = new Map();
+	for (const s of tracks) {
+		const track = target.addTrack(
+			structuredClone(s.data),
+			s.x + offset.x,
+			s.y + offset.y,
+		);
+		track.setTrackMainSpeed(s.mainSpeed);
+		track.setTrackMainLength(s.mainLength);
+		track.setTrackSecondarySpeed(s.secondarySpeed);
+		track.setTrackSecondaryLength(s.secondaryLength);
+		// why: the adder drops a pair an older build wrote through an impossible turn or against a one-way track.
+		for (const p of s.preferredDirections ?? []) {
+			track.addPreferredDirection(p.entry, p.exit);
+		}
+		attachLabel(track, s.textIndex);
+		if (s.linkedTo) links.set(track, s.linkedTo);
+	}
+	return links;
+}
+
+/** why: a damaged file can link one way only, or to plain track. Such an end is left unlinked, for the author to pair again. */
+function pairLinkedTracks(
+	links: SavedLinks,
+	target: Map_,
+	{ x: dx, y: dy }: Point,
+): void {
+	for (const [track, [x, y]] of links) {
+		const partner = target.getTrackAt(x + dx, y + dy);
+		if (track.data.kind !== "linked" || partner?.data.kind !== "linked") {
+			continue;
+		}
+		const back = links.get(partner);
+		if (
+			back &&
+			back[0] + dx === track.getLocationX() &&
+			back[1] + dy === track.getLocationY()
+		) {
+			track.setOtherLinkedTrack(partner);
+		}
+	}
+}
+
 /** why: loading a file and placing a copied area share this, so neither can miss a field the other keeps. */
 export function addSavedContents(
 	data: SerializedMap,
@@ -145,49 +202,16 @@ export function addSavedContents(
 			return t;
 		});
 
-		const attachLabel = (
-			el: Track | NamedLocation | Concourse,
-			textIndex: number | undefined,
-		): void => {
-			if (textIndex !== undefined && texts[textIndex]) {
-				el.setText(texts[textIndex]);
-			}
+		const attachLabel: AttachLabel = (el, textIndex) => {
+			const text = textIndex === undefined ? undefined : texts[textIndex];
+			if (text) el.setText(text);
 		};
 
-		const linkedTo = new Map<Track, [number, number]>();
-		for (const s of data.tracks) {
-			const track = target.addTrack(
-				structuredClone(s.data),
-				s.x + dx,
-				s.y + dy,
-			);
-			track.setTrackMainSpeed(s.mainSpeed);
-			track.setTrackMainLength(s.mainLength);
-			track.setTrackSecondarySpeed(s.secondarySpeed);
-			track.setTrackSecondaryLength(s.secondaryLength);
-			// why: the adder drops a pair an older build wrote through an impossible turn or against a one-way track.
-			for (const p of s.preferredDirections ?? []) {
-				track.addPreferredDirection(p.entry, p.exit);
-			}
-			attachLabel(track, s.textIndex);
-			if (s.linkedTo) linkedTo.set(track, s.linkedTo);
-		}
-
-		// why: a damaged file can link one way only, or to plain track. Such an end is left unlinked, for the author to pair again.
-		for (const [track, [x, y]] of linkedTo) {
-			const partner = target.getTrackAt(x + dx, y + dy);
-			if (track.data.kind !== "linked" || partner?.data.kind !== "linked") {
-				continue;
-			}
-			const back = linkedTo.get(partner);
-			if (
-				back &&
-				back[0] + dx === track.getLocationX() &&
-				back[1] + dy === track.getLocationY()
-			) {
-				track.setOtherLinkedTrack(partner);
-			}
-		}
+		pairLinkedTracks(
+			addSavedTracks(data.tracks, target, offset, attachLabel),
+			target,
+			offset,
+		);
 
 		for (const s of data.namedLocations) {
 			const nl = new NamedLocation(s.x + dx, s.y + dy);

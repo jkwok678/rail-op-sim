@@ -7,7 +7,7 @@ import {
 	type TrackKind,
 } from "@rail-op-sim/shared";
 import type { Sprite } from "pixi.js";
-import { commitArea } from "#/editor/tools/commitArea";
+import { commitArea, syncLayersOverTrack } from "#/editor/tools/commitArea";
 import {
 	type Piece,
 	placeElementPiece,
@@ -283,11 +283,7 @@ export class AddTool implements EditorTool {
 		const { map, layers } = this.ctx;
 		// why: a named location rides on a track, and deleting it leaves the track in place.
 		if (!map.getTrackAt(gx, gy)) layers.track.removeCell(gx, gy);
-		layers.element.sync(map);
-		layers.text.sync(map);
-		layers.linkHighlight.sync(map);
-		layers.trackColor.sync(map);
-		layers.direction.sync(map);
+		syncLayersOverTrack(this.ctx);
 		this.ctx.publishTrackStatus();
 	}
 

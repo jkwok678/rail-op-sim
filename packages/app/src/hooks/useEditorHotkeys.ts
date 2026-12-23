@@ -223,6 +223,15 @@ function useOperateGateState() {
 	};
 }
 
+function useSelectionGateState() {
+	return {
+		tool: useEditorStore((s) => s.tool),
+		elementSelected: useEditorStore((s) => s.selectedElement !== null),
+		areaSelected: useEditorStore((s) => s.selectedArea !== null),
+		pieceHeld: useEditorStore((s) => s.heldPiece !== null),
+	};
+}
+
 /**
  * why: `useHotkeys` re-syncs options every render, so subscribing to the
  * hovered track would re-render on every pointer move.
@@ -230,6 +239,7 @@ function useOperateGateState() {
 function useShortcutGateState(): ShortcutGateState {
 	const timetable = useTimetableGateState();
 	const operate = useOperateGateState();
+	const selection = useSelectionGateState();
 	const mode = useModeStore((s) => s.mode);
 	const railwayUndo = useEditorStore((s) => s.canUndo);
 	const railwayRedo = useEditorStore((s) => s.canRedo);
@@ -237,10 +247,7 @@ function useShortcutGateState(): ShortcutGateState {
 	const timetableRedo = useTimetableStore((s) => s.history.future.length > 0);
 	return {
 		mode,
-		tool: useEditorStore((s) => s.tool),
-		elementSelected: useEditorStore((s) => s.selectedElement !== null),
-		areaSelected: useEditorStore((s) => s.selectedArea !== null),
-		pieceHeld: useEditorStore((s) => s.heldPiece !== null),
+		...selection,
 		canUndo: mode === "timetable" ? timetableUndo : railwayUndo,
 		canRedo: mode === "timetable" ? timetableRedo : railwayRedo,
 		railwayConnected: useEditorStore((s) => Boolean(s.trackStatus?.connected)),

@@ -315,7 +315,16 @@ export class PlacementController {
 	 * about to remove.
 	 */
 	private resetTools(): void {
-		for (const tool of Object.values(this.tools)) tool.reset?.();
+		for (const tool of Object.values(this.tools)) this.resetTool(tool);
+	}
+
+	private resetTool(tool: EditorTool): void {
+		tool.reset?.();
+	}
+
+	private leaveTool(tool: EditorTool): void {
+		if (tool.deactivate) tool.deactivate();
+		else tool.clear();
 	}
 
 	undo(): void {
@@ -369,9 +378,7 @@ export class PlacementController {
 
 			// why: the old tool goes first, or its teardown would undo an overlay the new one just showed.
 			if (toolChanged) {
-				const prevTool = this.tools[prevState.tool];
-				if (prevTool.deactivate) prevTool.deactivate();
-				else prevTool.clear();
+				this.leaveTool(this.tools[prevState.tool]);
 				this.tools[state.tool].activate?.();
 			}
 
@@ -519,10 +526,13 @@ export class PlacementController {
 		}
 
 		const target = this.clickTarget(e.button);
-		if (!target) return;
-		if (e.button === SECONDARY_BUTTON) target.rightClick?.(p);
-		else target.click?.(p);
+		if (target) this.clickWith(target, e.button, p);
 	};
+
+	private clickWith(tool: EditorTool, button: number, p: ToolPointer): void {
+		if (button === SECONDARY_BUTTON) tool.rightClick?.(p);
+		else tool.click?.(p);
+	}
 
 	private clickTarget(button: number): EditorTool | null {
 		const target = resolveClickTarget(
