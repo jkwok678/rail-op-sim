@@ -1,34 +1,20 @@
 import {
-	createTrackData,
 	deleteCell,
 	ElementAlreadyExistsError,
-	isOneOf,
 	kindToPhrase,
-	ParapetType,
-	Platform,
 	type TrackKind,
 } from "@rail-op-sim/shared";
 import type { Sprite } from "pixi.js";
+import {
+	type Piece,
+	placeElementPiece,
+	placeTrackPiece,
+} from "#/editor/tools/placePiece";
 import type { EditorTool, ToolContext, ToolPointer } from "#/editor/tools/Tool";
 import { debugLog } from "#/lib/debugLogger";
 import { gridToWorld } from "#/lib/grid";
 import { makeTrackSprite } from "#/renderer/layers/TrackLayer";
 import { type ElementKind, isTrackKind } from "#/store/editor-store";
-
-const PLATFORM_SIDES: Readonly<Partial<Record<string, Platform>>> = {
-	PLATFORM_LEFT_SET: Platform.LEFT,
-	PLATFORM_RIGHT_SET: Platform.RIGHT,
-	PLATFORM_UP_SET: Platform.UP,
-	PLATFORM_DOWN_SET: Platform.DOWN,
-};
-
-const PARAPET_TYPES: readonly ParapetType[] = Object.values(ParapetType);
-
-function platformSubtypeToSide(subtype: string): Platform | null {
-	return Object.hasOwn(PLATFORM_SIDES, subtype)
-		? (PLATFORM_SIDES[subtype] ?? null)
-		: null;
-}
 
 const ELEMENT_LABELS: Record<ElementKind, string> = {
 	namedLocation: "Add named location",
@@ -112,7 +98,8 @@ export class AddTool implements EditorTool {
 	}
 
 	click(p: ToolPointer): void {
-		const { selectedKind, selectedSubtype } = this.ctx.stores.editor.getState();
+		const { selectedKind, selectedSubtype, selectedAspect } =
+			this.ctx.stores.editor.getState();
 		const { gx, gy } = p.cell;
 		const worldPos = gridToWorld(gx, gy);
 		debugLog(
@@ -121,9 +108,14 @@ export class AddTool implements EditorTool {
 		);
 		if (!selectedKind || !selectedSubtype) return;
 
-		if (isTrackKind(selectedKind))
-			this.placeTrack(selectedKind, selectedSubtype, gx, gy);
-		else this.placeElement(selectedKind, selectedSubtype, gx, gy);
+		if (isTrackKind(selectedKind)) {
+			const piece = {
+				kind: selectedKind,
+				subtype: selectedSubtype,
+				aspect: selectedAspect,
+			};
+			this.placeTrack(selectedKind, piece, gx, gy);
+		} else this.placeElement(selectedKind, selectedSubtype, gx, gy);
 	}
 
 	rightClick(p: ToolPointer): void {
@@ -200,19 +192,14 @@ export class AddTool implements EditorTool {
 
 	private placeTrack(
 		kind: TrackKind,
-		subtype: string,
+		piece: Piece,
 		gx: number,
 		gy: number,
 	): void {
-		const { map, layers, stores } = this.ctx;
-		const { selectedAspect } = stores.editor.getState();
-		const aspect = kind === "signal" ? selectedAspect : undefined;
+		const { map, layers } = this.ctx;
+		const { subtype } = piece;
+		const aspect = kind === "signal" ? piece.aspect : undefined;
 		try {
-			const trackData = createTrackData(
-				kind,
-				subtype,
-				kind === "signal" ? { aspect: selectedAspect } : undefined,
-			);
 			this.ctx.commit(
 				`Add ${kindToPhrase(kind)}`,
 				{
@@ -222,9 +209,7 @@ export class AddTool implements EditorTool {
 					direction: true,
 					status: true,
 				},
-				() => {
-					map.addTrack(trackData, gx, gy);
-				},
+				() => placeTrackPiece(map, kind, piece, gx, gy),
 			);
 			this.ctx.publishTrackStatus();
 			debugLog(
@@ -259,42 +244,7 @@ export class AddTool implements EditorTool {
 			this.ctx.commit(
 				ELEMENT_LABELS[kind],
 				{ element: true, text: true, status: true },
-				() => {
-					switch (kind) {
-						case "namedLocation":
-							map.createAddNamedLocation(gx, gy);
-							debugLog("placement", `createAddNamedLocation at (${gx},${gy})`);
-							break;
-						case "concourse":
-							map.createAddConcourse(gx, gy);
-							debugLog("placement", `createAddConcourse at (${gx},${gy})`);
-							break;
-						case "parapet":
-							if (isOneOf(PARAPET_TYPES, subtype)) {
-								map.createAddParapet(subtype, gx, gy);
-								debugLog(
-									"placement",
-									`createAddParapet type=${subtype} at (${gx},${gy})`,
-								);
-							}
-							break;
-						case "platform": {
-							const side = platformSubtypeToSide(subtype);
-							if (side !== null) {
-								map.addPlatform(side, gx, gy);
-								debugLog(
-									"placement",
-									`addPlatform side=${side} at (${gx},${gy})`,
-								);
-							}
-							break;
-						}
-						case "levelCrossing":
-							map.addLevelCrossing(gx, gy);
-							debugLog("placement", `addLevelCrossing at (${gx},${gy})`);
-							break;
-					}
-				},
+				() => placeElementPiece(map, kind, subtype, gx, gy),
 			);
 		} catch (err) {
 			// why: a duplicate, or a side the track cannot take, is a no-op rather than a failure.

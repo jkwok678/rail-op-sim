@@ -6,6 +6,7 @@ import {
 	type Track,
 } from "@rail-op-sim/shared";
 import { setElementName } from "#/editor/nameable";
+import { commitArea } from "#/editor/tools/commitArea";
 import {
 	type SectionEdit,
 	setSpeedAndLength,
@@ -106,27 +107,8 @@ export class SelectTool implements EditorTool {
 	}
 
 	deleteArea(area: MapArea): void {
-		const { map, layers, stores } = this.ctx;
-		this.ctx.commit(
-			"Delete area",
-			{
-				track: true,
-				element: true,
-				text: true,
-				linkHighlight: true,
-				trackColor: true,
-				direction: true,
-				status: true,
-			},
-			() => deleteArea(map, area),
-		);
-		layers.track.sync(map);
-		layers.element.sync(map);
-		layers.text.sync(map);
-		layers.linkHighlight.sync(map);
-		layers.trackColor.sync(map);
-		layers.direction.sync(map);
-		this.ctx.publishTrackStatus();
+		const { map, stores } = this.ctx;
+		commitArea(this.ctx, "Delete area", () => deleteArea(map, area));
 		stores.editor.getState().setSelectedArea(null);
 	}
 
