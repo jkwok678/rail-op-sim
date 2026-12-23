@@ -69,6 +69,7 @@ export const lessonCard = (
 	title: "Begin",
 	text: "Read this.",
 	stuck: false,
+	canNext: true,
 	canRestart: false,
 	...overrides,
 });

@@ -29,6 +29,7 @@ import { startBuildTutorial } from "#/lib/buildLesson";
 import { pickFiles } from "#/lib/documentFile";
 import { showSaves } from "#/lib/savesActions";
 import type { RestoredSession } from "#/lib/sessionActions";
+import { startTimetableTutorial } from "#/lib/timetableLesson";
 import { startTutorial } from "#/lib/tutorialActions";
 import {
 	errorText,
@@ -177,6 +178,7 @@ export function WelcomeDialog() {
 							onBack={() => go("home")}
 							onOperate={() => void run(startTutorial)}
 							onBuild={() => void run(startBuildTutorial)}
+							onTimetable={() => void run(startTimetableTutorial)}
 						/>
 					) : null}
 					<DialogStatus error={error} booted={booted} />
@@ -389,11 +391,13 @@ function TutorialsStep({
 	onBack,
 	onOperate,
 	onBuild,
+	onTimetable,
 }: {
 	disabled: boolean;
 	onBack: () => void;
 	onOperate: () => void;
 	onBuild: () => void;
+	onTimetable: () => void;
 }) {
 	return (
 		<>
@@ -402,7 +406,7 @@ function TutorialsStep({
 				description="A few minutes each. Every step waits until you have done it."
 				onBack={onBack}
 			/>
-			<div className="grid gap-2 sm:grid-cols-2">
+			<div className="grid gap-2">
 				<ChoiceCard
 					Icon={Train}
 					title="Run a railway"
@@ -416,6 +420,13 @@ function TutorialsStep({
 					description="Lay a line with one station and two signals, from an empty map."
 					disabled={disabled}
 					onClick={onBuild}
+				/>
+				<ChoiceCard
+					Icon={Clock}
+					title="Write a timetable"
+					description="Add one train to a railway, then open Operate and run it."
+					disabled={disabled}
+					onClick={onTimetable}
 				/>
 			</div>
 		</>
