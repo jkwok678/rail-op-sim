@@ -19,7 +19,7 @@ import {
 	type TimetableIssue,
 	type TrainSpec,
 } from "@rail-op-sim/shared";
-import { type Ref, useCallback, useMemo } from "react";
+import { type ReactNode, type Ref, useCallback, useMemo } from "react";
 import { Button } from "#/components/ui/button";
 import {
 	Select,
@@ -31,6 +31,7 @@ import {
 	SelectValue,
 } from "#/components/ui/select";
 import { placement } from "#/editor/placement";
+import { useTimetableAnalysis } from "#/hooks/useTimetableAnalysis";
 import { useEditorStore } from "#/store/editor-store";
 import {
 	type PendingCellPick,
@@ -38,6 +39,7 @@ import {
 } from "#/store/timetable-store";
 import { ActionForm } from "./ActionForm";
 import { ActionKindField } from "./ActionKindField";
+import { AnalyseButton, AnalysisPanel } from "./AnalysisPanel";
 import {
 	ACTION_KIND_GROUPS,
 	ACTION_KIND_OPTIONS,
@@ -62,6 +64,7 @@ export function TimetableEditor() {
 	const pendingCellPick = useTimetableStore((s) => s.pendingCellPick);
 	const loadError = useTimetableStore((s) => s.loadError);
 	const store = useTimetableStore.getState;
+	const analysis = useTimetableAnalysis();
 
 	const trackStatus = useEditorStore((s) => s.trackStatus);
 	const locations = useMemo(() => {
@@ -80,7 +83,9 @@ export function TimetableEditor() {
 			className="flex min-h-0 flex-1 flex-col text-xs"
 			onBlur={() => store().endFieldEdit()}
 		>
-			<Header />
+			<Header>
+				<AnalyseButton {...analysis} />
+			</Header>
 
 			{loadError ? (
 				<div
@@ -133,11 +138,13 @@ export function TimetableEditor() {
 					/>
 				</div>
 			</div>
+
+			<AnalysisPanel {...analysis} />
 		</aside>
 	);
 }
 
-function Header() {
+function Header({ children }: { children: ReactNode }) {
 	const timetable = useTimetableStore((s) => s.timetable);
 	const setTitle = useTimetableStore((s) => s.setTitle);
 	const setStartTime = useTimetableStore((s) => s.setStartTime);
@@ -160,7 +167,10 @@ function Header() {
 					onCommit={(startTime) => setStartTime(startTime, map)}
 				/>
 			</div>
-			<HistoryButtons />
+			<div className="flex">
+				<HistoryButtons />
+				{children}
+			</div>
 		</div>
 	);
 }

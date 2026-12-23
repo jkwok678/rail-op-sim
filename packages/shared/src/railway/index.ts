@@ -125,6 +125,14 @@ export {
 	writeRailosTimetable,
 } from "./railos";
 export {
+	analyseTimetable,
+	type TimetableAnalysis,
+} from "./timetable/analysis/analyse";
+export type {
+	OccupancyRow,
+	PresentTrain,
+} from "./timetable/analysis/occupancy";
+export {
 	cellToLocation,
 	describeCell,
 	getExitCells,
