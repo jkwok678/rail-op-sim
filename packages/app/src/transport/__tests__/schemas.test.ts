@@ -13,6 +13,7 @@ describe("parseHostMessage", () => {
 			{ type: "run" },
 			{ type: "pause" },
 			{ type: "setSpeed", speed: 4 },
+			{ type: "jumpClock", minutes: 10 },
 			{ type: "checkRouteStart", at: { gx: 1, gy: 2 }, kind: "auto" },
 			{
 				type: "setRoute",

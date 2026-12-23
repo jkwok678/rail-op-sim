@@ -198,6 +198,12 @@ function commandArb(scenario: Scenario): fc.Arbitrary<SimCommand> {
 				.map((speed): SimCommand => ({ type: "setSpeed", speed })),
 		},
 		{
+			weight: 1,
+			arbitrary: fc
+				.constantFrom(1, 10, 60)
+				.map((minutes): SimCommand => ({ type: "jumpClock", minutes })),
+		},
+		{
 			weight: 2,
 			arbitrary: fc
 				.record({ at: end, kind })

@@ -137,6 +137,30 @@ describe("OperatePanel", () => {
 		expect(sent).toEqual([{ type: "pause" }, { type: "setSpeed", speed: 4 }]);
 	});
 
+	it("moves the clock on only before the start or while paused", () => {
+		useOperateStore.setState({ view: view({ run: "paused" }) });
+		const { rerender } = render(<OperatePanel />);
+		const button = (name: string) =>
+			expectInstance(screen.getByRole("button", { name }), HTMLButtonElement);
+		fireEvent.click(button("Move the clock on 10 minutes"));
+		fireEvent.click(button("Reset"));
+		expect(screen.queryByRole("button", { name: "Set clock" })).toBeNull();
+		fireEvent.click(button("Move the clock on 10 minutes"));
+		fireEvent.click(button("Move the clock on 1 hour"));
+		fireEvent.click(button("Move the clock on 1 minute"));
+		expect(sent).toEqual([]);
+		fireEvent.click(button("Set clock"));
+		expect(sent).toEqual([{ type: "jumpClock", minutes: 71 }]);
+		expect(screen.queryByRole("button", { name: "Set clock" })).toBeNull();
+		act(() => useOperateStore.setState({ view: view({ run: "running" }) }));
+		rerender(<OperatePanel />);
+		expect(
+			screen.queryByRole("button", { name: "Move the clock on 1 minute" }),
+		).toBeNull();
+		act(() => useOperateStore.setState({ view: view({ run: "prestart" }) }));
+		expect(button("Move the clock on 1 minute")).toBeTruthy();
+	});
+
 	it("chooses the route kind and arms cancelling", () => {
 		useOperateStore.setState({ view: view() });
 		render(<OperatePanel />);

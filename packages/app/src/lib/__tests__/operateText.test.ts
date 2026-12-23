@@ -35,7 +35,9 @@ describe("operate panel words", () => {
 	});
 
 	it("writes speeds as multipliers", () => {
-		expect([0.25, 0.5, 1, 16].map(speedLabel)).toEqual([
+		expect([0.0625, 0.125, 0.25, 0.5, 1, 16].map(speedLabel)).toEqual([
+			"×1/16",
+			"×⅛",
 			"×¼",
 			"×½",
 			"×1",

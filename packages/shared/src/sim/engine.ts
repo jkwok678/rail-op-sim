@@ -6,7 +6,14 @@
 import type { Map_ } from "../railway/map/map";
 import type { Timetable } from "../railway/timetable/types";
 import { callOn, refreshCallingOnFlags } from "./callingOn";
-import { afterPause, afterRun, isSpeed, SIM_DT } from "./clock";
+import {
+	afterPause,
+	afterRun,
+	canJumpClock,
+	isJumpMinutes,
+	isSpeed,
+	SIM_DT,
+} from "./clock";
 import { handleTrainCommand } from "./control";
 import { initialCrossings, toggleCrossing, workCrossings } from "./crossings";
 import { buildGraph, nodeOf, type RailGraph, type Seg } from "./graph";
@@ -349,6 +356,16 @@ function handleEngineCommand(
 		case "setSpeed":
 			if (!isSpeed(cmd.speed)) return fail("That is not a clock speed.");
 			state.speed = cmd.speed;
+			return ok;
+		case "jumpClock":
+			if (!isJumpMinutes(cmd.minutes)) return fail("That is not a clock jump.");
+			if (!canJumpClock(state.run)) {
+				return fail("The clock can only be moved while paused.");
+			}
+			// why: only the time moves. Every stored time is absolute and compared with >=, so each one finishes on the next step and late services come on late, as in RailOS. `carry` is left alone.
+			state.time += cmd.minutes * 60;
+			// why: a lock that came due is released at once, so the saved state never holds one past its time.
+			releaseLocks(state);
 			return ok;
 		default: {
 			const result = routeSimCommand(ctx, cmd);

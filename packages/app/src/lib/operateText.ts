@@ -15,8 +15,10 @@ export function runLabel(run: RunState | undefined): string {
 	}
 }
 
-/** why: ¼ and ½ are written as fractions; every other speed is a plain multiple. */
+/** why: ⅛, ¼ and ½ are written as fractions, and 1/16 has no single glyph; every other speed is a plain multiple. */
 export function speedLabel(speed: number): string {
+	if (speed === 0.0625) return "×1/16";
+	if (speed === 0.125) return "×⅛";
 	if (speed === 0.25) return "×¼";
 	if (speed === 0.5) return "×½";
 	return `×${speed}`;
