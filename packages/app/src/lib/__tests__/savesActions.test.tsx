@@ -406,8 +406,11 @@ describe("opening", () => {
 		await saveRun();
 		const before = [await saveNamed("Run"), await stored("Run")];
 		await clearEditor();
+		const frame = vi.spyOn(controller.viewport, "frame");
 		await openSave("Run");
 		await idle();
+		await settle(() => expect(frame).toHaveBeenCalled());
+		expect(frame).toHaveBeenCalledOnce();
 		expect(tracks()).toBe(6);
 		expect(useTimetableStore.getState().timetable).toEqual(timetable);
 		expect(mode()).toBe("operate");

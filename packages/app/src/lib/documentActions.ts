@@ -14,6 +14,7 @@ import {
 	pickAndReadDocuments,
 	saveProblem,
 } from "#/lib/documentFile";
+import { frameRailway } from "#/lib/frameRailway";
 import { saveMap } from "#/lib/mapActions";
 import { parseMapText } from "#/lib/mapFile";
 import { type ReplaceResult, replaceWork } from "#/lib/replaceWork";
@@ -136,21 +137,21 @@ async function applyRailwayPick(
 
 	const [map] = maps;
 	const [timetable] = timetables;
-	return problemOf(
-		await replaceWork({
-			title: `Open ${picked.map(({ name }) => name).join(" and ")}?`,
-			confirm: "Replace and open",
-			...(map ? { railway: { data: map.data.data, format: map.format } } : {}),
-			...(timetable
-				? {
-						timetable: {
-							data: timetable.data.data,
-							format: timetable.format,
-						},
-					}
-				: {}),
-		}),
-	);
+	const result = await replaceWork({
+		title: `Open ${picked.map(({ name }) => name).join(" and ")}?`,
+		confirm: "Replace and open",
+		...(map ? { railway: { data: map.data.data, format: map.format } } : {}),
+		...(timetable
+			? {
+					timetable: {
+						data: timetable.data.data,
+						format: timetable.format,
+					},
+				}
+			: {}),
+	});
+	if (map && result.replaced) frameRailway();
+	return problemOf(result);
 }
 
 export async function loadDocument(): Promise<void> {

@@ -1,5 +1,6 @@
 import type { Application, Container, Ticker } from "pixi.js";
-import { uncoveredWidth, type WorldRect } from "#/lib/viewportActions";
+import { uncoveredWidth } from "#/lib/viewportActions";
+import type { WorldRect } from "#/lib/worldRect";
 import type { PlacementViewport } from "./PlacementController";
 
 export interface ViewportState {

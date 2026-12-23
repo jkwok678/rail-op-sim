@@ -1,6 +1,7 @@
+import { Map as RailMap } from "@rail-op-sim/shared";
 import { describe, expect, it, vi } from "vitest";
+import { addLine } from "#/editor/tools/__tests__/toolHarness";
 import {
-	cellsRect,
 	FIT_EXTENT,
 	FIT_PADDING,
 	fitToView,
@@ -10,6 +11,7 @@ import {
 	zoomIn,
 	zoomOut,
 } from "#/lib/viewportActions";
+import { cellsRect } from "#/lib/worldRect";
 import {
 	DEFAULT_MAX_ZOOM,
 	DEFAULT_MIN_ZOOM,
@@ -19,7 +21,6 @@ import {
 const stub = (zoom: number) => ({
 	state: { zoom },
 	zoomTo: vi.fn(),
-	fitToView: vi.fn(),
 });
 
 describe("zoomIn", () => {
@@ -51,10 +52,27 @@ describe("zoomOut", () => {
 });
 
 describe("fitToView", () => {
-	it("uses the same framing the app opens with", () => {
-		const vp = stub(1);
-		fitToView(vp);
-		expect(vp.fitToView).toHaveBeenCalledWith(FIT_EXTENT, FIT_PADDING);
+	const canvas = () => ({
+		map: new RailMap(),
+		viewport: { fitToView: vi.fn(), frame: vi.fn() },
+	});
+
+	it("frames a railway far from the origin", () => {
+		const { map, viewport } = canvas();
+		addLine(map, 101, 103);
+		fitToView({ map, viewport });
+		expect(viewport.frame).toHaveBeenCalledWith(
+			{ left: 3184, top: -16, right: 3344, bottom: 16 },
+			FIT_PADDING,
+		);
+		expect(viewport.fitToView).not.toHaveBeenCalled();
+	});
+
+	it("uses the framing the app opens with when the map is empty", () => {
+		const { map, viewport } = canvas();
+		fitToView({ map, viewport });
+		expect(viewport.fitToView).toHaveBeenCalledWith(FIT_EXTENT, FIT_PADDING);
+		expect(viewport.frame).not.toHaveBeenCalled();
 	});
 });
 
@@ -66,7 +84,7 @@ describe("with no viewport yet", () => {
 		expect(() => {
 			zoomIn(absent);
 			zoomOut(absent);
-			fitToView(absent);
+			fitToView(null);
 			zoomIn(undefined);
 		}).not.toThrow();
 	});

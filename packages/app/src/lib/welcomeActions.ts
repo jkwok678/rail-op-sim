@@ -3,7 +3,6 @@ import {
 	type SerializedMap,
 	type Timetable,
 } from "@rail-op-sim/shared";
-import { placement } from "#/editor/placement";
 import { debugLog } from "#/lib/debugLogger";
 import { clearTimetable, newRailway } from "#/lib/documentActions";
 import {
@@ -11,13 +10,12 @@ import {
 	inferDocumentFormat,
 	preloadFormat,
 } from "#/lib/documentFile";
+import { frameRailway } from "#/lib/frameRailway";
 import { parseMapText } from "#/lib/mapFile";
 import { convertRailosFiles } from "#/lib/railosImport";
 import { replaceWork } from "#/lib/replaceWork";
 import type { RestoredSession } from "#/lib/sessionActions";
-import { after } from "#/lib/timers";
 import { parseTimetableText } from "#/lib/timetableFile";
-import { frameCells } from "#/lib/viewportActions";
 import type { Scenario } from "#/scenarios";
 import { useEditorStore } from "#/store/editor-store";
 import { useImportNoticeStore } from "#/store/import-notice-store";
@@ -116,22 +114,6 @@ export async function readTimetableFile(file: File): Promise<LoadedTimetable> {
 	} catch (err) {
 		throw new Error(`${file.name}: ${errorText(err)}`);
 	}
-}
-
-/**
- * why: after the mode change has laid out its side panel, so the railway is
- * framed in the space left for it rather than under the panel.
- */
-export function frameRailway(): void {
-	after(0, () => {
-		const controller = placement.current;
-		if (!controller) return;
-		const cells: { gx: number; gy: number }[] = [];
-		controller.map.forEachTrack((t) => {
-			cells.push({ gx: t.getLocationX(), gy: t.getLocationY() });
-		});
-		frameCells(controller.viewport, cells);
-	});
 }
 
 export const errorText = (err: unknown) =>

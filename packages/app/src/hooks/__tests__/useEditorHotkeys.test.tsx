@@ -10,9 +10,12 @@ import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mountPlacementController } from "#/editor/__tests__/mountController";
 import type { PlacementController } from "#/editor/PlacementController";
+import { placement } from "#/editor/placement";
+import { addLine } from "#/editor/tools/__tests__/toolHarness";
 import { useEditorHotkeys } from "#/hooks/useEditorHotkeys";
 import { loadDocument, saveDocument } from "#/lib/documentActions";
 import { SHORTCUTS, shortcutDisplay } from "#/lib/shortcuts";
+import { FIT_PADDING } from "#/lib/viewportActions";
 import {
 	type SelectedElement,
 	type TrackStatus,
@@ -356,6 +359,19 @@ describe("useEditorHotkeys", () => {
 		expect(useOperateStore.getState().showActionsDue).toBe(false);
 		press("k");
 		expect(useOperateStore.getState().showActionsDue).toBe(true);
+	});
+
+	it("frames the railway with F", () => {
+		const { controller } = mountPlacementController();
+		addLine(controller.map, 101, 103);
+		const frame = vi.spyOn(controller.viewport, "frame");
+		render(<Harness />);
+		press("f");
+		expect(frame).toHaveBeenCalledWith(
+			{ left: 3184, top: -16, right: 3344, bottom: 16 },
+			FIT_PADDING,
+		);
+		placement.current = null;
 	});
 
 	it("suppresses save and load hotkeys in operate mode without letting browser defaults through", () => {

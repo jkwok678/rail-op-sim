@@ -37,7 +37,7 @@ import { buildHoveredExitInfo } from "#/lib/exitInfo";
 import { worldToGrid } from "#/lib/grid";
 import { buildHoveredTrackInfo } from "#/lib/trackInfo";
 import { buildHoveredTrainInfo, findTrainAt } from "#/lib/trainInfo";
-import type { WorldRect, ZoomableViewport } from "#/lib/viewportActions";
+import type { FramingViewport, ZoomableViewport } from "#/lib/viewportActions";
 import type { DirectionLayer } from "#/renderer/layers/DirectionLayer";
 import type { ElementLayer } from "#/renderer/layers/ElementLayer";
 import type { LinkHighlightLayer } from "#/renderer/layers/LinkHighlightLayer";
@@ -77,10 +77,9 @@ export interface PlacementSurface {
 }
 
 /** why: presses are classified against the pan, and the rest of the UI moves this same view. */
-export interface PlacementViewport extends ZoomableViewport {
+export interface PlacementViewport extends ZoomableViewport, FramingViewport {
 	readonly isPanning: boolean;
 	centreOn(wx: number, wy: number): void;
-	frame(rect: WorldRect, padding: number): void;
 }
 
 const DEFAULT_STORES: PlacementStores = {

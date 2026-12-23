@@ -1,4 +1,5 @@
 import { placement } from "#/editor/placement";
+import { frameRailway } from "#/lib/frameRailway";
 import type { Lesson } from "#/lib/lesson";
 import {
 	type PracticeRailway,
@@ -12,7 +13,6 @@ import {
 	timetableCard,
 } from "#/lib/timetableTutorial";
 import {
-	frameRailway,
 	loadScenario,
 	startTimetableOn,
 	type WelcomeResult,
