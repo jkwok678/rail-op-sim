@@ -126,6 +126,7 @@ export {
 } from "./railos";
 export {
 	cellToLocation,
+	describeCell,
 	getExitCells,
 	getLocationNames,
 	getStartableCells,
@@ -138,6 +139,7 @@ export {
 	SERIALIZED_TIMETABLE_VERSION,
 	type SerializedTimetable,
 } from "./timetable/serialization";
+export { timetableTextList } from "./timetable/textList";
 export {
 	dayOffset,
 	formatDuration,
