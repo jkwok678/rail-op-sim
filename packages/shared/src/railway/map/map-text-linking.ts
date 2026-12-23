@@ -12,67 +12,31 @@ const NEIGHBOR_CELLS: readonly (readonly [number, number])[] = [
 	CELL_LEFT,
 ];
 
-function tryLinkTrackOrConcourseOrBridge(
-	map: Map_,
-	x: number,
-	y: number,
-	linkedText: Text,
-): void {
-	const trackTemp = map.getTrackHasPlatformAt(x, y);
-	const concourseTemp = map.getConcourseAt(x, y);
-	const bridgeTemp = map.getTrackAt(x, y);
+type Cell = readonly [number, number];
 
-	if (trackTemp) {
-		if (trackTemp.hasPlatform() && !trackTemp.getNamed()) {
-			linkLocalText(map, x, y, linkedText);
-		}
-	} else if (concourseTemp) {
-		if (!concourseTemp.getNamed()) {
-			linkLocalText(map, x, y, linkedText);
-		}
-	}
-
-	// why: a bridge is named without a platform, so the platform-gated branch above does not cover it.
-	if (bridgeTemp && bridgeTemp.data.kind === "bridgeUnderpass") {
-		if (!bridgeTemp.getNamed()) {
-			linkLocalText(map, x, y, linkedText);
-		}
-	}
+function stationPieceNeedsName(map: Map_, x: number, y: number): boolean {
+	const track = map.getTrackAt(x, y);
+	// why: a bridge is named without a platform.
+	if (track?.data.kind === "bridgeUnderpass") return !track.getNamed();
+	const piece = track?.hasPlatform() ? track : map.getConcourseAt(x, y);
+	return piece !== null && !piece.getNamed();
 }
 
-function tryLinkNamedLocationNeighbor(
-	map: Map_,
-	x: number,
-	y: number,
-	linkedText: Text,
-): void {
-	if (!map.checkElementExists(x, y)) return;
-	const nl = map.getNamedLocationAt(x, y);
-	if (nl && !nl.getNamed()) {
-		linkLocalText(map, x, y, linkedText);
-	}
+function namedLocationNeedsName(map: Map_, x: number, y: number): boolean {
+	return map.getNamedLocationAt(x, y)?.getNamed() === false;
 }
 
-export function linkLocalText(
-	map: Map_,
-	locationX: number,
-	locationY: number,
-	linkedText: Text,
-): void {
-	if (!map.checkElementExists(locationX, locationY)) return;
-
-	const track = map.getTrackHasPlatformAt(locationX, locationY);
-	const concourse = map.getConcourseAt(locationX, locationY);
-	const namedLocation = map.getNamedLocationAt(locationX, locationY);
-	const bridgeUnderpassTrack = map.getTrackAt(locationX, locationY);
+function nameCell(map: Map_, x: number, y: number, linkedText: Text): void {
+	const track = map.getTrackHasPlatformAt(x, y);
+	const concourse = map.getConcourseAt(x, y);
+	const namedLocation = map.getNamedLocationAt(x, y);
+	const bridgeUnderpassTrack = map.getTrackAt(x, y);
 
 	if (
-		bridgeUnderpassTrack &&
-		bridgeUnderpassTrack.data.kind === "bridgeUnderpass"
+		bridgeUnderpassTrack?.data.kind === "bridgeUnderpass" &&
+		!bridgeUnderpassTrack.getNamed()
 	) {
-		if (!bridgeUnderpassTrack.getNamed()) {
-			bridgeUnderpassTrack.setText(linkedText);
-		}
+		bridgeUnderpassTrack.setText(linkedText);
 	}
 	if (track?.hasPlatform()) {
 		track.setText(linkedText);
@@ -83,31 +47,33 @@ export function linkLocalText(
 	if (namedLocation && !namedLocation.getNamed()) {
 		namedLocation.setText(linkedText);
 	}
+}
 
+function unnamedNeighbours(map: Map_, x: number, y: number): Cell[] {
 	const grid = map.getImageSize();
+	const needsName =
+		map.getTrackHasPlatformAt(x, y) || map.getConcourseAt(x, y)
+			? stationPieceNeedsName
+			: namedLocationNeedsName;
+	return NEIGHBOR_CELLS.map(
+		([dx, dy]): Cell => [x + dx * grid, y + dy * grid],
+	).filter(([nx, ny]) => needsName(map, nx, ny));
+}
 
-	if (track || concourse) {
-		for (const [dx, dy] of NEIGHBOR_CELLS) {
-			if (
-				map.checkElementExists(locationX + dx * grid, locationY + dy * grid)
-			) {
-				tryLinkTrackOrConcourseOrBridge(
-					map,
-					locationX + dx * grid,
-					locationY + dy * grid,
-					linkedText,
-				);
-			}
-		}
-	} else {
-		for (const [dx, dy] of NEIGHBOR_CELLS) {
-			tryLinkNamedLocationNeighbor(
-				map,
-				locationX + dx * grid,
-				locationY + dy * grid,
-				linkedText,
-			);
-		}
+export function linkLocalText(
+	map: Map_,
+	locationX: number,
+	locationY: number,
+	linkedText: Text,
+): void {
+	if (!map.checkElementExists(locationX, locationY)) return;
+
+	// why: a list of cells rather than recursion, because one name can spread over a filled area of thousands of cells and overflow the stack.
+	const pending: Cell[] = [[locationX, locationY]];
+	for (let cell = pending.pop(); cell; cell = pending.pop()) {
+		const [x, y] = cell;
+		nameCell(map, x, y, linkedText);
+		pending.push(...unnamedNeighbours(map, x, y));
 	}
 }
 

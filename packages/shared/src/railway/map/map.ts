@@ -238,7 +238,8 @@ export class Map_ {
 		record(
 			"listPush",
 			() => {
-				const i = list.indexOf(item);
+				// why: undo takes back the newest first, so searching from the end keeps undoing a filled area fast.
+				const i = list.lastIndexOf(item);
 				if (i !== -1) list.splice(i, 1);
 			},
 			() => {

@@ -19,6 +19,16 @@ const testFont: FontInfo = { family: "Arial", pointSize: 12 };
 // ============================================================================
 
 describe("linkLocalText", () => {
+	it("names a very large station without running out of stack", () => {
+		const map = new Map_();
+		map.setImageSize(1);
+		for (let x = 0; x < 150; x++) {
+			for (let y = 0; y < 150; y++) map.createAddConcourse(x, y);
+		}
+		linkLocalText(map, 0, 0, new Text(0, 0, "Ayton", testFont));
+		expect(map.getConcourseList().every((c) => c.getNamed())).toBe(true);
+	});
+
 	it("links Text to a track that has a platform", () => {
 		const map = new Map_();
 		map.addTrack(
