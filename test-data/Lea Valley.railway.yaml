@@ -24401,66 +24401,77 @@ texts:
     font:
       family: MS Sans Serif
       pointSize: 12
+      italic: true
   - x: 66
     y: -49
     readableText: To Stansted / Cambridge
     font:
       family: MS Sans Serif
       pointSize: 12
+      italic: true
   - x: 50
     y: -22.5
     readableText: Enfield Town
     font:
       family: MS Sans Serif
       pointSize: 14
+      bold: true
   - x: 107
     y: -40.5
     readableText: Hertford East
     font:
       family: MS Sans Serif
       pointSize: 14
+      bold: true
   - x: 14
     y: -31.5
     readableText: To South Tottenham WB
     font:
       family: MS Sans Serif
       pointSize: 12
+      italic: true
   - x: 55
     y: -20.5
     readableText: To London / Stratford
     font:
       family: MS Sans Serif
       pointSize: 12
+      italic: true
   - x: 65
     y: -15.75
     readableText: To High Meads Junction
     font:
       family: MS Sans Serif
       pointSize: 12
+      italic: true
   - x: 84
     y: -21
     readableText: Temple Mills
     font:
       family: MS Sans Serif
       pointSize: 12
+      italic: true
   - x: 70.5
     y: -8
     readableText: To South Tottenham EB
     font:
       family: MS Sans Serif
       pointSize: 12
+      italic: true
   - x: 37
     y: -2
     readableText: To Navarino Road Junction
     font:
       family: MS Sans Serif
       pointSize: 12
+      italic: true
   - x: 7.5
     y: -8
     readableText: To London
     font:
       family: MS Sans Serif
       pointSize: 12
+      italic: true
   - x: 44
     y: -16
     readableText: Chingford London End Sidings
@@ -24479,6 +24490,7 @@ texts:
     font:
       family: MS Sans Serif
       pointSize: 14
+      bold: true
   - x: 40
     y: -19
     readableText: Chingford Reversing Point
@@ -24521,90 +24533,105 @@ texts:
     font:
       family: MS Sans Serif
       pointSize: 14
+      bold: true
   - x: 22.5
     y: -2.5
     readableText: London Fields
     font:
       family: MS Sans Serif
       pointSize: 14
+      bold: true
   - x: 36.5
     y: -8
     readableText: Hackney Downs
     font:
       family: MS Sans Serif
       pointSize: 14
+      bold: true
   - x: 52
     y: -2.5
     readableText: Rectory Road
     font:
       family: MS Sans Serif
       pointSize: 14
+      bold: true
   - x: 59
     y: -6
     readableText: Stoke Newington
     font:
       family: MS Sans Serif
       pointSize: 14
+      bold: true
   - x: 72.5
     y: -2.5
     readableText: Stamford Hill
     font:
       family: MS Sans Serif
       pointSize: 14
+      bold: true
   - x: 87.5
     y: -2.5
     readableText: Seven Sisters
     font:
       family: MS Sans Serif
       pointSize: 14
+      bold: true
   - x: 99.5
     y: -6
     readableText: Bruce Grove
     font:
       family: MS Sans Serif
       pointSize: 14
+      bold: true
   - x: 105.5
     y: -2.5
     readableText: White Hart Lane
     font:
       family: MS Sans Serif
       pointSize: 14
+      bold: true
   - x: 78
     y: -10.5
     readableText: Clapton
     font:
       family: MS Sans Serif
       pointSize: 14
+      bold: true
   - x: 97.5
     y: -15.5
     readableText: Lea Bridge
     font:
       family: MS Sans Serif
       pointSize: 14
+      bold: true
   - x: 9.5
     y: -16.5
     readableText: Wood Street
     font:
       family: MS Sans Serif
       pointSize: 14
+      bold: true
   - x: 25
     y: -16.5
     readableText: Highams Park
     font:
       family: MS Sans Serif
       pointSize: 14
+      bold: true
   - x: 60.5
     y: -24
     readableText: Stratford
     font:
       family: MS Sans Serif
       pointSize: 14
+      bold: true
   - x: 96.5
     y: -25
     readableText: St James Street
     font:
       family: MS Sans Serif
       pointSize: 14
+      bold: true
   - x: 110
     y: -23
     readableText: Walthamstow Central
@@ -24617,255 +24644,306 @@ texts:
     font:
       family: MS Sans Serif
       pointSize: 14
+      bold: true
   - x: 9
     y: -29
     readableText: Silver Street
     font:
       family: MS Sans Serif
       pointSize: 14
+      bold: true
   - x: 15
     y: -25.5
     readableText: Edmonton Green
     font:
       family: MS Sans Serif
       pointSize: 14
+      bold: true
   - x: 39
     y: -28.5
     readableText: Southbury
     font:
       family: MS Sans Serif
       pointSize: 14
+      bold: true
   - x: 57
     y: -28.5
     readableText: Turkey Street
     font:
       family: MS Sans Serif
       pointSize: 14
+      bold: true
   - x: 72
     y: -28.5
     readableText: Theobalds Grove
     font:
       family: MS Sans Serif
       pointSize: 14
+      bold: true
   - x: 94
     y: -37
     readableText: Cheshunt
     font:
       family: MS Sans Serif
       pointSize: 14
+      bold: true
   - x: 11.5
     y: -33.5
     readableText: Tottenham Hale
     font:
       family: MS Sans Serif
       pointSize: 14
+      bold: true
   - x: 18
     y: -37.5
     readableText: Northumberland Park
     font:
       family: MS Sans Serif
       pointSize: 14
+      bold: true
   - x: 27
     y: -33.5
     readableText: Meridian Water
     font:
       family: MS Sans Serif
       pointSize: 14
+      bold: true
   - x: 50.5
     y: -37
     readableText: Ponders End
     font:
       family: MS Sans Serif
       pointSize: 14
+      bold: true
   - x: 59
     y: -33.5
     readableText: Brimsdown
     font:
       family: MS Sans Serif
       pointSize: 14
+      bold: true
   - x: 69.5
     y: -37
     readableText: Enfield Lock
     font:
       family: MS Sans Serif
       pointSize: 14
+      bold: true
   - x: 77
     y: -33.5
     readableText: Waltham Cross
     font:
       family: MS Sans Serif
       pointSize: 14
+      bold: true
   - x: 56
     y: -40.5
     readableText: Rye House
     font:
       family: MS Sans Serif
       pointSize: 14
+      bold: true
   - x: 68.5
     y: -40.5
     readableText: St Margarets
     font:
       family: MS Sans Serif
       pointSize: 14
+      bold: true
   - x: 85.5
     y: -44
     readableText: Ware
     font:
       family: MS Sans Serif
       pointSize: 14
+      bold: true
   - x: 23
     y: -45
     readableText: Broxbourne
     font:
       family: MS Sans Serif
       pointSize: 14
+      bold: true
   - x: 64
     y: -45.5
     readableText: Roydon
     font:
       family: MS Sans Serif
       pointSize: 14
+      bold: true
   - x: 113
     y: -6.5
     readableText: A
     font:
       family: MS Sans Serif
       pointSize: 18
+      bold: true
+      color: "#008000"
   - x: 2
     y: -29.5
     readableText: A
     font:
       family: MS Sans Serif
       pointSize: 18
+      bold: true
+      color: "#008000"
   - x: 113
     y: -15.5
     readableText: B
     font:
       family: MS Sans Serif
       pointSize: 18
+      bold: true
+      color: "#008000"
   - x: 2
     y: -38.5
     readableText: B
     font:
       family: MS Sans Serif
       pointSize: 18
+      bold: true
+      color: "#008000"
   - x: 113
     y: -25.5
     readableText: C
     font:
       family: MS Sans Serif
       pointSize: 18
+      bold: true
+      color: "#008000"
   - x: 2
     y: -20.5
     readableText: C
     font:
       family: MS Sans Serif
       pointSize: 18
+      bold: true
+      color: "#008000"
   - x: 113
     y: -37.5
     readableText: D
     font:
       family: MS Sans Serif
       pointSize: 18
+      bold: true
+      color: "#008000"
   - x: 2
     y: -49.5
     readableText: D
     font:
       family: MS Sans Serif
       pointSize: 18
+      bold: true
+      color: "#008000"
   - x: 109
     y: -21.5
     readableText: Central
     font:
       family: MS Sans Serif
       pointSize: 14
+      bold: true
   - x: 107
     y: -20
     readableText: Walthamstow
     font:
       family: MS Sans Serif
       pointSize: 14
+      bold: true
   - x: 37.5
     y: -20
     readableText: Reversing Point
     font:
       family: MS Sans Serif
       pointSize: 12
+      italic: true
   - x: 27.5
     y: -42.5
     readableText: Down Sidings
     font:
       family: MS Sans Serif
       pointSize: 12
+      italic: true
   - x: 33
     y: -49.5
     readableText: A
     font:
       family: MS Sans Serif
       pointSize: 12
+      italic: true
   - x: 38
     y: -49.5
     readableText: B
     font:
       family: MS Sans Serif
       pointSize: 12
+      italic: true
   - x: 32.5
     y: -51.5
     readableText: Up Sidings
     font:
       family: MS Sans Serif
       pointSize: 12
+      italic: true
   - x: 46.5
     y: -13
     readableText: Sidings
     font:
       family: MS Sans Serif
       pointSize: 12
+      italic: true
   - x: 49
     y: -14.5
     readableText: Country End
     font:
       family: MS Sans Serif
       pointSize: 12
+      italic: true
   - x: 41.5
     y: -14.5
     readableText: London End
     font:
       family: MS Sans Serif
       pointSize: 12
+      italic: true
   - x: 58.5
     y: -25.5
     readableText: (Full Station not shown)
     font:
       family: MS Sans Serif
       pointSize: 10
+      italic: true
   - x: 37.25
     y: -44.5
     readableText: Down Loop
     font:
       family: MS Sans Serif
       pointSize: 12
+      italic: true
   - x: 15.5
     y: -49.25
     readableText: Sig L5315
     font:
       family: MS Sans Serif
       pointSize: 12
+      italic: true
   - x: 83.5
     y: -28.5
     readableText: Sig L1395
     font:
       family: MS Sans Serif
       pointSize: 12
+      italic: true
   - x: 79.75
     y: -6
     readableText: Sig L5511
     font:
       family: MS Sans Serif
       pointSize: 12
+      italic: true
   - x: 41
     y: -49
     readableText: < Reception
     font:
       family: MS Sans Serif
       pointSize: 12
+      italic: true

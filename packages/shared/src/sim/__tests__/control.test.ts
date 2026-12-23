@@ -338,14 +338,12 @@ describe("signaller train control", () => {
 			engine.view().routes.map((r) => r.segs.map((s) => s.gx));
 
 		it.each(["preferred", "unrestricted"] as const)(
-			"is released at the buffers when it is %s",
+			"loses what was left ahead when it is %s",
 			(kind) => {
 				const engine = engineFor(line("X->--<-]"));
 				setRoute(engine, 2, 7, kind);
-				const train = addTrain(engine, cell(0), cell(1));
-				engine.handle({ type: "run" });
-				runFor(engine, 300);
-				expect(routeCells(engine)).toEqual([[6, 7]]);
+				const train = addTrain(engine, cell(3), cell(4));
+				expect(routeCells(engine)).toEqual([[5, 6, 7]]);
 
 				takeControl(engine, train);
 				reverse(engine, train);
@@ -363,7 +361,28 @@ describe("signaller train control", () => {
 			expect(routeCells(engine)).toEqual([[2, 3, 4, 5, 6]]);
 		});
 
-		it("keeps the part a train ahead is still running on, and its signal clear", () => {
+		it("keeps the part from the next signal on, and that signal clear", () => {
+			const engine = engineFor(line("X->----->-X"));
+			setRoute(engine, 2, 10, "preferred");
+			const train = addTrain(engine, cell(3), cell(4));
+			takeControl(engine, train);
+			expect(routeCells(engine)).toEqual([[5, 6, 7, 8, 9, 10]]);
+
+			reverse(engine, train);
+			expect(routeCells(engine)).toEqual([[8, 9, 10]]);
+			expect(engine.view().signals.find((s) => s.gx === 8)?.aspect).toBe(3);
+		});
+
+		it("keeps a route that starts at the signal the train was waiting at", () => {
+			const engine = engineFor(line("X-->--X"));
+			setRoute(engine, 3, 6, "preferred");
+			const train = addTrain(engine, cell(1), cell(2));
+			takeControl(engine, train);
+			reverse(engine, train);
+			expect(routeCells(engine)).toEqual([[3, 4, 5, 6]]);
+		});
+
+		it("keeps a route a train ahead is still using", () => {
 			const engine = engineFor(line("X->----->-X"));
 			setRoute(engine, 2, 10, "preferred");
 			const rear = addTrain(engine, cell(2), cell(3));
@@ -371,7 +390,7 @@ describe("signaller train control", () => {
 			addTrain(engine, cell(5), cell(6));
 
 			reverse(engine, rear);
-			expect(routeCells(engine)).toEqual([[5, 6, 7, 8, 9, 10]]);
+			expect(routeCells(engine)).toEqual([[7, 8, 9, 10]]);
 			expect(engine.view().signals.find((s) => s.gx === 8)?.aspect).toBe(3);
 		});
 	});

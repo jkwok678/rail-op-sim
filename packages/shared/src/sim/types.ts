@@ -41,12 +41,14 @@ export interface Departure {
 }
 
 /**
- * why: a route cancelled too close to a train. It no longer sets any signal,
+ * why: a route cancelled in front of a moving train. It no longer sets any signal,
  * but its track stays held until `releaseAt`, as RailOS approach locking does.
  */
 export interface LockedRoute {
 	route: Route;
 	releaseAt: SimTime;
+	/** why: the id of the route it was cut from. RailOS will not cancel the rest of that one until the lock ends. */
+	partOf: string | null;
 }
 
 /**
@@ -191,6 +193,8 @@ export interface Counters {
 	unexpectedExits: number;
 	incorrectExits: number;
 	spads: number;
+	/** why: routes locked in front of a moving train. Each put a signal back to red that the train may not stop at. */
+	spadRisks: number;
 	crashedTrains: number;
 	/**
 	 * why: minutes the barriers were down beyond the traffic. All of a down
@@ -259,7 +263,7 @@ export type SimCommand =
 	| {
 			type: "cancelRoute";
 			at: Cell;
-			/** why: when a train is too close to stop, hold the track for two minutes instead of refusing. */
+			/** why: when a moving train is on the route or coming towards it, hold the track for two minutes instead of refusing. */
 			lock?: boolean | undefined;
 	  }
 	| { type: "togglePoints"; at: Cell }
@@ -359,9 +363,11 @@ export interface SimView {
 		cells: { gx: number; gy: number }[];
 		barriers: BarrierState;
 		manual: boolean;
+		/** why: lowered by hand and left with no route or train over it, which the signaller is reminded of. */
+		forgotten: boolean;
 	}[];
 	routes: { id: string; kind: RouteKind; segs: ViewSeg[] }[];
-	/** why: track held after a cancel too close to a train, until `releaseAt` in timetable time. */
+	/** why: track held after a cancel in front of a moving train, until `releaseAt` in timetable time. */
 	lockedRoutes: { id: string; segs: ViewSeg[]; releaseAt: SimTime }[];
 	pendingRoute: { kind: RouteKind; segs: ViewSeg[] } | null;
 	trains: TrainView[];

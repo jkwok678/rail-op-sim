@@ -1,6 +1,6 @@
 /**
- * The engine's first, plainest working-out of the aspects: four full passes
- * over every route, looking at every train and crossing again each time. Too
+ * The engine's first, plainest working-out of the aspects: full passes over
+ * every route, enough for the furthest one to settle, looking at every train and crossing again each time. Too
  * slow to run on each step, but easy to trust, so the tests hold
  * `computeAspects` to it. Change it only when the signalling rules change.
  */
@@ -21,12 +21,15 @@ const GREEN = 3;
 /** why: nothing to step up from. A train, a crossing that is not down, or the end of the route lies ahead. */
 const BLOCKED = -1;
 
-/** why: four passes is enough for red to step up to green along any chain. */
-const PASSES = 4;
-
 /** why: one step less restrictive than the signal ahead, and red when that ahead is blocked. */
 const behind = (ahead: number): number =>
 	ahead < 0 ? RED : Math.min(GREEN, ahead + 1);
+
+/** why: a ground signal that is clear passes on its own aspect, so the one behind it does not step up. */
+function pastSignal(graph: RailGraph, node: number, aspect: number): number {
+	const ground = graph.nodes[node]?.signalAspects === 1;
+	return ground && aspect > 0 ? aspect - 1 : aspect;
+}
 
 function endValue(
 	graph: RailGraph,
@@ -48,7 +51,9 @@ function endValue(
 	}
 	if (endsAtBuffers(graph, last)) return RED;
 	const next = beyondRoute(graph, state, route);
-	if (next && isFacingSignal(graph, next)) return aspects[next.node] ?? BLOCKED;
+	if (next && isFacingSignal(graph, next)) {
+		return pastSignal(graph, next.node, aspects[next.node] ?? 0);
+	}
 	return BLOCKED;
 }
 
@@ -67,8 +72,9 @@ function setRouteAspects(
 			ahead = BLOCKED;
 		}
 		if (isFacingSignal(graph, seg)) {
-			ahead = behind(ahead);
-			aspects[seg.node] = ahead;
+			const aspect = behind(ahead);
+			aspects[seg.node] = aspect;
+			ahead = pastSignal(graph, seg.node, aspect);
 		}
 	}
 }
@@ -79,7 +85,9 @@ export function referenceAspects(
 	isOccupied: (route: Route, index: number) => boolean,
 ): number[] {
 	const aspects = graph.nodes.map(() => RED);
-	for (let pass = 0; pass < PASSES; pass++) {
+	// why: the end of each route steps up at most three times, and every pass but the last moves at least one.
+	const passes = 3 * state.routes.length + 1;
+	for (let pass = 0; pass < passes; pass++) {
 		for (const route of state.routes) {
 			setRouteAspects(
 				graph,

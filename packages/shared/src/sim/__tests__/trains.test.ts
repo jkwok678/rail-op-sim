@@ -41,7 +41,7 @@ describe("a train at a signal", () => {
 		expect(train.speed).toBeGreaterThan(0);
 		engine.advance(300);
 		expect(engine.state.trains).toHaveLength(0);
-		// The route was released behind the train.
+		// The route was taken away under the train.
 		expect(engine.state.routes).toHaveLength(0);
 	});
 
@@ -155,24 +155,6 @@ describe("other trains and points", () => {
 		engine.handle({ type: "togglePoints", at: cell(5) });
 		engine.advance(200);
 		expect(engine.state.trains).toHaveLength(0);
-	});
-
-	it("will not cancel a route a train is running towards", () => {
-		const engine = running(line("X-------->---X"));
-		addTrain(engine, cell(5), cell(6));
-		engine.handle({
-			type: "setRoute",
-			via: [],
-			from: cell(9),
-			to: cell(13),
-			kind: "preferred",
-		});
-		engine.advance(10);
-		expect(engine.handle({ type: "cancelRoute", at: cell(9) })).toEqual({
-			ok: false,
-			message: "A train is too close to that route to stop for it.",
-			canLock: true,
-		});
 	});
 });
 

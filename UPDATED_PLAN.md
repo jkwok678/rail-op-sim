@@ -1,6 +1,6 @@
 # Rail Ops Sim — Status and Next Steps
 
-> **Last checked against the code: 2026-12-22**, at `b74fc71` plus signals clearing in stages behind a train that leaves.
+> **Last checked against the code: 2026-12-22**, at `b74fc71` plus the partial-milestone PRs up to 10a.
 >
 > This file says what is built, what is not, and what comes next. [PLAN.md](PLAN.md) keeps the architecture decisions and the detailed task list for each milestone. Where a checkbox there disagrees with this file, this file is newer.
 >
@@ -41,7 +41,7 @@ Numbers are PLAN.md's. M2–M19 were sketched for a vertex/edge graph; what was 
 | 11 | Train control | ✅ Done | Context menu and tooltip instead of a HUD |
 | 12 | Occupancy | ✅ Done | Per rail in each cell, not per block |
 | 13–14 | Signal placement and rendering | ✅ Done | |
-| 15 | Signal aspects | ✅ Done | One gap: ground signals (section 3) |
+| 15 | Signal aspects | ✅ Done | |
 | 16 | Trains respond to signals | ✅ Done | |
 | 17–18 | Interlocking and pathfinding | ✅ Done | |
 | 19 | Route UI | ✅ Done | Set and cancelled on the map; there is no list of set routes |
@@ -87,23 +87,23 @@ Numbers are PLAN.md's. M2–M19 were sketched for a vertex/edge graph; what was 
 - [x] Clock from ×¼ to ×16, run and pause, in a Web Worker
 - [x] Automatic, preferred and unrestricted routes, through intermediate signals and via chosen points
 - [x] Setting every automatic route at once
-- [x] Cutting a route with Cancel armed: all of it from its start, or from or up to a signal, as RailOS does it (§5.7)
-- [x] Points locked by routes, or thrown by hand when free
-- [x] Approach locking: cancelling too close to a train asks to lock the route for two minutes, and locked track shows on the map (§5.8)
-- [x] Routes and trains kept apart where two diagonals cross between cells
-- [x] Signal aspects worked out from routes, trains and crossings
+- [x] Cutting a route with Cancel armed: all of it from its start, or from or up to a signal, as RailOS does it (§5.7). A route with a train on it can be cancelled ahead of the train
+- [x] Points locked by routes, or thrown by hand when free. Both ends of a crossover move together (§5.11)
+- [x] Approach locking: cancelling in front of a moving train stops the clock and asks to lock the route for two minutes. Locked track shows on the map, and each lock counts as a SPAD risk (§5.8)
+- [x] Routes kept apart where two diagonals cross between cells, and trains that meet there crash
+- [x] Signal aspects worked out from routes, trains and crossings. A clear ground signal gives no step up to the signal behind (§5.5)
 - [x] Automatic signals that clear in stages behind a train that leaves at an exit
 - [x] Automatic level crossings
-- [x] Manual level crossings: left-click to lower or raise one, which then rises only when clicked, with a log warning while one is left down
+- [x] Manual level crossings: left-click to lower or raise one, which then rises only when clicked, with a log warning and a flashing icon while one is left down
 - [x] Calling-on. The whole path to the platform is locked since `f241d44`
-- [x] Entry, stops, passes, dwell, turnarounds, splits, joins, shuttles, exits
+- [x] Entry, stops, passes, dwell, turnarounds, splits with their own shares of mass and power, joins, shuttles, exits
 - [x] SPADs, train collisions and level crossing collisions
 - [x] Signaller control: take and restore, move, stop, step, reverse, pass a red, join, skip actions, start the follow-on early, remove
 - [x] A free-text reminder on a train
 - [x] Train list, train and exit tooltips, performance log and summary
 
 ### Files, app and quality
-- [x] RailOS `.rly` and `.ttb` import, fuzz-tested ([RAILOS_FUZZING_PLAN.md](RAILOS_FUZZING_PLAN.md))
+- [x] RailOS `.rly` and `.ttb` import, fuzz-tested ([RAILOS_FUZZING_PLAN.md](RAILOS_FUZZING_PLAN.md)). Label colours and styles, the track on top at a flyover and split shares are kept. The home view, pictures and timetable comments are left out with a warning
 - [x] One autosave covering the railway, timetable and a session part way through, with Resume on the welcome screen
 - [x] Llandudno Junction as a ready-made railway, with eight timetables
 - [x] Error boundaries, loading and empty states, shortcut reference
@@ -116,13 +116,11 @@ Numbers are PLAN.md's. M2–M19 were sketched for a vertex/edge graph; what was 
 
 Items marked **(new)** come from the December 2026 comparison with RailOS and are not in PLAN.md.
 
-### Signalling and routes
-- [ ] **(new)** Ground signals should not step up the aspect of the signal behind (§5.5)
-- [ ] **(new)** Moving both ends of a crossover together when points are thrown by hand (§5.11)
-
 ### Trains
-- [ ] **(new)** Custom mass and power shares when splitting. Always 50-50 today
+These are PR 10b in [PARTIAL_MILESTONES_PLAN.md](PARTIAL_MILESTONES_PLAN.md), agreed and next.
+
 - [ ] **(new)** Derailment on points set the wrong way (§6.4.1). Trains stop short of them today
+- [ ] **(new)** Running into a train ahead on the same track. Trains stop short of it today
 - [ ] **(new)** Physics detail: 80% power at the rail, and coasting without power
 
 ### Disruptions
@@ -167,14 +165,11 @@ These need a seeded random source held in the engine's state, so that runs stay 
 - [ ] **(new)** Conflict analysis of platform use
 
 ### RailOS import
-These are **dropped without a warning**. The fuzzing plan's promise of no silent drops covers track elements only.
+Each of these gives a warning, because we have nowhere to keep it yet.
 
-- [ ] **(new)** Text colour and style, both of which our own text supports
-- [ ] **(new)** Which track is on top at a flyover, where two pieces share the same links
-- [ ] **(new)** Split mass and power shares
-- [ ] **(new)** The home view, user graphics and timetable comments
-
-At the least, each should add a warning.
+- [ ] **(new)** The home view, which needs a saved home view in the builder
+- [ ] **(new)** User graphics, which need background images in the builder
+- [ ] **(new)** Timetable comments
 
 ### Polish
 - [ ] Step-by-step tutorial
@@ -189,13 +184,12 @@ At the least, each should add a warning.
 ## 4. Suggested order
 
 1. **The partial milestones**, in the order [PARTIAL_MILESTONES_PLAN.md](PARTIAL_MILESTONES_PLAN.md) gives.
-2. **Stop silent import losses.** Add the warnings first, then import text colour and style.
+2. **Trains that run as RailOS's do.** PR 10b there: derailments, running into a train ahead, and the physics detail.
 3. **The rest of operating feedback.** Warnings, the `W` flag, the score, and restart.
 4. **Disruptions.** The seeded random source first, then delays, failures and speed restrictions. The warnings from step 3 are how the player hears about them.
 5. **Editing speed.** Duplicating and time-shifting services, then area selection and copy/paste in the builder.
 
 ### To decide
-- **Derailments.** Trains stopping short of wrongly set points is a deliberate choice in PLAN.md M21. RailOS derails them. Do we want parity here?
 - **Track circuit faults in M25.** They were designed for the old block model and go beyond RailOS. Keep, redesign or drop?
 
 ---

@@ -61,6 +61,8 @@ const departure = z.object({
 const lockedRoute = z.object({
 	route,
 	releaseAt: time,
+	// why: sessions saved before the rest of a part-locked route was held do not say what it was cut from.
+	partOf: z.string().nullable().default(null),
 }) satisfies z.ZodType<LockedRoute>;
 
 const crossing = z.object({
@@ -167,6 +169,8 @@ const counters = z.object({
 	unexpectedExits: count,
 	incorrectExits: count,
 	spads: count,
+	// why: sessions saved before SPAD risks were counted have none.
+	spadRisks: count.default(0),
 	crashedTrains: count,
 	excessLcDownMins: count,
 }) satisfies z.ZodType<Counters>;

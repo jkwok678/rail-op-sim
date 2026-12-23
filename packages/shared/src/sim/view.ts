@@ -68,11 +68,14 @@ function buildLevelCrossings({
 }: RunnerContext): SimView["levelCrossings"] {
 	return graph.crossings.map((lc, i) => {
 		const members = lc.nodes.map((id) => nodeOf(graph, id));
+		const crossing = state.crossings[i];
 		return {
 			subtype: members[0]?.subtype ?? "",
 			cells: members.map((n) => ({ ...n.cell })),
-			barriers: state.crossings[i]?.barriers ?? "up",
-			manual: state.crossings[i]?.manual ?? false,
+			barriers: crossing?.barriers ?? "up",
+			manual: crossing?.manual ?? false,
+			// why: the warning is only worked out while the barriers are down, so it outlives them.
+			forgotten: crossing?.barriers === "down" && crossing.warned,
 		};
 	});
 }
@@ -152,7 +155,7 @@ export function trackViewChanges(ctx: RunnerContext): () => SimViewChanges {
 			}),
 			...(pointsChanged([...state.lies]) && { points: buildPoints(ctx) }),
 			...(crossingsChanged(
-				state.crossings.flatMap((c) => [c.barriers, c.manual]),
+				state.crossings.flatMap((c) => [c.barriers, c.manual, c.warned]),
 			) && {
 				levelCrossings: buildLevelCrossings(ctx),
 			}),
@@ -167,9 +170,13 @@ export function trackViewChanges(ctx: RunnerContext): () => SimViewChanges {
 			) && {
 				routes: buildRoutes(ctx),
 			}),
-			// why: a lock never changes once made, so its id and release time say whether one was added or has gone.
+			// why: a lock only ever loses segments from its rear, as a train runs onto it, so its length says which are left.
 			...(lockedRoutesChanged(
-				state.lockedRoutes.flatMap((l) => [l.route.id, l.releaseAt]),
+				state.lockedRoutes.flatMap((l) => [
+					l.route.id,
+					l.releaseAt,
+					l.route.segs.length,
+				]),
 			) && { lockedRoutes: buildLockedRoutes(ctx) }),
 			...(pendingRouteChanged([state.pending?.route]) && {
 				pendingRoute: buildPendingRoute(ctx),

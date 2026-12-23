@@ -188,10 +188,15 @@ export function closeSimSession(): void {
 	last = null;
 }
 
+/** why: leaves the panel's notice alone, for a command the signaller did not give themselves. */
+export async function quietSimCommand(cmd: SimCommand): Promise<CommandResult> {
+	return active?.command(cmd) ?? { ok: false, message: "No session is open." };
+}
+
 /** why: the reply becomes the panel's notice. A silent success clears the previous one. */
 export async function simCommand(cmd: SimCommand): Promise<CommandResult> {
 	if (!active) return { ok: false, message: "No session is open." };
-	const result = await active.command(cmd);
+	const result = await quietSimCommand(cmd);
 	useOperateStore.getState().setNotice(result.message ?? null);
 	return result;
 }

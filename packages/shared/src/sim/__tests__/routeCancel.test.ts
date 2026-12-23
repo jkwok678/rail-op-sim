@@ -159,16 +159,16 @@ describe("cutting a route with Cancel armed", () => {
 			from: 1,
 			to: 6,
 			click: 3,
-			left: "That would leave points or a crossing at the end of the route.",
+			left: "That would leave points or crossing tracks at the end of the route.",
 		},
 		{
-			name: "an unrestricted route is refused if that would leave a crossing last",
+			name: "an unrestricted route may be left ending on a level crossing",
 			map: () => line("X--L--X"),
 			kind: "unrestricted",
 			from: 1,
 			to: 5,
 			click: 4,
-			left: "That would leave points or a crossing at the end of the route.",
+			left: [[1, 2, 3]],
 		},
 		{
 			name: "an unrestricted route may be cut at a crossing itself",
@@ -188,14 +188,29 @@ describe("cutting a route with Cancel armed", () => {
 			left: "That would cancel the whole route. Right-click its start to do that.",
 		},
 		{
-			name: "a signal wins over the cell just before the next one",
+			name: "the cell just before a signal wins over being a signal itself",
 			map: () => line("X>>>-X"),
 			kind: "preferred",
 			from: 1,
 			to: 5,
 			click: 2,
-			left: [[1], [3, 4, 5]],
-			red: [2],
+			left: [[3, 4, 5]],
+		},
+		{
+			name: "the cell before the signal a route stops at is refused, as it would cancel it all",
+			kind: "preferred",
+			from: 1,
+			to: 13,
+			click: 12,
+			left: "That would cancel the whole route. Right-click its start to do that.",
+		},
+		{
+			name: "an unrestricted route is refused if that would leave one cell at its start",
+			kind: "unrestricted",
+			from: 2,
+			to: 5,
+			click: 3,
+			left: "That would leave only one cell of the route.",
 		},
 		{
 			name: "the cell before a signal wins over the cell after one",
@@ -294,48 +309,14 @@ describe("refusing a cut", () => {
 		return { engine, train };
 	};
 
-	it("refuses when a train stands on the part removed", () => {
+	it("finds no route on the cells a train has run on to", () => {
 		const { engine, train } = trainOnSignalSeven();
 		expect(frontCell(engine, train).gx).toBe(7);
 		expect(cancelAt(engine, 7)).toEqual({
 			ok: false,
-			message: "A train is on that route.",
+			message: "There is no route there.",
 		});
-	});
-
-	it("lets a train stand on the part kept", () => {
-		const { engine } = trainOnSignalSeven();
-		expect(cancelAt(engine, 13)).toEqual({ ok: true });
-	});
-
-	it("refuses a cut the train is too close to stop for, though it is on the part kept", () => {
-		const engine = engineFor(line(THREE_SIGNALS));
-		engine.handle({ type: "run" });
-		setRoute(engine, 1, 15, "preferred");
-		runFor(engine, 0.6);
-		const train = addTrain(engine, cell(0), cell(1));
-		runFor(engine, 40);
-		expect(frontCell(engine, train).gx).toBe(6);
-		expect(cancelAt(engine, 7)).toEqual({
-			ok: false,
-			message: "A train is too close to that route to stop for it.",
-			canLock: true,
-		});
-		expect(cancelAt(engine, 13)).toEqual({ ok: true });
-	});
-
-	it("measures from the first cell removed, not from the start of the route", () => {
-		const engine = engineFor(line(THREE_SIGNALS));
-		engine.handle({ type: "run" });
-		setRoute(engine, 1, 15, "preferred");
-		runFor(engine, 0.6);
-		addTrain(engine, cell(0), cell(1), { startSpeedKmh: 60 });
-		expect(cancelAt(engine, 1)).toEqual({
-			ok: false,
-			message: "A train is too close to that route to stop for it.",
-			canLock: true,
-		});
-		expect(cancelAt(engine, 13)).toEqual({ ok: true });
+		expect(routeCells(engine)).toEqual([range(8, 15)]);
 	});
 
 	const crossing = "X>-->-L-X";

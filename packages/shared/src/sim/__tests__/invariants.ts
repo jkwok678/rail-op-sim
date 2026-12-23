@@ -13,13 +13,7 @@ import {
 	type Seg,
 	stepFrom,
 } from "../graph";
-import {
-	holderOf,
-	liesAgainst,
-	routeKeys,
-	sameSeg,
-	trainKeys,
-} from "../occupancy";
+import { holderOf, liesAgainst, routeKeys, trainKeys } from "../occupancy";
 import type { Route, SimState } from "../types";
 import { referenceAspects } from "./referenceAspects";
 
@@ -68,7 +62,7 @@ function checkOccupancy(graph: RailGraph, state: SimState, out: string[]) {
 interface CornerHolder {
 	name: string;
 	segs: readonly Seg[];
-	kind: "train" | "crashed" | "route" | "pending" | "locked";
+	kind: "train" | "crashed" | "route" | "pending";
 }
 
 /**
@@ -77,11 +71,6 @@ interface CornerHolder {
  */
 function mayCross(a: CornerHolder, b: CornerHolder): boolean {
 	const kinds = [a.kind, b.kind];
-	// why: a train that ran onto locked track may stand on a corner that crosses it, but no route, and no second lock, may.
-	if (kinds.includes("locked")) {
-		const setRoute = kinds.includes("route") || kinds.includes("pending");
-		return !setRoute && !kinds.every((kind) => kind === "locked");
-	}
 	if (kinds.every((kind) => kind === "crashed")) return true;
 	return kinds.includes("pending") && !kinds.includes("route");
 }
@@ -117,7 +106,7 @@ function checkCorners(graph: RailGraph, state: SimState, out: string[]) {
 		...state.lockedRoutes.map((l) => ({
 			name: `locked route ${l.route.id}`,
 			segs: l.route.segs,
-			kind: "locked" as const,
+			kind: "route" as const,
 		})),
 	];
 	const rising = new Map<string, Set<CornerHolder>>();
@@ -148,6 +137,10 @@ const routesOf = (state: SimState): Route[] =>
 
 const covers = (route: Route, node: NodeId): boolean =>
 	route.segs.some((s) => s.node === node);
+
+/** why: a click throws the other end of a crossover too. Only that the two are joined is checked here. */
+const meetsPoints = (graph: RailGraph, a: NodeId, b: NodeId): boolean =>
+	[0, 1, 2, 3, 5, 6, 7, 8].some((link) => stepFrom(graph, a, link)?.node === b);
 
 function checkSwitchMoves(
 	graph: RailGraph,
@@ -189,7 +182,8 @@ function checkSwitchMoves(
 			state.pending?.route.id !== prev.pending.route.id &&
 			prev.pending.lies.some(([n, rail]) => n === node.id && rail === after);
 		const toggledFree =
-			toggledNode === node.id &&
+			toggledNode !== null &&
+			(toggledNode === node.id || meetsPoints(graph, toggledNode, node.id)) &&
 			!(prev.pending && covers(prev.pending.route, node.id));
 		if (!committedAtOnce && !pendingCommitted && !toggledFree) {
 			out.push(`I2: ${where} moved with no route committing and no toggle`);
@@ -286,43 +280,36 @@ function checkTrainShape(graph: RailGraph, state: SimState, out: string[]) {
 	}
 }
 
-/** why: `releaseBehind` drops a non-auto route's segments as the train clears them, so none may lie behind its rear. */
-function checkNoLockBehind(state: SimState, out: string[]) {
-	for (const route of state.routes) {
-		if (route.kind === "auto") continue;
-		for (const train of state.trains) {
-			const rear = train.segs[0];
-			if (!rear) continue;
-			const at = route.segs.findIndex((s) => sameSeg(s, rear));
-			if (at > 0) {
-				out.push(
-					`I4: route ${route.id} still holds ${at} segments behind train ${train.id}`,
-				);
-			}
-		}
-	}
-}
-
-/** why: a train facing against a route never releases it, because `releaseBehind` only knows the way the route runs. */
-function checkNoRouteAgainstTrain(
+/** why: a route is taken away under a train as it runs on, and cancelled when it runs on the wrong way, so only an automatic route may have a train on it. */
+function checkNoRouteUnderTrain(
 	graph: RailGraph,
 	state: SimState,
 	out: string[],
 ) {
-	for (const route of state.routes) {
+	const occupied = trainKeys(graph, state.trains);
+	for (const route of [
+		...state.routes,
+		...state.lockedRoutes.map((l) => l.route),
+	]) {
 		if (route.kind === "auto") continue;
-		for (const train of state.trains) {
-			const against = route.segs.some((held) =>
-				train.segs.some(
-					(seg) =>
-						occKeyOf(graph, seg) === occKeyOf(graph, held) &&
-						!sameSeg(seg, held),
-				),
-			);
-			if (against) {
-				out.push(`I4: route ${route.id} runs against train ${train.id} on it`);
-			}
+		if (route.segs.some((seg) => occupied.has(occKeyOf(graph, seg)))) {
+			out.push(`I4: route ${route.id} still holds track under a train`);
 		}
+	}
+}
+
+/** why: a train or a cut that takes cells out of the middle would leave the ones behind it held for ever. */
+function checkRoutesJoined(graph: RailGraph, state: SimState, out: string[]) {
+	for (const route of [
+		...routesOf(state),
+		...state.lockedRoutes.map((l) => l.route),
+	]) {
+		route.segs.slice(1).forEach((seg, i) => {
+			const before = route.segs[i];
+			const step = before && stepFrom(graph, before.node, before.exit);
+			if (step?.node === seg.node && step.entry === seg.entry) return;
+			out.push(`I4: route ${route.id} segments ${i}→${i + 1} do not join`);
+		});
 	}
 }
 
@@ -332,6 +319,10 @@ function checkDepartures(graph: RailGraph, state: SimState, out: string[]) {
 		out.push(`I4: two departures are kept for one exit: ${exits.join(", ")}`);
 	}
 	for (const { exit, clearsAt } of state.departures) {
+		const kept = state.routes.some(
+			(r) => r.kind === "auto" && r.segs.at(-1)?.node === exit,
+		);
+		if (!kept) out.push(`I4: a departure is kept at ${exit} with no route`);
 		if (nodeOf(graph, exit).kind !== "exit") {
 			out.push(`I4: a train left at node ${exit}, which is not an exit`);
 		}
@@ -519,8 +510,8 @@ export function checkInvariants(
 	checkLocks(graph, prev, state, out);
 	checkCorners(graph, state, out);
 	checkTrainShape(graph, state, out);
-	checkNoLockBehind(state, out);
-	checkNoRouteAgainstTrain(graph, state, out);
+	checkNoRouteUnderTrain(graph, state, out);
+	checkRoutesJoined(graph, state, out);
 	checkRouteEnds(graph, state, out);
 	checkReferences(state, out);
 	checkDepartures(graph, state, out);

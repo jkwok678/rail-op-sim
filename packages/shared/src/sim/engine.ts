@@ -19,7 +19,9 @@ import {
 	cancelOnWrongEntry,
 	checkRouteStart,
 	commitPendingRoute,
-	releaseBehind,
+	dropSingleCells,
+	releaseUnder,
+	releaseUpTo,
 	setAllAutoRoutes,
 	setRoute,
 	togglePoints,
@@ -43,7 +45,7 @@ import {
 	trainTimetableRows,
 	workDwelling,
 } from "./timetable";
-import { approaching, type MoveEvent, moveTrain } from "./trains";
+import { type MoveEvent, moveTrain } from "./trains";
 import type {
 	CommandResult,
 	Counters,
@@ -115,6 +117,7 @@ export function emptyCounters(): Counters {
 		unexpectedExits: 0,
 		incorrectExits: 0,
 		spads: 0,
+		spadRisks: 0,
 		crashedTrains: 0,
 		excessLcDownMins: 0,
 	};
@@ -176,6 +179,7 @@ function handleEnteredEvent(
 			`${train.headcode} ran onto track that crosses a route at ${placeName(nodeOf(graph, event.seg.node))}; the route was cancelled`,
 		);
 	}
+	releaseUpTo(state, event.seg);
 	const location = locationOf(graph, event.seg);
 	if (location && location !== locationOf(graph, event.from)) {
 		onEnterLocation(ctx, train, location);
@@ -200,16 +204,18 @@ function handleCrashEvent(
 		return;
 	}
 	if (event.type === "crash") {
-		for (const t of [train, event.other]) {
+		for (const t of [train, ...event.others]) {
 			t.callingOn = false;
 			t.status = "crashed";
 			t.speed = 0;
 		}
-		state.counters.crashedTrains += 2;
-		log.error(
-			state.time,
-			`CRASH: ${train.headcode} collided with ${event.other.headcode}`,
-		);
+		state.counters.crashedTrains += 1 + event.others.length;
+		for (const other of event.others) {
+			log.error(
+				state.time,
+				`CRASH: ${train.headcode} collided with ${other.headcode}`,
+			);
+		}
 		return;
 	}
 	train.status = "crashed";
@@ -228,12 +234,8 @@ function handleMoveEvent(ctx: RunnerContext, event: MoveEvent): void {
 		case "entered":
 			handleEnteredEvent(ctx, event);
 			return;
-		case "cleared":
-			releaseBehind(state, event.seg);
-			return;
 		case "left":
 			recordDeparture(ctx.graph, state, event.seg, train.speed);
-			releaseBehind(state, event.seg);
 			state.trains = state.trains.filter((t) => t !== train);
 			onLeftRailway(ctx, train, event.seg);
 			return;
@@ -254,6 +256,7 @@ function stepEngine(ctx: RunnerContext): void {
 	state.time += SIM_DT;
 	releaseLocks(state);
 	commitPendingRoute(graph, state);
+	dropSingleCells(graph, state);
 	workCrossings(graph, state, log);
 	dispatchDue(ctx);
 	for (const train of state.trains) {
@@ -285,14 +288,7 @@ function routeSimCommand(ctx: RunnerContext, cmd: SimCommand): CommandResult {
 		case "callOn":
 			return callOn(graph, state, services, cmd.at);
 		case "cancelRoute":
-			return cancelRoute(
-				graph,
-				state,
-				cmd.at,
-				(route) =>
-					state.trains.some((t) => approaching(graph, state, t, route)),
-				cmd.lock,
-			);
+			return cancelRoute(ctx, cmd.at, cmd.lock);
 		case "togglePoints":
 			return togglePoints(graph, state, cmd.at);
 		case "toggleCrossing":
@@ -362,6 +358,8 @@ function resumedState(graph: RailGraph, snapshot: EngineSnapshot): SimState {
 	checkSnapshotFits(graph, snapshot);
 	const state = structuredClone(snapshot.state);
 	if (state.run === "running") state.run = "paused";
+	// why: sessions saved before routes were taken away under a train still hold the cells it stands on.
+	for (const train of state.trains) releaseUnder(state, train);
 	return state;
 }
 

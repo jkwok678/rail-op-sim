@@ -9,14 +9,20 @@ import type {
 	Timetable,
 	TrainSpec,
 } from "../../railway/timetable/types";
+import {
+	SignalAspect,
+	type SignalAspectValue,
+} from "../../railway/track/signal-aspects";
 import type { TrackKind } from "../../railway/track/track-data";
 import { createTrackData } from "../../railway/track/track-factory";
 import { isOneOf } from "../../util/is-one-of";
 import { applyPatch, type Patch } from "../../util/patch";
 import { createEngine, type Engine } from "../engine";
 import { nodeOf } from "../graph";
+import { lockRequired } from "../routeLock";
+import { releaseUnder } from "../routes";
 import { startPosition, trainFromSpec } from "../trains";
-import type { Train } from "../types";
+import type { Route, Train } from "../types";
 import { checkEveryCall } from "./invariants";
 
 /**
@@ -44,9 +50,14 @@ export function place(
 	subtype: string,
 	platform = false,
 	levelCrossing = false,
+	aspect: SignalAspectValue = SignalAspect.FOUR_ASPECT,
 ): void {
 	map.addTrack(
-		createTrackData(kind, subtype, { platform1: platform, levelCrossing }),
+		createTrackData(kind, subtype, {
+			platform1: platform,
+			levelCrossing,
+			aspect,
+		}),
 		gx * CELL,
 		gy * CELL,
 	);
@@ -58,9 +69,10 @@ export function place(
  * - `X` an exit (its open side faces the rest of the line)
  * - `-` plain straight, `P` a straight platform, `L` a level crossing
  * - `>` / `<` a signal for traffic running right / left
+ * - `s` a ground signal for traffic running right
  * - `]` / `[` buffer stops at the right / left end
  */
-const LINE_TOKENS = ["X", "-", "P", "L", ">", "<", "]", "["] as const;
+const LINE_TOKENS = ["X", "-", "P", "L", ">", "<", "s", "]", "["] as const;
 export type Token = (typeof LINE_TOKENS)[number];
 
 function lineToken(token: string): Token {
@@ -160,6 +172,18 @@ function placeToken(
 			return;
 		case "<":
 			place(map, gx, 0, "signal", "SIGNALLEFT");
+			return;
+		case "s":
+			place(
+				map,
+				gx,
+				0,
+				"signal",
+				"SIGNALRIGHT",
+				false,
+				false,
+				SignalAspect.SHUNT,
+			);
 			return;
 		case "]":
 			if (!last) throw new Error("buffers must end the line");
@@ -289,6 +313,37 @@ export function signalledLoop({ loopPreferred = true } = {}): Map_ {
 			track.addPreferredDirection(entry, exit);
 		}
 	}
+	return map;
+}
+
+/**
+ * Two lines running right, joined by a crossover from the lower to the upper:
+ *
+ * ```
+ *  row 1:  X(0) >(1) -(2) SW(3) -(4) X(5)
+ *                       ╱
+ *  row 0:  X(0) >(1) SW(2) -(3) -(4) X(5)
+ * ```
+ */
+export function crossoverPoints(): Map_ {
+	const map = new Map_();
+	for (const gy of [0, 1]) {
+		place(map, 0, gy, "exit", "EXITLEFT");
+		place(map, 1, gy, "signal", "SIGNALRIGHT");
+		place(map, 4, gy, "straight", "STRAIGHTH");
+		place(map, 5, gy, "exit", "EXITRIGHT");
+	}
+	place(map, 2, 0, "switch", "SWITCH1"); // stem 3, through 5, diverge 2 (up-right)
+	place(map, 3, 0, "straight", "STRAIGHTH");
+	place(map, 2, 1, "straight", "STRAIGHTH");
+	place(map, 3, 1, "switch", "SWITCH4"); // stem 5, through 3, diverge 6 (down-left)
+	map.makeTrackList();
+	const at = (gx: number, gy: number) =>
+		defined(map.getTrackAt(gx * CELL, gy * CELL), `track at (${gx}, ${gy})`);
+	setPreferredDirectionsAlongPath(map, at(0, 0), at(5, 0));
+	setPreferredDirectionsAlongPath(map, at(0, 1), at(5, 1));
+	at(2, 0).addPreferredDirection(3, 2);
+	at(3, 1).addPreferredDirection(6, 5);
 	return map;
 }
 
@@ -427,7 +482,13 @@ export function addTrain(
 	train.segs = position.segs;
 	train.frontM = position.frontM;
 	engine.state.trains.push(train);
+	releaseUnder(engine.state, train);
 	return train;
+}
+
+/** Whether cancelling all of `route` now would need a lock. */
+export function needsLock({ graph, state }: Engine, route: Route): boolean {
+	return lockRequired(graph, state, route, route.segs, 0);
 }
 
 /** The cell a train's front is in. */

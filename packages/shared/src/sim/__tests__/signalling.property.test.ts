@@ -7,8 +7,8 @@ import type { Departure, Route } from "../types";
 import { cell, line, timetable } from "./fixtures";
 import { referenceAspects } from "./referenceAspects";
 
-/** Seven signals at the even cells from 2, with a crossing between the fourth and the fifth. */
-const LINE = "X->->->->L>->->-X";
+/** Seven signals at the even cells from 2, the third and sixth on the ground, with a crossing between the fourth and the fifth. */
+const LINE = "X->->-s->L>-s->-X";
 /** The exit at the right-hand end, past the last signal. */
 const EXIT = LINE.length - 1;
 const SECTIONS = [2, 4, 6, 8, 10, 12, 14].map((from) => [from, from + 2]);

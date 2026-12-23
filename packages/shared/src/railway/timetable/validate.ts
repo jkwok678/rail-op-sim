@@ -314,6 +314,10 @@ function validateTimes(
 
 		if (action.kind === "pass") seenLocation = true;
 
+		if (action.kind === "frontSplit" || action.kind === "rearSplit") {
+			checkSplitShares(out, action, where);
+		}
+
 		const time = actionTime(action);
 		if (time === null) return;
 		if (!Number.isFinite(time) || time < 0) {
@@ -322,6 +326,31 @@ function validateTimes(
 		}
 		previous = checkOrder(out, ref, i, previous, time);
 	});
+}
+
+const isWithin = (value: number, least: number, most: number): boolean =>
+	value >= least && value <= most;
+
+/** why: the limits RailOS sets. Each portion must have some mass, but either may be hauled or left without power. */
+function checkSplitShares(
+	out: IssueList,
+	{ massPercent = 50, powerPercent = 50 }: ActionOf<"frontSplit" | "rearSplit">,
+	where: { serviceRef: ServiceRef; actionIndex: number },
+): void {
+	if (!isWithin(massPercent, 1, 99)) {
+		out.error(
+			"split-shares",
+			"The new train must take between 1 and 99% of the mass.",
+			where,
+		);
+	}
+	if (!isWithin(powerPercent, 0, 100)) {
+		out.error(
+			"split-shares",
+			"The new train must take between 0 and 100% of the power.",
+			where,
+		);
+	}
 }
 
 function checkStop(

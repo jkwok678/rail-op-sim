@@ -6,6 +6,8 @@ import {
 	DirectedType,
 	ExitType,
 	FlyoverType,
+	flyoverTopLinks,
+	getRails,
 	LinkedType,
 	ParapetType,
 	SignalAspect,
@@ -116,6 +118,39 @@ describe("SVG_MAP completeness", () => {
 		);
 		expect(broken).toEqual([]);
 	});
+});
+
+describe("flyover art", () => {
+	/** Whether the drawing covers the whole way between two links, sampled at each pixel. */
+	const drawnUnbroken = (svg: string, a: number, b: number): boolean => {
+		const rects = [
+			...svg.matchAll(
+				/<rect x="(\d+)" y="(\d+)" width="(\d+)" height="(\d+)"/g,
+			),
+		].map((m) => m.slice(1).map(Number));
+		const at = (link: number) => [(link % 3) * 8, Math.floor(link / 3) * 8];
+		const [ax = 0, ay = 0] = at(a);
+		const [bx = 0, by = 0] = at(b);
+		return Array.from({ length: 15 }, (_, i) => (i + 1) / 16).every((t) => {
+			const px = ax + (bx - ax) * t;
+			const py = ay + (by - ay) * t;
+			return rects.some(
+				([x = 0, y = 0, w = 0, h = 0]) =>
+					px >= x && px <= x + w && py >= y && py <= y + h,
+			);
+		});
+	};
+
+	it.each(Object.values(FlyoverType))(
+		"draws the top track of %s unbroken, and only that one",
+		async (subtype) => {
+			const svg = await loadRawSvg(subtype);
+			const top = getRails("flyover", subtype)
+				.filter(({ a, b }) => drawnUnbroken(svg, a, b))
+				.map(({ a, b }) => [a, b]);
+			expect(top).toEqual([flyoverTopLinks(subtype)]);
+		},
+	);
 });
 
 describe("shunt and aspect art", () => {

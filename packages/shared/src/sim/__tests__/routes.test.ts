@@ -6,7 +6,9 @@ import {
 	CELL,
 	cell,
 	crossingLines,
+	crossoverPoints,
 	engineFor,
+	frontCell,
 	line,
 	linkedLine,
 	passingLoop,
@@ -171,6 +173,68 @@ describe("points", () => {
 		});
 		expect(engine.state.lies[sw]).toBe(1 - before);
 		expect(engine.view().points).toHaveLength(2);
+	});
+
+	/** Whether the points of the crossover's lower and upper ends lie for the diverging leg. */
+	const crossoverLies = (engine: ReturnType<typeof engineFor>) =>
+		[cell(2, 0), cell(3, 1)].map((at) => {
+			const node = nodeOf(engine.graph, nodeAt(engine.graph, at) ?? -1);
+			return node.rails[engine.state.lies[node.id] ?? -1]?.secondary;
+		});
+
+	it("throws both ends of a crossover together", () => {
+		const engine = engineFor(crossoverPoints());
+		expect(crossoverLies(engine)).toEqual([false, false]);
+		engine.handle({ type: "togglePoints", at: cell(2, 0) });
+		expect(crossoverLies(engine)).toEqual([true, true]);
+		engine.handle({ type: "togglePoints", at: cell(3, 1) });
+		expect(crossoverLies(engine)).toEqual([false, false]);
+	});
+
+	it("throws only the end clicked when the two ends lie differently", () => {
+		const engine = engineFor(crossoverPoints());
+		engine.handle({ type: "togglePoints", at: cell(2, 0) });
+		// A route along the lower line throws its own end back, and leaves the other.
+		engine.handle({
+			type: "setRoute",
+			via: [],
+			from: cell(1, 0),
+			to: cell(5, 0),
+			kind: "preferred",
+		});
+		engine.handle({ type: "cancelRoute", at: cell(1, 0) });
+		expect(crossoverLies(engine)).toEqual([false, true]);
+		engine.handle({ type: "togglePoints", at: cell(3, 1) });
+		expect(crossoverLies(engine)).toEqual([false, false]);
+	});
+
+	it("will not throw a crossover while its other end is locked or occupied", () => {
+		const locked = engineFor(crossoverPoints());
+		locked.handle({
+			type: "setRoute",
+			via: [],
+			from: cell(1, 1),
+			to: cell(5, 1),
+			kind: "preferred",
+		});
+		expect(locked.handle({ type: "togglePoints", at: cell(2, 0) })).toEqual({
+			ok: false,
+			message: "The other end of that crossover is locked by a route.",
+		});
+		const occupied = engineFor(crossoverPoints());
+		addTrain(occupied, cell(2, 1), cell(3, 1));
+		expect(occupied.handle({ type: "togglePoints", at: cell(2, 0) })).toEqual({
+			ok: false,
+			message: "A train is on the other end of that crossover.",
+		});
+	});
+
+	it("does not take the two ends of a loop for a crossover", () => {
+		const engine = engineFor(passingLoop());
+		const before = [...engine.state.lies];
+		engine.handle({ type: "togglePoints", at: cell(2) });
+		const moved = engine.state.lies.filter((lie, i) => lie !== before[i]);
+		expect(moved).toHaveLength(1);
 	});
 
 	it("takes the loop for a preferred route when the main line is held", () => {
@@ -401,6 +465,72 @@ describe("route timing and cancelling", () => {
 			kind: "preferred",
 		});
 		expect(result.ok).toBe(false);
+	});
+});
+
+describe("a route with one cell left", () => {
+	const routeOf = (
+		tokens: string,
+		[from, to]: [number, number],
+		train: [number, number],
+	) => {
+		const engine = engineFor(line(tokens));
+		engine.handle({ type: "run" });
+		engine.handle({
+			type: "setRoute",
+			via: [],
+			from: cell(from),
+			to: cell(to),
+			kind: "unrestricted",
+		});
+		engine.advance(1);
+		addTrain(engine, cell(train[0]), cell(train[1]));
+		return engine;
+	};
+	/** Runs until the first route is down to one cell, and says whether it is still there a step later. */
+	const staysAtOneCell = (engine: ReturnType<typeof engineFor>) => {
+		const { id } = defined(engine.state.routes[0], "route");
+		const length = () =>
+			engine.state.routes.find((r) => r.id === id)?.segs.length ?? 0;
+		while (length() > 1) engine.advance(0.1);
+		expect(length()).toBe(1);
+		engine.advance(0.1);
+		return length() === 1;
+	};
+
+	it("goes before the train reaches it", () => {
+		const engine = routeOf("X--------X", [2, 7], [0, 1]);
+		expect(staysAtOneCell(engine)).toBe(false);
+		const train = defined(engine.state.trains[0], "train");
+		expect(frontCell(engine, train)).toEqual(cell(6));
+	});
+
+	it("stays when it leads to a signal", () => {
+		const engine = routeOf("X------>-X", [2, 7], [0, 1]);
+		expect(staysAtOneCell(engine)).toBe(true);
+	});
+
+	it("stays when it is a level crossing, whose barriers would rise in front of the train", () => {
+		const engine = routeOf("X-----L--X", [2, 7], [0, 1]);
+		// No route may be set to end on a crossing, but a cut can leave one that does.
+		expect(engine.handle({ type: "cancelRoute", at: cell(7) })).toEqual({
+			ok: true,
+		});
+		expect(staysAtOneCell(engine)).toBe(true);
+	});
+
+	it("stays while another route starts where it ends", () => {
+		const engine = routeOf("X--------X", [2, 4], [0, 1]);
+		engine.handle({
+			type: "setRoute",
+			via: [],
+			from: cell(5),
+			to: cell(8),
+			kind: "unrestricted",
+		});
+		engine.advance(1);
+		expect(engine.state.routes).toHaveLength(2);
+		expect(staysAtOneCell(engine)).toBe(true);
 	});
 });
 
@@ -776,16 +906,17 @@ describe("routes that cross", () => {
 		expect(engine.state.routes).toHaveLength(0);
 	});
 
-	it("will not guess which route to cancel where two cross on a flyover", () => {
+	it("will not cancel a route from a flyover", () => {
 		const engine = bothSet("down", "across");
 		expect(engine.handle({ type: "cancelRoute", at: over })).toEqual({
 			ok: false,
-			message: "Two routes cross there. Cancel one from elsewhere along it.",
+			message:
+				"A route cannot be cancelled from a flyover. Cancel it from elsewhere along it.",
 		});
 		expect(engine.state.routes).toHaveLength(2);
 	});
 
-	it("no longer asks which route was meant once only one is left on the flyover", () => {
+	it("will not cancel from the flyover even with one route left on it", () => {
 		const engine = bothSet("down", "across");
 		expect(
 			engine.handle({ type: "cancelRoute", at: lines.across.from }),
@@ -793,9 +924,7 @@ describe("routes that cross", () => {
 			ok: true,
 		});
 		expect(routeStarts(engine)).toEqual([lines.down.from]);
-		const mid = engine.handle({ type: "cancelRoute", at: over });
-		expect(mid.ok).toBe(false);
-		expect(mid.ok ? "" : mid.message).not.toContain("Two routes cross");
+		expect(engine.handle({ type: "cancelRoute", at: over }).ok).toBe(false);
 		expect(engine.handle({ type: "cancelRoute", at: lines.down.from })).toEqual(
 			{
 				ok: true,

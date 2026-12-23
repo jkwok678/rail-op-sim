@@ -119,6 +119,20 @@ const splitFields: Renderer<"frontSplit" | "rearSplit"> = (kit) => (
 		{kit.refField("Portion becomes", kit.action.newRef, (newRef) =>
 			kit.patch({ newRef }),
 		)}
+		<div className="grid grid-cols-2 gap-1.5">
+			<NumberField
+				label="Its share of mass (%)"
+				value={kit.action.massPercent ?? 50}
+				min={1}
+				onCommit={(massPercent) => kit.patch({ massPercent })}
+			/>
+			<NumberField
+				label="Its share of power (%)"
+				value={kit.action.powerPercent ?? 50}
+				min={0}
+				onCommit={(powerPercent) => kit.patch({ powerPercent })}
+			/>
+		</div>
 	</>
 );
 

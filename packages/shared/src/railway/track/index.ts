@@ -16,6 +16,7 @@ export {
 } from "./track-color";
 export type { Rail, TrackData, TrackKind, TrackKindMeta } from "./track-data";
 export {
+	flyoverTopLinks,
 	getDirectedFlow,
 	getLinksForSubtype,
 	getRails,

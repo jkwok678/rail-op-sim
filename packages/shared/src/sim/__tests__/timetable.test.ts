@@ -188,7 +188,7 @@ describe("a terminus turnaround", () => {
 	});
 
 	it("leaves no route in the platform for the next arrival to be refused by", () => {
-		const map = line("X->--PP]");
+		const map = line("X->--PP-]");
 		nameCells(map, [5, 6], "Terminus");
 		const engine = engineFor(
 			map,
@@ -214,17 +214,17 @@ describe("a terminus turnaround", () => {
 				type: "setRoute",
 				via: [],
 				from: cell(2),
-				to: cell(7),
+				to: cell(8),
 				kind: "preferred",
 			});
 		expect(routeIn()).toEqual({ ok: true });
 		engine.handle({ type: "run" });
 		engine.advance(5 * 60);
-		// The train stands short of the buffers, so the route still holds the cell beyond it.
+		// The train stands short of the buffers, so the route still holds the cells ahead of it.
 		expect(frontCell(engine, defined(engine.state.trains[0], "train"))).toEqual(
 			cell(6),
 		);
-		expect(engine.view().routes[0]?.segs.map((s) => s.gx)).toEqual([5, 6, 7]);
+		expect(engine.view().routes[0]?.segs.map((s) => s.gx)).toEqual([7, 8]);
 
 		engine.advance(3600);
 		expect(engine.state.trains).toHaveLength(0);
@@ -475,6 +475,42 @@ describe("splits and joins", () => {
 		);
 	});
 
+	it("shares mass and power as the timetable says", () => {
+		const { engine, log } = runLog(
+			bay(),
+			timetable([
+				service("1A01", [
+					enter("06:00", 1, 2),
+					{
+						kind: "rearSplit",
+						time: t("06:00"),
+						newRef: "2B01",
+						massPercent: 70,
+						powerPercent: 0,
+					},
+					{ kind: "finishRemainHere" },
+				]),
+				portion("2B01", "1A01"),
+			]),
+			60,
+		);
+		const by = (headcode: string) =>
+			defined(
+				engine.state.trains.find((tr) => tr.headcode === headcode),
+				headcode,
+			);
+		const [stays, goes] = [by("1A01"), by("2B01")];
+		expect(stays.massKg).toBeCloseTo(60_000);
+		expect(goes.massKg).toBeCloseTo(140_000);
+		expect(stays.powerW).toBe(2_000_000);
+		expect(goes.powerW).toBe(0);
+		expect(goes.lengthM).toBeCloseTo(140);
+		expect(goes.brakeRate).toBe(stays.brakeRate);
+		expect(log).toContain(
+			"06:00:30: 1A01 split mass%-Power% = 70-0 from rear to 2B01 at Bay",
+		);
+	});
+
 	it("holds a split where the location has no room for two trains", () => {
 		const map = line("XPP");
 		nameCells(map, [1, 2], "Short");
@@ -682,7 +718,7 @@ describe("splits and joins", () => {
 		expect(parkDep - parkArr).toBe(30);
 	});
 
-	it("merges signallerMaxSpeed, reminder, lengthM, and releases partner routes on couple", () => {
+	it("merges signallerMaxSpeed, reminder and lengthM on couple", () => {
 		const map = line("X--PPPP]");
 		nameCells(map, [3, 4, 5, 6], "Bay");
 		const engine = engineFor(
@@ -704,11 +740,6 @@ describe("splits and joins", () => {
 		const lead = engine.state.trains.find((tr) => tr.headcode === "1A01");
 		const partner = engine.state.trains.find((tr) => tr.headcode === "1B01");
 		if (!lead || !partner) throw new Error("both trains expected");
-		engine.state.routes.push({
-			id: "r1",
-			kind: "unrestricted",
-			segs: [...partner.segs],
-		});
 		partner.signallerMaxSpeed = 50 / 3.6;
 		engine.handle({
 			type: "setReminder",
@@ -720,7 +751,6 @@ describe("splits and joins", () => {
 		expect(lead.lengthM).toBe(400);
 		expect(lead.signallerMaxSpeed).toBeCloseTo(50 / 3.6);
 		expect(lead.reminder).toBe("Rear portion");
-		expect(engine.state.routes).toHaveLength(0);
 	});
 
 	it("dwells an approaching finishJoin train behind its partner and couples (unobstructed)", () => {

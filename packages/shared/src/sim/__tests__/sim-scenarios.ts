@@ -5,21 +5,25 @@ import { SIM_DT } from "../clock";
 import { createEngine, type Engine } from "../engine";
 import {
 	buildGraph,
+	diagonalKeysOf,
 	isFacingSignal,
 	nodeAt,
 	nodeOf,
 	type RailGraph,
 	type Seg,
+	segLength,
 	stepFrom,
 } from "../graph";
 import { holderOf, nextSeg, trainKeys } from "../occupancy";
-import { approaching, startPosition, trainFromSpec } from "../trains";
-import type { RouteKind, SimCommand, SimState } from "../types";
+import { startPosition, trainFromSpec } from "../trains";
+import type { RouteKind, SimCommand, SimState, Train } from "../types";
 import {
 	crossedDiagonals,
 	crossingLines,
+	crossoverPoints,
 	line,
 	linkedLine,
+	needsLock,
 	passingLoop,
 	service,
 	signalledLoop,
@@ -43,12 +47,14 @@ export const FIXTURES: Fixture[] = [
 	{ name: "two-way line", make: () => line("X->-P-<-X") },
 	{ name: "signals in a row", make: () => line("X>->->-<-<-<-X") },
 	{ name: "signals side by side", make: () => line("X>>->-<<->-<>-X") },
+	{ name: "ground signals", make: () => line("X>-s->s-s->-X") },
 	{ name: "level crossing", make: () => line("X->-<L>-<-X") },
 	{ name: "terminus", make: () => line("X->--<-P]") },
 	{ name: "passing loop", make: passingLoop },
 	{ name: "signalled loop", make: signalledLoop },
 	{ name: "linked line", make: linkedLine },
 	{ name: "crossover", make: () => crossingLines() },
+	{ name: "crossover points", make: crossoverPoints },
 	{ name: "crossed diagonals", make: crossedDiagonals },
 	{ name: "flyover", make: () => crossingLines({ flyover: true }) },
 ];
@@ -340,7 +346,7 @@ function cellInRoute(
 
 type LockAhead = Extract<Op, { op: "lockAhead" }>;
 
-/** why: how long to wait, in steps, for a train to run close to the route. */
+/** why: how long to wait, in steps, for a train to run up to the route. */
 const LOCK_WAIT_STEPS = 600;
 
 /** why: a route from the first signal ahead of a train, so a train is soon running towards a route that can then be cancelled too late for it. */
@@ -400,6 +406,26 @@ function toCommand(
 	}
 }
 
+/** why: true when the next signal ahead is red and full brakes will not stop the train before it. One step's run is added, because brakes only bite from the next step. */
+function cannotStopAtRed(
+	graph: RailGraph,
+	state: SimState,
+	train: Train,
+): boolean {
+	let seg = train.segs.at(-1) ?? null;
+	if (!seg || train.speed <= 0) return false;
+	const { speed, brakeRate } = train;
+	const needed = (speed * speed) / (2 * brakeRate) + speed * SIM_DT;
+	let distance = segLength(graph, seg) - train.frontM;
+	while (distance <= needed) {
+		seg = nextSeg(graph, state.lies, seg);
+		if (!seg) return false;
+		if (isFacingSignal(graph, seg)) return state.aspects[seg.node] === 0;
+		distance += segLength(graph, seg);
+	}
+	return false;
+}
+
 /** why: the property body; it throws with every broken invariant and the step it broke on. */
 export class Harness {
 	readonly engine: Engine;
@@ -407,6 +433,10 @@ export class Harness {
 	/** why: lets a test confirm that random play reaches the crossings it is meant to exercise. */
 	handLowered = false;
 	private ops = 0;
+	/** why: trains that a cancelled route left too close to a red signal to stop. */
+	private readonly excused = new Set<number>();
+	/** why: once an excused train has passed a red signal it is where no route expects it, so later trouble proves nothing. */
+	private disrupted = false;
 
 	constructor(engine: Engine, safe: boolean) {
 		this.engine = engine;
@@ -447,21 +477,20 @@ export class Harness {
 		toggledCrossing: number | null = null,
 	): void {
 		const prev = structuredClone(this.engine.state);
-		this.engine.handle(cmd);
+		const { ok } = this.engine.handle(cmd);
 		this.assertClean(prev, toggled, during, {
 			toggledCrossing,
 			afterCommand: true,
+			routeCancelled: ok && cmd.type === "cancelRoute",
 		});
 	}
 
-	/** why: sets a route ahead of a train, waits until a train is too close to stop for it, then cancels it with a lock. */
+	/** why: sets a route ahead of a train, waits until cancelling it needs a lock, then cancels it with one. */
 	private lockAhead(op: LockAhead): void {
 		const { graph, state } = this.engine;
 		this.send(routeAhead(graph, state, op), null, "lockAhead sets a route");
 		for (let i = 0; i < LOCK_WAIT_STEPS && state.run === "running"; i++) {
-			const close = state.routes.find((route) =>
-				state.trains.some((t) => approaching(graph, state, t, route)),
-			);
+			const close = state.routes.find((route) => needsLock(this.engine, route));
 			const first = close?.segs[0];
 			if (first) {
 				const at = nodeOf(graph, first.node).cell;
@@ -478,14 +507,45 @@ export class Harness {
 		}
 	}
 
+	/**
+	 * why: a train that runs into a route from the wrong end cancels it, as in
+	 * RailOS, and its signals drop to red at once. RailOS also cancels a route
+	 * without a lock when the only train near it is not on a route that leads
+	 * there. A train too close to a signal then passes it, which is the
+	 * railway's rule and not a fault. Every other SPAD still fails the safe
+	 * property.
+	 */
+	private excuseTrainsCutOff(bySignaller: boolean): void {
+		const { graph, state } = this.engine;
+		const cancelled =
+			this.engine
+				.drainLog()
+				.some((line) => line.text.endsWith("the route was cancelled")) ||
+			bySignaller;
+		for (const train of state.trains) {
+			if (cancelled && cannotStopAtRed(graph, state, train)) {
+				this.excused.add(train.id);
+			}
+			if (!this.excused.has(train.id)) continue;
+			if (train.status === "spad") this.disrupted = true;
+			else if (train.speed === 0) this.excused.delete(train.id);
+		}
+	}
+
 	private assertClean(
 		prev: SimState | null,
 		toggledNode: number | null,
 		during: string,
-		extra: Pick<InvariantOptions, "toggledCrossing" | "afterCommand"> = {},
+		{
+			routeCancelled = false,
+			...extra
+		}: Pick<InvariantOptions, "toggledCrossing" | "afterCommand"> & {
+			routeCancelled?: boolean;
+		} = {},
 	): void {
+		if (this.safe) this.excuseTrainsCutOff(routeCancelled);
 		const broken = checkInvariants(this.engine, prev, {
-			safe: this.safe,
+			safe: this.safe && !this.disrupted,
 			toggledNode,
 			...extra,
 		});
@@ -515,10 +575,14 @@ export class SimOp implements fc.Command<object, Harness> {
 	}
 }
 
-function serviceArb(info: MapInfo, i: number): fc.Arbitrary<Service> {
+function serviceArb(
+	info: MapInfo,
+	entries: readonly Entry[],
+	i: number,
+): fc.Arbitrary<Service> {
 	return fc
 		.record({
-			entry: fc.constantFrom(...info.entries),
+			entry: fc.constantFrom(...entries),
 			startMin: fc.integer({ min: 0, max: 8 }),
 			exits: fc.subarray(info.exits, { minLength: 1 }),
 		})
@@ -548,15 +612,19 @@ export function scenarioArb(safe: boolean): fc.Arbitrary<Scenario> {
 		{ weight: 1, arbitrary: fc.constantFrom(...SIGNAL_ROWS) },
 	);
 	return fixtures.chain((fixture) => {
-		const info = mapInfo(fixture.make());
+		const map = fixture.make();
+		const info = mapInfo(map);
+		const entries = safe ? protectedEntries(map, info.entries) : info.entries;
 		const services: fc.Arbitrary<readonly Service[]> =
-			info.entries.length === 0
+			entries.length === 0
 				? fc.constant([])
 				: fc
 						.integer({ min: 0, max: 3 })
 						.chain((n) =>
 							fc.tuple(
-								...Array.from({ length: n }, (_, i) => serviceArb(info, i)),
+								...Array.from({ length: n }, (_, i) =>
+									serviceArb(info, entries, i),
+								),
 							),
 						);
 		return fc.record({
@@ -578,20 +646,35 @@ export function scenarioArb(safe: boolean): fc.Arbitrary<Scenario> {
 }
 
 /**
- * why: a train obeys signals only, so one placed with no facing signal before a
- * level crossing runs through it with the barriers up, however it is signalled.
+ * why: a train obeys signals only, so one with no facing signal before a level
+ * crossing runs through it with the barriers up, and before a crossed diagonal
+ * runs into whatever is on the other, however the rest is signalled.
  */
-function protectedAhead(engine: Engine, segs: readonly Seg[]): boolean {
-	const { graph, state } = engine;
+function protectedAhead(
+	graph: RailGraph,
+	lies: readonly number[],
+	segs: readonly Seg[],
+): boolean {
 	const seen = new Set<number>();
 	for (let seg = segs.at(-1) ?? null; seg && !seen.has(seg.node); ) {
 		seen.add(seg.node);
-		const next = nextSeg(graph, state.lies, seg);
+		const next = nextSeg(graph, lies, seg);
 		if (!next || isFacingSignal(graph, next)) return true;
 		if (nodeOf(graph, next.node).crossing !== null) return false;
+		if (diagonalKeysOf(graph, next).length > 0) return false;
 		seg = next;
 	}
 	return true;
+}
+
+/** why: a service that enters with nothing to stop it can crash by itself, so the safe property leaves that way in out. */
+function protectedEntries(map: Map_, entries: readonly Entry[]): Entry[] {
+	const graph = buildGraph(map);
+	const lies = graph.nodes.map((n) => n.defaultLie);
+	return entries.filter(({ rear, front }) => {
+		const position = startPosition(graph, lies, rear, front);
+		return !position || protectedAhead(graph, lies, position.segs);
+	});
 }
 
 /** why: placements that do not fit, or that would overlap a train already placed, are skipped rather than discarded. */
@@ -607,7 +690,7 @@ function placeTrains(
 		const taken = trainKeys(graph, state.trains);
 		if (position.segs.some((s) => holderOf(graph, taken, s) !== undefined))
 			continue;
-		if (safe && !protectedAhead(engine, position.segs)) continue;
+		if (safe && !protectedAhead(graph, state.lies, position.segs)) continue;
 		const id = state.nextTrainId++;
 		const headcode = `9Z${String(id).padStart(2, "0")}`;
 		const train = trainFromSpec(id, headcode, "", TRAIN, {

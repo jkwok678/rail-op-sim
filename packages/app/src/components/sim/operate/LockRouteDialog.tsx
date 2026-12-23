@@ -19,9 +19,11 @@ export function LockRouteDialog() {
 				<DialogHeader>
 					<DialogTitle>Lock this route?</DialogTitle>
 					<DialogDescription>
-						A train is too close to stop for this route. If you lock it, its
-						signals go to danger at once. The train may not stop in time and
-						could pass one. The track stays locked for two minutes.
+						A moving train is on this route or coming towards it, so the clock
+						has stopped while you decide. If you lock the route, its signals go
+						to danger at once and it counts as a SPAD risk: the train may not
+						stop in time and could pass one. The track stays locked for two
+						minutes.
 					</DialogDescription>
 				</DialogHeader>
 				<DialogFooter>

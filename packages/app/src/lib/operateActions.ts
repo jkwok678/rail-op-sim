@@ -1,7 +1,7 @@
-import { type RouteKind, stepSpeed } from "@rail-op-sim/shared";
+import { type Cell, type RouteKind, stepSpeed } from "@rail-op-sim/shared";
 import type { OperateIntent } from "#/lib/operateInput";
-import { useOperateStore } from "#/store/operate-store";
-import { simCommand } from "#/store/sim-bridge";
+import { type LockPrompt, useOperateStore } from "#/store/operate-store";
+import { quietSimCommand, simCommand } from "#/store/sim-bridge";
 
 /** why: one place, so the operate panel and the keyboard cannot disagree. */
 
@@ -84,9 +84,7 @@ export async function applyOperateIntent(intent: OperateIntent): Promise<void> {
 			return;
 		case "cancelRoute": {
 			const result = await simCommand({ type: "cancelRoute", at: intent.at });
-			if (!result.ok && result.canLock) {
-				useOperateStore.getState().openLockPrompt(intent.at);
-			}
+			if (!result.ok && result.canLock) offerLock(intent.at);
 			return;
 		}
 		case "callOn":
@@ -102,19 +100,39 @@ export async function applyOperateIntent(intent: OperateIntent): Promise<void> {
 	}
 }
 
+/** why: RailOS stops the clock while it asks, so the train does not run on as the signaller reads. */
+function offerLock(at: Cell): void {
+	const store = useOperateStore.getState();
+	const clockWasRunning = store.view?.run === "running";
+	if (clockWasRunning) void quietSimCommand({ type: "pause" });
+	store.openLockPrompt({ at, clockWasRunning });
+}
+
+function takeLockPrompt(): LockPrompt | null {
+	const { lockPrompt, closeLockPrompt } = useOperateStore.getState();
+	closeLockPrompt();
+	return lockPrompt;
+}
+
+/** why: sent without waiting for the answer before it, so it cannot start the clock of a session opened since. */
+function restartClock(prompt: LockPrompt): void {
+	if (prompt.clockWasRunning) void quietSimCommand({ type: "run" });
+}
+
 /**
- * why: sends the same cancel again with a lock. The clock has run on since the
- * first answer, so the engine decides afresh: an ordinary cancel or a refusal
- * is as right as a lock.
+ * why: sends the same cancel again with a lock. The clock may have run on for
+ * a moment before it stopped, so the engine decides afresh: an ordinary cancel
+ * or a refusal is as right as a lock.
  */
 export async function lockRoute(): Promise<void> {
-	const store = useOperateStore.getState();
-	const at = store.lockPrompt;
-	if (!at) return;
-	store.closeLockPrompt();
-	await simCommand({ type: "cancelRoute", at, lock: true });
+	const prompt = takeLockPrompt();
+	if (!prompt) return;
+	const answer = simCommand({ type: "cancelRoute", at: prompt.at, lock: true });
+	restartClock(prompt);
+	await answer;
 }
 
 export function keepRoute(): void {
-	useOperateStore.getState().closeLockPrompt();
+	const prompt = takeLockPrompt();
+	if (prompt) restartClock(prompt);
 }

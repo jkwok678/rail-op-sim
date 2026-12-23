@@ -16,7 +16,6 @@ import {
 	sameSeg,
 	trainKeys,
 } from "./occupancy";
-import { releaseBehind } from "./routes";
 import {
 	actionsOf,
 	becomeService,
@@ -458,9 +457,6 @@ function removeTrain(ctx: RunnerContext, trainId: number): CommandResult {
 		}
 	}
 
-	for (const seg of train.segs) {
-		releaseBehind(ctx.state, seg);
-	}
 	ctx.state.trains = ctx.state.trains.filter((t) => t !== train);
 	markRunDone(ctx, train.id);
 	ctx.log.info(

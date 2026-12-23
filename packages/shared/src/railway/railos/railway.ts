@@ -17,6 +17,7 @@ import {
 } from "../track/track-data";
 import { createTrackData } from "../track/track-factory";
 import {
+	flyoverSubtype,
 	linkOf,
 	linksOf,
 	linksOfTag,
@@ -55,6 +56,8 @@ interface RlyText {
 	text: string;
 	font: string;
 	size: number;
+	colour: number;
+	style: number;
 }
 
 /** why: compass codes stay raw until build, so a code with no direction is a warning there instead of a parse failure. */
@@ -69,6 +72,8 @@ interface Rly {
 	inactive: InactiveElement[];
 	texts: RlyText[];
 	prefDirs: RlyPrefDir[];
+	home: [number, number];
+	graphics: number;
 }
 
 export interface RailosRailwayResult {
@@ -151,10 +156,11 @@ function readActive(lines: Lines): ActiveElement {
 function readRly(text: string): Rly {
 	const lines = new Lines(text.split("\n"));
 	lines.skipStrs(["version"]);
-	lines.skipInts(["home H", "home V"]);
+	const home: [number, number] = [lines.int(), lines.int()];
 	const active: ActiveElement[] = [];
 	const nActive = lines.int();
-	lines.skipStrs(["**Active elements**"]);
+	// why: RailOS adds a 1 to this marker when a list of pictures follows everything else.
+	const hasGraphics = lines.str() === "**Active elements**1";
 	for (let k = 0; k < nActive; k++) active.push(readActive(lines));
 	const inactive: InactiveElement[] = [];
 	const nInactive = lines.int();
@@ -176,8 +182,10 @@ function readRly(text: string): Rly {
 		const text = lines.str();
 		const font = lines.str();
 		const size = lines.int();
-		lines.skipInts(["colour", "charset", "style"]);
-		texts.push({ x, y, text, font, size });
+		const colour = lines.int();
+		lines.skipInts(["charset"]);
+		const style = lines.int();
+		texts.push({ x, y, text, font, size, colour, style });
 	}
 	const prefDirs: RlyPrefDir[] = [];
 	const nPref = lines.int();
@@ -192,7 +200,8 @@ function readRly(text: string): Rly {
 		lines.skipStrs(["marker"]);
 		prefDirs.push({ tv, entryCompass: eLink, exitCompass: xLink });
 	}
-	return { active, inactive, texts, prefDirs };
+	const graphics = hasGraphics ? lines.int() : 0;
+	return { active, inactive, texts, prefDirs, home, graphics };
 }
 
 /** why: RailOS (H, V) counts screen y downward; our cell counts +Y up. */
@@ -567,7 +576,10 @@ const TRACK_BUILDERS: Partial<
 		return s ? createTrackData("switch", s) : null;
 	},
 	crossover: (_el, links) => byLinks("crossover", links),
-	bridge: (_el, links) => byLinks("flyover", links),
+	bridge: (el) => {
+		const s = flyoverSubtype(el.tag);
+		return s ? createTrackData("flyover", s) : null;
+	},
 	buffers: (_el, links) => byLinks("buffer", links.slice(1, 2)),
 	continuation: (_el, links) => byLinks("exit", links.slice(1, 2)),
 	gap: (_el, links) => byLinks("linked", links.slice(1, 2)),
@@ -589,10 +601,40 @@ const TRACK_BUILDERS: Partial<
 	},
 };
 
+/** why: the bits of a Windows TFontStyles set, as RailOS writes it. */
+const STYLE_BITS = {
+	bold: 1,
+	italic: 2,
+	underline: 4,
+	strikethrough: 8,
+} as const;
+
+const BLACK = 0x000000;
+const WHITE = 0xffffff;
+
+/**
+ * why: RailOS writes a Windows colour, whose bytes run blue, green, red. Black
+ * and white are what it uses for ordinary text on a light or a dark
+ * background, and a value out of range names a system colour, so those keep
+ * the theme's own text colour.
+ */
+function textColor(colour: number): string | null {
+	if (colour <= BLACK || colour >= WHITE) return null;
+	const hex = colour.toString(16).padStart(6, "0");
+	return `#${hex.slice(4)}${hex.slice(2, 4)}${hex.slice(0, 2)}`;
+}
+
 function freeText(t: RlyText): Text {
+	const has = (bit: number) => (t.style & bit) !== 0;
+	const color = textColor(t.colour);
 	return new Text(t.x / RAILOS_CELL_PIXELS, -t.y / RAILOS_CELL_PIXELS, t.text, {
 		family: t.font,
 		pointSize: t.size,
+		...(has(STYLE_BITS.bold) ? { bold: true } : {}),
+		...(has(STYLE_BITS.italic) ? { italic: true } : {}),
+		...(has(STYLE_BITS.underline) ? { underline: true } : {}),
+		...(has(STYLE_BITS.strikethrough) ? { strikethrough: true } : {}),
+		...(color === null ? {} : { color }),
 	});
 }
 
@@ -629,6 +671,22 @@ function applyFigures(track: Track, el: ActiveElement): void {
 	}
 }
 
+/** why: these have no place in our model, so the author is told what to put back by hand. */
+function droppedWarnings({ home, graphics }: Rly): string[] {
+	const dropped: string[] = [];
+	if (home.some((offset) => offset !== 0)) {
+		dropped.push(
+			`the home view, at screen offset (${home.join(", ")}) in RailOS, was not imported.`,
+		);
+	}
+	if (graphics > 0) {
+		dropped.push(
+			`${graphics} picture${graphics === 1 ? " was" : "s were"} not imported; RailOS keeps ${graphics === 1 ? "it" : "them"} in separate files.`,
+		);
+	}
+	return dropped;
+}
+
 /** why: the caller decodes Latin-1; this throws InvalidRailosFileError when the text is not a railway. */
 export function convertRailosRailway(text: string): RailosRailwayResult {
 	const rly = readRly(text);
@@ -639,7 +697,7 @@ export function convertRailosRailway(text: string): RailosRailwayResult {
 	const map = builder.build();
 	return {
 		map,
-		warnings: builder.warnings,
+		warnings: [...builder.warnings, ...droppedWarnings(rly)],
 		counts: {
 			trackElements: rly.active.length,
 			otherElements: rly.inactive.length,

@@ -30,6 +30,9 @@ export interface TextInput {
 	text: string;
 	font?: string;
 	size?: number;
+	/** why: as the file has it: 0xBBGGRR. */
+	colour?: number;
+	style?: number;
 }
 
 export interface PrefDirInput {
@@ -83,9 +86,9 @@ function textLines(t: TextInput): string[] {
 		t.text,
 		t.font ?? "Arial",
 		String(t.size ?? 10),
+		String(t.colour ?? 0),
 		"0",
-		"0",
-		"0",
+		String(t.style ?? 0),
 	];
 }
 
@@ -111,17 +114,22 @@ export function buildRly(opts: {
 	inactive?: InactiveInput[];
 	texts?: TextInput[];
 	prefDirs?: PrefDirInput[];
+	home?: [number, number];
+	/** The file name of each picture. */
+	graphics?: string[];
 }): string {
 	const active = opts.active ?? [];
 	const inactive = opts.inactive ?? [];
 	const texts = opts.texts ?? [];
 	const prefDirs = opts.prefDirs ?? [];
+	const graphics = opts.graphics ?? [];
+	const [homeH, homeV] = opts.home ?? [0, 0];
 	return [
 		"v2.0",
-		"0",
-		"0",
+		String(homeH),
+		String(homeV),
 		String(active.length),
-		"**Active elements**",
+		`**Active elements**${graphics.length > 0 ? "1" : ""}`,
 		...active.flatMap(activeLines),
 		String(inactive.length),
 		"**Inactive elements**",
@@ -130,5 +138,7 @@ export function buildRly(opts: {
 		...texts.flatMap(textLines),
 		String(prefDirs.length),
 		...prefDirs.flatMap(prefDirLines),
+		...(graphics.length > 0 ? [String(graphics.length)] : []),
+		...graphics.flatMap((file) => [file, "0", "0"]),
 	].join("\n");
 }

@@ -5,8 +5,9 @@ import {
 	type TrainView,
 } from "@rail-op-sim/shared";
 import type { Container, Ticker } from "pixi.js";
-import { crossingArt, crossingsChanging, operateArt } from "#/lib/operateArt";
+import { crossingArt, crossingsFlashing, operateArt } from "#/lib/operateArt";
 import { every } from "#/lib/timers";
+import { ZOOMED_OUT } from "#/lib/zoomConstants";
 import type { ElementLayer } from "#/renderer/layers/ElementLayer";
 import { createRouteLayer } from "#/renderer/layers/RouteLayer";
 import type { TrackLayer } from "#/renderer/layers/TrackLayer";
@@ -57,7 +58,8 @@ export function attachOperateLayers(
 		const view = currentView();
 		routes.showPendingRoute(flashOn);
 		if (crossingsChanged([view?.levelCrossings, flashOn])) {
-			elements.setLevelCrossingArt(crossingArt(view, flashOn));
+			const zoomedOut = world.scale.x <= ZOOMED_OUT;
+			elements.setLevelCrossingArt(crossingArt(view, flashOn, zoomedOut));
 		}
 	};
 	const syncView = (): void => {
@@ -91,7 +93,7 @@ export function attachOperateLayers(
 	const unsubMarks = source.subscribeRouteMarks(syncMarks);
 	const stopFlashing = every(FLASH_MS, () => {
 		const view = source.getView();
-		if (!view?.pendingRoute && !crossingsChanging(view)) return;
+		if (!view?.pendingRoute && !crossingsFlashing(view)) return;
 		flashOn = !flashOn;
 		syncFlashing();
 	});

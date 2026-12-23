@@ -366,11 +366,16 @@ const baseActionArb: fc.Arbitrary<Action> = fc.oneof(
 	),
 	fc.record({ kind: fc.constant("pass"), time: simTime, location }),
 	fc.record({ kind: fc.constant("changeDirection"), time: simTime }),
-	fc.record({
-		kind: fc.constantFrom("frontSplit", "rearSplit"),
-		time: simTime,
-		newRef: ref,
-	}),
+	fc.record(
+		{
+			kind: fc.constantFrom("frontSplit", "rearSplit"),
+			time: simTime,
+			newRef: ref,
+			massPercent: fc.integer({ min: 1, max: 99 }),
+			powerPercent: fc.nat({ max: 100 }),
+		},
+		{ requiredKeys: ["kind", "time", "newRef"] },
+	),
 	fc.record({ kind: fc.constant("joinedBy"), time: simTime, otherRef: ref }),
 	fc.record({
 		kind: fc.constant("changeDescription"),

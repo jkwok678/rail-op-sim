@@ -5,6 +5,7 @@
  * ahead, and stays red while a train or a crossing that is not down stands between.
  */
 
+import { SignalAspect } from "../railway/track/signal-aspects";
 import { crossingOpen } from "./crossings";
 import {
 	endsAtBuffers,
@@ -26,12 +27,23 @@ const GREEN = 3;
 /** why: nothing to step up from. A train, a crossing that is not down, or the end of the route lies ahead. */
 const BLOCKED = -1;
 
-/** why: four passes is enough for red to step up to green along any chain. */
-const PASSES = 4;
-
 /** why: one step less restrictive than the signal ahead, and red when that ahead is blocked. */
 const behind = (ahead: number): number =>
 	ahead < 0 ? RED : Math.min(GREEN, ahead + 1);
+
+/**
+ * why: a clear ground signal is not one a driver runs up to, so RailOS lets the
+ * signal behind it show the same aspect, not one better. A red one counts as
+ * any other red.
+ */
+function seenFromBehind(
+	graph: RailGraph,
+	signal: NodeId,
+	aspect: number,
+): number {
+	const ground = nodeOf(graph, signal).signalAspects === SignalAspect.SHUNT;
+	return ground && aspect > RED ? aspect - 1 : aspect;
+}
 
 /** why: signals beyond the railway are taken to stand this far apart, as in RailOS. */
 const OUTSIDE_SECTION_M = 1200;
@@ -148,13 +160,21 @@ function surveyRoute(
 }
 
 /** why: true when an aspect moved, so a pass that moves none is the last one needed. */
-function stepUp({ signals, end }: RouteAspects, aspects: number[]): boolean {
-	let ahead = "value" in end ? end.value : (aspects[end.signal] ?? BLOCKED);
+function stepUp(
+	graph: RailGraph,
+	{ signals, end }: RouteAspects,
+	aspects: number[],
+): boolean {
+	let ahead =
+		"value" in end
+			? end.value
+			: seenFromBehind(graph, end.signal, aspects[end.signal] ?? RED);
 	let moved = false;
 	for (const { node, blocked } of signals) {
-		ahead = behind(blocked ? BLOCKED : ahead);
-		if (aspects[node] === ahead) continue;
-		aspects[node] = ahead;
+		const aspect = behind(blocked ? BLOCKED : ahead);
+		ahead = seenFromBehind(graph, node, aspect);
+		if (aspects[node] === aspect) continue;
+		aspects[node] = aspect;
 		moved = true;
 	}
 	return moved;
@@ -169,10 +189,10 @@ export function computeAspects(
 	const routes = state.routes.map((route) =>
 		surveyRoute(graph, state, route, isOccupied),
 	);
-	for (let pass = 0; pass < PASSES; pass++) {
-		let moved = false;
-		for (const route of routes) moved = stepUp(route, aspects) || moved;
-		if (!moved) break;
+	// why: every pass starts from red and only steps up, so this ends. Ground signals make the number of passes depend on the railway.
+	for (let moved = true; moved; ) {
+		moved = false;
+		for (const route of routes) moved = stepUp(graph, route, aspects) || moved;
 	}
 	return aspects;
 }

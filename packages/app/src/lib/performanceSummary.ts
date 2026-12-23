@@ -112,6 +112,12 @@ export function summariseCounters(c: Counters): PerformanceSummary {
 		},
 		{ label: "SPADs", value: c.spads, severity: "error", unit: "count" },
 		{
+			label: "SPAD risks",
+			value: c.spadRisks,
+			severity: "warning",
+			unit: "count",
+		},
+		{
 			label: "Crashed trains",
 			value: c.crashedTrains,
 			severity: "error",
@@ -130,7 +136,8 @@ export function summariseCounters(c: Counters): PerformanceSummary {
 		c.otherMissedEvents +
 		c.unexpectedExits +
 		c.incorrectExits +
-		c.spads;
+		c.spads +
+		c.spadRisks;
 
 	const headline: HeadlinePart[] = [
 		{ text: `${formatPunctuality(punctuality)} on time`, severity: null },

@@ -1,7 +1,8 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import type { Cell } from "../../railway/timetable/types";
 import { cell, engineFor, line, service, t, timetable } from "./fixtures";
-import { runScenario, scenarioArb } from "./sim-scenarios";
+import { type Op, runScenario, SimOp, scenarioArb } from "./sim-scenarios";
 
 /**
  * why: `FUZZ_RUNS=5000 pnpm test` searches longer without editing this file.
@@ -87,5 +88,46 @@ describe("cases the properties found", () => {
 		expect(engine.state.trains.map((train) => train.headcode)).toEqual([
 			"1A01",
 		]);
+	});
+
+	/**
+	 * why: 1A01 runs against the signals into the route set for 1A02, which
+	 * cancels it as RailOS does, and 1A02 is too close to stop at the signal that
+	 * drops in front of it. That SPAD is the railway's rule, not a fault.
+	 */
+	it("a train cut off by another entering its route from the wrong end may pass the red signal", () => {
+		const run = (ref: string, time: string, rear: Cell, front: Cell) =>
+			service(ref, [
+				{ kind: "startNew", time: t(time), rear, front },
+				{ kind: "finishExit", time: t(time) + 600, exits: [cell(4, 3)] },
+			]);
+		const ops: Op[] = [
+			{ op: "advance", steps: 985 },
+			{
+				op: "setRoute",
+				from: cell(2, 3),
+				to: cell(4, 3),
+				kind: "auto",
+				via: [],
+			},
+			{ op: "advance", steps: 1947 },
+			{ op: "setRoute", from: cell(0), to: cell(2, 3), kind: "auto", via: [] },
+			{ op: "cancelRoute", at: cell(2, 3), lock: false },
+			{ op: "advance", steps: 284 },
+		];
+		const { engine } = runScenario(
+			{
+				fixture: "linked line",
+				services: [
+					run("1A01", "06:02", cell(4, 3), cell(3, 3)),
+					run("1A02", "06:05", cell(0), cell(1)),
+				],
+				placed: [],
+				running: true,
+				ops: ops.map((op) => new SimOp(op)),
+			},
+			true,
+		);
+		expect(engine.state.counters.spads).toBe(1);
 	});
 });

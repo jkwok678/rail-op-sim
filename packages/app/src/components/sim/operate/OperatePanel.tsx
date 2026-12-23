@@ -1,4 +1,11 @@
-import { Minus, Pause, Play, Plus, Prohibit } from "@phosphor-icons/react";
+import {
+	Minus,
+	Pause,
+	Play,
+	Plus,
+	Prohibit,
+	Warning,
+} from "@phosphor-icons/react";
 import {
 	formatSimTime,
 	type RouteKind,
@@ -96,6 +103,7 @@ function ClockControls() {
 					{runLabel(view?.run)}
 				</span>
 			</div>
+			<ForgottenCrossingWarning />
 			<Button
 				variant="ghost"
 				size="icon-xs"
@@ -126,6 +134,24 @@ function ClockControls() {
 				{running ? "Pause" : "Run"}
 			</Button>
 		</div>
+	);
+}
+
+/** why: the log line about it scrolls away, and the crossing itself may be off the screen. */
+function ForgottenCrossingWarning() {
+	const forgotten = useOperateStore(
+		(s) => s.view?.levelCrossings.some((lc) => lc.forgotten) ?? false,
+	);
+	if (!forgotten) return null;
+	return (
+		<span
+			role="img"
+			aria-label="Level crossing left down"
+			title="A level crossing was lowered by hand and has no route or train over it. Click it to raise it."
+			className="text-amber-600 motion-safe:animate-pulse dark:text-amber-400"
+		>
+			<Warning aria-hidden weight="fill" className="size-5" />
+		</span>
 	);
 }
 

@@ -85,14 +85,16 @@ export interface ElementLayer {
 	removeCell(gx: number, gy: number): void;
 	/**
 	 * why: operate mode swaps in barrier art by cell key, and a missing file or
-	 * an empty map leaves the usual crossing.
+	 * an empty map leaves the usual crossing. Null hides it.
 	 */
-	setLevelCrossingArt(art: ReadonlyMap<string, string>): void;
+	setLevelCrossingArt(art: ReadonlyMap<string, string | null>): void;
 	clear(): void;
 	destroy(): void;
 }
 
-export function createElementLayer(textures: TextureCache): ElementLayer {
+export function createElementLayer(
+	textures: Pick<TextureCache, "get" | "getFile">,
+): ElementLayer {
 	const container = new Container();
 	container.label = "element-layer";
 	const underlay = new Container();
@@ -100,16 +102,20 @@ export function createElementLayer(textures: TextureCache): ElementLayer {
 
 	const spriteEntries = new Map<string, SpriteEntry>();
 	/** why: a rebuild drops the sprites, so the last operate art is kept and put back. */
-	let crossingArt: ReadonlyMap<string, string> = new Map();
+	let crossingArt: ReadonlyMap<string, string | null> = new Map();
 
-	const resolveCrossingTexture = (key: string, entry: SpriteEntry) => {
-		const file = crossingArt.get(key.slice(0, -LC_SUFFIX.length));
+	const resolveCrossingTexture = (
+		file: string | null | undefined,
+		entry: SpriteEntry,
+	) => {
 		const override = file ? textures.getFile(file) : null;
 		return override ?? textures.get(entry.lookupKey);
 	};
 
 	const syncCrossingSprite = (key: string, entry: SpriteEntry) => {
-		const texture = resolveCrossingTexture(key, entry);
+		const file = crossingArt.get(key.slice(0, -LC_SUFFIX.length));
+		entry.sprite.visible = file !== null;
+		const texture = resolveCrossingTexture(file, entry);
 		if (!texture || entry.sprite.texture === texture) return;
 		entry.sprite.texture = texture;
 		entry.sprite.width = CELL_SIZE;

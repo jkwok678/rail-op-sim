@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { flyoverTopLinks } from "../../track/track-data";
 import {
 	convertRailosRailway,
 	convertRailosTimetable,
 	InvalidRailosFileError,
 } from "..";
+import { linkOf, linksOfTag } from "../pieces";
 import { buildRly, ttb } from "./railos-builders";
 
 // Whole-file conversions of the Lea Valley pair in test-data, compared field
@@ -64,7 +66,7 @@ describe("convertRailosTimetable", () => {
 				"1B08;FromShuttle,06:30;Sns-fsh;1B07,WFrh",
 			),
 		);
-		expect(warnings).toEqual([]);
+		expect(warnings).toEqual(["1 comment was not imported."]);
 		expect(timetable.services).toHaveLength(6);
 		expect(timetable.services[0]?.train).toEqual({
 			startSpeedKmh: 40,
@@ -127,6 +129,57 @@ describe("convertRailosTimetable", () => {
 			'timetable entry "1A01;Bad,06:10;Snt;nonsense…": incomplete start cells "nonsense"; skipped.',
 			'timetable entry "1A03;Truncated,06:10;Snt;1-0 2-0,06:12;c…": missing field in "cms"; skipped.',
 		]);
+	});
+
+	it("keeps the shares of mass and power a split gives the new train", () => {
+		const { timetable, warnings } = convertRailosTimetable(
+			ttb(
+				"1A01;Both,06:10;Snt;1-0 2-0,06:11;Halt,06:12;fsp;1A02;30-0,06:13;rsp;1A03;5-100,06:14;rsp;1A04,Frh",
+			),
+		);
+		expect(warnings).toEqual([]);
+		const [, , ...splits] = timetable.services[0]?.actions ?? [];
+		expect(splits).toEqual([
+			{
+				kind: "frontSplit",
+				time: 6 * 3600 + 720,
+				newRef: "1A02",
+				massPercent: 30,
+				powerPercent: 0,
+			},
+			{
+				kind: "rearSplit",
+				time: 6 * 3600 + 780,
+				newRef: "1A03",
+				massPercent: 5,
+				powerPercent: 100,
+			},
+			{ kind: "rearSplit", time: 6 * 3600 + 840, newRef: "1A04" },
+			{ kind: "finishRemainHere" },
+		]);
+	});
+
+	it.each(["0-50", "100-50", "50-101", "50", "a-b", "-50"])(
+		"skips a service whose split shares are %s, which RailOS refuses",
+		(shares) => {
+			const { timetable, warnings } = convertRailosTimetable(
+				ttb(`1A01;Bad,06:10;Snt;1-0 2-0,06:12;fsp;1A02;${shares},Frh`),
+			);
+			expect(timetable.services).toEqual([]);
+			expect(warnings).toEqual([
+				expect.stringContaining(
+					`split shares "${shares}" are not a mass of 1 to 99% and a power of 0 to 100%; skipped.`,
+				),
+			]);
+		},
+	);
+
+	it("says how many comments it left out", () => {
+		const { timetable, warnings } = convertRailosTimetable(
+			ttb("*Up trains", "1A01;Good,06:10;Snt;1-0 2-0,Frh", "* Down trains"),
+		);
+		expect(timetable.services.map((s) => s.ref)).toEqual(["1A01"]);
+		expect(warnings).toEqual(["2 comments were not imported."]);
 	});
 
 	it("refuses text with no start time", () => {
@@ -255,6 +308,81 @@ describe("convertRailosRailway", () => {
 		expect(
 			warnings.some((w) => w.includes("platform could not be added")),
 		).toBe(true);
+	});
+});
+
+describe("convertRailosRailway, how things look", () => {
+	const track = { tv: 0, tag: 1, h: 0, v: 0 };
+
+	const fontOf = (text: { colour?: number; style?: number }) =>
+		convertRailosRailway(
+			buildRly({
+				active: [track],
+				texts: [{ x: 32, y: 32, text: "Note", ...text }],
+			}),
+		)
+			.map.getTextList()[0]
+			?.getFont();
+
+	it("reads a label's colour, which RailOS writes blue first", () => {
+		expect(fontOf({ colour: 0x0000ff })?.color).toBe("#ff0000");
+		expect(fontOf({ colour: 0x804020 })?.color).toBe("#204080");
+		expect(fontOf({ colour: 0x000010 })?.color).toBe("#100000");
+	});
+
+	it.each([
+		["black", 0],
+		["white", 0xffffff],
+		["a system colour", -16777208],
+	])("leaves a label in %s to the theme", (_name, colour) => {
+		expect(fontOf({ colour })).toEqual({ family: "Arial", pointSize: 10 });
+	});
+
+	it("reads a label's style", () => {
+		expect(fontOf({ style: 1 })).toMatchObject({ bold: true });
+		expect(fontOf({ style: 2 })).toMatchObject({ italic: true });
+		expect(fontOf({ style: 12 })).toEqual({
+			family: "Arial",
+			pointSize: 10,
+			underline: true,
+			strikethrough: true,
+		});
+	});
+
+	it("keeps the track that RailOS draws on top of each flyover on top", () => {
+		const tags = Array.from({ length: 12 }, (_, i) => 48 + i);
+		const { map, warnings } = convertRailosRailway(
+			buildRly({
+				active: tags.map((tag, tv) => ({ tv, tag, h: tv * 2, v: 0 })),
+			}),
+		);
+		expect(warnings).toEqual([]);
+		const subtypes = tags.map((_, i) => map.getTrackAt(i * 2, 0)?.data.subtype);
+		expect(new Set(subtypes).size).toBe(12);
+		// RailOS names the links of the top track first in its own table.
+		expect(subtypes.map((s) => (s ? flyoverTopLinks(s) : null))).toEqual(
+			tags.map((tag) => {
+				const [a, b] = linksOfTag(tag);
+				return [linkOf(a), linkOf(b)].sort((x, y) => x - y);
+			}),
+		);
+	});
+
+	it("says what it had to leave out", () => {
+		const warningsOf = (opts: {
+			home?: [number, number];
+			graphics?: string[];
+		}) => convertRailosRailway(buildRly({ active: [track], ...opts })).warnings;
+		expect(warningsOf({})).toEqual([]);
+		expect(warningsOf({ home: [-1, 0] })).toEqual([
+			"the home view, at screen offset (-1, 0) in RailOS, was not imported.",
+		]);
+		expect(warningsOf({ graphics: ["logo.bmp"] })).toEqual([
+			"1 picture was not imported; RailOS keeps it in separate files.",
+		]);
+		expect(warningsOf({ graphics: ["logo.bmp", "map.png"] })).toEqual([
+			"2 pictures were not imported; RailOS keeps them in separate files.",
+		]);
 	});
 });
 

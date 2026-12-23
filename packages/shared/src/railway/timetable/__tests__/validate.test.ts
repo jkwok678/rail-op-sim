@@ -575,6 +575,32 @@ describe("validateTimetableStructure — times", () => {
 		expect(structureCodes(tt)).toContain("invalid-dwell");
 	});
 
+	it("split-shares: a new train with none or all of the mass, or more than all the power", () => {
+		const splitting = (shares: {
+			massPercent?: number;
+			powerPercent?: number;
+		}) =>
+			structureCodes(
+				oneService([
+					startNew,
+					{
+						kind: "rearSplit",
+						time: parseSimTime("06:10"),
+						newRef: "1A02",
+						...shares,
+					},
+					finishRemainHere,
+				]),
+			).filter((code) => code === "split-shares").length;
+		expect(splitting({})).toBe(0);
+		expect(splitting({ massPercent: 1, powerPercent: 0 })).toBe(0);
+		expect(splitting({ massPercent: 99, powerPercent: 100 })).toBe(0);
+		expect(splitting({ massPercent: 0 })).toBe(1);
+		expect(splitting({ massPercent: 100 })).toBe(1);
+		expect(splitting({ powerPercent: -1 })).toBe(1);
+		expect(splitting({ massPercent: Number.NaN, powerPercent: 101 })).toBe(2);
+	});
+
 	it("invalid-time: an action booked at something that is not a time", () => {
 		const tt = oneService([
 			startNew,

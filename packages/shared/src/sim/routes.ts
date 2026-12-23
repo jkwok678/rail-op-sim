@@ -6,8 +6,9 @@
  */
 
 import type { Cell } from "../railway/timetable/types";
+import type { Rail } from "../railway/track/track-data";
 import { MinHeap } from "../util/min-heap";
-import { lowerCrossingsOn, movingByHand } from "./crossings";
+import { crossingChanging, isMoving, lowerCrossingsOn } from "./crossings";
 import {
 	diagonalKeysOf,
 	endsAtBuffers,
@@ -30,12 +31,13 @@ import {
 	fouledKey,
 	heldBy,
 	holderOf,
+	nextSeg,
 	pathsFrom,
 	routeKeys,
 	sameSeg,
 	trainKeys,
 } from "./occupancy";
-import { heldMessage, isLocked, LOCKED_MESSAGE } from "./routeLock";
+import { heldMessage, isLocked, LOCKED_MESSAGE, routeInto } from "./routeLock";
 import type { CommandResult, Route, RouteKind, SimState, Train } from "./types";
 
 /** why: timetable seconds a route spends setting before it locks the rails. */
@@ -177,9 +179,10 @@ function unwind(found: SearchNode | null): Seg[] {
 }
 
 /**
- * why: each step must be free of trains and other routes. Preferred routes
- * follow preferred directions and stop short of the end signal, so the next
- * route can start on it.
+ * why: each step must be free of trains, other routes and, as in RailOS,
+ * crossings whose barriers are moving. Preferred routes follow preferred
+ * directions and stop short of the end signal, so the next route can start on
+ * it.
  */
 function findRoute(
 	graph: RailGraph,
@@ -201,48 +204,71 @@ function findRoute(
 	const starts = startSegs(nodeOf(graph, startId), kind);
 	if (typeof starts === "string") return failed(starts);
 
-	const trains = trainKeys(graph, state.trains);
-	const routes = routeKeys(graph, state);
-	const cellFree = (seg: Seg): boolean => {
-		const key = occKeyOf(graph, seg);
-		return !trains.has(key) && !routes.has(key);
+	const held: Held = {
+		trains: trainKeys(graph, state.trains),
+		routes: routeKeys(graph, state),
 	};
+	const unheld = (seg: Seg): boolean =>
+		holderOf(graph, held.trains, seg) === undefined &&
+		holderOf(graph, held.routes, seg) === undefined;
 	const free = (seg: Seg): boolean =>
-		holderOf(graph, trains, seg) === undefined &&
-		holderOf(graph, routes, seg) === undefined;
+		unheld(seg) && !crossingChanging(graph, state, [seg]);
 
-	const open = starts.filter(free);
+	const open = starts.filter(unheld);
 	if (open.length === 0) {
 		return failed(blockedReason(graph, state, starts[0]) ?? "");
 	}
 	const goal = { end: endId, vias };
-	const segs = search(graph, state.lies, kind, open, goal, free);
+	const find: Find = (mayUse, overCrossings) =>
+		search(graph, state.lies, kind, open, goal, mayUse, overCrossings);
+	const segs = find(free);
 	if (segs) return withLies(graph, state, segs);
-	if (
-		kind === "auto" &&
-		search(graph, state.lies, kind, open, goal, free, true)
-	) {
-		return failed(
-			"An automatic signals route cannot pass over a level crossing.",
-		);
+	return failed(
+		(kind === "auto" && find(unheld, true)
+			? "An automatic signals route cannot pass over a level crossing."
+			: heldReason(graph, state, held, find, unheld)) ??
+			noRouteReason(kind, vias.length > 0),
+	);
+}
+
+interface Held {
+	trains: ReadonlyMap<number, number>;
+	routes: ReadonlyMap<number, Route>;
+}
+
+type Find = (
+	mayUse: (seg: Seg) => boolean,
+	overCrossings?: boolean,
+) => Seg[] | null;
+
+/** why: searches again with one kind of obstacle let through at a time, so the refusal names the one in the way. Null when none of them is. */
+function heldReason(
+	graph: RailGraph,
+	state: SimState,
+	{ trains, routes }: Held,
+	find: Find,
+	unheld: (seg: Seg) => boolean,
+): string | null {
+	if (state.crossings.some(isMoving) && find(unheld)) {
+		return "A level crossing on that route is still moving. Try again when its barriers stop.";
 	}
 	const ignoringLocks = (seg: Seg): boolean => {
-		const held = holderOf(graph, routes, seg);
+		const holder = holderOf(graph, routes, seg);
 		return (
 			holderOf(graph, trains, seg) === undefined &&
-			(held === undefined || isLocked(state, held))
+			(holder === undefined || isLocked(state, holder))
 		);
 	};
-	if (
-		state.lockedRoutes.length > 0 &&
-		search(graph, state.lies, kind, open, goal, ignoringLocks)
-	) {
-		return failed(LOCKED_MESSAGE);
+	if (state.lockedRoutes.length > 0 && find(ignoringLocks)) {
+		return LOCKED_MESSAGE;
 	}
-	if (search(graph, state.lies, kind, open, goal, cellFree)) {
-		return failed("That route crosses track held by another route or a train.");
-	}
-	return failed(noRouteReason(kind, vias.length > 0));
+	const cellFree = (seg: Seg): boolean => {
+		const key = occKeyOf(graph, seg);
+		return !trains.has(key) && !routes.has(key);
+	};
+	return find(cellFree)
+		? "That route crosses track held by another route or a train."
+		: null;
 }
 
 function noRouteReason(kind: RouteKind, hasVias: boolean): string {
@@ -462,9 +488,6 @@ export function setRoute(
 		return failed("Wait for the last route to finish setting.");
 	const found = findRoute(graph, state, from, to, via, kind);
 	if (!found.ok) return found;
-	if (movingByHand(graph, state, found.segs)) {
-		return failed("A level crossing on that route is being moved by hand.");
-	}
 	const route: Route = {
 		id: `R${state.nextRouteId++}`,
 		kind,
@@ -586,6 +609,75 @@ function plainAutoRoute(
 	return null;
 }
 
+/** why: turned half round, one end of a crossover lands on the other. */
+const isHalfTurnOf = (a: Rail, b: Rail): boolean =>
+	[8 - b.a, 8 - b.b].every((link) => link === a.a || link === a.b);
+
+/**
+ * why: the points whose diverging leg meets this one's. RailOS counts only a
+ * true crossover, between two parallel straight tracks, so points that split
+ * two ways, or two legs that merely meet, are not one.
+ */
+function otherEndOfCrossover(
+	graph: RailGraph,
+	node: GraphNode,
+): GraphNode | null {
+	const through = node.rails.find((r) => !r.secondary);
+	const leg = node.rails.find((r) => r.secondary);
+	if (!through || !leg || through.a + through.b !== 8) return null;
+	const end = leg.a === through.a || leg.a === through.b ? leg.b : leg.a;
+	const step = stepFrom(graph, node.id, end);
+	const other = step ? nodeOf(graph, step.node) : null;
+	if (other?.kind !== "switch") return null;
+	const matches = other.rails.every((rail) =>
+		isHalfTurnOf(rail.secondary ? leg : through, rail),
+	);
+	return matches ? other : null;
+}
+
+const isDiverging = (state: SimState, node: GraphNode): boolean =>
+	node.rails[state.lies[node.id] ?? -1]?.secondary === true;
+
+/**
+ * why: a click on one end of a crossover throws both, as in RailOS, unless
+ * they already lie differently. Then it throws only the one clicked, which is
+ * how the signaller brings them back together.
+ */
+function pointsThrownWith(
+	graph: RailGraph,
+	state: SimState,
+	node: GraphNode,
+): GraphNode[] {
+	const other = otherEndOfCrossover(graph, node);
+	return other && isDiverging(state, other) === isDiverging(state, node)
+		? [node, other]
+		: [node];
+}
+
+/** why: `clicked` is false for the other end of a crossover, so the refusal says which points are in the way. */
+function heldPoints(
+	graph: RailGraph,
+	state: SimState,
+	points: GraphNode,
+	clicked: boolean,
+): string | null {
+	const [key = -1] = points.occKeys;
+	if (trainKeys(graph, state.trains).has(key)) {
+		return clicked
+			? "A train is on those points."
+			: "A train is on the other end of that crossover.";
+	}
+	const held = routeKeys(graph, state).get(key);
+	if (!held) return null;
+	return heldMessage(
+		state,
+		held,
+		clicked
+			? "Those points are locked by a route."
+			: "The other end of that crossover is locked by a route.",
+	);
+}
+
 export function togglePoints(
 	graph: RailGraph,
 	state: SimState,
@@ -593,63 +685,96 @@ export function togglePoints(
 ): CommandResult {
 	const id = nodeAt(graph, at);
 	const node = id === null ? null : nodeOf(graph, id);
-	const [key] = node?.kind === "switch" ? node.occKeys : [];
-	if (id === null || key === undefined) return failed("Those are not points.");
-	if (trainKeys(graph, state.trains).has(key))
-		return failed("A train is on those points.");
-	const held = routeKeys(graph, state).get(key);
-	if (held) {
-		return failed(
-			heldMessage(state, held, "Those points are locked by a route."),
-		);
+	if (node?.kind !== "switch") return failed("Those are not points.");
+	const thrown = pointsThrownWith(graph, state, node);
+	for (const points of thrown) {
+		const problem = heldPoints(graph, state, points, points === node);
+		if (problem) return failed(problem);
 	}
 	if (state.run === "paused")
 		return failed("Points cannot be moved while paused.");
-	state.lies[id] = 1 - (state.lies[id] ?? 0);
+	for (const { id } of thrown) state.lies[id] = 1 - (state.lies[id] ?? 0);
 	return { ok: true };
 }
 
-/** why: automatic routes stay set after the train passes. The signals step back up behind it. */
-export function releaseBehind(state: SimState, seg: Seg): void {
-	state.routes = state.routes.filter((route) => {
-		if (route.kind === "auto") return true;
+/**
+ * why: RailOS takes a route away under a train as its front runs onto each
+ * cell, so a route starts just ahead of its train and what is left of it can
+ * still be cancelled. The train holds the cells it is on by itself. Automatic
+ * routes stay set, and their signals step back up behind the train.
+ */
+export function releaseUpTo(state: SimState, seg: Seg): void {
+	shortenRoutes(state, (route) => {
 		const i = route.segs.findIndex((s) => sameSeg(s, seg));
-		if (i >= 0) route.segs.splice(0, i + 1);
-		return route.segs.length > 0;
+		return i + 1;
 	});
 }
 
+/** why: a locked route gives way under a train as a set one does. `by` says how many cells go from its start. */
+function shortenRoutes(state: SimState, by: (route: Route) => number): void {
+	const remains = (route: Route): boolean => {
+		if (route.kind === "auto") return true;
+		route.segs.splice(0, by(route));
+		return route.segs.length > 0;
+	};
+	state.routes = state.routes.filter(remains);
+	state.lockedRoutes = state.lockedRoutes.filter((l) => remains(l.route));
+}
+
+/** why: a train that appears on a route, instead of running onto it, takes the route away under it all at once. */
+export function releaseUnder(state: SimState, train: Train): void {
+	for (const seg of train.segs) releaseUpTo(state, seg);
+}
+
 /**
- * why: a train that turns round leaves its route the way it came, so it never
- * clears the cells it stands on or reaches the ones beyond. Nothing else would
- * release them. A train ahead on the same route, as after a split, keeps its
- * part, or a signal would drop to red in front of it.
+ * why: a train that turns round will never use the rest of its route, which
+ * starts just ahead of it. RailOS removes that up to the next signal. A route
+ * that starts at a signal was not this train's yet, so it stays.
  */
 export function releaseOnReversal(
 	graph: RailGraph,
 	state: SimState,
 	train: Train,
 ): void {
-	const own = trainKeys(graph, [train]);
-	const others = trainKeys(
-		graph,
-		state.trains.filter((t) => t !== train),
-	);
-	state.routes = state.routes.filter((route) => {
-		if (route.kind === "auto") return true;
-		const keys = route.segs.map((seg) => occKeyOf(graph, seg));
-		const front = keys.map((key) => own.has(key)).lastIndexOf(true);
-		if (front < 0) return true;
-		const next = keys.findIndex((key, i) => i > front && others.has(key));
-		if (next < 0) return false;
-		route.segs.splice(0, next);
-		return true;
+	const front = train.segs.at(-1);
+	const ahead = front ? nextSeg(graph, state.lies, front) : null;
+	if (!ahead) return;
+	shortenRoutes(state, ({ segs }) => {
+		const [first] = segs;
+		if (!first || !sameSeg(first, ahead)) return 0;
+		const signal = segs.findIndex((s) => isFacingSignal(graph, s));
+		return signal < 0 ? segs.length : signal;
 	});
 }
 
 /**
- * why: RailOS cancels a route entered from the wrong end, or from anywhere but
- * its start. An automatic route entered the right way is left set.
+ * why: RailOS keeps the wait for a train to run clear beyond an exit with the
+ * automatic route it left by, so it goes when any of that route does. A route
+ * set there again starts clear.
+ */
+export function forgetDeparture(state: SimState, route: Route): void {
+	const exit = route.segs.at(-1)?.node;
+	if (route.kind !== "auto") return;
+	state.departures = state.departures.filter((d) => d.exit !== exit);
+}
+
+function dropRoutes(state: SimState, gone: readonly Route[]): void {
+	state.routes = state.routes.filter((r) => !gone.includes(r));
+	state.lockedRoutes = state.lockedRoutes.filter(
+		(l) => !gone.includes(l.route),
+	);
+	for (const route of gone) forgetDeparture(state, route);
+}
+
+const heldRoutes = (state: SimState): Route[] => [
+	...state.routes,
+	...state.lockedRoutes.map((l) => l.route),
+];
+
+/**
+ * why: RailOS cancels a route, set or locked, that is entered from the wrong
+ * end, or from anywhere but its start. An automatic route entered the right
+ * way is left set.
  */
 export function cancelOnWrongEntry(
 	graph: RailGraph,
@@ -658,7 +783,7 @@ export function cancelOnWrongEntry(
 	from: Seg | null,
 ): Route | null {
 	const key = occKeyOf(graph, seg);
-	for (const route of state.routes) {
+	for (const route of heldRoutes(state)) {
 		const i = route.segs.findIndex((s) => occKeyOf(graph, s) === key);
 		const here = route.segs[i];
 		if (!here) continue;
@@ -668,7 +793,7 @@ export function cancelOnWrongEntry(
 			before === undefined || (from !== null && sameSeg(before, from));
 		if (rightWay && inOrder) return null;
 		if (route.kind === "auto" && rightWay) return null;
-		state.routes.splice(state.routes.indexOf(route), 1);
+		dropRoutes(state, [route]);
 		return route;
 	}
 	return null;
@@ -685,11 +810,11 @@ export function cancelFouledRoutes(
 ): boolean {
 	if (diagonalKeysOf(graph, seg).length === 0) return false;
 	const key = occKeyOf(graph, seg);
-	const fouled = state.routes.filter((route) => {
+	const fouled = heldRoutes(state).filter((route) => {
 		const held = heldBy(graph, route.segs);
 		return !held.has(key) && fouledKey(graph, held, seg) !== undefined;
 	});
-	state.routes = state.routes.filter((route) => !fouled.includes(route));
+	dropRoutes(state, fouled);
 	return fouled.length > 0;
 }
 
@@ -701,4 +826,38 @@ export function beyondRoute(
 	const last = route.segs.at(-1);
 	const step = last ? stepFrom(graph, last.node, last.exit) : null;
 	return step ? followSeg(graph, state.lies, step) : null;
+}
+
+/**
+ * why: RailOS drops a route once one cell of it is left, so the last points a
+ * train is about to reach can be used again. RailOS counts a signal that the
+ * route stops short of, and runs routes set end to end together as one, so a
+ * cell that leads to a signal or joins another route stays. So does one on a
+ * crossing, because its barriers would rise in front of the train.
+ */
+export function dropSingleCells(graph: RailGraph, state: SimState): void {
+	if (state.pending || !state.routes.some((r) => r.segs.length === 1)) return;
+	const starts = new Set(state.routes.map((r) => r.segs[0]?.node));
+	const stays = (route: Route): boolean => {
+		const [only, more] = route.segs;
+		if (!only || more) return true;
+		const next = beyondRoute(graph, state, route);
+		return (
+			nodeOf(graph, only.node).crossing !== null ||
+			(next !== null &&
+				(isFacingSignal(graph, next) || starts.has(next.node))) ||
+			routeInto(graph, state, only) !== undefined
+		);
+	};
+	state.routes = state.routes.filter(stays);
+}
+
+/** why: RailOS counts the signal a route stops short of as its last cell. */
+export function endsBySignal(
+	graph: RailGraph,
+	state: SimState,
+	route: Route,
+): boolean {
+	const next = beyondRoute(graph, state, route);
+	return next !== null && isFacingSignal(graph, next);
 }
