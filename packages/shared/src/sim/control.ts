@@ -1,3 +1,4 @@
+import { repeatHeadcode } from "../railway/timetable/repeats";
 import type { Action } from "../railway/timetable/types";
 import { clearCallingOnSignal } from "./callingOn";
 import {
@@ -20,7 +21,6 @@ import {
 	onStopped,
 	placeName,
 	type RunnerContext,
-	repeatHeadcode,
 	reverse,
 	segLengthOf,
 	trainTimetableRows,

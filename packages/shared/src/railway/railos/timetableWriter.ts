@@ -1,5 +1,6 @@
 /** why: RailOS refuses a whole .ttb over one bad entry, so whatever it would refuse is changed or left out here, and always with a warning. */
 
+import { isLoneTime, startsStanding } from "../timetable/stopTimes";
 import { formatSimTime, type SimTime } from "../timetable/time";
 import {
 	type Action,
@@ -196,28 +197,6 @@ class ServiceWriter {
 		}
 		return `${this.warningPrefix(action)}${fields.join(";")}`;
 	}
-}
-
-const isLoneTime = (action: Action): boolean =>
-	action.kind === "stop" &&
-	(action.arrive === undefined || action.depart === undefined);
-
-/** why: what only a train on the move can do next, by RailOS's own order of events. */
-const needsMoving = (action: Action): boolean =>
-	action.kind === "pass" ||
-	action.kind === "finishExit" ||
-	(action.kind === "stop" && !isLoneTime(action));
-
-/** why: RailOS looks at the track a new train starts on. The timetable alone shows the same, since a train already at its first stop can only leave it. */
-function startsStanding({ actions, train }: Service): boolean {
-	const [start, first, second] = actions;
-	if (start?.kind !== "startNew" || !first) return true;
-	if ((train?.startSpeedKmh ?? 0) > 0 || needsMoving(first)) return false;
-	if (first.kind !== "stop" || !second) return true;
-	return (
-		needsMoving(second) ||
-		(second.kind === "stop" && second.location !== first.location)
-	);
 }
 
 const wholeMinute = (time: SimTime): SimTime => Math.floor(time / 60) * 60;

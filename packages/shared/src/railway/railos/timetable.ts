@@ -1,6 +1,7 @@
 /** why: a .ttb names cells and locations, not track, so it converts alone and is checked later against whichever railway it lands on. */
 
 import { SERIALIZED_TIMETABLE_VERSION } from "../timetable/serialization";
+import { uniqueRef } from "../timetable/serviceRefs";
 import type { SimTime } from "../timetable/time";
 import type {
 	Action,
@@ -320,15 +321,6 @@ function openingTime(
 		return { startTime, rest: entries.slice(index + 1) };
 	}
 	return null;
-}
-
-function uniqueRef(ref: string, seen: Set<string>): string {
-	if (!seen.has(ref)) return ref;
-	for (let n = 2; ; n++) {
-		const prefix = `${n}-`;
-		const candidate = `${prefix}${ref.slice(-(8 - prefix.length))}`;
-		if (!seen.has(candidate)) return candidate;
-	}
 }
 
 /** why: RailOS stops at an empty entry, and an entry that starts with a star is a comment. */
