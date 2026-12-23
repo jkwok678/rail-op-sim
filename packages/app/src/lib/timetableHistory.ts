@@ -126,8 +126,54 @@ const identityOf = (entry: PlacedEntry | undefined): Service | string | null =>
 			? entry.service
 			: entry.text;
 
-const textsOf = ({ comments = [] }: Timetable): string[] =>
-	comments.map(({ text }) => text);
+const serviceIn = (
+	{ services }: Timetable,
+	ref: string | null,
+): Service | undefined => services.find((service) => service.ref === ref);
+
+/** why: null once the action is gone. An index alone would pass to whichever action took its place. */
+export function actionPlaceAfter(
+	from: Timetable,
+	to: Timetable,
+	ref: string | null,
+	index: number | null,
+): number | null {
+	const before = serviceIn(from, ref);
+	const after = serviceIn(to, ref);
+	if (!before || !after) return index;
+	return placeAfter(before.actions, after.actions, index);
+}
+
+/** why: two comments can say the same, most often nothing, so one is told from another by the entries around it that did not change. */
+function commentPlaceAfter(
+	before: readonly PlacedEntry[],
+	after: readonly PlacedEntry[],
+	selected: number | null,
+): number | null {
+	const from = before.findIndex(
+		(entry) => entry.kind === "comment" && entry.at === selected,
+	);
+	if (from < 0) return null;
+	const same = (a: PlacedEntry | undefined, b: PlacedEntry | undefined) =>
+		identityOf(a) === identityOf(b) && a?.kind === b?.kind;
+	const grown = after.length - before.length;
+	const shorter = Math.min(before.length, after.length);
+	let start = 0;
+	while (start < shorter && same(before[start], after[start])) start++;
+	let end = before.length;
+	while (end > start && end + grown > start) {
+		if (!same(before[end - 1], after[end - 1 + grown])) break;
+		end--;
+	}
+	const placeOf = (entry: PlacedEntry | undefined): number | null =>
+		entry?.kind === "comment" ? entry.at : null;
+	if (from < start) return placeOf(after[from]);
+	if (from >= end) return placeOf(after[from + grown]);
+	const changed = after.slice(start, end + grown);
+	const moved = changed.find((entry) => same(entry, before[from]));
+	if (moved) return placeOf(moved);
+	return grown === 0 ? placeOf(after[from]) : null;
+}
 
 /** why: the one above, as a cut leaves it, so a paste after undoing a paste goes back to the same place. */
 function selectionAfterRemoval(
@@ -143,11 +189,6 @@ function selectionAfterRemoval(
 	return selectionOf(after[Math.max(0, at - 1)]);
 }
 
-const serviceIn = (
-	{ services }: Timetable,
-	ref: string | null,
-): Service | undefined => services.find((service) => service.ref === ref);
-
 /** why: the step may be in an entry that is off screen, so the editor goes to it, or the user cannot see what changed. */
 export function selectionAfter(
 	from: Timetable,
@@ -162,9 +203,9 @@ export function selectionAfter(
 	const after = entriesOf(to);
 	const kept = {
 		selectedServiceRef,
-		selectedCommentIndex: placeAfter(
-			textsOf(from),
-			textsOf(to),
+		selectedCommentIndex: commentPlaceAfter(
+			before,
+			after,
 			selectedCommentIndex,
 		),
 		selectedActionIndex,

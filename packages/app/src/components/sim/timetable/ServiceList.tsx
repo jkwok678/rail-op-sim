@@ -13,6 +13,7 @@ import { Button } from "#/components/ui/button";
 import { placement } from "#/editor/placement";
 import { isSelected } from "#/lib/timetableSelection";
 import { useTimetableStore } from "#/store/timetable-store";
+import { contentRowKeys } from "./rowKeys";
 import { ServiceOrderChoice } from "./ServiceOrderChoice";
 import { ServiceToolbar } from "./ServiceToolbar";
 import { scrollNearest } from "./scrollNearest";
@@ -33,6 +34,12 @@ export function ServiceList({
 		() => entriesInOrder(timetable, order),
 		[timetable, order],
 	);
+	// why: a loaded timetable can hold two services with one headcode.
+	const rowKeys = contentRowKeys(
+		shown.map((entry) =>
+			entry.kind === "comment" ? "comment" : `service ${entry.service.ref}`,
+		),
+	);
 	const selection = { selectedServiceRef, selectedCommentIndex };
 	const selectedRow = shown.findIndex((entry) => isSelected(entry, selection));
 	// why: the selected entry must stay inside the column. A moved one keeps its row, so the ref must capture its place, or React never calls it again.
@@ -48,7 +55,7 @@ export function ServiceList({
 			<ServiceToolbar />
 			<ServiceOrderChoice />
 			<div className="flex-1 overflow-y-auto">
-				{shown.map((entry) => {
+				{shown.map((entry, i) => {
 					const { at } = entry;
 					const selected = isSelected(entry, selection);
 					const row = {
@@ -58,7 +65,7 @@ export function ServiceList({
 					if (entry.kind === "comment") {
 						return (
 							<EntryRow
-								key={`comment ${at}`}
+								key={rowKeys[i]}
 								{...row}
 								className="bg-muted/50"
 								deleteLabel={`Delete comment ${entry.text}`.trimEnd()}
@@ -74,7 +81,7 @@ export function ServiceList({
 					const { service } = entry;
 					return (
 						<EntryRow
-							key={service.ref}
+							key={rowKeys[i]}
 							{...row}
 							deleteLabel={`Delete ${service.ref}`}
 							onSelect={() => store().selectService(service.ref)}

@@ -741,7 +741,8 @@ describe("expanding repeats", () => {
 		expect(store().timetable.services.map((s) => s.ref)).toEqual(refs);
 		expect(store()).toMatchObject(selected);
 		expect(screen.queryByText(/will become/)).toBeNull();
-		expect(expand().parentElement?.title).toBe("This service does not repeat");
+		expect(expand().title).toBe("This service does not repeat");
+		expect(document.activeElement).toBe(expand());
 
 		act(() => store().undo(null));
 		expect(store().timetable).toEqual(pair());
@@ -775,8 +776,10 @@ describe("expanding repeats", () => {
 	])("rests when the service %s, and says why", (_, tt, reason) => {
 		seed(tt, "1A01");
 		render(<TimetableEditor />);
-		expect(expand().disabled).toBe(true);
-		expect(expand().parentElement?.title).toContain(reason);
+		expect(expand().getAttribute("aria-disabled")).toBe("true");
+		fireEvent.click(expand());
+		expect(screen.queryByText(/will become/)).toBeNull();
+		expect(expand().title).toContain(reason);
 	});
 });
 
@@ -836,4 +839,73 @@ describe("changing the kind of a start or finish", () => {
 			screen.getByRole("option", { name: "Start as a split portion" }),
 		).toBeDefined();
 	});
+});
+
+describe("a train type that is not used", () => {
+	it("does not block a follow-on service, and can be removed", () => {
+		const tt = timetable();
+		const first = defined(tt.services[0], "services[0]");
+		const bad = { ...defined(first.train, "train"), massTonnes: 0 };
+		store().replaceTimetable(
+			{ ...tt, services: [{ ...first, train: bad }, ...tt.services.slice(1)] },
+			null,
+		);
+		render(<TimetableEditor />);
+		const codes = () =>
+			store()
+				.issues.filter((i) => i.serviceRef === "1A01")
+				.map((i) => i.code);
+		expect(codes()).toContain("train-spec");
+		act(() =>
+			store().updateAction(
+				"1A01",
+				0,
+				{ kind: "startNewService", time: 0, fromRef: "3C01" },
+				null,
+			),
+		);
+		expect(codes()).toContain("unused-train");
+		expect(codes()).not.toContain("train-spec");
+		fireEvent.click(screen.getByRole("button", { name: "Remove train type" }));
+		expect(codes()).not.toContain("unused-train");
+		expect(
+			screen.queryByRole("button", { name: "Remove train type" }),
+		).toBeNull();
+	});
+});
+
+describe("the list of problems", () => {
+	it("opens the service of the problem chosen while a comment is selected", () => {
+		store().replaceTimetable(
+			{ ...timetable(), comments: [{ text: "Up trains", above: 0 }] },
+			null,
+		);
+		act(() => store().selectComment(0));
+		render(<TimetableEditor />);
+		const issue = defined(
+			store().issues.find((i) => i.code === "unknown-service-ref"),
+			"issue",
+		);
+		fireEvent.click(screen.getByRole("button", { name: issue.message }));
+		expect(store()).toMatchObject({
+			selectedServiceRef: "2B01",
+			selectedCommentIndex: null,
+			selectedActionIndex: 0,
+		});
+	});
+});
+
+it("lists two services with one headcode without mixing up their rows", () => {
+	const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+	const [first, second] = timetable().services;
+	const twin = { ...defined(second, "services[1]"), ref: "1A01" };
+	seed({ ...timetable(), services: [defined(first, "services[0]"), twin] });
+	act(() => store().selectService("1A01"));
+	render(<TimetableEditor />);
+	expect(errors).not.toHaveBeenCalled();
+	errors.mockRestore();
+	const [, deleteTwin] = screen.getAllByRole("button", { name: "Delete 1A01" });
+	fireEvent.click(defined(deleteTwin, "second delete button"));
+	expect(store().timetable.services).toEqual([first]);
+	expect(store().selectedServiceRef).toBe("1A01");
 });

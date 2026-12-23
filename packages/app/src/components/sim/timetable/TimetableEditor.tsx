@@ -96,7 +96,10 @@ export function TimetableEditor() {
 
 					<IssuePanel
 						issues={selected ? issuesForService(issues, selected.ref) : issues}
-						onSelect={(index) => store().selectAction(index)}
+						onSelect={({ serviceRef, actionIndex }) => {
+							if (serviceRef === undefined) return;
+							store().selectService(serviceRef, actionIndex);
+						}}
 					/>
 				</div>
 			</div>
@@ -232,6 +235,13 @@ function ServiceDetail({
 					}
 				/>
 			) : null}
+			{!needsTrain && service.train ? (
+				<UnusedTrain
+					onRemove={() =>
+						store().updateService(service.ref, { train: undefined }, map)
+					}
+				/>
+			) : null}
 
 			<RepeatFields
 				repeat={service.repeat}
@@ -337,6 +347,20 @@ function TrainSpecFields({
 				/>
 			</div>
 		</fieldset>
+	);
+}
+
+/** why: kept until the author removes it, since a reversed service, or one given the wrong kind of start, may still need it. */
+function UnusedTrain({ onRemove }: { onRemove: () => void }) {
+	return (
+		<div className="mt-2 flex items-center justify-between border border-border px-2 py-1">
+			<span className="text-[10px] text-muted-foreground">
+				Train type, not used by this start
+			</span>
+			<Button variant="outline" size="xs" onClick={onRemove}>
+				Remove train type
+			</Button>
+		</div>
 	);
 }
 
@@ -554,7 +578,7 @@ function IssuePanel({
 	onSelect,
 }: {
 	issues: TimetableIssue[];
-	onSelect: (index: number | null) => void;
+	onSelect: (issue: TimetableIssue) => void;
 }) {
 	if (issues.length === 0) {
 		return (
@@ -584,7 +608,7 @@ function IssuePanel({
 									? "text-destructive"
 									: "text-amber-600 dark:text-amber-400"
 							}`}
-							onClick={() => onSelect(issue.actionIndex ?? null)}
+							onClick={() => onSelect(issue)}
 						>
 							{issue.message}
 						</button>
