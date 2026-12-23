@@ -35,7 +35,7 @@ const write = (...services: Service[]) =>
 /** why: the entries between the start time and the end of the file. */
 const entries = (text: string) => text.split("\0").slice(1, -1);
 
-/** why: an absent flag and a false one mean the same, as do an absent share and the half it stands for, and a file keeps no such difference. */
+/** why: an absent flag and a false one mean the same, as do an absent share and the half it stands for, and a file keeps no such difference. Nor does it label a lone time. */
 function meaning({ startTime, services }: Timetable): unknown {
 	const plain = services.map(({ description, actions, ...rest }) => ({
 		...rest,
@@ -43,6 +43,14 @@ function meaning({ startTime, services }: Timetable): unknown {
 		actions: actions.map((action) => ({
 			...action,
 			warning: action.warning === true,
+			...(action.kind === "stop" &&
+			(action.arrive === undefined || action.depart === undefined)
+				? {
+						arrive: undefined,
+						depart: undefined,
+						only: action.arrive ?? action.depart,
+					}
+				: {}),
 			...(action.kind === "startNew"
 				? { signallerControl: action.signallerControl === true }
 				: {}),
@@ -124,7 +132,11 @@ describe("writeRailosTimetable", () => {
 		["06:05;Fns;1B01", { kind: "finishNewService", time, nextRef: "1B01" }],
 		["06:05;Fjo;1B01", { kind: "finishJoin", time, otherRef: "1B01" }],
 		["06:05;F-nshs;1B01", { kind: "finishToShuttle", time, nextRef: "1B01" }],
-		["WFrh", { kind: "finishRemainHere", warning: true }],
+		["Frh", { kind: "finishRemainHere" }],
+		[
+			"W06:05;Fns;1B01",
+			{ kind: "finishNewService", time, nextRef: "1B01", warning: true },
+		],
 		[
 			"06:05;Fer;N3-0 4-N5",
 			{ kind: "finishExit", time, exits: [pair.rear, pair.front] },
@@ -261,7 +273,7 @@ describe("writeRailosTimetable", () => {
 			"a lone arrival at the first location",
 			middle({ kind: "stop", location: "Halt", arrive: time }),
 			"06:05;Halt",
-			/booked as its arrival, but it may be read as its departure/,
+			/booked as its arrival, but RailOS will read it as its departure/,
 		],
 		[
 			"a repeated exit",
@@ -273,6 +285,49 @@ describe("writeRailosTimetable", () => {
 			}),
 			"06:05;Fer;N3-0",
 			/an exit listed twice/,
+		],
+		[
+			"a warning on staying put",
+			service({
+				actions: [TAKE_OVER, { kind: "finishRemainHere", warning: true }],
+			}),
+			"Frh",
+			/the warning on its finish was left out/,
+		],
+		[
+			"a warning on joining another train",
+			service({
+				actions: [
+					TAKE_OVER,
+					{ kind: "finishJoin", time, otherRef: "1B01", warning: true },
+				],
+			}),
+			"06:05;Fjo;1B01",
+			/the warning on its finish was left out/,
+		],
+		[
+			"a dwell on a departure",
+			middle({
+				kind: "stop",
+				location: "Halt",
+				depart: time,
+				minDwellSeconds: 31,
+			}),
+			"06:05;Halt",
+			/minimum dwell 31 at "Halt" was left out/,
+		],
+		[
+			"repeats whose last departure is past 95:59",
+			service({
+				actions: [
+					TAKE_OVER,
+					{ kind: "stop", location: "Halt", arrive: at(94), depart: at(95) },
+					REMAIN,
+				],
+				repeat: { intervalMinutes: 60, headcodeIncrement: 2, count: 1 },
+			}),
+			"94:00;95:00;Halt",
+			/its repeats were left out/,
 		],
 	])("changes %s and says so", (_what, one, field, warning) => {
 		const { text, warnings } = write(one);
@@ -288,9 +343,74 @@ describe("writeRailosTimetable", () => {
 			),
 		);
 		expect(warnings).toEqual([
-			expect.stringMatching(/"Mill".*may be read as its arrival/),
+			expect.stringMatching(/"Mill".*RailOS will read it as its arrival/),
 		]);
 	});
+
+	const halt = { kind: "stop", location: "Halt" } as const;
+	const entering = (startSpeedKmh: number, ...actions: Action[]) =>
+		service({
+			description: "Up",
+			train: { ...TRAIN, startSpeedKmh },
+			actions: [{ kind: "startNew", time: at(6), ...pair }, ...actions],
+		});
+	const reverse: Action = { kind: "changeDirection", time };
+	const mill: Action = { kind: "stop", location: "Mill", arrive: at(6, 9) };
+	it.each<[string, Service]>([
+		[
+			"leaving after reversing",
+			middle(
+				{ ...halt, depart: time },
+				{ ...mill, minDwellSeconds: 60 },
+				reverse,
+				{ kind: "stop", location: "Mill", depart: at(6, 12) },
+			),
+		],
+		[
+			"arriving first when it enters at speed",
+			entering(60, { ...halt, arrive: time, minDwellSeconds: 60 }, REMAIN),
+		],
+		[
+			"arriving first when it then reverses",
+			entering(0, { ...halt, arrive: time }, reverse, REMAIN),
+		],
+		[
+			"arriving first when it then leaves the same place",
+			entering(
+				0,
+				{ ...halt, arrive: time, minDwellSeconds: 60 },
+				{ ...halt, depart: at(6, 7) },
+				mill,
+				REMAIN,
+			),
+		],
+	])("says nothing of a lone time RailOS reads as booked: %s", (_what, one) => {
+		const { text, warnings } = write(one);
+		expect(warnings).toEqual([]);
+		expect(text.match(/;60(?=,)/g)?.length ?? 0).toBe(
+			one.actions.some((a) => a.kind === "stop" && a.minDwellSeconds) ? 1 : 0,
+		);
+	});
+
+	it.each<[string, Action]>([
+		["passes elsewhere", { kind: "pass", time: at(6, 9), location: "Mill" }],
+		["stops elsewhere", mill],
+	])(
+		"takes a new train to start at its first stop when it next %s",
+		(_what, next) => {
+			const { warnings } = write(
+				entering(
+					0,
+					{ ...halt, depart: time, minDwellSeconds: 60 },
+					next,
+					REMAIN,
+				),
+			);
+			expect(warnings).toEqual([
+				expect.stringContaining('minimum dwell 60 at "Halt" was left out'),
+			]);
+		},
+	);
 
 	it.each<[string, Action]>([
 		["no location", { kind: "stop", location: "", depart: time }],
@@ -512,13 +632,13 @@ const repeat = fc.constantFrom(
 	{},
 	{ repeat: { intervalMinutes: 60, headcodeIncrement: 2, count: 12 } },
 );
-/** why: a lone time belongs only where the file would read it the same way. */
+/** why: a lone time belongs only where the file would read it the same way, and a dwell only on an arrival. */
 function settleLoneTimes(actions: Action[], lone: boolean): Action[] {
 	let seen = false;
 	return actions.map((action) => {
 		if (action.kind === "pass") seen = true;
 		if (action.kind !== "stop") return action;
-		const { arrive, depart, ...rest } = action;
+		const { arrive, depart, minDwellSeconds: _, ...rest } = action;
 		const only = seen ? { arrive } : { depart };
 		seen = true;
 		return lone ? JSON.parse(JSON.stringify({ ...rest, ...only })) : action;
@@ -540,7 +660,12 @@ const holdable: fc.Arbitrary<Timetable> = fc.record({
 				),
 				middle: fc.array(flagged(intermediate), { maxLength: 6 }),
 				lone: fc.boolean(),
-				end: flagged(finish),
+				end: flagged(finish).map(({ warning, ...end }) =>
+					// why: RailOS allows no warning on these two.
+					end.kind === "finishRemainHere" || end.kind === "finishJoin"
+						? end
+						: { ...end, ...(warning ? { warning } : {}) },
+				),
 				repeat,
 			})
 			.map(({ ref, lead, middle, lone, end, repeat }) => ({

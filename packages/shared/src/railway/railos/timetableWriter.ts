@@ -67,6 +67,9 @@ class ServiceWriter {
 	private seenLocation = false;
 	private timesWithSeconds = 0;
 
+	/** why: `standing` is whether the train is at a stop, which is all RailOS has to tell a lone departure from an arrival. */
+	constructor(private standing: boolean) {}
+
 	note(text: string): void {
 		this.notes.push(text);
 	}
@@ -138,7 +141,11 @@ class ServiceWriter {
 		return written;
 	}
 
-	/** why: a lone time has no label in the file; the reader takes it as a departure until a location has been seen, then as an arrival. */
+	/** why: a lone time has no label in the file, so RailOS takes each in turn as leaving the last stop or reaching the next. */
+	loneTimeRead(): "arrival" | "departure" {
+		return this.standing ? "departure" : "arrival";
+	}
+
 	stopTimes({ arrive, depart, location }: ActionOf<"stop">): string[] {
 		if (arrive !== undefined && depart !== undefined) {
 			return [this.clock(arrive), this.clock(depart)];
@@ -146,14 +153,38 @@ class ServiceWriter {
 		const time = arrive ?? depart;
 		if (time === undefined) throw new UnwritableError("it has no time");
 		const booked = arrive === undefined ? "departure" : "arrival";
-		const read = this.seenLocation ? "arrival" : "departure";
+		// why: our own timetables use the same label for every lone time after the first location, so only an unusual one is worth a word.
+		const usual = this.seenLocation ? "arrival" : "departure";
+		const read = this.loneTimeRead();
 		const written = this.clock(time);
-		if (booked !== read) {
+		if (booked !== usual && booked !== read) {
 			this.note(
-				`the only time at "${location}" is ${written}, booked as its ${booked}, but it may be read as its ${read}.`,
+				`the only time at "${location}" is ${written}, booked as its ${booked}, but RailOS will read it as its ${read}.`,
 			);
 		}
 		return [written];
+	}
+
+	/** why: RailOS refuses the file for a longer dwell than its default on a departure. */
+	dwell(stop: ActionOf<"stop">): string[] {
+		const { minDwellSeconds: seconds, location } = stop;
+		if (seconds === undefined) return [];
+		const leaving = isLoneTime(stop) && this.loneTimeRead() === "departure";
+		if (leaving && seconds > DWELL.least) {
+			this.note(
+				`the minimum dwell ${seconds} at "${location}" was left out; RailOS only allows one on an arrival.`,
+			);
+			return [];
+		}
+		return [this.whole(seconds, DWELL, "minimum dwell")];
+	}
+
+	/** why: RailOS refuses the file for a warning on either of these. */
+	private warningPrefix({ kind, warning }: Action): string {
+		if (!warning) return "";
+		if (kind !== "finishRemainHere" && kind !== "finishJoin") return "W";
+		this.note("the warning on its finish was left out; RailOS allows none.");
+		return "";
 	}
 
 	action(action: Action): string {
@@ -161,9 +192,32 @@ class ServiceWriter {
 		const fields = [...time, ...writeFields(action.kind, action, this)];
 		if (action.kind === "stop" || action.kind === "pass") {
 			this.seenLocation = true;
+			this.standing = isLoneTime(action) && !this.standing;
 		}
-		return `${action.warning ? "W" : ""}${fields.join(";")}`;
+		return `${this.warningPrefix(action)}${fields.join(";")}`;
 	}
+}
+
+const isLoneTime = (action: Action): boolean =>
+	action.kind === "stop" &&
+	(action.arrive === undefined || action.depart === undefined);
+
+/** why: what only a train on the move can do next, by RailOS's own order of events. */
+const needsMoving = (action: Action): boolean =>
+	action.kind === "pass" ||
+	action.kind === "finishExit" ||
+	(action.kind === "stop" && !isLoneTime(action));
+
+/** why: RailOS looks at the track a new train starts on. The timetable alone shows the same, since a train already at its first stop can only leave it. */
+function startsStanding({ actions, train }: Service): boolean {
+	const [start, first, second] = actions;
+	if (start?.kind !== "startNew" || !first) return true;
+	if ((train?.startSpeedKmh ?? 0) > 0 || needsMoving(first)) return false;
+	if (first.kind !== "stop" || !second) return true;
+	return (
+		needsMoving(second) ||
+		(second.kind === "stop" && second.location !== first.location)
+	);
 }
 
 const wholeMinute = (time: SimTime): SimTime => Math.floor(time / 60) * 60;
@@ -189,10 +243,7 @@ function splitFields(
 
 function stopFields(stop: ActionOf<"stop">, w: ServiceWriter): string[] {
 	const location = w.location(stop.location);
-	const fields = [...w.stopTimes(stop), location];
-	const dwell = stop.minDwellSeconds;
-	if (dwell === undefined) return fields;
-	return [...fields, w.whole(dwell, DWELL, "minimum dwell")];
+	return [...w.stopTimes(stop), location, ...w.dwell(stop)];
 }
 
 function exitIds(exits: Cell[], w: ServiceWriter): string {
@@ -341,9 +392,15 @@ function writeActions(actions: Action[], w: ServiceWriter): string[] {
 const isWholeWithin = (value: number, { least, most }: Limits): boolean =>
 	Number.isInteger(value) && value >= least && value <= most;
 
+const lastTimeOf = (action: Action): SimTime =>
+	Math.max(
+		actionTime(action) ?? 0,
+		action.kind === "stop" ? (action.depart ?? 0) : 0,
+	);
+
 function fitsRailos(repeat: Repeat, { ref, actions }: Service): boolean {
 	const { intervalMinutes, headcodeIncrement, count } = repeat;
-	const lastTime = Math.max(...actions.map((a) => actionTime(a) ?? 0));
+	const lastTime = Math.max(...actions.map(lastTimeOf));
 	return (
 		isWholeWithin(intervalMinutes, REPEAT_MINUTES) &&
 		isWholeWithin(headcodeIncrement, REPEAT_INCREMENT) &&
@@ -418,7 +475,7 @@ export function writeRailosTimetable(
 	const omitted = new Set<ServiceRef>();
 	for (const service of timetable.services) {
 		const name = `Service "${service.ref}"`;
-		const w = new ServiceWriter();
+		const w = new ServiceWriter(startsStanding(service));
 		try {
 			entries.push(writeService(service, w));
 			warnings.push(...w.allNotes().map((note) => `${name}: ${note}`));
