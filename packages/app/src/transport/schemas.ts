@@ -116,6 +116,7 @@ const logLine = z.object({
 	time: z.number(),
 	level: z.enum(["info", "warning", "error"]),
 	text: z.string(),
+	screen: z.string().optional(),
 }) satisfies z.ZodType<LogLine>;
 
 const timetableRow = z.object({

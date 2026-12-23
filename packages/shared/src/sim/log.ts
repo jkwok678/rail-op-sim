@@ -65,27 +65,46 @@ export class PerformanceLog {
 
 	constructor(private readonly counters: Counters) {}
 
-	private add(time: number, level: LogLevel, text: string): void {
+	private add(
+		time: number,
+		level: LogLevel,
+		text: string,
+		onScreen: boolean,
+	): void {
 		const prefix =
 			level === "error" ? " ERROR:" : level === "warning" ? " WARNING:" : ":";
-		this.lines.push({
+		const line: LogLine = {
 			time,
 			level,
 			text: `${clockText(time)}${prefix} ${text}`,
-		});
+		};
+		// why: the on-screen text never carries the level word, as in RailOS `Display->WarningLog`.
+		if (onScreen) line.screen = `${clockText(time)}: ${text}`;
+		this.lines.push(line);
 	}
 
-	/** why: RailOS turns the normal line of a `W` action into a warning, rather than adding a second. */
+	/** why: RailOS turns the normal line of a `W` action into a warning, rather than adding a second. A `W` line is also shown on screen. */
 	info(time: number, text: string, warned = false): void {
-		this.add(time, warned ? "warning" : "info", text);
+		this.add(time, warned ? "warning" : "info", text, warned);
 	}
 
+	/** why: a warning RailOS keeps in the log only. */
 	warning(time: number, text: string): void {
-		this.add(time, "warning", text);
+		this.add(time, "warning", text, false);
+	}
+
+	/** why: a line RailOS also sends to `Display->WarningLog`, which is the one place the player is told while the map is in view. */
+	warningOnScreen(time: number, text: string): void {
+		this.add(time, "warning", text, true);
 	}
 
 	error(time: number, text: string): void {
-		this.add(time, "error", text);
+		this.add(time, "error", text, false);
+	}
+
+	/** why: as `warningOnScreen`, for a RailOS line that is an error in the log but still shown on screen. */
+	errorOnScreen(time: number, text: string): void {
+		this.add(time, "error", text, true);
 	}
 
 	timed(
@@ -97,7 +116,12 @@ export class PerformanceLog {
 	): void {
 		const mins = minutesLate(time, booked);
 		this.count(kind, mins);
-		this.add(time, warned ? "warning" : "info", `${text}${latenessText(mins)}`);
+		this.add(
+			time,
+			warned ? "warning" : "info",
+			`${text}${latenessText(mins)}`,
+			warned,
+		);
 	}
 
 	private count(kind: TimedKind, mins: number): void {

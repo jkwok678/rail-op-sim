@@ -22,6 +22,18 @@ describe("SettingsMenu", () => {
 		expect(useEditorStore.getState().saveFormat).toBe("yaml");
 	});
 
+	it("switches the warning sound off and on", () => {
+		useEditorStore.setState({ warningSound: true });
+		render(<SettingsMenu />);
+		fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+		const item = screen.getByRole("menuitemcheckbox", {
+			name: "Warning sound",
+		});
+		expect(item.getAttribute("aria-checked")).toBe("true");
+		fireEvent.click(item);
+		expect(useEditorStore.getState().warningSound).toBe(false);
+	});
+
 	it("toggles Show track info, Show train info, and Show train timetable", () => {
 		render(<SettingsMenu />);
 		fireEvent.click(screen.getByRole("button", { name: "Settings" }));

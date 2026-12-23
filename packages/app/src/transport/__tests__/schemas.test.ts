@@ -181,6 +181,13 @@ describe("engineToHostSchema", () => {
 				lines: [{ time: 1, level: "info", text: "hello" }],
 			}).success,
 		).toBe(true);
+		const withScreen = engineToHostSchema.safeParse({
+			type: "log",
+			lines: [{ time: 1, level: "warning", text: "t", screen: "00:00:01: t" }],
+		});
+		expect(withScreen.success && withScreen.data).toMatchObject({
+			lines: [{ screen: "00:00:01: t" }],
+		});
 		expect(
 			engineToHostSchema.safeParse({
 				type: "timetables",

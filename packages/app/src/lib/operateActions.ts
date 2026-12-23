@@ -5,6 +5,7 @@ import {
 	performanceLogFileName,
 	performanceLogText,
 } from "#/lib/performanceLog";
+import { primeWarningSound } from "#/lib/warningSound";
 import { type LockPrompt, useOperateStore } from "#/store/operate-store";
 import { fetchFullLog, quietSimCommand, simCommand } from "#/store/sim-bridge";
 import { useTimetableStore } from "#/store/timetable-store";
@@ -12,6 +13,8 @@ import { useTimetableStore } from "#/store/timetable-store";
 /** why: one place, so the operate panel and the keyboard cannot disagree. */
 
 export function runOrPause(): void {
+	// why: browsers keep sound off until the player has acted, and pressing Run is that act.
+	primeWarningSound();
 	const run = useOperateStore.getState().view?.run;
 	void simCommand({ type: run === "running" ? "pause" : "run" });
 }
@@ -176,4 +179,22 @@ export async function lockRoute(): Promise<void> {
 export function keepRoute(): void {
 	const prompt = takeLockPrompt();
 	if (prompt) restartClock(prompt);
+}
+
+/**
+ * why: RailOS stops the clock while the pointer is over a warning (InterfaceUnit.cpp:10633).
+ * Only a clock this started is started again, so a pause the player chose stays.
+ */
+export function holdClockForWarnings(hold: boolean): void {
+	const store = useOperateStore.getState();
+	if (hold) {
+		if (store.clockHeldByWarnings || store.view?.run !== "running") return;
+		store.setClockHeldByWarnings(true);
+		void quietSimCommand({ type: "pause" });
+		return;
+	}
+	if (!store.clockHeldByWarnings) return;
+	store.setClockHeldByWarnings(false);
+	// why: sent whatever the view says, as the pointer can leave before the view has caught up with the pause. A clock already running refuses it.
+	void quietSimCommand({ type: "run" });
 }

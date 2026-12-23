@@ -23,6 +23,8 @@ export function SettingsMenu() {
 	);
 	const showGrid = useEditorStore((s) => s.showGrid);
 	const toggleShowGrid = useEditorStore((s) => s.toggleShowGrid);
+	const warningSound = useEditorStore((s) => s.warningSound);
+	const toggleWarningSound = useEditorStore((s) => s.toggleWarningSound);
 	const saveFormat = useEditorStore((s) => s.saveFormat);
 	const setSaveFormat = useEditorStore((s) => s.setSaveFormat);
 
@@ -100,6 +102,18 @@ export function SettingsMenu() {
 						</span>
 						<span className="flex size-4 items-center justify-center border border-border [&_svg]:size-3">
 							{showGrid ? <Check weight="bold" /> : null}
+						</span>
+					</button>
+					<button
+						type="button"
+						role="menuitemcheckbox"
+						aria-checked={warningSound}
+						onClick={toggleWarningSound}
+						className="flex w-full items-center justify-between gap-2 px-2 py-1.5 hover:bg-muted hover:text-foreground"
+					>
+						<span>Warning sound</span>
+						<span className="flex size-4 items-center justify-center border border-border [&_svg]:size-3">
+							{warningSound ? <Check weight="bold" /> : null}
 						</span>
 					</button>
 					<Separator className="my-1" />

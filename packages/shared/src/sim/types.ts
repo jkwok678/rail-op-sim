@@ -168,6 +168,8 @@ export interface LogLine {
 	time: SimTime;
 	level: LogLevel;
 	text: string;
+	/** why: set only on a line RailOS also shows over the map. Sessions saved before this have none, so they replay nothing. */
+	screen?: string | undefined;
 }
 
 /** why: RailOS performance counters. Minutes are whole minutes, matching the operate display. */

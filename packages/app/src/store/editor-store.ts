@@ -192,6 +192,7 @@ export interface EditorState extends DisplaySettings {
 	toggleShowTrainTimetable: () => void;
 	toggleShowGrid: () => void;
 	toggleFlashWarnings: () => void;
+	toggleWarningSound: () => void;
 	setSaveFormat: (format: MapFileFormat) => void;
 	toggleShortcuts: () => void;
 	setShortcuts: (open: boolean) => void;
@@ -362,6 +363,7 @@ export const useEditorStore = create<EditorState>((set) => ({
 		}),
 	toggleShowGrid: () => set((s) => ({ showGrid: !s.showGrid })),
 	toggleFlashWarnings: () => set((s) => ({ flashWarnings: !s.flashWarnings })),
+	toggleWarningSound: () => set((s) => ({ warningSound: !s.warningSound })),
 	setSaveFormat: (format) => {
 		debugLog("store", `setSaveFormat: ${format}`);
 		preloadFormat(format);

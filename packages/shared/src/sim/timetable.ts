@@ -245,7 +245,10 @@ function reportBlocked(
 	why: string,
 ): void {
 	if (run.blockedReported) return;
-	ctx.log.warning(ctx.state.time, `${headcode} is unable to start: ${why}.`);
+	ctx.log.warningOnScreen(
+		ctx.state.time,
+		`${headcode} is unable to start: ${why}.`,
+	);
 	run.blockedReported = true;
 }
 
@@ -740,7 +743,7 @@ function isClearToLeave(
 		? "can't depart because there is a train in front"
 		: "can't depart because it has no power";
 	reportOnce(train, () =>
-		log.warning(
+		log.warningOnScreen(
 			state.time,
 			`${train.headcode} ${why} at ${standingAt(ctx, train)}`,
 		),
@@ -1143,7 +1146,7 @@ function splitTrain(
 	const where = splitLocation(ctx, train);
 	if (!where) {
 		reportOnce(train, () =>
-			ctx.log.error(
+			ctx.log.errorOnScreen(
 				ctx.state.time,
 				`${train.headcode} failed to split - location too short at ${standingAt(ctx, train)}`,
 			),
@@ -1153,7 +1156,7 @@ function splitTrain(
 	const ends = splitEnds(ctx, train, where);
 	if (ends === "short") {
 		reportOnce(train, () =>
-			ctx.log.error(
+			ctx.log.errorOnScreen(
 				ctx.state.time,
 				`${train.headcode} failed to split - location too short at ${where}`,
 			),
@@ -1166,7 +1169,7 @@ function splitTrain(
 		const why =
 			ends === "points" ? "points set wrongly" : "other train obstructing";
 		reportOnce(train, () =>
-			ctx.log.warning(
+			ctx.log.warningOnScreen(
 				ctx.state.time,
 				`${train.headcode} unable to split - ${why} at ${where}`,
 			),
@@ -1429,7 +1432,7 @@ function joinedBy(
 	const partner = joinPartner(ctx, train, a.otherRef, "finishJoin");
 	if (!partner || !trainsAdjacent(ctx, train, partner)) {
 		reportOnce(train, () =>
-			ctx.log.warning(
+			ctx.log.warningOnScreen(
 				ctx.state.time,
 				`${train.headcode} waiting to be joined by ${linkedHeadcode(ctx, train, a.otherRef)} at ${where}`,
 			),
@@ -1449,7 +1452,7 @@ function awaitJoin(
 	const partner = joinPartner(ctx, train, a.otherRef, "joinedBy");
 	if (partner && trainsAdjacent(ctx, train, partner)) return;
 	reportOnce(train, () =>
-		ctx.log.warning(
+		ctx.log.warningOnScreen(
 			ctx.state.time,
 			`${train.headcode} waiting to join ${linkedHeadcode(ctx, train, a.otherRef)} at ${standingAt(ctx, train)}`,
 		),
