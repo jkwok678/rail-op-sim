@@ -13,9 +13,9 @@ Routes, signals, crossings, calling-on, timetabled running and signaller control
 | Phase | Gap | PRs |
 |---|---|---|
 | A | **Feedback while operating.** Warnings, reminders, score, clock | 8 |
-| B | **Disruptions.** Delays, failures, speed restrictions | 5 |
-| C | **Timetable tools.** Copy, shift, sort, expand, print, analyse | 8 |
-| D | **Building tools.** Area editing, home view, heatmaps, pictures | 9 |
+| B | **Disruptions.** Delays, failures, speed restrictions | 8 |
+| C | **Timetable tools.** Copy, shift, sort, expand, print, analyse | 11 |
+| D | **Building tools.** Area editing, home view, heatmaps, pictures | 18 |
 
 **Playing a session matches RailOS after A and B.** C and D are for people making railways and timetables. They don't depend on A or B, so they can go alongside.
 
@@ -33,28 +33,43 @@ Size is an estimate of production code, without tests. **S** is under 100 lines,
 | A6 | Overall score and rating | M | – | Merged |
 | A7 | Save the performance log to a file | S | A6 | Merged |
 | A8 | Slower clock speeds, and jumping the clock forward | S | – | Merged |
-| B1 | Seeded random numbers, and random delays | M | A3, A6 | Proposed |
-| B2 | Train failures, repair and rescue | M | A5, B1 | Proposed |
-| B3 | Points failures | M | B1 | Proposed |
-| B4 | Signal failures | M | B3 | Proposed |
-| B5 | Temporary speed restrictions | M | B3 | Proposed |
-| C1 | Copy, paste, duplicate and reorder services | M | – | Proposed |
+| B1a | Seeded random numbers, and messages that stop the clock | M | A3, A6 | Proposed |
+| B1b | Random delays | M | B1a | Proposed |
+| B2a | Train failures and repair | M | A5, B1a | Proposed |
+| B2b | Rescue, and failures in the score | S | B1b, B2a | Proposed |
+| B3a | Points failures in the engine | M | B1a | Proposed |
+| B3b | Points failures on the map, and the failure setting | M | B3a | Proposed |
+| B4 | Signal failures | M | B3b | Proposed |
+| B5 | Temporary speed restrictions | S | B3b | Proposed |
+| C1 | Cut, copy, paste and move services | M | – | Proposed |
 | C2 | Shift a service's times | S | – | Proposed |
-| C3 | View services by headcode or by time | S | – | Proposed |
-| C4 | Reverse a service, and expand its repeats | M | C1 | Proposed |
+| C3 | Sort the list by reference or by time | S | C1 | Proposed |
+| C4a | Reverse a service | M | C1 | Proposed |
+| C4b | Expand repeats | M | C1, C5 | Proposed |
 | C5 | Keep timetable comments | M | C1 | Proposed |
-| C6 | Export a readable timetable | M | – | Proposed |
-| C7 | Conflict analysis: arrivals, departures and platforms | M | – | Proposed |
-| C8 | Conflict analysis: directions | M | C7 | Proposed |
+| C6a | Export a text list in time order | M | – | Proposed |
+| C6b | Export a spreadsheet, one column for each train | S | C6a | Proposed |
+| C7a | Analysis: more trains than platforms | M | C6a | Proposed |
+| C7b | Analysis: arrivals and departures close together | M | C6b, C7a | Proposed |
+| C8 | Analysis: directions | M | C7a | Proposed |
+| D0 | Fix four split points that join the wrong rails | S | – | Proposed |
 | D1 | Select an area, and delete it | M | – | Proposed |
-| D2 | Cut, copy and paste an area | M | D1 | Proposed |
-| D3 | Mirror, flip and rotate an area | M | D2 | Proposed |
-| D4 | Fill an area, and set its speed, length and directions | M | D1 | Proposed |
-| D5 | Home view | M | – | Proposed |
-| D6 | Speed and length heatmaps | S | – | Proposed |
-| D7 | Save the map as an image | S | D5 | Proposed |
-| D8 | Pictures on the map | M | D2, D5 | Proposed |
-| D9 | Right-hand signals, and long service references | S | – | Proposed |
+| D2a | Copy and place an area in `shared`, with nothing on screen yet | M | D1 | Proposed |
+| D2b | Cut, copy and paste on the map | M | D2a | Proposed |
+| D2c | Paste into a railway in another tab | S | D2b | Proposed |
+| D3a | The table of which piece becomes which | M | D0 | Proposed |
+| D3b | Mirror, flip and rotate an area | M | D2b, D3a | Proposed |
+| D4a | Fill an area | S | D1 | Proposed |
+| D4b | Set an area's speed, length and directions | M | D1 | Proposed |
+| D5a | Fit to view frames the railway | S | – | Proposed |
+| D5b | Home view | M | D5a | Proposed |
+| D6 | Speed and length heatmaps | M | – | Proposed |
+| D7 | Save the map as an image | M | D5a | Proposed |
+| D8a | Pictures in the railway file and on the map | M | – | Proposed |
+| D8b | Place, move and remove pictures | M | D8a | Proposed |
+| D8c | Import pictures from RailOS, and move them with an area | S | D8b, D3b | Proposed |
+| D9a | Right-hand signals | S | – | Proposed |
+| D9b | Long service references | S | – | Proposed |
 
 ---
 
@@ -130,65 +145,15 @@ A text file with the whole log, then the summary, score and rating.
 
 ## Phase B: Disruptions
 
-Everything here is off by default, and is chosen as none, minor, moderate or major. **Delays and failures are separate settings.** Both can be changed while running. The train failure rate is set before the clock starts.
+**The rules, design and tests are in [DISRUPTIONS_PLAN.md](DISRUPTIONS_PLAN.md).** In short:
 
-Each failure adds a warning and a log line, and stops the clock with a message, as RailOS does.
-
-### B1: Seeded random numbers, and random delays (§9.1)
-
-The engine has no random source. It needs one that a saved session resumes exactly.
-
-- A small generator whose state is a field in `SimState`. The host passes in the seed, so the engine stays free of `Math.random`.
-- One function that every chance goes through.
-- Delays, drawn as a train's departure time is worked out: `factor × ln(cutoff ÷ r)` minutes, with `r` from 0 to 9,999.
-
-| | Cutoff | Factor |
-|---|---|---|
-| Minor | 2,000 | 1.5 |
-| Moderate | 3,000 | 3 |
-| Major | 3,500 | 6 |
-
-- Under a minute is dropped, and no new delay comes within five minutes of the last.
-- Actions Due shows `+` after the headcode. The score takes the lost minutes off the lateness.
-
-**Tests:** the determinism property covers all of B: same seed and same commands, same session, including across a save. With everything off, no numbers are drawn and today's sessions play out unchanged.
-
-### B2: Train failures, repair and rescue (§9.2, manual 6.11)
-
-- The mean number of hours between failures for each train, from 0 (never) to 9,999.
-- A failed train loses power and coasts. It still obeys signals and brakes. The coasting is already built.
-- Not for trains that have no power, are at an exit, are finished or wrecked, or are stopped under signaller control.
-- **Repair** in the train menu, once it has stopped and is under signaller control.
-- **Rescue** by joining it with another train. The joint train has the rescuer's power. A failed train cannot finish by joining another on its timetable.
-
-**Look at:** the original power has to be kept, as `powerW` is what gets lost.
-
-### B3: Points failures (§9.3, manual 6.13)
-
-- A chance of 1 in 1,000, 400 or 200 each time points move, by hand or for a route.
-- Failed points stay as they lie, with a 10 km/h limit. If they fail while a route is being set, the route is refused. Later routes may use them as they lie, and otherwise look for another way.
-- Repaired after 10 to 180 minutes. The expected time shows when hovering over them.
-- Marked on the map with a square.
-
-This PR adds what B4 and B5 share: the list of failed elements, their repair times, the square and the message.
-
-**Look at:** both ends of a crossover move together. In RailOS each end has its own chance of failing, and if either does, neither moves.
-
-### B4: Signal failures (§9.3)
-
-- A chance of 1 in 2,000, 1,000 or 500, when a route is set from the signal or a timetabled train passes it.
-- A failed signal stays red. Routes can still be set through it, but only a train under signaller control can pass it.
-- The artwork is already in the repo (`signal<Dir>Failed.svg` and `shunt<Dir>Failed.svg`).
-
-**Look at:** we work out every signal again on each step, where RailOS changes them one at a time. Draw the chance at those two events, never inside `computeAspects`. The signal behind must also treat it as red.
-
-### B5: Temporary speed restrictions (§9.4)
-
-- Appear at random on plain track, about once in 200, 100 or 50 days for each element. On a railway with 1,000 of them, that is one about every 5 hours at minor and every 1.2 hours at major.
-- A 10 km/h limit until lifted, after 10 to 180 minutes.
-- `speedLimit` in `trains.ts` takes the lower of the two limits. The railway itself isn't changed. Failed points use the same rule, and Actions Due already reads it.
-
-**Look at:** one can appear just in front of a fast train. It must slow as well as it can, not stop dead.
+- Everything is off by default. Delays and failures are separate settings, each none, minor, moderate or major, and both can change while running. The train failure rate is set before the clock starts.
+- Each failure, and each repair of points, signals or track, stops the clock with a message, as RailOS does.
+- **B1:** a random source that a saved session resumes exactly, then random delays at stations.
+- **B2:** trains that lose power and coast, to be repaired or rescued by another train.
+- **B3:** points that stick as they lie, with a 10 km/h limit. This adds what B4 and B5 share.
+- **B4:** signals that stay red.
+- **B5:** 10 km/h limits that appear on plain track.
 
 This closes M25 and M26 as RailOS does them. The parts of those milestones that go further are dropped.
 
@@ -196,101 +161,28 @@ This closes M25 and M26 as RailOS does them. The parts of those milestones that 
 
 ## Phase C: Timetable tools
 
-All of these go through `commit()` in `timetable-store.ts`, so each is one undo step.
+The detail is in [TIMETABLE_TOOLS_PLAN.md](TIMETABLE_TOOLS_PLAN.md). In short:
 
-### C1: Copy, paste, duplicate and reorder services
-
-- Copy, cut and paste a whole service, and duplicate it in one click. A copy gets the next free reference.
-- Move a service up or down the list. Order matters: when several trains are waiting to come on, they are tried in list order.
-
-### C2: Shift a service's times
-
-Add or take off a number of minutes from every time in the service, in one step. Nothing may go below 00:00.
-
-### C3: View services by headcode or by time
-
-A choice of view. The stored order doesn't change, unlike RailOS, where sorting and then editing can lose work. A separate action saves the sorted order for people who want it.
-
-### C4: Reverse a service, and expand its repeats
-
-- Reverse the order of a service's stops for its return working, for the author to retime.
-- Turn a repeating service into separate ones, along with every service linked to it by a split, join or new service.
-
-**Look at:** the links. Each expanded service needs its own reference, and its partners must point to the matching one.
-
-### C5: Keep timetable comments
-
-A comment is an entry in the list with no train. It is kept when importing and exporting `.ttb`, and in our own files. This removes one of the three import warnings.
-
-**Look at:** the timetable format is `version: 1`. An optional field keeps old files loading.
-
-### C6: Export a readable timetable (manual 5.10)
-
-Two files: a CSV with a column for each train, and a text list in time order. The second is close to what a perfect session's log would say. Repeats are written out.
-
-### C7 and C8: Conflict analysis (manual 5.12)
-
-- **C7:** services that arrive or depart within a chosen number of minutes of each other at the same place, and places with more trains than platforms. Likely problems come first.
-- **C8:** trains that start facing the wrong way, and changes of direction that are missing or look unnecessary, followed through splits, joins and new services.
-
-RailOS writes a spreadsheet. We should list these beside the timetable, where clicking one opens the service, as validation problems do now.
+- **C1 to C3:** cut, copy, paste and move services, shift their times, and sort the list without changing the stored order.
+- **C4a and C4b:** reverse a service for its return working, and turn repeats into separate services.
+- **C5:** keep comments, which removes one of the three import warnings.
+- **C6a and C6b:** a text list in time order, and a spreadsheet with a column for each train.
+- **C7a to C8:** find too many trains for the platforms, trains close together, and trains facing the wrong way. The results are listed beside the timetable and can be saved.
 
 ---
 
 ## Phase D: Building tools
 
-### D1: Select an area, and delete it
+The detail is in [BUILDING_TOOLS_PLAN.md](BUILDING_TOOLS_PLAN.md). In short:
 
-Drag a rectangle with the Select tool. Everything inside is outlined, and Delete removes it in one undo step. This is the base for D2 to D4.
-
-### D2: Cut, copy and paste an area (manual 3.5)
-
-- A paste follows the pointer until it is placed, and replaces what is under it. Say how much it will replace.
-- Speeds, lengths, directions and labels come along. Location names come with a cut but not with a copy, as two places cannot share a name.
-- Portals whose partner is outside the area come unpaired.
-
-**Look at:** the timetable refers to cells. Moving an entry or exit breaks those references, so the validator must say so.
-
-### D3: Mirror, flip and rotate an area
-
-- Mirror, flip, and rotate by 90° and 180°. Track, signals, points, platforms and directions turn with it.
-- Text stays horizontal.
-- RailOS only rotates squares by 90°. With a floating paste we can turn any rectangle.
-
-**Look at:** the table of which piece becomes which. **Tests:** mirroring twice, flipping twice and rotating four times each give back the original, for every kind of piece.
-
-### D4: Fill an area, and set its speed, length and directions
-
-- Fill the empty cells of an area with the chosen piece.
-- Set speed and length for every track in it, or allow both directions.
-- Put every track in the railway back to the default speed and length.
-
-### D5: Home view
-
-- Save the current view as home, with the railway. Home returns to it, and a railway opens there.
-- With none saved, frame the whole railway. Today it always frames a fixed area around the origin.
-- Import it from `.rly`, which removes the second import warning.
-
-### D6: Speed and length heatmaps
-
-Shade all track from lowest to highest, for speed or for length, with a key. A setting swaps the ends of the scale. Today's colours show only what differs from the default, and stay as they are.
-
-### D7: Save the map as an image
-
-A PNG of the whole railway: plain, with the grid, with preferred directions, or as it looks while operating.
-
-**Look at:** a large railway is bigger than a browser allows in one image. Draw it in tiles or scale it down.
-
-### D8: Pictures on the map
-
-Place, move and remove an image behind the track. This removes the last import warning.
-
-**Look at:** where the image goes. RailOS keeps only its file name, so sharing a railway loses the pictures. Keep the image in our file, with a size limit. A RailOS import can only name the missing pictures and ask for them. This may need two PRs.
-
-### D9: Right-hand signals, and long service references
-
-- Show signals to the right of the track. In RailOS this is a display choice that isn't stored with the railway, and it reuses the same artwork.
-- Show the full reference above a train when it is longer than four characters. The train itself keeps showing the last four.
+- **D0:** fix four split points that join the wrong rails today. The RailOS import also leaves them out.
+- **D1 to D2c:** select an area, delete it, and cut, copy and paste it, also between tabs. Station names come with a cut but not with a copy.
+- **D3a and D3b:** mirror, flip and rotate. The table of which piece becomes which agrees with RailOS's own.
+- **D4a and D4b:** fill an area, and set its speed, length and directions.
+- **D5a and D5b:** make fit to view frame the railway, and save a home view with it. This removes the second import warning.
+- **D6 and D7:** speed and length heatmaps on RailOS's fixed scale, and the map as a PNG.
+- **D8a to D8c:** pictures behind the track, kept in our file. This removes the last import warning.
+- **D9a and D9b:** signals on the right of the track, and long service references above trains. Both are display settings.
 
 ---
 
@@ -299,10 +191,10 @@ Place, move and remove an image behind the track. This removes the last import w
 Keep at most three open at once.
 
 1. **A1**, then **A2 → A3 → A4**. Warnings are how the player hears about everything in B. A5, A6 and A8 are independent and fill the gaps.
-2. **B1**, then **B2** and **B3**, then **B4** and **B5**. This is the biggest gap in how the game plays.
-3. **C1, C2, C3**. Small, and they save authors the most time.
-4. **D1 → D2 → D3**, then D4.
-5. **The rest:** A7, C4 to C8, D5 to D9, in any order. D5 is worth doing early, as it fixes a fault as well.
+2. **B1a → B1b → B2a → B2b → B3a → B3b**, then **B4** and **B5**. This is the biggest gap in how the game plays.
+3. **C1, C2, C3**. They save authors the most time.
+4. **D0** and **D5a**, which fix faults, then **D1 → D2a → D2b → D3a → D3b**, then D4a and D4b.
+5. **The rest:** A7, C4a to C8 (in the order its plan gives), and the rest of D.
 
 Update the tutorials when a PR changes something they teach. A3, A5 and D1 might.
 
