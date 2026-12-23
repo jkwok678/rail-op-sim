@@ -97,9 +97,15 @@ export async function downloadDocument(
 	format: DocumentFileFormat,
 	filename: string,
 ): Promise<void> {
-	const blob = new Blob([await encodeDocument(data, format)], {
-		type: format === "yaml" ? "application/yaml" : "application/json",
-	});
+	downloadBlob(
+		new Blob([await encodeDocument(data, format)], {
+			type: format === "yaml" ? "application/yaml" : "application/json",
+		}),
+		filename,
+	);
+}
+
+export function downloadBlob(blob: Blob, filename: string): void {
 	const url = URL.createObjectURL(blob);
 	const a = document.createElement("a");
 	a.href = url;

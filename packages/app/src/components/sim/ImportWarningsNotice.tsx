@@ -28,10 +28,24 @@ export function ImportWarningsList({
 	);
 }
 
+const IMPORT_TEXT = {
+	verb: "imported",
+	outcome: "parts RailOS could not hand over were left out.",
+	show: "Show what was left out",
+};
+const EXPORT_TEXT = {
+	verb: "exported",
+	outcome: "parts a RailOS file cannot hold were changed or left out.",
+	show: "Show what was changed or left out",
+};
+
 /** why: an import that skipped parts of a file must say so after the dialog that started it has closed. */
 export function ImportWarningsNotice() {
 	const fileNames = useImportNoticeStore((s) => s.fileNames);
 	const warnings = useImportNoticeStore((s) => s.warnings);
+	const text = useImportNoticeStore((s) =>
+		s.exported ? EXPORT_TEXT : IMPORT_TEXT,
+	);
 	const dismiss = useImportNoticeStore((s) => s.dismiss);
 
 	if (warnings.length === 0) return null;
@@ -43,18 +57,15 @@ export function ImportWarningsNotice() {
 		>
 			<div className="flex items-center gap-2">
 				<span className="flex-1">
-					{fileNames.join(" and ")} imported with{" "}
-					{warnings.length === 1 ? "1 warning" : `${warnings.length} warnings`}:
-					parts RailOS could not hand over were left out.
+					{fileNames.join(" and ")} {text.verb} with{" "}
+					{warnings.length === 1 ? "1 warning" : `${warnings.length} warnings`}:{" "}
+					{text.outcome}
 				</span>
 				<button type="button" className="underline" onClick={dismiss}>
 					Dismiss
 				</button>
 			</div>
-			<ImportWarningsList
-				summary="Show what was left out"
-				warnings={warnings}
-			/>
+			<ImportWarningsList summary={text.show} warnings={warnings} />
 		</div>
 	);
 }
