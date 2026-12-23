@@ -238,6 +238,7 @@ describe("OperatePanel", () => {
 						segs: [],
 						next: "arr Barton 06:10",
 						timetableIndex: 0,
+						arrived: false,
 						workingDone: false,
 						signallerControl: true,
 						signallerMode: "stop",

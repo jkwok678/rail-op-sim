@@ -30,6 +30,7 @@ const train = (over: Partial<TrainView> = {}): TrainView => ({
 	segs: [],
 	next: "",
 	timetableIndex: 1,
+	arrived: false,
 	workingDone: false,
 	signallerControl: false,
 	signallerMode: "stop",
@@ -96,8 +97,48 @@ describe("TrainDialogs", () => {
 		]);
 		fireEvent.click(screen.getByRole("option", { name: /Barton/ }));
 		fireEvent.click(screen.getByRole("button", { name: "Set reminder" }));
-		expect(sent).toEqual([{ type: "setActionReminder", trainId: 1, index: 2 }]);
+		expect(sent).toEqual([
+			{ type: "setActionReminder", trainId: 1, index: 2, departure: false },
+		]);
 		expect(useOperateStore.getState().trainDialog).toBeNull();
+	});
+
+	const splitStop = {
+		time: "06:05–06:07",
+		label: "Barton",
+		split: {
+			arrival: { time: "06:05", label: "arr Barton" },
+			departure: { time: "06:07", label: "dep Barton" },
+		},
+	};
+
+	it("lists a stop's arrival and departure apart", () => {
+		useOperateStore.setState({
+			timetables: { 1: [{ time: "06:00", label: "start" }, splitStop] },
+		});
+		useOperateStore.getState().openTrainDialog("setActionReminder", 1);
+		render(<TrainDialogs />);
+		expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
+			"06:05arr Barton",
+			"06:07dep Barton",
+		]);
+		fireEvent.click(screen.getByRole("option", { name: /dep Barton/ }));
+		fireEvent.click(screen.getByRole("button", { name: "Set reminder" }));
+		expect(sent).toEqual([
+			{ type: "setActionReminder", trainId: 1, index: 1, departure: true },
+		]);
+	});
+
+	it("lists only the departure once the train has arrived", () => {
+		useOperateStore.setState({
+			view: simView({ trains: [train({ arrived: true })] }),
+			timetables: { 1: [{ time: "06:00", label: "start" }, splitStop] },
+		});
+		useOperateStore.getState().openTrainDialog("setActionReminder", 1);
+		render(<TrainDialogs />);
+		expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
+			"06:07dep Barton",
+		]);
 	});
 
 	it("saves and clears a note", () => {

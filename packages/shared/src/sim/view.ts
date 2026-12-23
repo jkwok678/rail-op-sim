@@ -4,6 +4,7 @@ import { availableFollowOnService, canRestoreTimetable } from "./control";
 import { nodeOf, type RailGraph, type Seg } from "./graph";
 import { scoringBasis } from "./lateness";
 import {
+	hasArrived,
 	nextActionText,
 	nextEntrants,
 	nextExitArrivals,
@@ -37,6 +38,7 @@ function buildTrain(ctx: RunnerContext, t: Train): SimView["trains"][number] {
 		),
 		next: nextActionText(ctx, t),
 		timetableIndex: t.working.index,
+		arrived: hasArrived(ctx, t),
 		workingDone: t.working.done,
 		signallerControl: t.control.mode === "signaller",
 		signallerMode:

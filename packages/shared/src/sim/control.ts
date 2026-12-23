@@ -14,6 +14,7 @@ import {
 	actionsOf,
 	becomeService,
 	handoverTarget,
+	hasArrived,
 	isCommand,
 	mergeTrainInto,
 	onStopped,
@@ -221,7 +222,7 @@ export function handleTrainCommand(
 		case "setReminder":
 			return setReminder(ctx, cmd.trainId, cmd.reminder);
 		case "setActionReminder":
-			return setActionReminder(ctx, cmd.trainId, cmd.index);
+			return setActionReminder(ctx, cmd.trainId, cmd.index, cmd.departure);
 		default:
 			return null;
 	}
@@ -747,6 +748,7 @@ function setActionReminder(
 	ctx: RunnerContext,
 	trainId: number,
 	index: number,
+	departure: boolean,
 ): CommandResult {
 	const train = requireControllableTrain(ctx, trainId, "be given a reminder");
 	if ("ok" in train) return train;
@@ -764,11 +766,22 @@ function setActionReminder(
 		return fail(
 			"There is already a warning at this action, so a reminder is not needed.",
 		);
-	if (train.actionReminders.some((r) => r.ref === w.ref && r.index === index))
-		return ok("A reminder is already set at this action.");
-	train.actionReminders.push({ ref: w.ref, index });
 	const row = trainTimetableRows(ctx, train)[index];
-	const where = [row?.time, row?.label].filter(Boolean).join(" ");
+	if (departure && !row?.split)
+		return fail("That action has no separate departure.");
+	// why: once the train has arrived, RailOS lists only the departure of its stop.
+	const departing =
+		departure ||
+		(row?.split !== undefined && index === w.index && hasArrived(ctx, train));
+	if (
+		train.actionReminders.some(
+			(r) => r.ref === w.ref && r.index === index && r.departure === departing,
+		)
+	)
+		return ok("A reminder is already set at this action.");
+	train.actionReminders.push({ ref: w.ref, index, departure: departing });
+	const shown = row?.split?.[departing ? "departure" : "arrival"] ?? row;
+	const where = [shown?.time, shown?.label].filter(Boolean).join(" ");
 	ctx.log.info(
 		ctx.state.time,
 		`${train.headcode} Reminder set at event '${where}'.`,

@@ -16,6 +16,7 @@ function makeTrain(over: Partial<TrainView> = {}): TrainView {
 		],
 		next: "arr Brighton 06:30",
 		timetableIndex: 1,
+		arrived: false,
 		workingDone: false,
 		signallerControl: false,
 		signallerMode: "stop",
