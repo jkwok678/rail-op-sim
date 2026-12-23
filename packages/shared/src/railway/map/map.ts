@@ -416,6 +416,16 @@ export class Map_ {
 		return this.removeFrom(this.textList, t);
 	}
 
+	/** why: a name with nothing left to name would stay on the map as a label that belongs to nothing. */
+	deleteTextIfUnused(t: Text): void {
+		let used = false;
+		this.forEachTrack((track) => {
+			if (track.getText() === t) used = true;
+		});
+		const others = [...this.namedLocationList, ...this.concourseList];
+		if (!used && !others.some((el) => el.getText() === t)) this.deleteText(t);
+	}
+
 	getTextToMove(): Text | null {
 		return this.textToMove;
 	}

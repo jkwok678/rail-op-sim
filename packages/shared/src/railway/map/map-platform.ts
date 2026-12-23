@@ -120,7 +120,11 @@ export function removePlatform(map: Map_, x: number, y: number): boolean {
 	t.setPlatform1(false);
 	t.setPlatform2(false);
 	// why: bridge and underpass names are not platform-gated, so clearing platforms leaves their label.
-	if (t.getNamed() && t.data.kind !== "bridgeUnderpass") t.setText(null);
+	const label = t.data.kind === "bridgeUnderpass" ? null : t.getText();
+	if (label) {
+		t.setText(null);
+		map.deleteTextIfUnused(label);
+	}
 	return true;
 }
 
