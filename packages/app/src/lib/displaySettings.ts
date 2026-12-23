@@ -9,6 +9,7 @@ const displaySettings = z.object({
 	showTrackInfo: z.boolean().catch(false),
 	showTrainInfo: z.boolean().catch(false),
 	showTrainTimetable: z.boolean().catch(false),
+	flashWarnings: z.boolean().catch(true),
 });
 
 export type DisplaySettings = z.infer<typeof displaySettings>;

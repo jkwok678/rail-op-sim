@@ -225,3 +225,15 @@ describe("showTrainInfo and showTrainTimetable", () => {
 		expect(useEditorStore.getState().hoveredExitInfo).toBeNull();
 	});
 });
+
+describe("flashWarnings", () => {
+	beforeEach(reset);
+
+	it("starts on and toggles", () => {
+		expect(useEditorStore.getState().flashWarnings).toBe(true);
+		useEditorStore.getState().toggleFlashWarnings();
+		expect(useEditorStore.getState().flashWarnings).toBe(false);
+		useEditorStore.getState().toggleFlashWarnings();
+		expect(useEditorStore.getState().flashWarnings).toBe(true);
+	});
+});

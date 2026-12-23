@@ -13,6 +13,7 @@ import { ImportWarningsNotice } from "./ImportWarningsNotice";
 import { ModeGateNotice } from "./ModeGateNotice";
 import { ModeSwitcher } from "./ModeSwitcher";
 import { NameElementDialog } from "./NameElementDialog";
+import { AttentionLights } from "./operate/AttentionLights";
 import { LockRouteDialog } from "./operate/LockRouteDialog";
 import { OperatePanel } from "./operate/OperatePanel";
 import { TrainContextMenu } from "./operate/TrainContextMenu";
@@ -178,6 +179,11 @@ export function SimLayout() {
 					</ErrorBoundary>
 					{mode === "railway" ? (
 						<RailwayOverlays loadError={loadError} />
+					) : null}
+					{mode === "operate" ? (
+						<ErrorBoundary name="The warning lights" fallback={() => null}>
+							<AttentionLights />
+						</ErrorBoundary>
 					) : null}
 					<ErrorBoundary name="The dialogs" fallback={() => null}>
 						<NameElementDialog
