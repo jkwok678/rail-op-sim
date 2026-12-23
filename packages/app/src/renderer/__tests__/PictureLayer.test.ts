@@ -1,5 +1,9 @@
 // @vitest-environment jsdom
-import { Map as Map_, type PictureImage } from "@rail-op-sim/shared";
+import {
+	createPictureImage,
+	Map as Map_,
+	type PictureImage,
+} from "@rail-op-sim/shared";
 import { Container, Graphics, Sprite, Text } from "pixi.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { pngImage } from "#/lib/__tests__/pictures.fixture";
@@ -233,6 +237,20 @@ describe("decodePicture", () => {
 			type: "image/png",
 			size: 32,
 		});
+	});
+
+	it("does not unpack one with more pixels than memory has room for", async () => {
+		const { create } = decoder(1, 1);
+		const bytes = new Uint8Array(32);
+		bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+		const header = new DataView(bytes.buffer);
+		header.setUint32(12, 0x49484452);
+		header.setUint32(16, 30_000);
+		header.setUint32(20, 30_000);
+		await expect(
+			decodePicture(createPictureImage("bomb", bytes)),
+		).rejects.toThrow(/more pixels/);
+		expect(create).not.toHaveBeenCalled();
 	});
 
 	it("shrinks one no graphics card would take, and keeps its size", async () => {

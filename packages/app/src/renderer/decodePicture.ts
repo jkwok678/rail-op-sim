@@ -1,7 +1,14 @@
-import { type PictureImage, pictureBytes } from "@rail-op-sim/shared";
+import {
+	PICTURE_PIXELS_PER_CELL,
+	type PictureImage,
+	pictureBytes,
+	pictureSize,
+} from "@rail-op-sim/shared";
 
 /** why: a graphics card refuses a texture larger than its limit, and nearly all of them take this. */
 const MAX_TEXTURE_SIDE = 8192;
+/** why: 2 MB of plain colour can unpack to many GB, which would take the page down. This many take 400 MB. */
+const MAX_PIXELS = 100_000_000;
 
 export interface DecodedPicture {
 	bitmap: ImageBitmap;
@@ -13,6 +20,10 @@ export interface DecodedPicture {
 export async function decodePicture(
 	image: PictureImage,
 ): Promise<DecodedPicture> {
+	const cells = pictureSize(image);
+	if (cells.width * cells.height * PICTURE_PIXELS_PER_CELL ** 2 > MAX_PIXELS) {
+		throw new Error("It has more pixels than can be unpacked.");
+	}
 	const bitmap = await createImageBitmap(
 		new Blob([pictureBytes(image)], { type: image.type }),
 	);

@@ -96,6 +96,7 @@ export {
 	serializeMap,
 	withoutPictures,
 } from "./map/map-serialization";
+export { PICTURE_PIXELS_PER_CELL, pictureSize } from "./map/pictureSize";
 export {
 	createPictureImage,
 	InvalidPictureError,

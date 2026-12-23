@@ -42,6 +42,10 @@ const TABLE_MARKERS: ReadonlySet<number> = new Set([0xc4, 0xc8, 0xcc]);
 const isFrame = (marker: number): boolean =>
 	marker >= 0xc0 && marker <= 0xcf && !TABLE_MARKERS.has(marker);
 
+/** why: these stand alone, with no length after them to skip by. */
+const isBare = (marker: number): boolean =>
+	marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8);
+
 const START_OF_SCAN = 0xda;
 
 /** why: the size comes after any number of other segments, and a photo may carry a small copy of itself in one of them. */
@@ -53,6 +57,10 @@ function jpegSize(view: DataView): PictureSize | null {
 		// why: any number of 0xff may stand before a marker.
 		if (marker === 0xff) {
 			at += 1;
+			continue;
+		}
+		if (isBare(marker)) {
+			at += 2;
 			continue;
 		}
 		if (marker === START_OF_SCAN) return null;

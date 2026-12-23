@@ -29,6 +29,17 @@ describe("pictureSize", () => {
 		}
 	});
 
+	it("passes the markers in a JPEG that have no length", () => {
+		const jpeg = jpegFile(640, 24);
+		const bare = [0xff, 0x01, 0xff, 0xd0, 0xff, 0xd7];
+		const padded = new Uint8Array([
+			...jpeg.slice(0, 2),
+			...bare,
+			...jpeg.slice(2),
+		]);
+		expect(sizeOf(padded)).toEqual({ width: 40, height: 1.5 });
+	});
+
 	it.each(FILES)("takes a %s of no size as one pixel", (_, __, file) => {
 		expect(sizeOf(file(0, 24))).toEqual(ONE_PIXEL);
 		expect(sizeOf(file(24, 0))).toEqual(ONE_PIXEL);
