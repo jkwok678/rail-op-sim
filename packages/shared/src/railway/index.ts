@@ -39,7 +39,13 @@ export {
 } from "./errors";
 export { Map_ as Map } from "./map";
 export type { MapArea } from "./map/area";
-export { areaBetween, deleteArea, deleteCell, isInArea } from "./map/area";
+export {
+	areaBetween,
+	deleteArea,
+	deleteCell,
+	deleteTopElement,
+	isInArea,
+} from "./map/area";
 export type {
 	ConnectivityReport,
 	DanglingLink,
