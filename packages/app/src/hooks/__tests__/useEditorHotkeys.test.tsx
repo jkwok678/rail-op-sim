@@ -574,6 +574,49 @@ describe("timetable list keys", () => {
 		});
 	};
 
+	it("cuts, copies, pastes and moves the selected service", () => {
+		const refs = () =>
+			useTimetableStore.getState().timetable.services.map((s) => s.ref);
+		useModeStore.setState({ mode: "timetable" });
+		useTimetableStore.setState({
+			timetable: twoServices(),
+			selectedServiceRef: "1A02",
+			selectedActionIndex: 0,
+			copiedService: null,
+		});
+		render(<Harness />);
+		act(() => void press("c", modInit()));
+		act(() => void press("v", modInit()));
+		expect(refs()).toEqual(["1A01", "1A02", "1A03"]);
+		act(() => void press("x", modInit()));
+		expect(refs()).toEqual(["1A01", "1A02"]);
+		const alt = { altKey: true, shiftKey: true };
+		act(() => void press("ArrowUp", alt));
+		expect(refs()).toEqual(["1A02", "1A01"]);
+		act(() => void press("ArrowDown", alt));
+		expect(refs()).toEqual(["1A01", "1A02"]);
+	});
+
+	it("leaves cut and copy to the browser while text is selected", () => {
+		useModeStore.setState({ mode: "timetable" });
+		useTimetableStore.setState({
+			timetable: twoServices(),
+			selectedServiceRef: "1A01",
+			copiedService: null,
+		});
+		render(<Harness />);
+		const text = document.createElement("p");
+		text.textContent = "Lea Valley";
+		document.body.appendChild(text);
+		window.getSelection()?.selectAllChildren(text);
+		for (const key of ["c", "x"]) {
+			expect(press(key, modInit()).defaultPrevented).toBe(false);
+		}
+		expect(useTimetableStore.getState().copiedService).toBeNull();
+		expect(useTimetableStore.getState().timetable.services).toHaveLength(2);
+		window.getSelection()?.removeAllRanges();
+	});
+
 	it("steps through services and wraps", () => {
 		seed();
 		const { rerender } = render(<Harness />);

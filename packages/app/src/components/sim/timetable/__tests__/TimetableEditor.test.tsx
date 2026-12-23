@@ -153,6 +153,27 @@ describe("TimetableEditor service list", () => {
 		expect(store().timetable.services.map((s) => s.ref)).not.toContain("3C01");
 	});
 
+	it("cuts, copies, pastes and moves from the buttons, which rest when they cannot act", () => {
+		useTimetableStore.setState({ copiedService: null });
+		render(<TimetableEditor />);
+		const button = (name: string) =>
+			screen.getByRole<HTMLButtonElement>("button", { name });
+		const refs = () => store().timetable.services.map((s) => s.ref);
+		for (const name of ["Cut", "Copy", "Paste"]) {
+			expect(button(`${name} service`).disabled).toBe(true);
+		}
+		act(() => store().selectService("1A01"));
+		expect(button("Move service up").disabled).toBe(true);
+		fireEvent.click(button("Move service down"));
+		expect(refs()).toEqual(["2B01", "1A01", "3C01"]);
+		fireEvent.click(button("Move service up"));
+		fireEvent.click(button("Copy service"));
+		fireEvent.click(button("Paste service"));
+		expect(refs()).toEqual(["1A01", "1A02", "2B01", "3C01"]);
+		fireEvent.click(button("Cut service"));
+		expect(refs()).toEqual(["1A01", "2B01", "3C01"]);
+	});
+
 	it("scrolls the selected service and action into view", () => {
 		const scroll = vi.fn();
 		Element.prototype.scrollIntoView = scroll;
@@ -171,6 +192,11 @@ describe("TimetableEditor service list", () => {
 		scroll.mockClear();
 		act(() => store().moveAction("1A01", 1, 0, null));
 		expect(store().selectedActionIndex).toBe(0);
+		expect(scroll).toHaveBeenCalledWith({ block: "nearest" });
+
+		act(() => store().selectAction(null));
+		scroll.mockClear();
+		act(() => store().moveService(1, null));
 		expect(scroll).toHaveBeenCalledWith({ block: "nearest" });
 	});
 

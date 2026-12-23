@@ -1,0 +1,93 @@
+import {
+	ArrowDown,
+	ArrowUp,
+	Clipboard,
+	Copy,
+	Scissors,
+} from "@phosphor-icons/react";
+import type { ReactNode } from "react";
+import { Button } from "#/components/ui/button";
+import { placement } from "#/editor/placement";
+import { useServiceTools } from "#/hooks/useServiceTools";
+import { useShortcutDisplay } from "#/hooks/useShortcutDisplay";
+import type { ShortcutId } from "#/lib/shortcuts";
+import { useTimetableStore } from "#/store/timetable-store";
+
+function ToolButton({
+	label,
+	shortcut,
+	enabled,
+	onClick,
+	children,
+}: {
+	label: string;
+	shortcut: ShortcutId;
+	enabled: boolean;
+	onClick: () => void;
+	children: ReactNode;
+}) {
+	const key = useShortcutDisplay(shortcut);
+	return (
+		<Button
+			variant="ghost"
+			size="icon-sm"
+			aria-label={label}
+			title={`${label} (${key})`}
+			disabled={!enabled}
+			onClick={onClick}
+		>
+			{children}
+		</Button>
+	);
+}
+
+export function ServiceTools() {
+	const { canCopy, canPaste, canMoveUp, canMoveDown } = useServiceTools();
+	const store = useTimetableStore.getState;
+	const map = placement.current?.map ?? null;
+
+	return (
+		<div className="flex border-b border-border p-1">
+			<ToolButton
+				label="Cut service"
+				shortcut="cut"
+				enabled={canCopy}
+				onClick={() => store().cutService(map)}
+			>
+				<Scissors />
+			</ToolButton>
+			<ToolButton
+				label="Copy service"
+				shortcut="copy"
+				enabled={canCopy}
+				onClick={() => store().copyService()}
+			>
+				<Copy />
+			</ToolButton>
+			<ToolButton
+				label="Paste service"
+				shortcut="paste"
+				enabled={canPaste}
+				onClick={() => store().pasteService(map)}
+			>
+				<Clipboard />
+			</ToolButton>
+			<ToolButton
+				label="Move service up"
+				shortcut="moveServiceUp"
+				enabled={canMoveUp}
+				onClick={() => store().moveService(-1, map)}
+			>
+				<ArrowUp />
+			</ToolButton>
+			<ToolButton
+				label="Move service down"
+				shortcut="moveServiceDown"
+				enabled={canMoveDown}
+				onClick={() => store().moveService(1, map)}
+			>
+				<ArrowDown />
+			</ToolButton>
+		</div>
+	);
+}

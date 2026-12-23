@@ -7,7 +7,9 @@ import {
 	type ServiceRef,
 	type TimetableIssue,
 } from "@rail-op-sim/shared";
+import { useCallback } from "react";
 import { Button } from "#/components/ui/button";
+import { ServiceTools } from "./ServiceTools";
 import { scrollNearest } from "./scrollNearest";
 
 export function ServiceList({
@@ -25,10 +27,18 @@ export function ServiceList({
 	onAdd: () => void;
 	onRemove: (ref: ServiceRef, at: number) => void;
 }) {
-	// why: the service `[` / `]` lands on must stay inside the column.
+	const selectedAt = services.findIndex((s) => s.ref === selectedRef);
+	// why: the selected service must stay inside the column. A moved one keeps its row, so the ref must capture its place, or React never calls it again.
+	const scrollSelected = useCallback(
+		(node: HTMLElement | null) => {
+			if (selectedAt >= 0) scrollNearest(node);
+		},
+		[selectedAt],
+	);
 
 	return (
 		<div className="flex w-48 shrink-0 flex-col border-r border-border">
+			<ServiceTools />
 			<div className="flex-1 overflow-y-auto">
 				{services.map((service, at) => {
 					const errors = issuesForService(issues, service.ref).filter(
@@ -38,7 +48,7 @@ export function ServiceList({
 					return (
 						<div
 							key={service.ref}
-							ref={selected ? scrollNearest : undefined}
+							ref={selected ? scrollSelected : undefined}
 							className={`group flex items-center gap-1 border-b border-border/50 px-2 py-1 ${
 								selected ? "bg-accent" : ""
 							}`}
