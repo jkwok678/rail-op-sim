@@ -24,6 +24,8 @@ export type HostToEngine =
 			snapshot?: EngineSnapshot | undefined;
 	  }
 	| { type: "command"; id: number; cmd: SimCommand }
+	/** why: snapshots are only sent now and then, and a save the user asks for must not be seconds old. Answered with a `command_result` once the snapshot is sent. */
+	| { type: "requestSnapshot"; id: number }
 	| { type: "dispose" };
 
 export type EngineToHost =

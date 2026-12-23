@@ -163,6 +163,24 @@ describe("engine host", () => {
 		expect(snapshots()).toHaveLength(before + 2);
 	});
 
+	it("sends the session as it is now when asked, without touching it", () => {
+		const { host, received, advance } = setUp();
+		host.send({ type: "load", map: lineMap(), timetable: emptyTimetable });
+		host.send({ type: "command", id: 1, cmd: { type: "run" } });
+		advance(1000);
+		const before = received.length;
+		host.send({ type: "requestSnapshot", id: 2 });
+		expect(received.slice(before)).toMatchObject([
+			{ type: "snapshot", snapshot: { state: { run: "running" } } },
+			{ type: "command_result", id: 2, result: { ok: true } },
+		]);
+		// Nothing has changed since, so the one already sent still stands.
+		host.send({ type: "requestSnapshot", id: 3 });
+		expect(received.at(-2)?.type).toBe("command_result");
+		advance(200);
+		expect(latestView(received)?.run).toBe("running");
+	});
+
 	it("resumes a loaded snapshot paused at its clock time", () => {
 		const map = new RailMap();
 		deserializeMap(lineMap(), map);
