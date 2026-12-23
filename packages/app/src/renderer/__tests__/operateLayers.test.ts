@@ -54,6 +54,7 @@ const view = (over: Partial<SimView> = {}): SimView =>
 		pendingRoute: { kind: "preferred", segs: [seg(6)] },
 		trains: [train()],
 		arrivals: [],
+		actionsDue: [],
 		...over,
 	});
 

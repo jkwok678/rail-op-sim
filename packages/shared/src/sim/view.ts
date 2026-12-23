@@ -1,8 +1,10 @@
 import { changeCheck } from "../util/change-check";
+import { actionsDue } from "./actionsDue";
 import { availableFollowOnService, canRestoreTimetable } from "./control";
 import { nodeOf, type RailGraph, type Seg } from "./graph";
 import {
 	nextActionText,
+	nextEntrants,
 	nextExitArrivals,
 	type RunnerContext,
 } from "./timetable";
@@ -123,6 +125,7 @@ function buildMoving(ctx: RunnerContext) {
 }
 
 export function buildView(ctx: RunnerContext): SimView {
+	const entrants = nextEntrants(ctx);
 	return {
 		...buildMoving(ctx),
 		signals: buildSignals(ctx),
@@ -131,7 +134,8 @@ export function buildView(ctx: RunnerContext): SimView {
 		routes: buildRoutes(ctx),
 		lockedRoutes: buildLockedRoutes(ctx),
 		pendingRoute: buildPendingRoute(ctx),
-		arrivals: nextExitArrivals(ctx),
+		arrivals: nextExitArrivals(ctx, entrants),
+		actionsDue: actionsDue(ctx, entrants),
 	};
 }
 
@@ -144,10 +148,13 @@ export function trackViewChanges(ctx: RunnerContext): () => SimViewChanges {
 	const lockedRoutesChanged = changeCheck();
 	const pendingRouteChanged = changeCheck();
 	const arrivalsChanged = changeCheck();
+	const actionsDueChanged = changeCheck();
 
 	const drain = (): SimViewChanges => {
 		const { state } = ctx;
-		const arrivals = nextExitArrivals(ctx);
+		const entrants = nextEntrants(ctx);
+		const arrivals = nextExitArrivals(ctx, entrants);
+		const due = actionsDue(ctx, entrants);
 		return {
 			...buildMoving(ctx),
 			...(signalsChanged([...state.aspects, ...state.callingOnSignals]) && {
@@ -184,6 +191,9 @@ export function trackViewChanges(ctx: RunnerContext): () => SimViewChanges {
 			...(arrivalsChanged(arrivals.flatMap((a) => Object.values(a))) && {
 				arrivals,
 			}),
+			...(actionsDueChanged(
+				due.flatMap((a) => [a.headcode, a.due, ...Object.values(a.where)]),
+			) && { actionsDue: due }),
 		};
 	};
 	drain();

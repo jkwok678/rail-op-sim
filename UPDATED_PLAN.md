@@ -47,7 +47,7 @@ Numbers are PLAN.md's. M2–M19 were sketched for a vertex/edge graph; what was 
 | 19 | Route UI | ✅ Done | Set and cancelled on the map; there is no list of set routes |
 | 20 | Timetable editor | 🟡 Partial | `.ttb` import done, export not |
 | 21 | Basic dispatch | ✅ Done | |
-| 22 | Stops and dwell | 🟡 Partial | Actions Due, named sessions |
+| 22 | Stops and dwell | 🟡 Partial | Named sessions |
 | 23 | Splits, joins, shuttles, repeats | ✅ Done | |
 | 24 | Train graph | ❌ Not started | |
 | 25 | Failures | ❌ Not started | |
@@ -101,6 +101,7 @@ Numbers are PLAN.md's. M2–M19 were sketched for a vertex/edge graph; what was 
 - [x] Signaller control: take and restore, move, stop, step, reverse, pass a red, join, skip actions, start the follow-on early, remove
 - [x] A free-text reminder on a train
 - [x] Train list, train and exit tooltips, performance log and summary
+- [x] Actions Due panel: the trains that will next need the signaller, soonest first (§11)
 
 ### Files, app and quality
 - [x] RailOS `.rly` and `.ttb` import, fuzz-tested ([RAILOS_FUZZING_PLAN.md](RAILOS_FUZZING_PLAN.md)). Label colours and styles, the track on top at a flyover and split shares are kept. The home view, pictures and timetable comments are left out with a warning
@@ -125,7 +126,6 @@ Items marked **(new)** come from the December 2026 comparison with RailOS and ar
 These need a seeded random source held in the engine's state, so that runs stay deterministic and snapshots still resume exactly.
 
 ### Operating tools
-- [ ] Actions Due panel (§11)
 - [ ] Named saved sessions (§14). `lib/db.ts` can already store and list several, but only the autosave is used
 - [ ] **(new)** Overall score and rating (§10.4), counting trains that are late but have not arrived
 - [ ] **(new)** On-screen warnings and sound (§12)

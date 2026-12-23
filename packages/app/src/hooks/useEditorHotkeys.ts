@@ -7,6 +7,7 @@ import {
 	chooseRouteKind,
 	runOrPause,
 	setAllAutoRoutes,
+	toggleActionsDue,
 	toggleCallOn,
 	toggleLog,
 	toggleRouteCancel,
@@ -140,6 +141,7 @@ const run: Record<ShortcutId, () => void> = {
 	routeCallOn: toggleCallOn,
 	routeCancel: toggleRouteCancel,
 	operateLog: toggleLog,
+	operateActionsDue: toggleActionsDue,
 
 	prevService: () => stepSelectedService(-1),
 	nextService: () => stepSelectedService(1),

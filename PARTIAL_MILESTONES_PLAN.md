@@ -21,10 +21,10 @@ Size is an estimate of production code, without tests. **S** is under 100 lines,
 | 9 | Approach locking: dialog and map | part of M22 | S | 8 | Merged |
 | 10 | Manual level crossings | part of M22 | M | – | Merged |
 | 10a | Match RailOS on routes, locks, crossings and import | part of M22 | L | 5–10 | Merged |
-| 10b | Match RailOS on how trains run | part of M9, M21 | M | 10a | In review |
+| 10b | Match RailOS on how trains run | part of M9, M21 | M | 10a | Merged |
 | 10c | Overall score | – | S | 10a | Proposed |
 | 10d | Warnings, sound and `W` alerts | – | M | – | Proposed |
-| 11 | Actions Due panel | part of M22 | M | – | Not started |
+| 11 | Actions Due panel | part of M22 | M | – | In review |
 | 12 | Named saves | M6, M22 | M | 6, 8, 10 | Not started |
 | 13 | Select an element, see and edit it | part of M5 | M | – | Not started |
 | 14 | Change a signal's aspects; Delete key | M5 | S | 13 | Not started |
@@ -256,7 +256,7 @@ Not agreed yet. On-screen warnings with a sound, and an alert for an action the 
 
 ## PR 11: Actions Due panel (§11)
 
-- `sim/actionsDue.ts` works out how long until each train needs the signaller: the distance to its next red signal at its present speed, with trains about to enter added.
+- `sim/actionsDue.ts` works out how long until each train needs the signaller: the distance to its next red signal at the average speed RailOS expects of it, plus any stops on the way, with trains about to enter added.
 - The panel lists up to 20, soonest first. Clicking one centres the map on it.
 - The key is `K`, next to `J` for the log. RailOS uses `D`, which already toggles directions here.
 

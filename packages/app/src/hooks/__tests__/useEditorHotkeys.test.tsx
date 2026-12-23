@@ -278,6 +278,19 @@ describe("useEditorHotkeys", () => {
 		useOperateStore.getState().reset();
 	});
 
+	it("shows and hides the actions due with K, only while operating", () => {
+		useOperateStore.getState().reset();
+		const { rerender } = render(<Harness />);
+		press("k");
+		expect(useOperateStore.getState().showActionsDue).toBe(true);
+		useModeStore.setState({ mode: "operate" });
+		rerender(<Harness />);
+		press("k");
+		expect(useOperateStore.getState().showActionsDue).toBe(false);
+		press("k");
+		expect(useOperateStore.getState().showActionsDue).toBe(true);
+	});
+
 	it("suppresses save and load hotkeys in operate mode without letting browser defaults through", () => {
 		const { rerender } = render(<Harness />);
 		press("s", modInit());
