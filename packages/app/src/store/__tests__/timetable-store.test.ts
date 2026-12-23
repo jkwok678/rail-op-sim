@@ -356,6 +356,56 @@ describe("cutting, copying, pasting and moving services", () => {
 	});
 });
 
+describe("sorting the list", () => {
+	const refs = () => store().timetable.services.map((s) => s.ref);
+
+	beforeEach(() => {
+		store().replaceTimetable(
+			{
+				...createEmptyTimetable(),
+				services: ["3C01", "1A01", "2B01"].map((ref) => ({ ref, actions: [] })),
+			},
+			null,
+		);
+	});
+
+	it("leaves the timetable and its history alone", () => {
+		const { timetable, history } = store();
+		store().setServiceOrder("reference");
+		expect(store().timetable).toBe(timetable);
+		expect(store().history).toBe(history);
+	});
+
+	it("keeps the order shown in one undo step, with the same service selected", () => {
+		store().selectService("2B01");
+		store().setServiceOrder("reference");
+		store().keepServiceOrder(null);
+		expect(refs()).toEqual(["1A01", "2B01", "3C01"]);
+		expect(store().serviceOrder).toBe("timetable");
+		expect(store().history.past).toHaveLength(1);
+		store().undo(null);
+		expect(refs()).toEqual(["3C01", "1A01", "2B01"]);
+		expect(store().selectedServiceRef).toBe("2B01");
+		store().redo(null);
+		expect(refs()).toEqual(["1A01", "2B01", "3C01"]);
+		expect(store().selectedServiceRef).toBe("2B01");
+	});
+
+	it("puts a cut service back in its stored place", () => {
+		store().setServiceOrder("reference");
+		store().selectService("2B01");
+		store().cutService(null);
+		store().pasteService(null);
+		expect(refs()).toEqual(["3C01", "1A01", "2B01"]);
+	});
+
+	it("goes back to timetable order on a load", () => {
+		store().setServiceOrder("time");
+		store().replaceTimetable(createEmptyTimetable(), null);
+		expect(store().serviceOrder).toBe("timetable");
+	});
+});
+
 describe("undo and redo", () => {
 	const kinds = () => store().timetable.services[0]?.actions.map((a) => a.kind);
 

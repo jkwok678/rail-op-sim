@@ -9,8 +9,10 @@ import {
 	moveService,
 	type Patch,
 	type Service,
+	type ServiceOrder,
 	type ServiceRef,
 	type SimTime,
+	servicesInOrder,
 	shiftService,
 	type Timetable,
 	type TimetableIssue,
@@ -56,6 +58,8 @@ export interface TimetableState {
 	history: TimetableHistory;
 	/** why: outside the history and kept through a load, so a service can be carried from one timetable to another. */
 	copiedService: Service | null;
+	/** why: only how the list is shown. The stored order decides which waiting train comes on first, so sorting must not touch it. */
+	serviceOrder: ServiceOrder;
 
 	selectService: (ref: ServiceRef | null) => void;
 	selectAction: (index: number | null) => void;
@@ -81,6 +85,8 @@ export interface TimetableState {
 	copyService: () => void;
 	pasteService: (map: Map_ | null) => void;
 	moveService: (direction: -1 | 1, map: Map_ | null) => void;
+	setServiceOrder: (order: ServiceOrder) => void;
+	keepServiceOrder: (map: Map_ | null) => void;
 
 	addAction: (
 		ref: ServiceRef,
@@ -130,6 +136,12 @@ function nextServiceRef(timetable: Timetable): ServiceRef {
 		if (!taken.has(ref)) return ref;
 	}
 	return `1A${timetable.services.length}`;
+}
+
+/** why: in the same edit as the action, so that undo takes both away. */
+function withTrainFor(action: Action, service: Service): Service {
+	if (!createsTrain(action) || service.train) return service;
+	return { ...service, train: createDefaultTrainSpec() };
 }
 
 export const useTimetableStore = create<TimetableState>((set, get) => {
@@ -183,6 +195,7 @@ export const useTimetableStore = create<TimetableState>((set, get) => {
 		loadError: null,
 		history: EMPTY_HISTORY,
 		copiedService: null,
+		serviceOrder: "timetable",
 
 		selectService: (ref) => {
 			set({
@@ -262,7 +275,7 @@ export const useTimetableStore = create<TimetableState>((set, get) => {
 			if (!service) return;
 			set({ copiedService: service });
 			get().removeService(service.ref, map, at);
-			// why: the one above, so that pasting straight away puts it back.
+			// why: the one stored above, even in a sorted list, so that pasting straight away puts it back.
 			const above = get().timetable.services[Math.max(0, at - 1)];
 			get().selectService(above?.ref ?? null);
 		},
@@ -286,6 +299,20 @@ export const useTimetableStore = create<TimetableState>((set, get) => {
 			commit(map, (timetable) => moveService(timetable, ref, direction));
 		},
 
+		setServiceOrder: (order) => set({ serviceOrder: order }),
+
+		keepServiceOrder: (map) => {
+			const { serviceOrder } = get();
+			commit(map, (timetable) => ({
+				...timetable,
+				services: servicesInOrder(timetable.services, serviceOrder).map(
+					({ service }) => service,
+				),
+			}));
+			set({ serviceOrder: "timetable" });
+			debugLog("store", `timetable keepServiceOrder: ${serviceOrder}`);
+		},
+
 		shiftService: (ref, seconds, map) => {
 			const service = get().timetable.services.find((s) => s.ref === ref);
 			if (!service) return null;
@@ -307,13 +334,7 @@ export const useTimetableStore = create<TimetableState>((set, get) => {
 					const at = index ?? service.actions.length;
 					const actions = [...service.actions];
 					actions.splice(Math.max(0, Math.min(at, actions.length)), 0, action);
-					// why: in the same edit as the action, so that undo takes both away.
-					const needsTrain = createsTrain(action) && !service.train;
-					return {
-						...service,
-						...(needsTrain && { train: createDefaultTrainSpec() }),
-						actions,
-					};
+					return { ...withTrainFor(action, service), actions };
 				}),
 			);
 			debugLog("store", `timetable addAction: ${ref} ${action.kind}`);
@@ -322,7 +343,7 @@ export const useTimetableStore = create<TimetableState>((set, get) => {
 		updateAction: (ref, index, action, map) => {
 			commit(map, (timetable) =>
 				mapService(timetable, ref, (service) => ({
-					...service,
+					...withTrainFor(action, service),
 					actions: service.actions.map((a, i) => (i === index ? action : a)),
 				})),
 			);
@@ -376,6 +397,7 @@ export const useTimetableStore = create<TimetableState>((set, get) => {
 				pendingCellPick: null,
 				loadError: null,
 				history: EMPTY_HISTORY,
+				serviceOrder: "timetable",
 			});
 			debugLog(
 				"store",
