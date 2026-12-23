@@ -10,9 +10,9 @@ Size is production code, without tests, as in [PARTIAL_MILESTONES_PLAN.md](PARTI
 
 | PR | What | Size | Depends on | Status |
 |---|---|---|---|---|
-| 18 | Let the tutorial card work in every mode | M | – | In review |
-| 19 | Tutorial: build a railway | L | 18 | In review |
-| 20 | Tutorial: write a timetable, then run it | M | 19 | In review |
+| 18 | Let the tutorial card work in every mode | M | – | Merged |
+| 19 | Tutorial: build a railway | L | 18 | Merged |
+| 20 | Tutorial: write a timetable, then run it | M | 19 | Merged |
 
 ---
 
