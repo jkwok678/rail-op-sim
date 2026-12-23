@@ -22,6 +22,7 @@ import { useOperateStore } from "#/store/operate-store";
 import { useReplacePromptStore } from "#/store/replace-prompt-store";
 import { useSavesStore } from "#/store/saves-store";
 import { useTimetableStore } from "#/store/timetable-store";
+import { useWelcomeStore } from "#/store/welcome-store";
 
 const applyEscape: Record<EscapeAction["type"], () => void> = {
 	closeTrainMenu: () => useOperateStore.getState().closeTrainMenu(),
@@ -197,7 +198,9 @@ function useTimetableGateState() {
 function useDocumentsLocked(): boolean {
 	const replacePromptOpen = useReplacePromptStore((s) => s.open);
 	const savesOpen = useSavesStore((s) => s.open);
-	return replacePromptOpen || savesOpen;
+	// why: Home can replace the documents too, and hides the map that a key would change.
+	const homeOpen = useWelcomeStore((s) => s.open);
+	return replacePromptOpen || savesOpen || homeOpen;
 }
 
 function useOperateGateState() {

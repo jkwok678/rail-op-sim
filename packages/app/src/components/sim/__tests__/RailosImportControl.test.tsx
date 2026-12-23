@@ -206,4 +206,13 @@ describe("RailosImportControl", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Choose files…" }));
 		expect((await screen.findByRole("alert")).textContent).toMatch(/Pick one/);
 	});
+
+	it("keeps its keys from the editor's shortcuts", async () => {
+		await convert();
+		const heard = vi.fn();
+		document.addEventListener("keydown", heard);
+		fireEvent.keyDown(screen.getByRole("dialog"), { key: "2" });
+		document.removeEventListener("keydown", heard);
+		expect(heard).not.toHaveBeenCalled();
+	});
 });

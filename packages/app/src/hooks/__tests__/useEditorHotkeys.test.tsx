@@ -21,6 +21,7 @@ import {
 import { useModeStore } from "#/store/mode-store";
 import { useOperateStore } from "#/store/operate-store";
 import { useTimetableStore } from "#/store/timetable-store";
+import { useWelcomeStore } from "#/store/welcome-store";
 import { defined } from "../../lib/__tests__/test-helpers";
 
 const sent = vi.hoisted((): unknown[] => []);
@@ -68,6 +69,7 @@ const concourse: SelectedElement = {
 
 const reset = () => {
 	useModeStore.setState({ mode: "railway" });
+	useWelcomeStore.setState({ open: false });
 	useTimetableStore.setState({
 		timetable: createEmptyTimetable(),
 		selectedServiceRef: null,
@@ -172,6 +174,19 @@ describe("useEditorHotkeys", () => {
 
 		expect(useEditorStore.getState().tool).toBe("select");
 		expect(useEditorStore.getState().showGrid).toBe(true);
+	});
+
+	it("does not let keys through to the map while Home covers it", () => {
+		useWelcomeStore.setState({ open: true });
+		render(<Harness />);
+		press(String(SHORTCUTS.toolAdd.hotkey));
+		press(String(SHORTCUTS.toggleGrid.hotkey));
+		press("o", modInit());
+		expect(useEditorStore.getState()).toMatchObject({
+			tool: "select",
+			showGrid: true,
+		});
+		expect(loadDocument).not.toHaveBeenCalled();
 	});
 
 	it("ignores keys typed into an input", () => {
