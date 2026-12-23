@@ -6,21 +6,23 @@ The detail for **Phase C** of [PARITY_PLAN.md](PARITY_PLAN.md): the RailOS timet
 
 ## Status
 
-**S** is under 100 lines of production code, **M** is 100 to 250. C4, C6 and C7 are each split in two, because each held two ideas.
+**S** is under 100 lines of production code, **M** is 100 to 250. C4, C6 and C7 are each split in two, because each held two ideas. Sizes are the estimates from before the work: C4b, C5, C6a, C7a, C7b and C8 all came out over 250 lines.
+
+They ship as three stacked pull requests: **C1 to C5**, then **C6a and C6b**, then **C7a to C8**.
 
 | PR | What | Size | Depends on | Status |
 |---|---|---|---|---|
-| C1 | Cut, copy, paste and move services | M | – | Proposed |
-| C2 | Shift a service's times | S | – | Proposed |
-| C3 | Sort the list by reference or by time | S | C1 | Proposed |
-| C4a | Reverse a service | M | C1 | Proposed |
-| C4b | Expand repeats | M | C1, C5 | Proposed |
-| C5 | Keep timetable comments | M | C1 | Proposed |
-| C6a | Export a text list in time order | M | – | Proposed |
-| C6b | Export a spreadsheet, one column for each train | S | C6a | Proposed |
-| C7a | Analysis: more trains than platforms | M | C6a | Proposed |
-| C7b | Analysis: arrivals and departures close together | M | C6b, C7a | Proposed |
-| C8 | Analysis: directions | M | C7a | Proposed |
+| C1 | Cut, copy, paste and move services | M | – | In review |
+| C2 | Shift a service's times | S | – | In review |
+| C3 | Sort the list by reference or by time | S | C1 | In review |
+| C4a | Reverse a service | M | C1 | In review |
+| C4b | Expand repeats | M | C1, C5 | In review |
+| C5 | Keep timetable comments | M | C1 | In review |
+| C6a | Export a text list in time order | M | – | In review |
+| C6b | Export a spreadsheet, one column for each train | S | C6a | In review |
+| C7a | Analysis: more trains than platforms | M | C6a | In review |
+| C7b | Analysis: arrivals and departures close together | M | C6b, C7a | In review |
+| C8 | Analysis: directions | M | C7a | In review |
 
 ## Three things that shape all of this
 
@@ -42,7 +44,7 @@ The detail for **Phase C** of [PARITY_PLAN.md](PARITY_PLAN.md): the RailOS timet
 - Paste below the selected service, or at the end if none is selected.
 - Keep the reference if it is free, so cut then paste is a move. Otherwise count up to the next free one: a copy of `1A01` becomes `1A02`. If it doesn't end in two digits, use `uniqueRef`.
 - Leave links to other services as they are. The validator already reports a link that no longer pairs up.
-- After a cut, select the service above, so a paste straight away puts it back.
+- After a cut, select the service above, so a paste straight away puts it back. The first service has none above it, so it comes back second, as in RailOS. Undo puts it back first.
 - Put the buttons above the list. Shortcuts are `Mod+X`, `Mod+C`, `Mod+V`, and `Alt+Shift+↑` / `↓` to move. Name the first three `cut`, `copy` and `paste`, so D2 can use them on the map.
 
 **Not included:** a one-click duplicate. The parity plan had one, but RailOS doesn't, and copy then paste does the same.
@@ -103,6 +105,7 @@ The detail for **Phase C** of [PARITY_PLAN.md](PARITY_PLAN.md): the RailOS timet
 - Keep splits and joins, with the other service left blank.
 - Leave out the description, repeat, `W` warnings and minimum dwells.
 - Write the start as "Take over from another service" and the finish as "next service", at the right times, with the other service blank. We cannot store a placeholder. Blank links show as problems, so the author is told what to fill in, and can choose another kind.
+- Add a Kind menu to a service's start and finish, which changes the kind and keeps the time. The editor had no way to do this.
 - Turn it off for a service with errors, or with only one action.
 
 **Files:** new `timetable/reverseService.ts` in `shared`, `timetable-store.ts`, the service details.
@@ -141,7 +144,7 @@ The detail for **Phase C** of [PARITY_PLAN.md](PARITY_PLAN.md): the RailOS timet
 - They can clash in two ways: when the headcode goes up by 0, and when it wraps from 99 to 00. RailOS makes duplicates there. We add a prefix with `uniqueRef`, which leaves the four-character headcode as it is.
 - Work out every new reference first, as a table of service and run. Then rewrite the links from that table. Never work out a link by itself, or partners will disagree.
 
-**Tests:** this one has a strong check. **Run the timetable before and after expanding: the performance logs must be the same**, line for line. Do it for plain repeats, splits, joins and each kind of shuttle. Also an increase of 0, a wrap past 99, and that the result has no errors.
+**Tests:** this one has a strong check. **Run the timetable before and after expanding: the performance logs must be the same**, line for line. One line may move: a shuttle that stays at the end logs "terminated at" earlier, as in RailOS. Do it for plain repeats, splits, joins and each kind of shuttle. Also an increase of 0, a wrap past 99, and that the result has no errors.
 
 ## C5: Keep timetable comments
 
@@ -175,7 +178,7 @@ The sample timetable has 20, nearly all headings such as `*LO to Chingford`. So 
 
 - Add `workingsOf(timetable)` in `shared`. For each run of each service it gives the headcode and every event, with its real time, place and what it is. C6b, C7 and C8 all use it.
 - Write the list with RailOS's wording: "Created at", "Enters at", "Arrives at", "Departs from", "Arrives & departs", "Passes", "New service at X from Y", "Joined at X by Y", "Terminates at", "Exits railway" and the rest.
-- Start with the railway, timetable title and start time.
+- Start with the timetable title and start time. RailOS puts the railway's title first, but our railways don't have one.
 - Put it beside the RailOS export button. It needs a timetable with no errors.
 
 **Files:** new `timetable/workings.ts` and `timetable/textList.ts` in `shared`, and an export file in `app/src/lib`. Move `fileSafe` out of `railosExport.ts` to share it.
@@ -227,16 +230,16 @@ The sample timetable has 20, nearly all headings such as `*LO to Chingford`. So 
 
 **We will:**
 
-- Add two numbers of minutes, one for arrivals and one for departures. Both start at 0, meaning the same minute, and are remembered.
-- Measure each group from its **first** train, as RailOS does, so a busy hour doesn't become one long group.
+- Add two numbers of minutes, one for arrivals and one for departures. Both start at 0, meaning the same minute, and are remembered until the app closes.
+- Measure each group from its **first** train, as RailOS does, so a busy hour doesn't become one long group. The next group starts from the **last** train of the one before, so groups can overlap and a close pair is never split.
 - Count a pass as both an arrival and a departure, leaving the railway as an arrival, and starting on open track as a departure.
-- Give two arrivals the same letter if they share an earlier place, looking back to the last change of direction. For departures, look ahead to the next one.
+- Give two arrivals the same letter if they share an earlier place, looking back to the last change of direction. For departures, look ahead to the next one. Sharing doesn't pass from train to train: as in RailOS, each train without a letter gives a new one to every later train it shares with, even one that already has a letter.
 - Star a group where the largest set with one letter is **at least** the number of platforms. In C7a the star means **more than**.
 - Add a button that saves all the results as a CSV, because RailOS gives the author a file to keep.
 
 **Files:** new `timetable/analysis/clashes.ts` in `shared`, the panel, an export function.
 
-**Tests:** trains at 10:00, 10:03 and 10:06 with a range of 3 make a first group of two; both directions through one station get different letters; the two star rules.
+**Tests:** trains at 10:00, 10:03 and 10:06 with a range of 3 make a first group of two, and a second group of 10:03 and 10:06; both directions through one station get different letters; the two star rules.
 
 ## C8: Directions
 
@@ -248,9 +251,11 @@ The sample timetable has 20, nearly all headings such as `*LO to Chingford`. So 
 | **Change of direction may be missing** | A train visits the same place twice with another between, and doesn't change direction. |
 | **Change of direction may not be needed** | No place appears both before and after the change, not counting where it happens. |
 
-**We will:** make the same three checks and add them to C7a's panel and C7b's file. Clicking one opens the action. The engine already has what the first check needs: `buildGraph`, `startPosition` and `endsAtBuffers`.
+**We will:** make the same three checks and add them to C7a's panel and C7b's file. Clicking one opens the action. The first check follows the track itself, in `facingBuffers.ts`, and doesn't use the engine's helpers.
 
-**Files:** new `timetable/analysis/directions.ts` in `shared`, the panel.
+A train that starts facing buffers and reverses at once can still be told its change of direction may not be needed. RailOS does the same.
+
+**Files:** new `timetable/analysis/directions.ts` and `facingBuffers.ts` in `shared`, the panel.
 
 **Look at:**
 
