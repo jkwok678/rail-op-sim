@@ -1,7 +1,11 @@
 import type { SimTime } from "../railway/timetable/time";
-import { actionTime } from "../railway/timetable/types";
+import {
+	actionTime,
+	isStartAction,
+	type Service,
+} from "../railway/timetable/types";
 import { type RunnerContext, repeatOffset } from "./timetable";
-import type { LogLine, MaxLateness, ScoringBasis } from "./types";
+import type { LogLine, MaxLateness, ScoringBasis, WorkingRef } from "./types";
 
 export const NO_MAX_LATENESS: MaxLateness = { mins: 0, line: null };
 
@@ -10,6 +14,21 @@ export const emptyScoring = (): ScoringBasis => ({
 	crossingsDownSince: [],
 	maxLateness: NO_MAX_LATENESS,
 });
+
+const takenCache = new WeakMap<
+	readonly WorkingRef[],
+	{ size: number; keys: Set<string> }
+>();
+
+/** why: the list only grows, so each call adds just the repeats taken since the last, as this runs with every view. */
+function takenKeys(list: readonly WorkingRef[]): ReadonlySet<string> {
+	const cached = takenCache.get(list) ?? { size: 0, keys: new Set<string>() };
+	for (const w of list.slice(cached.size))
+		cached.keys.add(`${w.ref}#${w.repeat}`);
+	cached.size = list.length;
+	takenCache.set(list, cached);
+	return cached.keys;
+}
 
 /**
  * why: RailOS `CalcOperatingAndNotStartedTrainLateness`. Arrivals booked before
@@ -35,11 +54,8 @@ function unreachedArrivals(ctx: RunnerContext): ScoringBasis["unreached"] {
 			}
 		}
 	}
-	for (const run of state.runs) {
-		if (run.status !== "pending") continue;
-		const service = services.get(run.ref);
-		if (!service) continue;
-		const offset = repeatOffset(service, run.repeat);
+	const addBooked = (service: Service, repeat: number): void => {
+		const offset = repeatOffset(service, repeat);
 		for (const a of service.actions) {
 			const arrive = a.kind === "stop" ? a.arrive : undefined;
 			const depart = a.kind === "stop" ? a.depart : undefined;
@@ -52,6 +68,26 @@ function unreachedArrivals(ctx: RunnerContext): ScoringBasis["unreached"] {
 				count++;
 				bookedSum += arrive + offset;
 			}
+		}
+	};
+	for (const run of state.runs) {
+		if (run.status !== "pending") continue;
+		const service = services.get(run.ref);
+		if (service) addBooked(service, run.repeat);
+	}
+	// why: a service that takes over a train has no run, so RailOS's not-started check is made from what was taken over. A session saved before that was kept cannot say, so it counts none of them.
+	const taken = state.takenOver && takenKeys(state.takenOver);
+	if (!taken) return { count, bookedSum };
+	for (const service of services.values()) {
+		const first = service.actions[0];
+		if (!first || !isStartAction(first) || first.kind === "startNew") continue;
+		const repeats = 1 + (service.repeat?.count ?? 0);
+		// why: a shuttle's first repeat is the train RailOS creates, and has a run.
+		const from = first.kind === "startNewShuttle" ? 1 : 0;
+		for (let repeat = from; repeat < repeats; repeat++) {
+			// why: later repeats start later still, so RailOS stops at the first one not yet due.
+			if (first.time + repeatOffset(service, repeat) > now) break;
+			if (!taken.has(`${service.ref}#${repeat}`)) addBooked(service, repeat);
 		}
 	}
 	return { count, bookedSum };
@@ -87,6 +123,23 @@ export function scanMaxLateness(
 		}
 	}
 	return mins === found.mins && line === found.line ? found : { mins, line };
+}
+
+/**
+ * why: the log only grows, so each call reads just the lines added since the
+ * last. `carried` is the greatest of the lines a resumed session no longer holds.
+ */
+export function trackMaxLateness(
+	lines: readonly LogLine[],
+	carried: MaxLateness = NO_MAX_LATENESS,
+): () => MaxLateness {
+	let found = carried;
+	let scanned = 0;
+	return () => {
+		found = scanMaxLateness(found, lines.slice(scanned));
+		scanned = lines.length;
+		return found;
+	};
 }
 
 export function scoringBasis(

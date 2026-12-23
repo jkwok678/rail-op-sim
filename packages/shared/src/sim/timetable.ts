@@ -10,6 +10,7 @@ import {
 	actionLocation,
 	actionTime,
 	type Service,
+	type ServiceRef,
 	type Timetable,
 	type TrainSpec,
 } from "../railway/timetable/types";
@@ -837,6 +838,17 @@ function runCommand(ctx: RunnerContext, train: Train, a: Command): boolean {
 	return true;
 }
 
+/** why: RailOS sets a repeat's `RunningEntry` when a train takes it over, and never clears it, even if the train is later removed. */
+function markTakenOver(
+	{ takenOver }: SimState,
+	ref: ServiceRef,
+	repeat: number,
+): void {
+	if (takenOver?.some((w) => w.ref === ref && w.repeat === repeat) === false) {
+		takenOver.push({ ref, repeat });
+	}
+}
+
 export function becomeService(
 	ctx: RunnerContext,
 	train: Train,
@@ -858,6 +870,7 @@ export function becomeService(
 	train.headcode = repeatHeadcode(next, w.repeat);
 	if (next.description) train.description = next.description;
 	w.ref = next.ref;
+	markTakenOver(ctx.state, next.ref, w.repeat);
 	w.index = 1;
 	w.lastActionAt = ctx.state.time;
 	w.releaseAt = null;
@@ -1262,6 +1275,7 @@ function portionTrain(
 			done: false,
 		},
 	);
+	markTakenOver(ctx.state, service.ref, parent.working.repeat);
 	portion.massKg = massKg;
 	portion.powerW = powerW;
 	portion.brakeRate = parent.brakeRate;

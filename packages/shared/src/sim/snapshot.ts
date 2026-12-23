@@ -6,6 +6,7 @@ import type {
 	Departure,
 	LockedRoute,
 	LogLine,
+	MaxLateness,
 	PendingRoute,
 	Route,
 	ServiceRun,
@@ -13,6 +14,7 @@ import type {
 	Train,
 	TrainControl,
 	TrainWorking,
+	WorkingRef,
 } from "./types";
 
 /**
@@ -23,6 +25,8 @@ import type {
 export interface EngineSnapshot {
 	state: SimState;
 	log: LogLine[];
+	/** why: the log is cut, so the greatest lateness of the lines left out is kept here. */
+	maxLateness: MaxLateness;
 }
 
 /** why: matches the operate panel's own limit, so a long session does not grow every save. */
@@ -155,6 +159,11 @@ const serviceRun = z.object({
 	trainId: int.nullable(),
 }) satisfies z.ZodType<ServiceRun>;
 
+const workingRef = z.object({
+	ref: z.string(),
+	repeat: int,
+}) satisfies z.ZodType<WorkingRef>;
+
 const count = z.number();
 const counters = z.object({
 	onTimeArrivals: count,
@@ -210,6 +219,8 @@ const simState = z.object({
 	trains: z.array(train),
 	nextTrainId: int,
 	runs: z.array(serviceRun),
+	// why: sessions saved before takeovers were kept do not say which services started, so none are counted as not started.
+	takenOver: z.array(workingRef).nullable().default(null),
 	counters,
 }) satisfies z.ZodType<SimState>;
 
@@ -219,9 +230,16 @@ const logLine = z.object({
 	text: z.string(),
 }) satisfies z.ZodType<LogLine>;
 
+const maxLateness = z.object({
+	mins: z.number(),
+	line: z.string().nullable(),
+}) satisfies z.ZodType<MaxLateness>;
+
 const engineSnapshot = z.object({
 	state: simState,
 	log: z.array(logLine),
+	// why: sessions saved before this was kept work it out from the lines they have.
+	maxLateness: maxLateness.default({ mins: 0, line: null }),
 }) satisfies z.ZodType<EngineSnapshot>;
 
 export function parseEngineSnapshot(input: unknown): EngineSnapshot {
@@ -265,9 +283,14 @@ function segsOf(state: SimState) {
 }
 
 /** why: a copy, so the saved snapshot cannot change under the engine that was built from it. */
-export function takeSnapshot(state: SimState, log: LogLine[]): EngineSnapshot {
+export function takeSnapshot(
+	state: SimState,
+	log: LogLine[],
+	maxLateness: MaxLateness,
+): EngineSnapshot {
 	return {
 		state: structuredClone(state),
 		log: log.slice(-SNAPSHOT_LOG_LIMIT),
+		maxLateness,
 	};
 }
