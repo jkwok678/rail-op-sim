@@ -19,7 +19,7 @@ The target is feature parity with RailOS, single-player first. RailOS's operate-
 | Railway builder | Usable end to end. No area selection, copy/paste or transforms |
 | Timetable editor | All 21 action kinds, live validation, undo. No bulk editing tools |
 | Operate mode | Timetabled running with routes, signals, crossings, calling-on, splits, joins and shuttles. No disruptions |
-| Files | JSON/YAML save and load, RailOS import, one autosave and any number of named saves. No RailOS export |
+| Files | JSON/YAML save and load, RailOS import, one autosave and any number of named saves. RailOS `.ttb` export, but no `.rly` |
 | Multiplayer | Transport interface only |
 
 ### Milestones
@@ -45,7 +45,7 @@ Numbers are PLAN.md's. M2–M19 were sketched for a vertex/edge graph; what was 
 | 16 | Trains respond to signals | ✅ Done | |
 | 17–18 | Interlocking and pathfinding | ✅ Done | |
 | 19 | Route UI | ✅ Done | Set and cancelled on the map; there is no list of set routes |
-| 20 | Timetable editor | 🟡 Partial | `.ttb` import done, export not |
+| 20 | Timetable editor | ✅ Done | |
 | 21 | Basic dispatch | ✅ Done | |
 | 22 | Stops and dwell | ✅ Done | |
 | 23 | Splits, joins, shuttles, repeats | ✅ Done | |
@@ -106,6 +106,7 @@ Numbers are PLAN.md's. M2–M19 were sketched for a vertex/edge graph; what was 
 
 ### Files, app and quality
 - [x] RailOS `.rly` and `.ttb` import, fuzz-tested ([RAILOS_FUZZING_PLAN.md](RAILOS_FUZZING_PLAN.md)). Label colours and styles, the track on top at a flyover and split shares are kept. The home view, pictures and timetable comments are left out with a warning
+- [x] RailOS `.ttb` export, for railways that came from RailOS, with a warning for anything the file cannot hold
 - [x] One autosave covering the railway, timetable and a session part way through, with Resume on the welcome screen
 - [x] Named saves in the browser: save as, open, rename and delete, from every mode and the welcome screen (§14)
 - [x] Llandudno Junction as a ready-made railway, with eight timetables
@@ -149,7 +150,6 @@ These need a seeded random source held in the engine's state, so that runs stay 
 - [ ] **(new)** Exporting the map as an image
 
 ### Timetable editor
-- [ ] `.ttb` export
 - [ ] **(new)** Duplicating, copying and pasting a service
 - [ ] **(new)** Shifting a service's times
 - [ ] **(new)** Sorting by headcode or time

@@ -811,6 +811,8 @@ Each milestone delivers a visible, testable increment. Milestones are ordered by
 
 ### Milestone 20: Timetable Editor
 
+**Status:** ✅ Done.
+
 **Deliverable**: A UI to create and edit timetables. Save/load timetable files. No execution yet.
 
 The entry-shaped types this milestone was sketched against are superseded — see
@@ -846,7 +848,7 @@ action-list model; the deliverable is unchanged.
   - The railway is saved with it, in the same `autosave` save (Dexie `documents`
     table, `lib/db.ts`), restored on load, debounced ~1 s and flushed on `pagehide`
 - [x] Shuttle actions and service repeats in the editor (`startNewShuttle`, `startShuttle`, `startFromShuttle`, `finishToShuttle`, `finishShuttleRemainHere`, `finishShuttleNewService`, plus `repeat` interval/increment/count)
-- [ ] `.ttb` import/export (`timetable/ttb.ts`, designed for, not built)
+- [x] `.ttb` import and export (`railos/timetable.ts` and `railos/timetableWriter.ts`)
 - [x] RailOS `.rly` / `.ttb` import fuzzing: any file converts to documents the loaders accept, with a warning for every part left out, or is refused with `InvalidRailosFileError` (RAILOS_FUZZING_PLAN.md)
 
 ### Milestone 21: Timetable Engine — Basic Dispatch
