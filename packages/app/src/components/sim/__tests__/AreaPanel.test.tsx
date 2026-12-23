@@ -70,6 +70,29 @@ describe("AreaPanel", () => {
 		expect(screen.getByText("3 track pieces")).toBeTruthy();
 	});
 
+	it.each([
+		["Cut", "Moving an area", "0 pieces will be replaced"],
+		["Copy", "Placing a copy", "4 pieces will be replaced"],
+	])(
+		"%s says how to place the piece, and what it replaces",
+		(button, title, replaced) => {
+			select();
+			fireEvent.click(screen.getByRole("button", { name: new RegExp(button) }));
+			expect(screen.getByRole("region", { name: title })).toBeTruthy();
+			expect(screen.getByText("12 × 8 cells")).toBeTruthy();
+			expect(screen.getByText(replaced)).toBeTruthy();
+			expect(
+				screen.getByText(/Click the map to place it.*Escape/),
+			).toBeTruthy();
+			expect(screen.queryByRole("button")).toBeNull();
+
+			act(() => useEditorStore.getState().setHeldPiece(null));
+			expect(
+				screen.getByRole("region", { name: "Selected area" }),
+			).toBeTruthy();
+		},
+	);
+
 	describe("Fill", () => {
 		const click = (name: string) =>
 			fireEvent.click(screen.getByRole("button", { name }));

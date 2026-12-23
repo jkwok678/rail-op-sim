@@ -1,12 +1,17 @@
 import {
 	areaBetween,
+	copyArea,
+	countPieces,
 	deleteArea,
 	type MapArea,
+	moveArea,
+	placePiece,
 	type SignalAspectValue,
 	type Track,
 } from "@rail-op-sim/shared";
 import { setElementName } from "#/editor/nameable";
 import { commitArea } from "#/editor/tools/commitArea";
+import { HeldPiece, type PickUp } from "#/editor/tools/HeldPiece";
 import {
 	type SectionEdit,
 	setSpeedAndLength,
@@ -46,6 +51,10 @@ export class SelectTool implements EditorTool {
 	/** why: no corner yet means the press may still be a click, which must not replace the selection with an area. */
 	private drag: { press: ToolPointer; corner: GridCell | null } | null = null;
 
+	private held: HeldPiece | null = null;
+	/** why: without names, because two places cannot share one and the original still has them, or its new place does. */
+	private copied: PickUp | null = null;
+
 	constructor(private readonly ctx: ToolContext) {}
 
 	cursor(): string {
@@ -54,11 +63,16 @@ export class SelectTool implements EditorTool {
 
 	pointerDown(p: ToolPointer): void {
 		this.drag = null;
+		if (this.held) return;
 		if (p.button !== PRIMARY_BUTTON || this.ctx.isPanning()) return;
 		this.drag = { press: p, corner: null };
 	}
 
 	pointerMove(p: ToolPointer): boolean {
+		if (this.held) {
+			this.held.holdAt(p.cell);
+			return true;
+		}
 		if (!this.drag) return false;
 		if (!this.drag.corner && !isDrag(this.drag.press, p)) return false;
 		this.dragAreaTo(p.cell);
@@ -74,12 +88,26 @@ export class SelectTool implements EditorTool {
 	}
 
 	click(p: ToolPointer): void {
-		this.selectAt(p.cell.gx, p.cell.gy);
+		if (this.held) this.place(this.held, p.cell);
+		else this.selectAt(p.cell.gx, p.cell.gy);
+	}
+
+	rightClick(): void {
+		this.dropPiece();
+	}
+
+	/** why: the art of the old theme is gone by the time this is called. */
+	refresh(): void {
+		this.held?.redraw();
 	}
 
 	/** why: the store decides what is selected, so Escape and a tool change clear the outline without knowing about it. */
 	editorChanged(state: EditorState, prev: EditorState): void {
 		const { selectedElement, selectedArea } = state;
+		if (this.held) {
+			if (state.heldPiece) this.followPointer(this.held);
+			else this.dropPiece();
+		}
 		if (selectedArea !== prev.selectedArea) {
 			this.ctx.layers.linkHighlight.setAreaSelection(selectedArea);
 			// why: Escape in the middle of a drag would otherwise bring the area back on the next move.
@@ -103,7 +131,42 @@ export class SelectTool implements EditorTool {
 
 	reset(): void {
 		this.drag = null;
+		this.dropPiece();
 		this.ctx.stores.editor.getState().setSelectedArea(null);
+	}
+
+	pickUpArea(how: "cut" | "copy"): void {
+		const { map, stores } = this.ctx;
+		const area = stores.editor.getState().selectedArea;
+		// why: placing an empty piece would only erase what it lands on.
+		if (!area || countPieces(map, area) === 0) return;
+		const at = { x: area.left, y: area.bottom };
+		this.copied = {
+			piece: copyArea(map, area, { names: false }),
+			at,
+			original: null,
+		};
+		this.pickUp(
+			how === "copy"
+				? this.copied
+				: { piece: copyArea(map, area, { names: true }), at, original: area },
+		);
+	}
+
+	/** why: a piece in hand stays there, or cut, paste and click would turn a move into a copy. */
+	paste(): void {
+		if (!this.copied || this.held) return;
+		const editor = this.ctx.stores.editor.getState();
+		if (editor.tool !== "select") editor.setTool("select");
+		this.pickUp(this.copied);
+	}
+
+	dropPiece(): void {
+		const { held } = this;
+		if (!held) return;
+		this.held = null;
+		held.destroy();
+		this.ctx.stores.editor.getState().setHeldPiece(null);
 	}
 
 	deleteArea(area: MapArea): void {
@@ -139,6 +202,32 @@ export class SelectTool implements EditorTool {
 		layers.text.sync(map);
 		this.ctx.publishTrackStatus();
 		debugLog("placement", `applyEdit — element at (${gx},${gy})`);
+	}
+
+	private pickUp(pickUp: PickUp): void {
+		this.drag = null;
+		this.dropPiece();
+		this.held = new HeldPiece(this.ctx, pickUp);
+	}
+
+	/** why: panning with the arrow keys and zooming move the map under a still pointer, and each reaches the store. */
+	private followPointer(held: HeldPiece): void {
+		const cell = this.ctx.pointerCell();
+		if (cell) held.holdAt(cell);
+	}
+
+	private place(held: HeldPiece, cell: GridCell): void {
+		const { map, stores } = this.ctx;
+		const { original, piece } = held;
+		const area = held.areaUnder(cell);
+		const at = { x: area.left, y: area.bottom };
+		this.dropPiece();
+		if (!original) {
+			commitArea(this.ctx, "Paste area", () => placePiece(map, piece, at));
+		} else if (original.left !== at.x || original.bottom !== at.y) {
+			commitArea(this.ctx, "Move area", () => moveArea(map, original, at));
+		}
+		stores.editor.getState().setSelectedArea(area);
 	}
 
 	private dragAreaTo(cell: GridCell): void {

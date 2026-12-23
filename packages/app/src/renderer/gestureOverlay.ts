@@ -15,7 +15,7 @@ const GESTURE_END_COLOR = 0xf59e0b;
  * why: a shade darker than the red of unpaired standing state, so hovering an
  * unpaired portal that still cannot be paired does not read as red-on-red.
  */
-const GESTURE_INVALID_COLOR = 0xdc2626;
+export const GESTURE_INVALID_COLOR = 0xdc2626;
 export const GESTURE_PREVIEW_COLOR = 0x3b82f6;
 export const GESTURE_PREVIEW_ERASE_COLOR = 0xef4444;
 

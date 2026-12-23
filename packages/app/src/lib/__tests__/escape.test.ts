@@ -10,6 +10,7 @@ const base: EscapeContext = {
 	sectionStart: null,
 	selectedElement: null,
 	selectedArea: null,
+	heldPiece: null,
 	directionStart: null,
 	timetableCellPick: null,
 };
@@ -46,6 +47,17 @@ describe("resolveEscape", () => {
 				expect(resolveEscape(ctx)).toEqual({ type: "none" });
 			});
 		}
+	});
+
+	it("drops a held piece before the area it came from", () => {
+		const selectedArea = { left: 0, bottom: 0, right: 1, top: 1 };
+		const heldPiece = { moving: true, width: 2, height: 2, replaced: 0 };
+		expect(resolveEscape(at({ selectedArea, heldPiece }))).toEqual({
+			type: "dropPiece",
+		});
+		expect(resolveEscape(at({ selectedArea }))).toEqual({
+			type: "clearSelection",
+		});
 	});
 
 	it("cancels an armed map pick before anything else", () => {

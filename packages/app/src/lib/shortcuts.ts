@@ -48,6 +48,9 @@ export const SHORTCUT_IDS = [
 	"load",
 	"undo",
 	"redo",
+	"cut",
+	"copy",
+	"paste",
 	"deleteElement",
 	"deleteElementBackspace",
 	"escape",
@@ -296,6 +299,9 @@ export const SHORTCUTS: Record<ShortcutId, Shortcut> = {
 
 	undo: { id: "undo", hotkey: "Mod+Z", label: "Undo", group: "Edit" },
 	redo: { id: "redo", hotkey: "Mod+Shift+Z", label: "Redo", group: "Edit" },
+	cut: { id: "cut", hotkey: "Mod+X", label: "Cut", group: "Edit" },
+	copy: { id: "copy", hotkey: "Mod+C", label: "Copy", group: "Edit" },
+	paste: { id: "paste", hotkey: "Mod+V", label: "Paste", group: "Edit" },
 	// why: a Mac laptop has only Backspace, under the name Delete, so both keys do it.
 	deleteElement: {
 		id: "deleteElement",
@@ -380,6 +386,9 @@ export const SHORTCUT_ORDER: ShortcutId[] = [
 	"load",
 	"undo",
 	"redo",
+	"cut",
+	"copy",
+	"paste",
 	"deleteElement",
 	"deleteElementBackspace",
 	"help",

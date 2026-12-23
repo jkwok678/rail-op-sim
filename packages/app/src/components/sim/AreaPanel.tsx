@@ -4,13 +4,17 @@ import {
 	SignalAspect,
 	type SignalAspectValue,
 } from "@rail-op-sim/shared";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Button } from "#/components/ui/button";
 import { KbdGroup } from "#/components/ui/kbd";
 import { placement } from "#/editor/placement";
 import { plural } from "#/lib/plural";
-import { shortcutKeys } from "#/lib/shortcuts";
-import { type AddKind, useEditorStore } from "#/store/editor-store";
+import { type ShortcutId, shortcutKeys } from "#/lib/shortcuts";
+import {
+	type AddKind,
+	type HeldPieceInfo,
+	useEditorStore,
+} from "#/store/editor-store";
 import { PieceList } from "./PieceList";
 
 function countTrackIn(area: MapArea): number {
@@ -61,24 +65,68 @@ function FillList({ onClose }: { onClose: () => void }) {
 	);
 }
 
+function Panel({ title, children }: { title: string; children: ReactNode }) {
+	return (
+		<section
+			aria-label={title}
+			// why: the panel opens while the area is still being dragged, and must not take the pointer from the map.
+			className="absolute right-4 top-16 z-10 w-80 rounded-none border border-border bg-background/95 p-3 shadow-sm backdrop-blur-sm text-xs [body:has(canvas:active)_&]:pointer-events-none"
+		>
+			<div className="font-medium mb-2">{title}</div>
+			{children}
+		</section>
+	);
+}
+
+function ActionButton({
+	label,
+	shortcut,
+	variant = "outline",
+	onClick,
+}: {
+	label: string;
+	shortcut: ShortcutId;
+	variant?: "outline" | "destructive";
+	onClick: () => void;
+}) {
+	return (
+		<Button variant={variant} size="xs" onClick={onClick}>
+			{label}
+			<KbdGroup className="ml-1" keys={shortcutKeys(shortcut)} />
+		</Button>
+	);
+}
+
+function HeldPiecePanel({ held }: { held: HeldPieceInfo }) {
+	const { moving, width, height, replaced } = held;
+	return (
+		<Panel title={moving ? "Moving an area" : "Placing a copy"}>
+			<div className="text-muted-foreground space-y-0.5">
+				<div>{`${width} × ${height} cells`}</div>
+				<div className={replaced > 0 ? "text-destructive" : undefined}>
+					{`${plural(replaced, "piece")} will be replaced`}
+				</div>
+			</div>
+			<p className="mt-3">Click the map to place it. Press Escape to cancel.</p>
+		</Panel>
+	);
+}
+
 export function AreaPanel() {
+	const held = useEditorStore((s) => s.heldPiece);
 	const area = useEditorStore((s) => s.selectedArea);
 	// why: React cannot see the map change, but every change to it reaches the store, which runs this selector again.
 	const trackCount = useEditorStore((s) =>
 		s.selectedArea ? countTrackIn(s.selectedArea) : 0,
 	);
 	const [areaToFill, setAreaToFill] = useState<MapArea | null>(null);
+	if (held) return <HeldPiecePanel held={held} />;
 	if (!area) return null;
 	// why: compared with the area it was opened for, so drawing another area closes the list.
 	const filling = areaToFill === area;
 
 	return (
-		<section
-			aria-label="Selected area"
-			// why: the panel opens while the area is still being dragged, and must not take the pointer from the map.
-			className="absolute right-4 top-16 z-10 w-80 rounded-none border border-border bg-background/95 p-3 shadow-sm backdrop-blur-sm text-xs [body:has(canvas:active)_&]:pointer-events-none"
-		>
-			<div className="font-medium mb-2">Selected area</div>
+		<Panel title="Selected area">
 			<div className="text-muted-foreground mb-2 space-y-0.5">
 				<div>
 					{`${area.right - area.left + 1} × ${area.top - area.bottom + 1} cells`}
@@ -86,6 +134,16 @@ export function AreaPanel() {
 				<div>{plural(trackCount, "track piece")}</div>
 			</div>
 			<div className="flex flex-wrap gap-1.5 mt-3">
+				<ActionButton
+					label="Cut"
+					shortcut="cut"
+					onClick={() => placement.current?.cutSelection()}
+				/>
+				<ActionButton
+					label="Copy"
+					shortcut="copy"
+					onClick={() => placement.current?.copySelection()}
+				/>
 				<Button
 					variant="outline"
 					size="xs"
@@ -94,16 +152,14 @@ export function AreaPanel() {
 				>
 					Fill
 				</Button>
-				<Button
+				<ActionButton
+					label="Delete"
+					shortcut="deleteElement"
 					variant="destructive"
-					size="xs"
 					onClick={() => placement.current?.deleteSelection()}
-				>
-					Delete
-					<KbdGroup className="ml-1" keys={shortcutKeys("deleteElement")} />
-				</Button>
+				/>
 			</div>
 			{filling && <FillList onClose={() => setAreaToFill(null)} />}
-		</section>
+		</Panel>
 	);
 }

@@ -28,6 +28,7 @@ const applyEscape: Record<EscapeAction["type"], () => void> = {
 	abandonRoute: () => useOperateStore.getState().setRouteStart(null),
 	disarmRouteCancel: () => useOperateStore.getState().setCancelArmed(false),
 	cancelCellPick: () => useTimetableStore.getState().cancelCellPick(),
+	dropPiece: () => useEditorStore.getState().setHeldPiece(null),
 	cancelSection: () => {
 		// why: the store action alone leaves the pixi highlight on screen.
 		useEditorStore.getState().clearSectionSelection();
@@ -108,6 +109,11 @@ function stepHistory(direction: "undo" | "redo"): void {
 	}
 }
 
+function copyUnlessTextSelected(): void {
+	if (window.getSelection()?.toString()) return;
+	placement.current?.copySelection();
+}
+
 /** why: keys live in the registry, so badges and the overlay cannot disagree with what fires. */
 const run: Record<ShortcutId, () => void> = {
 	toolSelect: () => useEditorStore.getState().setTool("select"),
@@ -160,6 +166,9 @@ const run: Record<ShortcutId, () => void> = {
 
 	undo: () => stepHistory("undo"),
 	redo: () => stepHistory("redo"),
+	cut: () => placement.current?.cutSelection(),
+	copy: copyUnlessTextSelected,
+	paste: () => placement.current?.paste(),
 	deleteElement: () => placement.current?.deleteSelection(),
 	deleteElementBackspace: () => placement.current?.deleteSelection(),
 
@@ -228,6 +237,7 @@ function useShortcutGateState(): ShortcutGateState {
 		tool: useEditorStore((s) => s.tool),
 		elementSelected: useEditorStore((s) => s.selectedElement !== null),
 		areaSelected: useEditorStore((s) => s.selectedArea !== null),
+		pieceHeld: useEditorStore((s) => s.heldPiece !== null),
 		canUndo: mode === "timetable" ? timetableUndo : railwayUndo,
 		canRedo: mode === "timetable" ? timetableRedo : railwayRedo,
 		railwayConnected: useEditorStore((s) => Boolean(s.trackStatus?.connected)),
@@ -255,7 +265,9 @@ export function useEditorHotkeys(): void {
 				ignoreInputs: id !== "escape",
 				enabled: enabled[id],
 				// why: while disabled in operate mode, Mod+S / Mod+O would otherwise open the browser's save and open dialogs.
-				preventDefault: id === "save" || id === "load" ? "always" : true,
+				// why: the browser must still copy text selected on the page.
+				preventDefault:
+					id === "save" || id === "load" ? "always" : id !== "copy",
 				meta: { name: shortcut.label, description: shortcut.label },
 			},
 		};

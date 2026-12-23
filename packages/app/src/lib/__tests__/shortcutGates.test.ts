@@ -8,6 +8,7 @@ const state = (
 	tool: "select",
 	elementSelected: false,
 	areaSelected: false,
+	pieceHeld: false,
 	canUndo: true,
 	canRedo: true,
 	railwayConnected: true,
@@ -80,6 +81,35 @@ describe("liveShortcuts", () => {
 				expect(deletes({ ...selection, ...blocked })).toEqual([false, false]);
 			}
 		}
+	});
+
+	it("offers cut and copy for a selected area, and paste at any time, in railway mode with no overlay", () => {
+		const keys = (overrides: Partial<ShortcutGateState>) => {
+			const { cut, copy, paste } = liveShortcuts(state(overrides));
+			return [cut, copy, paste];
+		};
+		expect(keys({})).toEqual([false, false, true]);
+		expect(keys({ elementSelected: true })).toEqual([false, false, true]);
+		expect(keys({ areaSelected: true })).toEqual([true, true, true]);
+		for (const blocked of [
+			{ mode: "timetable" },
+			{ mode: "operate" },
+			{ shortcutsOpen: true },
+			{ editDialogOpen: true },
+			{ documentsLocked: true },
+		] satisfies Partial<ShortcutGateState>[]) {
+			expect(keys({ areaSelected: true, ...blocked })).toEqual([
+				false,
+				false,
+				false,
+			]);
+		}
+	});
+
+	it("holds back Delete while a piece is held", () => {
+		const live = liveShortcuts(state({ areaSelected: true, pieceHeld: true }));
+		expect(live.deleteElement).toBe(false);
+		expect(live.deleteElementBackspace).toBe(false);
 	});
 
 	it("leaves a gated mode's key live so the refusal reaches the notice", () => {

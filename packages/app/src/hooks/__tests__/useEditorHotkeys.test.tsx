@@ -86,6 +86,7 @@ const reset = () => {
 		sectionStart: null,
 		selectedElement: null,
 		selectedArea: null,
+		heldPiece: null,
 		directionStart: null,
 		directionMode: "set",
 	});
@@ -244,6 +245,70 @@ describe("useEditorHotkeys", () => {
 			press("Delete");
 			press("Backspace");
 			expect(controller.map.getConcourseAt(1, 1)).not.toBeNull();
+		});
+	});
+
+	describe("Cut, copy and paste", () => {
+		let controller: PlacementController;
+		const held = () => useEditorStore.getState().heldPiece;
+		const area = { left: 0, bottom: 0, right: 2, top: 2 };
+
+		beforeEach(() => {
+			controller = mountPlacementController().controller;
+			controller.attach();
+			controller.map.createAddConcourse(1, 1);
+			useEditorStore.getState().setSelectedArea(area);
+		});
+		afterEach(() => {
+			controller.detach();
+			vi.restoreAllMocks();
+		});
+
+		it("picks the area up, and Escape drops it but keeps the area", () => {
+			render(<Harness />);
+			act(() => void press("x", modInit()));
+			expect(held()).toMatchObject({ moving: true, width: 3, height: 3 });
+			act(() => void press("Escape"));
+			expect(held()).toBeNull();
+			expect(useEditorStore.getState().selectedArea).toBe(area);
+
+			act(() => void press("c", modInit()));
+			expect(held()?.moving).toBe(false);
+			act(() => void press("Escape"));
+			act(() => void press("v", modInit()));
+			expect(held()?.moving).toBe(false);
+		});
+
+		it("leaves Mod+C to the browser while text is selected", () => {
+			render(<Harness />);
+			const text = document.createElement("p");
+			text.textContent = "Lea Valley";
+			document.body.appendChild(text);
+			window.getSelection()?.selectAllChildren(text);
+			let event = press("c", modInit());
+			expect(event.defaultPrevented).toBe(false);
+			expect(held()).toBeNull();
+
+			window.getSelection()?.removeAllRanges();
+			act(() => {
+				event = press("c", modInit());
+			});
+			expect(held()).not.toBeNull();
+		});
+
+		it("leaves the area alone on Delete while a piece is held", () => {
+			render(<Harness />);
+			act(() => void press("x", modInit()));
+			act(() => void press("Delete"));
+			expect(controller.map.getConcourseAt(1, 1)).not.toBeNull();
+			expect(held()).not.toBeNull();
+		});
+
+		it("does nothing outside railway mode", () => {
+			useModeStore.setState({ mode: "timetable" });
+			render(<Harness />);
+			for (const key of ["x", "c", "v"]) press(key, modInit());
+			expect(held()).toBeNull();
 		});
 	});
 

@@ -192,10 +192,14 @@ export class PlacementController {
 			layers: this.layers,
 			stores: this.stores,
 			ghost: this.ghost,
+			world: this.world,
 			textures: opts.textures,
 			commit: (label, refresh, fn) => this.commit(label, refresh, fn),
 			publishTrackStatus: () => this.publishTrackStatus(),
 			isPanning: () => this.viewport.isPanning,
+			pointerCell: () =>
+				this.lastPointer &&
+				this.screenToGrid(this.lastPointer.clientX, this.lastPointer.clientY),
 			setCursor: (cursor) => {
 				this.app.canvas.style.cursor = cursor;
 			},
@@ -455,6 +459,7 @@ export class PlacementController {
 		if (placement.current === this) {
 			placement.current = null;
 		}
+		this.selectTool.dropPiece();
 		this.abort?.abort();
 		this.unsubStore?.();
 		this.unsubOperate?.();
@@ -537,6 +542,7 @@ export class PlacementController {
 
 	private onPointerMove = (e: PointerEvent): void => {
 		if (this.downPos && e.buttons === 0) this.abandonPress(e);
+		this.lastPointer = { clientX: e.clientX, clientY: e.clientY };
 		const p = this.toPointer(e);
 		const tool = this.activeTool();
 
@@ -549,7 +555,6 @@ export class PlacementController {
 		tool.preview?.(p);
 
 		// why: track and train hover belong to the canvas, not the active tool, so they work in select and operate too.
-		this.lastPointer = { clientX: e.clientX, clientY: e.clientY };
 		this.updateHoverTooltips(e.clientX, e.clientY, p.cell);
 	};
 
@@ -708,6 +713,18 @@ export class PlacementController {
 
 	applyElementEdit(edit: ElementEdit): void {
 		this.selectTool.applyEdit(edit);
+	}
+
+	cutSelection(): void {
+		this.selectTool.pickUpArea("cut");
+	}
+
+	copySelection(): void {
+		this.selectTool.pickUpArea("copy");
+	}
+
+	paste(): void {
+		this.selectTool.paste();
 	}
 
 	deleteSelection(): void {

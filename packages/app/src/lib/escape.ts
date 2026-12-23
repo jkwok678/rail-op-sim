@@ -1,5 +1,10 @@
 import type { MapArea } from "@rail-op-sim/shared";
-import type { AddKind, PendingText, Tool } from "#/store/editor-store";
+import type {
+	AddKind,
+	HeldPieceInfo,
+	PendingText,
+	Tool,
+} from "#/store/editor-store";
 
 /**
  * why: one binding, not a handler per panel. Competing listeners would answer
@@ -11,6 +16,7 @@ export type EscapeAction =
 	| { type: "cancelCellPick" }
 	| { type: "abandonRoute" }
 	| { type: "disarmRouteCancel" }
+	| { type: "dropPiece" }
 	| { type: "cancelSection" }
 	| { type: "clearSelection" }
 	| { type: "cancelDirection" }
@@ -26,6 +32,7 @@ export interface EscapeContext {
 	sectionStart: { gx: number; gy: number } | null;
 	selectedElement: { gx: number; gy: number } | null;
 	selectedArea: MapArea | null;
+	heldPiece: HeldPieceInfo | null;
 	directionStart: { gx: number; gy: number } | null;
 	timetableCellPick: unknown | null;
 	operateRouteStart?: unknown | null;
@@ -52,6 +59,8 @@ export function resolveEscape(ctx: EscapeContext): EscapeAction {
 	if (ctx.timetableCellPick) return { type: "cancelCellPick" };
 	if (ctx.operateRouteStart) return { type: "abandonRoute" };
 	if (ctx.operateCancelArmed) return { type: "disarmRouteCancel" };
+	// why: before the selection, which stays for another try.
+	if (ctx.heldPiece) return { type: "dropPiece" };
 	if (ctx.sectionStart) return { type: "cancelSection" };
 	if (ctx.selectedElement || ctx.selectedArea) {
 		return { type: "clearSelection" };
