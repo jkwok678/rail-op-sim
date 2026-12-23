@@ -1,7 +1,10 @@
 import { createEmptyTimetable, parseSimTime } from "@rail-op-sim/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { loadDocument } from "#/lib/documentActions";
-import { pickAndReadTimetableFile } from "#/lib/timetableFile";
+import { loadDocument, saveDocument } from "#/lib/documentActions";
+import {
+	downloadTimetable,
+	pickAndReadTimetableFile,
+} from "#/lib/timetableFile";
 import { useEditorStore } from "#/store/editor-store";
 import { useModeStore } from "#/store/mode-store";
 import { useTimetableStore } from "#/store/timetable-store";
@@ -10,6 +13,7 @@ import { defined } from "./test-helpers";
 vi.mock("#/lib/timetableFile", async (importActual) => ({
 	...(await importActual<typeof import("#/lib/timetableFile")>()),
 	pickAndReadTimetableFile: vi.fn(),
+	downloadTimetable: vi.fn(async () => {}),
 }));
 
 const pick = vi.mocked(pickAndReadTimetableFile);
@@ -82,4 +86,17 @@ describe("loadDocument in timetable mode", () => {
 		const first = defined(useTimetableStore.getState().issues[0], "issues[0]");
 		expect(message).toContain(first.message);
 	});
+});
+
+it("saves the stored order while the list is sorted", async () => {
+	const timetable = {
+		...createEmptyTimetable(),
+		services: ["2B01", "1A01"].map((ref) => ({ ref, actions: [] })),
+	};
+	useModeStore.setState({ mode: "timetable" });
+	useTimetableStore.getState().replaceTimetable(timetable, null);
+	useTimetableStore.getState().setServiceOrder("reference");
+	await saveDocument();
+	useModeStore.setState({ mode: "railway" });
+	expect(downloadTimetable).toHaveBeenCalledWith(timetable, { format: "json" });
 });

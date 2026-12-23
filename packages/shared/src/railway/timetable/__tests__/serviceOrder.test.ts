@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { insertServiceBelow, moveService } from "../serviceOrder";
+import {
+	insertServiceBelow,
+	moveService,
+	servicesInOrder,
+} from "../serviceOrder";
 import type { Service, Timetable } from "../types";
 
 const service = (ref: string): Service => ({ ref, actions: [] });
@@ -72,4 +76,35 @@ describe("moveService", () => {
 		expect(moveService(from, "3C01", 1)).toBe(from);
 		expect(moveService(from, "9Z99", 1)).toBe(from);
 	});
+});
+
+describe("servicesInOrder", () => {
+	const at = (ref: string, time: number): Service => ({
+		ref,
+		actions: [
+			{ kind: "pass", time, location: "Ashfield" },
+			{ kind: "pass", time: 0, location: "Barton" },
+		],
+	});
+	const services: Service[] = [
+		service("2B01"),
+		at("a1", 200),
+		{ ref: "2-1A01", actions: [{ kind: "finishRemainHere" }] },
+		at("1A01", 300),
+		at("Z9", 200),
+		at("1A01", 100),
+	];
+
+	it.each([
+		["timetable", [0, 1, 2, 3, 4, 5]],
+		["reference", [3, 5, 2, 0, 4, 1]],
+		["time", [5, 1, 4, 3, 0, 2]],
+	] as const)(
+		"gives each service's stored place, in %s order",
+		(order, places) => {
+			const shown = servicesInOrder(services, order);
+			expect(shown.map((s) => s.at)).toEqual(places);
+			for (const { service, at } of shown) expect(service).toBe(services[at]);
+		},
+	);
 });

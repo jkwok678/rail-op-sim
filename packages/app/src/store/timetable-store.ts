@@ -9,8 +9,10 @@ import {
 	moveService,
 	type Patch,
 	type Service,
+	type ServiceOrder,
 	type ServiceRef,
 	type SimTime,
+	servicesInOrder,
 	shiftService,
 	type Timetable,
 	type TimetableIssue,
@@ -56,6 +58,8 @@ export interface TimetableState {
 	history: TimetableHistory;
 	/** why: outside the history and kept through a load, so a service can be carried from one timetable to another. */
 	copiedService: Service | null;
+	/** why: only how the list is shown. The stored order decides which waiting train comes on first, so sorting must not touch it. */
+	serviceOrder: ServiceOrder;
 
 	selectService: (ref: ServiceRef | null) => void;
 	selectAction: (index: number | null) => void;
@@ -81,6 +85,8 @@ export interface TimetableState {
 	copyService: () => void;
 	pasteService: (map: Map_ | null) => void;
 	moveService: (direction: -1 | 1, map: Map_ | null) => void;
+	setServiceOrder: (order: ServiceOrder) => void;
+	keepServiceOrder: (map: Map_ | null) => void;
 
 	addAction: (
 		ref: ServiceRef,
@@ -183,6 +189,7 @@ export const useTimetableStore = create<TimetableState>((set, get) => {
 		loadError: null,
 		history: EMPTY_HISTORY,
 		copiedService: null,
+		serviceOrder: "timetable",
 
 		selectService: (ref) => {
 			set({
@@ -262,7 +269,7 @@ export const useTimetableStore = create<TimetableState>((set, get) => {
 			if (!service) return;
 			set({ copiedService: service });
 			get().removeService(service.ref, map, at);
-			// why: the one above, so that pasting straight away puts it back.
+			// why: the one stored above, even in a sorted list, so that pasting straight away puts it back.
 			const above = get().timetable.services[Math.max(0, at - 1)];
 			get().selectService(above?.ref ?? null);
 		},
@@ -284,6 +291,20 @@ export const useTimetableStore = create<TimetableState>((set, get) => {
 			const ref = get().selectedServiceRef;
 			if (ref === null) return;
 			commit(map, (timetable) => moveService(timetable, ref, direction));
+		},
+
+		setServiceOrder: (order) => set({ serviceOrder: order }),
+
+		keepServiceOrder: (map) => {
+			const { serviceOrder } = get();
+			commit(map, (timetable) => ({
+				...timetable,
+				services: servicesInOrder(timetable.services, serviceOrder).map(
+					({ service }) => service,
+				),
+			}));
+			set({ serviceOrder: "timetable" });
+			debugLog("store", `timetable keepServiceOrder: ${serviceOrder}`);
 		},
 
 		shiftService: (ref, seconds, map) => {
@@ -376,6 +397,7 @@ export const useTimetableStore = create<TimetableState>((set, get) => {
 				pendingCellPick: null,
 				loadError: null,
 				history: EMPTY_HISTORY,
+				serviceOrder: "timetable",
 			});
 			debugLog(
 				"store",

@@ -1,3 +1,4 @@
+import { servicesInOrder } from "@rail-op-sim/shared";
 import { type UseHotkeyDefinition, useHotkeys } from "@tanstack/react-hotkeys";
 import { placement } from "#/editor/placement";
 import { useServiceToolbar } from "#/hooks/useServiceToolbar";
@@ -63,7 +64,9 @@ function runEscape(): void {
 function stepSelectedService(direction: 1 | -1): void {
 	const timetable = useTimetableStore.getState();
 	const next = stepService(
-		timetable.timetable.services.map((service) => service.ref),
+		servicesInOrder(timetable.timetable.services, timetable.serviceOrder).map(
+			({ service }) => service.ref,
+		),
 		timetable.selectedServiceRef,
 		direction,
 	);
