@@ -4,7 +4,7 @@ import type { WorldRect } from "#/lib/worldRect";
 /** why: browsers refuse a canvas longer than this on either side. */
 export const MAX_IMAGE_SIDE = 16_384;
 /** why: every graphics card can draw to a texture this big, and few can draw to one as big as the image. */
-export const TILE_SIDE = 2048;
+const TILE_SIDE = 2048;
 /** why: our usual scale, then the one RailOS uses, for a railway too big for ours. */
 const PIXELS_PER_CELL = [32, 16] as const;
 

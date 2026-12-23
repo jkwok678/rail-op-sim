@@ -1,5 +1,5 @@
 import type { Application, Container, Ticker } from "pixi.js";
-import { uncoveredWidth } from "#/lib/viewportActions";
+import { type FramingViewport, uncoveredWidth } from "#/lib/viewportActions";
 import type { WorldRect } from "#/lib/worldRect";
 import type { PlacementViewport } from "./PlacementController";
 
@@ -26,7 +26,7 @@ export interface ViewportControllerOptions {
 	maxZoom?: number;
 }
 
-export class ViewportController implements PlacementViewport {
+export class ViewportController implements PlacementViewport, FramingViewport {
 	private world: Container;
 	private app: ViewportSurface;
 	private canvas: HTMLCanvasElement;
