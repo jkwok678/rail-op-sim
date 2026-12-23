@@ -102,7 +102,7 @@ function TrainDialogShell({
 	);
 }
 
-function SkipActionsList({
+function TimetableActionList({
 	candidates,
 	selected,
 	onSelect,
@@ -182,7 +182,7 @@ function SkipActionsDialog({
 			widthClass="sm:max-w-md"
 			onClose={onClose}
 		>
-			<SkipActionsList
+			<TimetableActionList
 				candidates={candidates}
 				selected={selected}
 				onSelect={setSelected}
@@ -208,19 +208,30 @@ function SetActionReminderDialog({
 	rows: readonly TrainTimetableRow[];
 	onClose: () => void;
 }) {
-	const candidates = rows
-		.map((row, index) => ({ row, index }))
-		.filter(({ index }) => index >= train.timetableIndex);
-	const [selected, setSelected] = useState<number | null>(
-		candidates[0]?.index ?? null,
+	const choices = rows
+		.flatMap((row, index) => {
+			if (!row.split) return [{ row, action: index, departure: false }];
+			const { arrival, departure } = row.split;
+			const leaving = { row: departure, action: index, departure: true };
+			return index === train.timetableIndex && train.arrived
+				? [leaving]
+				: [{ row: arrival, action: index, departure: false }, leaving];
+		})
+		.filter(({ action }) => action >= train.timetableIndex)
+		.map((choice, index) => ({ ...choice, index }));
+	// why: held as the action and not the place in the list, which shifts as the train carries on.
+	const [picked, setPicked] = useState(choices[0]);
+	const selected = choices.find(
+		(c) => c.action === picked?.action && c.departure === picked.departure,
 	);
 
 	const handleConfirm = () => {
-		if (selected === null) return;
+		if (!selected) return;
 		void simCommand({
 			type: "setActionReminder",
 			trainId: train.id,
-			index: selected,
+			index: selected.action,
+			departure: selected.departure,
 		});
 		onClose();
 	};
@@ -233,16 +244,16 @@ function SetActionReminderDialog({
 			widthClass="sm:max-w-md"
 			onClose={onClose}
 		>
-			<SkipActionsList
-				candidates={candidates}
-				selected={selected}
-				onSelect={setSelected}
+			<TimetableActionList
+				candidates={choices}
+				selected={selected?.index ?? null}
+				onSelect={(index) => setPicked(choices[index])}
 			/>
 			<DialogFooter>
 				<Button variant="outline" size="sm" onClick={onClose}>
 					Cancel
 				</Button>
-				<Button size="sm" disabled={selected === null} onClick={handleConfirm}>
+				<Button size="sm" disabled={!selected} onClick={handleConfirm}>
 					Set reminder
 				</Button>
 			</DialogFooter>

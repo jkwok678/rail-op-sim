@@ -10,11 +10,13 @@ export function markOf(
 	train: Train,
 	warned: boolean | undefined,
 	index = train.working.index,
+	departing = false,
 ): LineMark {
 	if (warned) return true;
 	const { ref } = train.working;
 	const at = train.actionReminders.findIndex(
-		(r) => r.ref === ref && r.index === index,
+		// why: a stop with one time listed is a single reminder, so one set after the train arrived is still due at the departure.
+		(r) => r.ref === ref && r.index === index && (departing || !r.departure),
 	);
 	if (at < 0) return false;
 	train.actionReminders.splice(at, 1);

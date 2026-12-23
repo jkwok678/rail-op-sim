@@ -149,7 +149,7 @@ const train = z.object({
 	reminder: z.string().nullable(),
 	// why: sessions saved before reminders on actions have none.
 	actionReminders: z
-		.array(z.object({ ref: z.string(), index: int }))
+		.array(z.object({ ref: z.string(), index: int, departure: z.boolean() }))
 		.default([]),
 	callingOnAllowed: z.boolean(),
 	callingOn: z.boolean(),

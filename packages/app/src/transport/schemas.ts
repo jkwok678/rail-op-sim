@@ -79,6 +79,7 @@ const simCommand = z.discriminatedUnion("type", [
 		type: z.literal("setActionReminder"),
 		trainId: z.number(),
 		index: z.number(),
+		departure: z.boolean(),
 	}),
 ]);
 
@@ -124,9 +125,14 @@ const logLine = z.object({
 	screen: z.string().optional(),
 }) satisfies z.ZodType<LogLine>;
 
-const timetableRow = z.object({
+const plainRow = z.object({
 	time: z.string().nullable(),
 	label: z.string(),
+});
+
+const timetableRow = z.object({
+	...plainRow.shape,
+	split: z.object({ arrival: plainRow, departure: plainRow }).optional(),
 }) satisfies z.ZodType<TrainTimetableRow>;
 
 const commandResult = z.union([

@@ -33,6 +33,7 @@ const train = (over: Partial<TrainView> = {}): TrainView => ({
 	segs: [],
 	next: "",
 	timetableIndex: 1,
+	arrived: false,
 	workingDone: false,
 	signallerControl: false,
 	signallerMode: "stop",

@@ -1267,7 +1267,14 @@ describe("the booked rows of a timetable", () => {
 				{ kind: "pass", location, time: t("07:30") },
 			]),
 		).toEqual([
-			{ time: "07:00–07:02", label: "Ashfield" },
+			{
+				time: "07:00–07:02",
+				label: "Ashfield",
+				split: {
+					arrival: { time: "07:00", label: "arr Ashfield" },
+					departure: { time: "07:02", label: "dep Ashfield" },
+				},
+			},
 			{ time: "07:10", label: "arr Ashfield" },
 			{ time: "07:20", label: "dep Ashfield" },
 			{ time: null, label: "Ashfield" },

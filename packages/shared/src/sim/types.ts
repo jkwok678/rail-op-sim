@@ -114,6 +114,8 @@ export type TrainControl =
 export interface ActionReminder {
 	ref: ServiceRef;
 	index: number;
+	/** why: RailOS lists the arrival and the departure of one stop apart, so either can be chosen. */
+	departure: boolean;
 }
 
 export interface TrainWorking {
@@ -331,7 +333,13 @@ export type SimCommand =
 	| { type: "skipActions"; trainId: number; toIndex: number }
 	| { type: "becomeNewService"; trainId: number }
 	| { type: "setReminder"; trainId: number; reminder: string | null }
-	| { type: "setActionReminder"; trainId: number; index: number };
+	| {
+			type: "setActionReminder";
+			trainId: number;
+			index: number;
+			/** why: for a stop with two different times, remind at the departure and not the arrival. */
+			departure: boolean;
+	  };
 
 /**
  * why: a refusal always carries a message; a success only does when there is something to say.
@@ -355,6 +363,10 @@ export interface ViewSeg {
 export interface TrainTimetableRow {
 	time: string | null;
 	label: string;
+	/** why: RailOS lists a stop with two different times as two rows, and a reminder can go on either. */
+	split?:
+		| { arrival: TrainTimetableRow; departure: TrainTimetableRow }
+		| undefined;
 }
 
 export type TrainTimetableState = "done" | "next" | "upcoming";
@@ -375,6 +387,8 @@ export interface TrainView {
 	next: string;
 	/** why: rows for this index come from `drainTimetables`, which is not on the view. */
 	timetableIndex: number;
+	/** why: the train is at the stop its next action names, so only the departure is still to come. */
+	arrived: boolean;
 	/** why: together with `status`, decides whether a step is done, next, or still to come. */
 	workingDone: boolean;
 	signallerControl: boolean;

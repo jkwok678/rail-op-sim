@@ -14,6 +14,7 @@ function train(over: Partial<TrainView> = {}): TrainView {
 		segs: [{ gx: 0, gy: 0, entry: 3, exit: 5, from: 0, to: 0 }],
 		next: "arr Barton 06:30",
 		timetableIndex: 1,
+		arrived: false,
 		workingDone: false,
 		signallerControl: false,
 		signallerMode: "stop",

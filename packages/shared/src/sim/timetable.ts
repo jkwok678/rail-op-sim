@@ -410,6 +410,12 @@ export function nextActionText(ctx: RunnerContext, train: Train): string {
 	return a ? describeAction(a, w.at, offsetOf(ctx, w)) : "";
 }
 
+export function hasArrived(ctx: RunnerContext, train: Train): boolean {
+	const w = train.working;
+	const a = actionsOf(ctx, w)[w.index];
+	return !w.done && a?.kind === "stop" && a.location === w.at;
+}
+
 /** why: a kind with no short word falls through to the kind itself, so a new action still shows up. */
 const ACTION_WORDS: Partial<Record<Action["kind"], string>> = {
 	pass: "pass",
@@ -447,33 +453,27 @@ function describeAction(a: Action, at: string | null, offset: number): string {
 function formatStopAction(
 	a: ActionOf<"stop">,
 	offset: number,
-): Pick<TrainTimetableEntry, "time" | "label"> {
-	if (a.arrive !== undefined && a.depart !== undefined) {
+): TrainTimetableRow {
+	const arrival = a.arrive !== undefined && {
+		time: formatSimTime(a.arrive + offset),
+		label: `arr ${a.location}`,
+	};
+	const departure = a.depart !== undefined && {
+		time: formatSimTime(a.depart + offset),
+		label: `dep ${a.location}`,
+	};
+	if (arrival && departure) {
 		return {
-			time: `${formatSimTime(a.arrive + offset)}–${formatSimTime(a.depart + offset)}`,
+			time: `${arrival.time}–${departure.time}`,
 			label: a.location,
+			...(a.arrive !== a.depart && { split: { arrival, departure } }),
 		};
 	}
-	if (a.arrive !== undefined) {
-		return {
-			time: formatSimTime(a.arrive + offset),
-			label: `arr ${a.location}`,
-		};
-	}
-	if (a.depart !== undefined) {
-		return {
-			time: formatSimTime(a.depart + offset),
-			label: `dep ${a.location}`,
-		};
-	}
-	return { time: null, label: a.location };
+	return arrival || departure || { time: null, label: a.location };
 }
 
 type TimetableActionFormatters = {
-	[K in Action["kind"]]: (
-		a: ActionOf<K>,
-		offset: number,
-	) => Pick<TrainTimetableEntry, "time" | "label">;
+	[K in Action["kind"]]: (a: ActionOf<K>, offset: number) => TrainTimetableRow;
 };
 
 const TIMETABLE_ACTION_FORMATTERS: TimetableActionFormatters = {
@@ -560,7 +560,7 @@ const TIMETABLE_ACTION_FORMATTERS: TimetableActionFormatters = {
 function formatTimetableAction<K extends Action["kind"]>(
 	a: ActionOf<K>,
 	offset: number,
-): Pick<TrainTimetableEntry, "time" | "label"> {
+): TrainTimetableRow {
 	return TIMETABLE_ACTION_FORMATTERS[a.kind](a, offset);
 }
 
@@ -715,6 +715,8 @@ function departFromStop(
 		markOf(
 			train,
 			a.warning && (a.arrive === undefined || a.depart === undefined),
+			w.index,
+			true,
 		),
 	);
 	w.index++;

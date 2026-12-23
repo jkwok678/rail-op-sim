@@ -68,6 +68,7 @@ describe("a reminder on a later action", () => {
 				type: "setActionReminder",
 				trainId: chosen.train.id,
 				index: 2,
+				departure: false,
 			}),
 		).toEqual({ ok: true });
 		chosen.engine.advance(600);
@@ -83,7 +84,12 @@ describe("a reminder on a later action", () => {
 
 	it("says when it was set", () => {
 		const { engine, train } = started(through());
-		engine.handle({ type: "setActionReminder", trainId: train.id, index: 2 });
+		engine.handle({
+			type: "setActionReminder",
+			trainId: train.id,
+			index: 2,
+			departure: false,
+		});
 		const set = engine.drainLog().find((l) => l.text.includes("Reminder set"));
 		expect(set?.text).toBe(
 			"06:00:30: 1A01 Reminder set at event '06:03 pass Barton'.",
@@ -93,7 +99,12 @@ describe("a reminder on a later action", () => {
 
 	it("is raised once, on the first line of its action", () => {
 		const { engine, train } = started(through());
-		engine.handle({ type: "setActionReminder", trainId: train.id, index: 1 });
+		engine.handle({
+			type: "setActionReminder",
+			trainId: train.id,
+			index: 1,
+			departure: false,
+		});
 		engine.advance(600);
 		const lines = engine.drainLog();
 		expect(reminders(lines).map(body)).toEqual([
@@ -105,12 +116,61 @@ describe("a reminder on a later action", () => {
 		expect(train.actionReminders).toEqual([]);
 	});
 
+	it("is raised on the departure alone when that is what was chosen", () => {
+		const { engine, train } = started(through());
+		engine.handle({
+			type: "setActionReminder",
+			trainId: train.id,
+			index: 1,
+			departure: true,
+		});
+		engine.advance(600);
+		const lines = engine.drainLog();
+		expect(lines.some((l) => l.text.includes("'06:02 dep Ashfield'"))).toBe(
+			true,
+		);
+		const raised = reminders(lines);
+		expect(raised).toHaveLength(1);
+		expect(raised[0]?.text).toContain("REMINDER: 1A01 departed from Ashfield");
+	});
+
+	it("is due at the departure when set after the train arrived", () => {
+		const { engine, train } = started(through());
+		while (train.working.at !== "Ashfield") engine.advance(1);
+		engine.handle({
+			type: "setActionReminder",
+			trainId: train.id,
+			index: 1,
+			departure: false,
+		});
+		expect(train.actionReminders).toEqual([
+			{ ref: "1A01", index: 1, departure: true },
+		]);
+		engine.advance(600);
+		const raised = reminders(engine.drainLog());
+		expect(raised).toHaveLength(1);
+		expect(raised[0]?.text).toContain("departed from Ashfield");
+	});
+
+	it("has no departure to choose where the action has one time", () => {
+		const { engine, train } = started(through());
+		expect(
+			engine.handle({
+				type: "setActionReminder",
+				trainId: train.id,
+				index: 2,
+				departure: true,
+			}),
+		).toMatchObject({ ok: false });
+	});
+
 	it("is raised for the exit and for a train that stays", () => {
 		const exit = started(through());
 		exit.engine.handle({
 			type: "setActionReminder",
 			trainId: exit.train.id,
 			index: 3,
+			departure: false,
 		});
 		exit.engine.advance(600);
 		expect(body(reminders(exit.engine.drainLog())[0])).toMatch(
@@ -126,6 +186,7 @@ describe("a reminder on a later action", () => {
 			type: "setActionReminder",
 			trainId: stays.train.id,
 			index: 2,
+			departure: false,
 		});
 		stays.engine.advance(300);
 		const lines = reminders(stays.engine.drainLog());
@@ -137,7 +198,12 @@ describe("a reminder on a later action", () => {
 
 	it("is never raised for an action the train went past", () => {
 		const { engine, train } = started(through());
-		engine.handle({ type: "setActionReminder", trainId: train.id, index: 1 });
+		engine.handle({
+			type: "setActionReminder",
+			trainId: train.id,
+			index: 1,
+			departure: false,
+		});
 		// why: skipping and a missed stop both leave the working past the action, which is all that matters here.
 		train.working.index = 2;
 		engine.advance(600);
@@ -166,7 +232,12 @@ describe("a reminder on a later action", () => {
 		engine.handle({ type: "run" });
 		engine.advance(5);
 		const train = defined(engine.state.trains[0]);
-		engine.handle({ type: "setActionReminder", trainId: train.id, index: 2 });
+		engine.handle({
+			type: "setActionReminder",
+			trainId: train.id,
+			index: 2,
+			departure: false,
+		});
 		engine.advance(400);
 		const lines = reminders(engine.drainLog());
 		expect(lines.map(body)).toEqual([
@@ -187,7 +258,12 @@ describe("a reminder on a later action", () => {
 		engine.handle({ type: "run" });
 		engine.advance(30);
 		const first = defined(engine.state.trains[0]);
-		engine.handle({ type: "setActionReminder", trainId: first.id, index: 2 });
+		engine.handle({
+			type: "setActionReminder",
+			trainId: first.id,
+			index: 2,
+			departure: false,
+		});
 		engine.advance(1800);
 		expect(reminders(engine.drainLog()).map(body)).toEqual([
 			"REMINDER: 1A01 passed Barton on time",
@@ -207,6 +283,7 @@ describe("setting a reminder", () => {
 			type: "setActionReminder",
 			trainId: s.train.id,
 			index,
+			departure: false,
 		});
 	};
 
@@ -233,7 +310,12 @@ describe("setting a reminder", () => {
 		expect(taken.message).toContain("Restore timetable control");
 		const { engine } = started(through());
 		expect(
-			engine.handle({ type: "setActionReminder", trainId: 99, index: 2 }),
+			engine.handle({
+				type: "setActionReminder",
+				trainId: 99,
+				index: 2,
+				departure: false,
+			}),
 		).toEqual({ ok: false, message: "Train not found." });
 	});
 
@@ -241,17 +323,28 @@ describe("setting a reminder", () => {
 		const { engine, train } = started(through(), 20);
 		expect(train.speed).toBeGreaterThan(0);
 		expect(
-			engine.handle({ type: "setActionReminder", trainId: train.id, index: 2 }),
+			engine.handle({
+				type: "setActionReminder",
+				trainId: train.id,
+				index: 2,
+				departure: false,
+			}),
 		).toEqual({ ok: true });
 	});
 
 	it("keeps one reminder when set twice", () => {
 		const { engine, train } = started(through());
-		engine.handle({ type: "setActionReminder", trainId: train.id, index: 2 });
+		engine.handle({
+			type: "setActionReminder",
+			trainId: train.id,
+			index: 2,
+			departure: false,
+		});
 		const again = engine.handle({
 			type: "setActionReminder",
 			trainId: train.id,
 			index: 2,
+			departure: false,
 		});
 		expect(again).toMatchObject({ ok: true });
 		expect(train.actionReminders).toHaveLength(1);
@@ -260,7 +353,12 @@ describe("setting a reminder", () => {
 	it("leaves the free-text note alone", () => {
 		const { engine, train } = started(through());
 		engine.handle({ type: "setReminder", trainId: train.id, reminder: "hold" });
-		engine.handle({ type: "setActionReminder", trainId: train.id, index: 2 });
+		engine.handle({
+			type: "setActionReminder",
+			trainId: train.id,
+			index: 2,
+			departure: false,
+		});
 		expect(train.reminder).toBe("hold");
 		expect(train.actionReminders).toHaveLength(1);
 	});
