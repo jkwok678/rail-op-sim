@@ -48,6 +48,8 @@ export const SHORTCUT_IDS = [
 	"load",
 	"undo",
 	"redo",
+	"deleteElement",
+	"deleteElementBackspace",
 	"escape",
 	"applySection",
 	"help",
@@ -294,6 +296,21 @@ export const SHORTCUTS: Record<ShortcutId, Shortcut> = {
 
 	undo: { id: "undo", hotkey: "Mod+Z", label: "Undo", group: "Edit" },
 	redo: { id: "redo", hotkey: "Mod+Shift+Z", label: "Redo", group: "Edit" },
+	// why: a Mac laptop has only Backspace, under the name Delete, so both keys do it.
+	deleteElement: {
+		id: "deleteElement",
+		hotkey: "Delete",
+		display: "Delete",
+		label: "Delete selected element",
+		group: "Edit",
+	},
+	deleteElementBackspace: {
+		id: "deleteElementBackspace",
+		hotkey: "Backspace",
+		display: "Backspace",
+		label: "Delete selected element",
+		group: "Edit",
+	},
 	escape: {
 		id: "escape",
 		hotkey: "Escape",
@@ -363,6 +380,8 @@ export const SHORTCUT_ORDER: ShortcutId[] = [
 	"load",
 	"undo",
 	"redo",
+	"deleteElement",
+	"deleteElementBackspace",
 	"help",
 	"escape",
 ];

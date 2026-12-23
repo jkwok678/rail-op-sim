@@ -3,6 +3,7 @@ import {
 	createTrackData,
 	ParapetType,
 	Platform,
+	SignalType,
 	StraightType,
 	SwitchType,
 } from "@rail-op-sim/shared";
@@ -128,6 +129,33 @@ describe("ElementPanel", () => {
 		type("Main Speed (km/h)", "55");
 		select(1, 0);
 		expect(field("Main Speed (km/h)").value).toBe("200");
+	});
+
+	it("picks a signal's aspects, and offers none for other track", () => {
+		controller.map.addTrack(
+			createTrackData("signal", SignalType.SIGNALLEFT),
+			3,
+			0,
+		);
+		select(3, 0);
+		const pressed = (name: string) =>
+			screen.getByRole("button", { name }).getAttribute("aria-pressed");
+		expect(pressed("4-aspect")).toBe("true");
+
+		fireEvent.click(screen.getByRole("button", { name: "2-aspect" }));
+		expect(pressed("2-aspect")).toBe("true");
+		expect(controller.map.getTrackAt(3, 0)?.getAspect()).toBe(4);
+		type("Main Speed (km/h)", "90");
+		apply();
+		expect(controller.map.getTrackAt(3, 0)?.getAspect()).toBe(2);
+		expect(controller.map.getTrackAt(3, 0)?.getTrackMainSpeed()).toBe(90);
+
+		act(() => controller.undo());
+		expect(pressed("4-aspect")).toBe("true");
+		expect(field("Main Speed (km/h)").value).toBe("200");
+
+		select(0, 0);
+		expect(screen.queryByRole("group", { name: "Signal type" })).toBeNull();
 	});
 
 	it("offers nothing to apply on a parapet", () => {

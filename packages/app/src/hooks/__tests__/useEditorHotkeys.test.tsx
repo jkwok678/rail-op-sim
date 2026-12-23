@@ -8,6 +8,8 @@ import {
 } from "@rail-op-sim/shared";
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { mountPlacementController } from "#/editor/__tests__/mountController";
+import type { PlacementController } from "#/editor/PlacementController";
 import { useEditorHotkeys } from "#/hooks/useEditorHotkeys";
 import { loadDocument, saveDocument } from "#/lib/documentActions";
 import { SHORTCUTS, shortcutDisplay } from "#/lib/shortcuts";
@@ -187,6 +189,51 @@ describe("useEditorHotkeys", () => {
 		);
 
 		expect(useEditorStore.getState().tool).toBe("select");
+	});
+
+	describe("Delete", () => {
+		let controller: PlacementController;
+
+		beforeEach(() => {
+			controller = mountPlacementController().controller;
+			controller.attach();
+			controller.map.createAddConcourse(1, 1);
+			useEditorStore.getState().setSelectedElement(concourse);
+		});
+		afterEach(() => controller.detach());
+
+		it.each(["Delete", "Backspace"])("%s removes the element", (key) => {
+			render(<Harness />);
+			press(key);
+			expect(controller.map.getConcourseAt(1, 1)).toBeNull();
+			expect(useEditorStore.getState().selectedElement).toBeNull();
+		});
+
+		it.each(["text", "number"])("is left to a %s field", (type) => {
+			render(<Harness />);
+			const input = document.createElement("input");
+			input.type = type;
+			document.body.appendChild(input);
+			input.focus();
+			for (const key of ["Delete", "Backspace"]) {
+				input.dispatchEvent(
+					new KeyboardEvent("keydown", {
+						key,
+						bubbles: true,
+						cancelable: true,
+					}),
+				);
+			}
+			expect(controller.map.getConcourseAt(1, 1)).not.toBeNull();
+		});
+
+		it("does nothing outside railway mode", () => {
+			useModeStore.setState({ mode: "timetable" });
+			render(<Harness />);
+			press("Delete");
+			press("Backspace");
+			expect(controller.map.getConcourseAt(1, 1)).not.toBeNull();
+		});
 	});
 
 	it("Escape clears the selected element", () => {

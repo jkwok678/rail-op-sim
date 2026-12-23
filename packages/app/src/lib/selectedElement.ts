@@ -13,7 +13,11 @@ function nameAt(map: Map_, gx: number, gy: number): SelectedElement["name"] {
 function trackAt(map: Map_, gx: number, gy: number): SelectedElement["track"] {
 	const track = map.getTrackAt(gx, gy);
 	if (!track) return null;
-	return { ...buildTrackInfo(track), directionLabel: directionLabel(track) };
+	return {
+		...buildTrackInfo(track),
+		directionLabel: directionLabel(track),
+		aspect: track.data.kind === "signal" ? track.data.aspect : null,
+	};
 }
 
 function placeTitle(map: Map_, gx: number, gy: number): string | null {

@@ -42,14 +42,15 @@ export function AspectPicker({
 	onChange: (aspect: SignalAspectValue) => void;
 }) {
 	return (
-		<>
-			<div className="mb-1.5 text-xs font-medium text-muted-foreground">
+		<fieldset>
+			<legend className="mb-1.5 text-xs font-medium text-muted-foreground">
 				Signal type
-			</div>
+			</legend>
 			<div className="flex flex-wrap gap-1">
 				{ASPECT_OPTIONS.map(({ value, label, filename }) => (
 					<Button
 						key={value}
+						type="button"
 						variant={selected === value ? "secondary" : "ghost"}
 						size="icon-lg"
 						aria-label={label}
@@ -60,6 +61,6 @@ export function AspectPicker({
 					</Button>
 				))}
 			</div>
-		</>
+		</fieldset>
 	);
 }

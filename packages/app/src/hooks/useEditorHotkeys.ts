@@ -160,6 +160,8 @@ const run: Record<ShortcutId, () => void> = {
 
 	undo: () => stepHistory("undo"),
 	redo: () => stepHistory("redo"),
+	deleteElement: () => placement.current?.deleteSelectedElement(),
+	deleteElementBackspace: () => placement.current?.deleteSelectedElement(),
 
 	help: () => useEditorStore.getState().toggleShortcuts(),
 	escape: runEscape,
@@ -198,12 +200,24 @@ function useDocumentsLocked(): boolean {
 	return replacePromptOpen || savesOpen;
 }
 
+function useOperateGateState() {
+	return {
+		canCallOn: useOperateStore(
+			(s) => s.view?.trains.some((t) => t.callingOnAllowed) ?? false,
+		),
+		trainDialogOpen: useOperateStore(
+			(s) => s.trainDialog !== null || s.lockPrompt !== null,
+		),
+	};
+}
+
 /**
  * why: `useHotkeys` re-syncs options every render, so subscribing to the
  * hovered track would re-render on every pointer move.
  */
 function useShortcutGateState(): ShortcutGateState {
 	const timetable = useTimetableGateState();
+	const operate = useOperateGateState();
 	const mode = useModeStore((s) => s.mode);
 	const railwayUndo = useEditorStore((s) => s.canUndo);
 	const railwayRedo = useEditorStore((s) => s.canRedo);
@@ -212,6 +226,7 @@ function useShortcutGateState(): ShortcutGateState {
 	return {
 		mode,
 		tool: useEditorStore((s) => s.tool),
+		elementSelected: useEditorStore((s) => s.selectedElement !== null),
 		canUndo: mode === "timetable" ? timetableUndo : railwayUndo,
 		canRedo: mode === "timetable" ? timetableRedo : railwayRedo,
 		railwayConnected: useEditorStore((s) => Boolean(s.trackStatus?.connected)),
@@ -220,12 +235,7 @@ function useShortcutGateState(): ShortcutGateState {
 		),
 		shortcutsOpen: useEditorStore((s) => s.showShortcuts),
 		...timetable,
-		canCallOn: useOperateStore(
-			(s) => s.view?.trains.some((t) => t.callingOnAllowed) ?? false,
-		),
-		trainDialogOpen: useOperateStore(
-			(s) => s.trainDialog !== null || s.lockPrompt !== null,
-		),
+		...operate,
 		documentsLocked: useDocumentsLocked(),
 	};
 }

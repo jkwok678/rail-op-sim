@@ -105,6 +105,7 @@ describe("SelectTool", () => {
 		tool.applyEdit({
 			speedAndLength: { mainSpeed: 1, mainLength: 1 },
 			name: null,
+			aspect: null,
 		});
 		expect(h.commits).toEqual([]);
 	});
