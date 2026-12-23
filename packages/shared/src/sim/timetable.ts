@@ -346,6 +346,7 @@ function introduce(
 		log.info(
 			state.time,
 			`${train.headcode} entered railway at ${placeName(rear)}`,
+			start.warning,
 		);
 	} else {
 		train.speed = 0;
@@ -354,6 +355,7 @@ function introduce(
 		log.info(
 			state.time,
 			`${train.headcode} created at ${placeName(frontNode)}`,
+			start.warning,
 		);
 	}
 	if (start.kind === "startNew" && start.signallerControl) {
@@ -704,6 +706,8 @@ function departFromStop(
 		booked,
 		`${train.headcode} departed from ${a.location}`,
 		"departure",
+		// why: RailOS warns on a single-time departure only; a stop with both times warns on its arrival.
+		a.warning && (a.arrive === undefined || a.depart === undefined),
 	);
 	w.index++;
 	setOff(ctx, train);
@@ -755,13 +759,17 @@ function setOff(ctx: RunnerContext, train: Train): void {
 	train.wait = null;
 }
 
-function remainHere(ctx: RunnerContext, train: Train): void {
+function remainHere(ctx: RunnerContext, train: Train, warned?: boolean): void {
 	const w = train.working;
 	if (w.done) return;
 	w.done = true;
 	train.status = "finished";
 	const where = standingAt(ctx, train);
-	ctx.log.info(ctx.state.time, `${train.headcode} terminated at ${where}`);
+	ctx.log.info(
+		ctx.state.time,
+		`${train.headcode} terminated at ${where}`,
+		warned,
+	);
 }
 
 function holdUnsupported(ctx: RunnerContext, train: Train, a: Action): void {
@@ -790,13 +798,18 @@ function runCommand(ctx: RunnerContext, train: Train, a: Command): boolean {
 	switch (a.kind) {
 		case "changeDirection":
 			reverse(ctx, train);
-			ctx.log.info(now, `${train.headcode} changed direction at ${where}`);
+			ctx.log.info(
+				now,
+				`${train.headcode} changed direction at ${where}`,
+				a.warning,
+			);
 			break;
 		case "changeDescription":
 			train.description = a.description;
 			ctx.log.info(
 				now,
 				`${train.headcode} changed its description to '${a.description}' at ${where}`,
+				a.warning,
 			);
 			break;
 		case "changeMaxSpeed":
@@ -804,10 +817,19 @@ function runCommand(ctx: RunnerContext, train: Train, a: Command): boolean {
 			ctx.log.info(
 				now,
 				`${train.headcode} changed its maximum speed to ${a.maxSpeedKmh} km/h at ${where}`,
+				a.warning,
 			);
 			break;
 		case "finishNewService":
-			return becomeService(ctx, train, a.nextRef, where);
+			return becomeService(
+				ctx,
+				train,
+				a.nextRef,
+				where,
+				undefined,
+				undefined,
+				a.warning,
+			);
 	}
 	w.index++;
 	w.lastActionAt = now;
@@ -822,6 +844,7 @@ export function becomeService(
 	where: string,
 	logMessage?: string,
 	repeat?: number,
+	warned?: boolean,
 ): boolean {
 	const next = ctx.services.get(nextRef);
 	const w = train.working;
@@ -843,6 +866,7 @@ export function becomeService(
 	ctx.log.info(
 		ctx.state.time,
 		logMessage ?? `${old} became new service ${train.headcode} at ${where}`,
+		warned,
 	);
 	return true;
 }
@@ -1187,8 +1211,14 @@ function splitTrain(
 	ctx.log.info(
 		now,
 		`${train.headcode} split mass%-Power% = ${massPercent}-${powerPercent} from ${side} to ${other} at ${where}`,
+		a.warning,
 	);
-	ctx.log.info(now, `${other} created at ${where}`);
+	// why: the new train is created by its own first action, so that action's flag decides.
+	ctx.log.info(
+		now,
+		`${other} created at ${where}`,
+		service.actions.at(0)?.warning,
+	);
 
 	train.working.index++;
 	train.working.lastActionAt = now;
@@ -1255,7 +1285,7 @@ function runShuttleFinish(
 	if (!actionDue(ctx, train, a.time)) return false;
 	const where = standingAt(ctx, train);
 	if (a.kind === "finishToShuttle") {
-		return becomeService(ctx, train, a.nextRef, where, undefined, 0);
+		return becomeService(ctx, train, a.nextRef, where, undefined, 0, a.warning);
 	}
 	const total = ctx.services.get(train.working.ref)?.repeat?.count ?? 0;
 	if (train.working.repeat < total) {
@@ -1266,13 +1296,14 @@ function runShuttleFinish(
 			where,
 			undefined,
 			train.working.repeat + 1,
+			a.warning,
 		);
 	}
 	if (a.kind === "finishShuttleRemainHere") {
-		remainHere(ctx, train);
+		remainHere(ctx, train, a.warning);
 		return false;
 	}
-	return becomeService(ctx, train, a.nextRef, where, undefined, 0);
+	return becomeService(ctx, train, a.nextRef, where, undefined, 0, a.warning);
 }
 
 /**
@@ -1391,7 +1422,7 @@ function joinedBy(
 		);
 		return false;
 	}
-	return couple(ctx, train, partner, where);
+	return couple(ctx, train, partner, where, a.warning);
 }
 
 /** why: the train being joined onto does the couple. This end only waits. */
@@ -1458,6 +1489,7 @@ function couple(
 	train: Train,
 	partner: Train,
 	where: string,
+	warned?: boolean,
 ): boolean {
 	const gate = Math.max(
 		train.working.lastActionAt,
@@ -1479,6 +1511,7 @@ function couple(
 	ctx.log.info(
 		now,
 		`${train.headcode} joined by ${partner.headcode} at ${where}`,
+		warned,
 	);
 	train.working.index++;
 	train.working.lastActionAt = now;
@@ -1588,6 +1621,7 @@ export function onEnterLocation(
 		a.time + offsetOf(ctx, w),
 		`${train.headcode} passed ${location}`,
 		"pass",
+		a.warning,
 	);
 	w.index++;
 	w.lastActionAt = ctx.state.time;
@@ -1607,6 +1641,7 @@ function onStationStop(
 		booked,
 		`${train.headcode} arrived at ${location}`,
 		"arrival",
+		a.warning,
 	);
 	arriveAt(w, a, ctx.state.time);
 	train.status = "dwelling";
@@ -1666,5 +1701,6 @@ export function onLeftRailway(
 		finish.time + offsetOf(ctx, w),
 		`${train.headcode} left railway at ${placeName(node)}`,
 		"exit",
+		finish.warning,
 	);
 }

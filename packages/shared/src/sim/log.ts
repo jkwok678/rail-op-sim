@@ -75,8 +75,9 @@ export class PerformanceLog {
 		});
 	}
 
-	info(time: number, text: string): void {
-		this.add(time, "info", text);
+	/** why: RailOS turns the normal line of a `W` action into a warning, rather than adding a second. */
+	info(time: number, text: string, warned = false): void {
+		this.add(time, warned ? "warning" : "info", text);
 	}
 
 	warning(time: number, text: string): void {
@@ -87,10 +88,16 @@ export class PerformanceLog {
 		this.add(time, "error", text);
 	}
 
-	timed(time: number, booked: number, text: string, kind: TimedKind): void {
+	timed(
+		time: number,
+		booked: number,
+		text: string,
+		kind: TimedKind,
+		warned = false,
+	): void {
 		const mins = minutesLate(time, booked);
 		this.count(kind, mins);
-		this.add(time, "info", `${text}${latenessText(mins)}`);
+		this.add(time, warned ? "warning" : "info", `${text}${latenessText(mins)}`);
 	}
 
 	private count(kind: TimedKind, mins: number): void {

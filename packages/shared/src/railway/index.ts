@@ -151,6 +151,7 @@ export {
 } from "./timetable/types";
 export type { TimetableIssue } from "./timetable/validate";
 export {
+	allowsWarning,
 	hasErrors,
 	issuesForService,
 	validateTimetable,

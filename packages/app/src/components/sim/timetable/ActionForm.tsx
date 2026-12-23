@@ -2,6 +2,7 @@ import { Plus, Trash } from "@phosphor-icons/react";
 import {
 	type Action,
 	type ActionOf,
+	allowsWarning,
 	applyPatch,
 	type Cell,
 	type Patch,
@@ -13,6 +14,7 @@ import { Button } from "#/components/ui/button";
 import type { PendingCellPick } from "#/store/timetable-store";
 import {
 	CellField,
+	CheckField,
 	ChoiceField,
 	NumberField,
 	TextField,
@@ -392,5 +394,20 @@ function renderActionForm<K extends Action["kind"]>(
 		),
 	};
 
-	return RENDERERS[action.kind](kit);
+	return (
+		<>
+			{RENDERERS[action.kind](kit)}
+			{allowsWarning(action) ? (
+				<CheckField
+					label="Warn when this happens"
+					checked={action.warning === true}
+					onCommit={(warning) =>
+						onChange(
+							applyPatch<Action>(action, { warning: warning || undefined }),
+						)
+					}
+				/>
+			) : null}
+		</>
+	);
 }

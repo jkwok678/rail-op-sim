@@ -308,6 +308,16 @@ function validateTimes(
 	service.actions.forEach((action, i) => {
 		const where = { serviceRef: ref, actionIndex: i };
 
+		if (action.warning && !allowsWarning(action)) {
+			out.error(
+				"warning-not-allowed",
+				action.kind === "finishJoin"
+					? "A join cannot be marked as a warning on its finish. Mark the other service's join instead."
+					: "A train that stays where it is cannot be marked as a warning.",
+				where,
+			);
+		}
+
 		if (action.kind === "stop") {
 			const timed = action.arrive !== undefined || action.depart !== undefined;
 			previous = checkStop(out, ref, i, action, previous, seenLocation);
@@ -329,6 +339,11 @@ function validateTimes(
 		}
 		previous = checkOrder(out, ref, i, previous, time);
 	});
+}
+
+/** why: RailOS refuses a `W` on `Frh` and `Fjo`; a join warns on the `jbo` end. */
+export function allowsWarning({ kind }: Action): boolean {
+	return kind !== "finishJoin" && kind !== "finishRemainHere";
 }
 
 const isWithin = (value: number, least: number, most: number): boolean =>

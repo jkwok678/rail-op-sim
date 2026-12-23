@@ -64,6 +64,31 @@ export function TimeField({
 	);
 }
 
+export function CheckField({
+	label,
+	checked,
+	onCommit,
+}: {
+	label: string;
+	checked: boolean;
+	onCommit: (checked: boolean) => void;
+}) {
+	const id = useId();
+	return (
+		<div className="flex items-center gap-1.5">
+			<input
+				id={id}
+				type="checkbox"
+				checked={checked}
+				onChange={(e) => onCommit(e.target.checked)}
+			/>
+			<label htmlFor={id} className="text-[10px] text-muted-foreground">
+				{label}
+			</label>
+		</div>
+	);
+}
+
 export function TextField({
 	label,
 	value,
