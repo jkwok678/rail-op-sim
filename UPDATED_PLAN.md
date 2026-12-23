@@ -19,7 +19,7 @@ The target is feature parity with RailOS, single-player first. RailOS's operate-
 | Railway builder | Usable end to end. No area selection, copy/paste or transforms |
 | Timetable editor | All 21 action kinds, live validation, undo. No bulk editing tools |
 | Operate mode | Timetabled running with routes, signals, crossings, calling-on, splits, joins and shuttles. No disruptions |
-| Files | JSON/YAML save and load, RailOS import, one autosave. No named sessions or RailOS export |
+| Files | JSON/YAML save and load, RailOS import, one autosave and any number of named saves. No RailOS export |
 | Multiplayer | Transport interface only |
 
 ### Milestones
@@ -33,7 +33,7 @@ Numbers are PLAN.md's. M2–M19 were sketched for a vertex/edge graph; what was 
 | 3 | Track rendering | ✅ Done | |
 | 4 | Track building tools | ✅ Done | |
 | 5 | Selection and properties | 🟡 Partial | Speed, length, names and text are edited through their own tools. The Select tool edits nothing, and there is no properties panel |
-| 6 | Save and load | 🟡 Partial | Files and one autosave work. No list of named saves |
+| 6 | Save and load | ✅ Done | Files, one autosave and named saves |
 | 7 | Transport and worker | ✅ Done | |
 | 8 | Simulation loop | ✅ Done | |
 | 9 | Train physics | ✅ Done | Acceleration is capped at 1 m/s², which RailOS does not do |
@@ -47,7 +47,7 @@ Numbers are PLAN.md's. M2–M19 were sketched for a vertex/edge graph; what was 
 | 19 | Route UI | ✅ Done | Set and cancelled on the map; there is no list of set routes |
 | 20 | Timetable editor | 🟡 Partial | `.ttb` import done, export not |
 | 21 | Basic dispatch | ✅ Done | |
-| 22 | Stops and dwell | 🟡 Partial | Named sessions |
+| 22 | Stops and dwell | ✅ Done | |
 | 23 | Splits, joins, shuttles, repeats | ✅ Done | |
 | 24 | Train graph | ❌ Not started | |
 | 25 | Failures | ❌ Not started | |
@@ -106,6 +106,7 @@ Numbers are PLAN.md's. M2–M19 were sketched for a vertex/edge graph; what was 
 ### Files, app and quality
 - [x] RailOS `.rly` and `.ttb` import, fuzz-tested ([RAILOS_FUZZING_PLAN.md](RAILOS_FUZZING_PLAN.md)). Label colours and styles, the track on top at a flyover and split shares are kept. The home view, pictures and timetable comments are left out with a warning
 - [x] One autosave covering the railway, timetable and a session part way through, with Resume on the welcome screen
+- [x] Named saves in the browser: save as, open, rename and delete, from every mode and the welcome screen (§14)
 - [x] Llandudno Junction as a ready-made railway, with eight timetables
 - [x] Error boundaries, loading and empty states, shortcut reference
 - [x] Property tests for determinism and interlocking safety
@@ -126,7 +127,6 @@ Items marked **(new)** come from the December 2026 comparison with RailOS and ar
 These need a seeded random source held in the engine's state, so that runs stay deterministic and snapshots still resume exactly.
 
 ### Operating tools
-- [ ] Named saved sessions (§14). `lib/db.ts` can already store and list several, but only the autosave is used
 - [ ] **(new)** Overall score and rating (§10.4), counting trains that are late but have not arrived
 - [ ] **(new)** On-screen warnings and sound (§12)
 - [ ] **(new)** Alerts from the timetable's `W` flag. It is imported and stored but nothing reads it

@@ -25,7 +25,7 @@ Size is an estimate of production code, without tests. **S** is under 100 lines,
 | 10c | Overall score | – | S | 10a | Proposed |
 | 10d | Warnings, sound and `W` alerts | – | M | – | Proposed |
 | 11 | Actions Due panel | part of M22 | M | – | In review |
-| 12 | Named saves | M6, M22 | M | 6, 8, 10 | Not started |
+| 12 | Named saves | M6, M22 | M | 6, 8, 10 | In review |
 | 13 | Select an element, see and edit it | part of M5 | M | – | Not started |
 | 14 | Change a signal's aspects; Delete key | M5 | S | 13 | Not started |
 | 15 | `.ttb` export | M20 | M | – | Not started |
