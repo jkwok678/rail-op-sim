@@ -1,6 +1,6 @@
-import type { NamedElement } from "@rail-op-sim/shared";
 import { useRef, useState } from "react";
 import { TextPromptDialog } from "#/components/sim/TextPromptDialog";
+import { nameableElementAt } from "#/editor/nameable";
 import type { PlacementController } from "#/editor/PlacementController";
 import { placement } from "#/editor/placement";
 import { useChanged } from "#/hooks/useChanged";
@@ -25,26 +25,9 @@ function labelFor(
 ): string {
 	const element =
 		pending && map
-			? getElementAt(map, pending.gx, pending.gy, pending.kind)
+			? nameableElementAt(map, pending.gx, pending.gy, pending.kind)
 			: null;
 	return element?.getText()?.getReadableText() ?? "";
-}
-
-function getElementAt(
-	map: NonNullable<PlacementController["map"]>,
-	gx: number,
-	gy: number,
-	kind: NameableKind,
-): NamedElement | null {
-	switch (kind) {
-		case "namedLocation":
-			return map.getNamedLocationAt(gx, gy);
-		case "concourse":
-			return map.getConcourseAt(gx, gy);
-		case "platform":
-		case "bridgeUnderpass":
-			return map.getTrackAt(gx, gy);
-	}
 }
 
 export function NameElementDialog({
