@@ -17,12 +17,14 @@ function ToolButton({
 	label,
 	shortcut,
 	enabled,
+	reason,
 	onClick,
 	children,
 }: {
 	label: string;
 	shortcut: ShortcutId;
 	enabled: boolean;
+	reason?: string | undefined;
 	onClick: () => void;
 	children: ReactNode;
 }) {
@@ -31,8 +33,10 @@ function ToolButton({
 		<Button
 			variant="ghost"
 			size="icon-sm"
+			// why: a disabled button ignores the pointer, which would hide the title that gives the reason.
+			className={reason ? "disabled:pointer-events-auto" : undefined}
 			aria-label={label}
-			title={`${label} (${key})`}
+			title={reason ?? `${label} (${key})`}
 			disabled={!enabled}
 			onClick={onClick}
 		>
@@ -42,7 +46,11 @@ function ToolButton({
 }
 
 export function ServiceToolbar() {
-	const { canCopy, canPaste, canMoveUp, canMoveDown } = useServiceToolbar();
+	const { sorted, canCopy, canPaste, canMoveUp, canMoveDown } =
+		useServiceToolbar();
+	const noMove = sorted
+		? "Services can only be moved in timetable order"
+		: undefined;
 	const store = useTimetableStore.getState;
 	const map = placement.current?.map ?? null;
 
@@ -76,6 +84,7 @@ export function ServiceToolbar() {
 				label="Move service up"
 				shortcut="moveServiceUp"
 				enabled={canMoveUp}
+				reason={noMove}
 				onClick={() => store().moveService(-1, map)}
 			>
 				<ArrowUp />
@@ -84,6 +93,7 @@ export function ServiceToolbar() {
 				label="Move service down"
 				shortcut="moveServiceDown"
 				enabled={canMoveDown}
+				reason={noMove}
 				onClick={() => store().moveService(1, map)}
 			>
 				<ArrowDown />

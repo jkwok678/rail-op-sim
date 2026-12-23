@@ -5,10 +5,13 @@ import {
 	issuesForService,
 	type Service,
 	type ServiceRef,
+	servicesInOrder,
 	type TimetableIssue,
 } from "@rail-op-sim/shared";
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import { Button } from "#/components/ui/button";
+import { useTimetableStore } from "#/store/timetable-store";
+import { ServiceOrderChoice } from "./ServiceOrderChoice";
 import { ServiceToolbar } from "./ServiceToolbar";
 import { scrollNearest } from "./scrollNearest";
 
@@ -27,20 +30,26 @@ export function ServiceList({
 	onAdd: () => void;
 	onRemove: (ref: ServiceRef, at: number) => void;
 }) {
-	const selectedAt = services.findIndex((s) => s.ref === selectedRef);
+	const order = useTimetableStore((s) => s.serviceOrder);
+	const shown = useMemo(
+		() => servicesInOrder(services, order),
+		[services, order],
+	);
+	const selectedRow = shown.findIndex((s) => s.service.ref === selectedRef);
 	// why: the selected service must stay inside the column. A moved one keeps its row, so the ref must capture its place, or React never calls it again.
 	const scrollSelected = useCallback(
 		(node: HTMLElement | null) => {
-			if (selectedAt >= 0) scrollNearest(node);
+			if (selectedRow >= 0) scrollNearest(node);
 		},
-		[selectedAt],
+		[selectedRow],
 	);
 
 	return (
 		<div className="flex w-48 shrink-0 flex-col border-r border-border">
 			<ServiceToolbar />
+			<ServiceOrderChoice />
 			<div className="flex-1 overflow-y-auto">
-				{services.map((service, at) => {
+				{shown.map(({ service, at }) => {
 					const errors = issuesForService(issues, service.ref).filter(
 						(i) => i.severity === "error",
 					).length;

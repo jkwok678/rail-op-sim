@@ -1,5 +1,10 @@
 import { uniqueRef } from "./serviceRefs";
-import type { Service, ServiceRef, Timetable } from "./types";
+import {
+	actionTime,
+	type Service,
+	type ServiceRef,
+	type Timetable,
+} from "./types";
 
 /** why: a copy of 1A01 is most likely the next train, so it counts up as a repeat does, wrapping at 100. */
 function nextFreeRef(
@@ -50,4 +55,38 @@ export function moveService(
 	if (from < 0 || to < 0 || to >= services.length) return timetable;
 	services.splice(to, 0, ...services.splice(from, 1));
 	return { ...timetable, services };
+}
+
+export type ServiceOrder = "timetable" | "reference" | "time";
+
+export interface PlacedService {
+	service: Service;
+	/** why: where it is stored. Two loaded services can share a reference, so an edit from a sorted list must name the place. */
+	at: number;
+}
+
+/** why: by character code, as RailOS sorts, so the order does not change with the reader's language. */
+function compare<T extends string | number>(a: T, b: T): number {
+	if (a === b) return 0;
+	return a < b ? -1 : 1;
+}
+
+function startOf({ actions: [first] }: Service): number {
+	const time = first ? actionTime(first) : null;
+	return time ?? Number.POSITIVE_INFINITY;
+}
+
+const COMPARE: Record<ServiceOrder, (a: Service, b: Service) => number> = {
+	timetable: () => 0,
+	reference: (a, b) => compare(a.ref, b.ref),
+	time: (a, b) => compare(startOf(a), startOf(b)),
+};
+
+export function servicesInOrder(
+	services: readonly Service[],
+	order: ServiceOrder,
+): PlacedService[] {
+	return services
+		.map((service, at) => ({ service, at }))
+		.sort((a, b) => COMPARE[order](a.service, b.service));
 }

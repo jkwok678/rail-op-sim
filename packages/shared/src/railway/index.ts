@@ -138,7 +138,12 @@ export {
 	SERIALIZED_TIMETABLE_VERSION,
 	type SerializedTimetable,
 } from "./timetable/serialization";
-export { insertServiceBelow, moveService } from "./timetable/serviceOrder";
+export {
+	insertServiceBelow,
+	moveService,
+	type ServiceOrder,
+	servicesInOrder,
+} from "./timetable/serviceOrder";
 export { shiftService } from "./timetable/shiftService";
 export {
 	dayOffset,

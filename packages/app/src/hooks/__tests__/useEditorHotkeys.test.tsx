@@ -79,6 +79,7 @@ const reset = () => {
 		selectedActionIndex: null,
 		issues: [],
 		pendingCellPick: null,
+		serviceOrder: "timetable",
 	});
 	useEditorStore.setState({
 		tool: "select",
@@ -631,6 +632,29 @@ describe("timetable list keys", () => {
 		rerender(<Harness />);
 		press("[");
 		expect(useTimetableStore.getState().selectedServiceRef).toBe("1A02");
+	});
+
+	it("follows the order on screen, and does not move a service in a sorted list", () => {
+		seed();
+		const { timetable } = useTimetableStore.getState();
+		const services = [...timetable.services, { ref: "0Z01", actions: [] }];
+		useTimetableStore.setState({
+			timetable: { ...timetable, services },
+			serviceOrder: "reference",
+		});
+		render(<Harness />);
+
+		act(() => void press("["));
+		expect(useTimetableStore.getState().selectedServiceRef).toBe("0Z01");
+		act(() => void press("]"));
+		expect(useTimetableStore.getState().selectedServiceRef).toBe("1A01");
+
+		const alt = { altKey: true, shiftKey: true };
+		act(() => void press("ArrowDown", alt));
+		expect(useTimetableStore.getState().timetable.services).toBe(services);
+		act(() => useTimetableStore.getState().setServiceOrder("timetable"));
+		act(() => void press("ArrowDown", alt));
+		expect(useTimetableStore.getState().timetable.services).not.toBe(services);
 	});
 
 	it("opens the next problem, wrapping within the service", () => {

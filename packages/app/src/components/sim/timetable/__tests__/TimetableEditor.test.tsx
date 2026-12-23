@@ -84,6 +84,7 @@ function seed(tt: Timetable, selected: string | null = null) {
 		selectedActionIndex: null,
 		pendingCellPick: null,
 		loadError: null,
+		serviceOrder: "timetable",
 	});
 }
 
@@ -198,6 +199,61 @@ describe("TimetableEditor service list", () => {
 		scroll.mockClear();
 		act(() => store().moveService(1, null));
 		expect(scroll).toHaveBeenCalledWith({ block: "nearest" });
+	});
+
+	describe("sorted", () => {
+		const shown = () =>
+			screen
+				.getAllByRole("button", { name: /^Delete / })
+				.map((b) => b.getAttribute("aria-label")?.replace("Delete ", ""));
+		const stored = () => store().timetable.services.map((s) => s.ref);
+		const sortBy = (name: string) => {
+			fireEvent.click(
+				screen.getByRole("combobox", { name: "Order of services" }),
+			);
+			fireEvent.click(screen.getByRole("option", { name }));
+		};
+
+		beforeEach(() => {
+			Element.prototype.scrollIntoView = () => {};
+			const tt = timetable();
+			seed({ ...tt, services: [...tt.services].reverse() }, "2B01");
+			render(<TimetableEditor />);
+		});
+
+		it("changes only what is shown until the order is kept", () => {
+			expect(screen.queryByText("Keep this order")).toBeNull();
+			sortBy("By time");
+			expect(shown()).toEqual(["1A01", "2B01", "3C01"]);
+			expect(stored()).toEqual(["3C01", "2B01", "1A01"]);
+
+			const up = screen.getByRole<HTMLButtonElement>("button", {
+				name: "Move service up",
+			});
+			expect(up.disabled).toBe(true);
+			expect(up.title).toBe("Services can only be moved in timetable order");
+
+			fireEvent.click(screen.getByRole("button", { name: "Keep this order" }));
+			expect(stored()).toEqual(["1A01", "2B01", "3C01"]);
+			expect(screen.queryByText("Keep this order")).toBeNull();
+			expect(up.disabled).toBe(false);
+		});
+
+		it("deletes the service in the row, not the one stored at that number", () => {
+			sortBy("By reference");
+			fireEvent.click(screen.getByRole("button", { name: "Delete 1A01" }));
+			expect(stored()).toEqual(["3C01", "2B01"]);
+		});
+
+		it("scrolls to where the selected service is shown", () => {
+			const scroll = vi.fn();
+			act(() => store().selectService("1A01"));
+			Element.prototype.scrollIntoView = scroll;
+			sortBy("By reference");
+			expect(scroll.mock.contexts).toContain(
+				screen.getByRole("button", { name: /^1A01/ }).parentElement,
+			);
+		});
 	});
 
 	it("prompts for a first service on an empty timetable", () => {
