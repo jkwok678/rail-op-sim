@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import {
 	ACTION_KIND_OPTIONS,
 	ACTION_KINDS,
+	changeActionKind,
 	createAction,
 	describeAction,
 } from "#/components/sim/timetable/actionKinds";
@@ -119,5 +120,56 @@ describe("describeAction", () => {
 				createAction("finishShuttleRemainHere", { time: t, otherRef: "2B01" }),
 			),
 		).toBe("07:15 shuttle ↔ 2B01");
+	});
+});
+
+describe("changeActionKind", () => {
+	const cells = { rear: { gx: 4, gy: 2 }, front: { gx: 5, gy: 2 } };
+
+	it.each<[string, Action, Action]>([
+		[
+			"the cells and warning of a new train",
+			{ kind: "startNew", time: 60, ...cells, warning: true },
+			{
+				kind: "startNewShuttle",
+				time: 60,
+				...cells,
+				otherRef: "",
+				warning: true,
+			},
+		],
+		[
+			"the service a start comes from",
+			{ kind: "startNewService", time: 60, fromRef: "1A01" },
+			{ kind: "startFromSplit", time: 60, fromRef: "1A01" },
+		],
+		[
+			"both services of a shuttle, as far as they apply",
+			{
+				kind: "finishShuttleNewService",
+				time: 60,
+				nextRef: "5T00",
+				otherRef: "2B50",
+			},
+			{ kind: "finishShuttleRemainHere", time: 60, otherRef: "2B50" },
+		],
+	])("keeps %s", (_, from, to) => {
+		expect(changeActionKind(from, to.kind, null)).toEqual(to);
+	});
+
+	it("does not take the train a service joins for a shuttle's partner, nor keep a warning where none is allowed", () => {
+		const join: Action = { kind: "finishJoin", time: 60, otherRef: "1A01" };
+		expect(changeActionKind(join, "finishShuttleRemainHere", null)).toEqual({
+			kind: "finishShuttleRemainHere",
+			time: 60,
+			otherRef: "",
+		});
+		expect(
+			changeActionKind(
+				{ kind: "finishNewService", time: 60, nextRef: "1A01", warning: true },
+				"finishRemainHere",
+				null,
+			),
+		).toEqual({ kind: "finishRemainHere" });
 	});
 });

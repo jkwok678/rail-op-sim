@@ -116,7 +116,6 @@ function validateService(
 	if (service.repeat) validateRepeat(service.ref, service.repeat, out);
 	if (!validateShape(service, out)) return;
 	validateTrainPresence(service, out);
-	if (service.train) validateTrainSpec(service, out);
 	validateTimes(tt, service, out);
 }
 
@@ -221,7 +220,9 @@ function validateTrainPresence(service: Service, out: IssueList): void {
 			{ serviceRef: ref },
 		);
 	}
-	if (!startCreatesTrain && service.train) {
+	// why: a train that is ignored cannot be wrong, so its figures are checked only where they are used.
+	if (startCreatesTrain) validateTrainSpec(service, out);
+	else if (service.train) {
 		// why: RailOS ignores a spec on a follow-on, because the train already exists; warn instead of dropping it.
 		out.warn(
 			"unused-train",

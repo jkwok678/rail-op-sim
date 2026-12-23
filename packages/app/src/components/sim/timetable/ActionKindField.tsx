@@ -1,13 +1,12 @@
 import {
 	type Action,
-	actionTime,
 	isIntermediateAction,
 	type SimTime,
 } from "@rail-op-sim/shared";
 import {
 	ACTION_KIND_OPTIONS,
 	actionKindLabel,
-	createAction,
+	changeActionKind,
 } from "./actionKinds";
 import { ChoiceField } from "./fields";
 
@@ -28,8 +27,7 @@ export function ActionKindField({
 	const change = (label: string): void => {
 		const kind = options.find((o) => o.label === label)?.kind;
 		if (kind === undefined || kind === action.kind) return;
-		const time = actionTime(action) ?? timeBefore ?? undefined;
-		onChange(createAction(kind, { time }));
+		onChange(changeActionKind(action, kind, timeBefore));
 	};
 
 	return (
