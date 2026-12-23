@@ -729,6 +729,8 @@ function becomeNewService(ctx: RunnerContext, trainId: number): CommandResult {
 		here,
 		`${oldHeadcode} became follow-on service ${candidate.nextRef} early at ${here}`,
 		candidate.repeat,
+		undefined,
+		false,
 	);
 	if (!changed) return fail(`Follow-on service ${targetRef} not found.`);
 

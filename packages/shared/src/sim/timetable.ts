@@ -867,6 +867,7 @@ export function becomeService(
 	logMessage?: string,
 	repeat?: number,
 	warned?: boolean,
+	takeReminder = true,
 ): boolean {
 	const next = ctx.services.get(nextRef);
 	const w = train.working;
@@ -876,12 +877,14 @@ export function becomeService(
 		return false;
 	}
 	// why: read before the working changes, since the reminder is on the action being left.
-	const mark = markOf(train, warned);
+	const mark = takeReminder ? markOf(train, warned) : false;
 	const old = train.headcode;
 	if (repeat !== undefined) w.repeat = repeat;
 	train.headcode = repeatHeadcode(next, w.repeat);
 	if (next.description) train.description = next.description;
 	w.ref = next.ref;
+	// why: clear unfired reminders from the previous working so they cannot fire if a shuttle or repeat returns to this ref.
+	train.actionReminders = [];
 	markTakenOver(ctx.state, next.ref, w.repeat);
 	w.index = 1;
 	w.lastActionAt = ctx.state.time;
