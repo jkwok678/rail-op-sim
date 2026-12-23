@@ -390,6 +390,16 @@ describe("removePlatform", () => {
 		expect(trackAt(map, 1, 0).getNamed()).toBe(true);
 	});
 
+	it("deletes the label with the last platform it named", () => {
+		const map = new Map_();
+		map.setImageSize(1);
+		addStraightH(map, 0, 0);
+		trackAt(map, 0, 0).setPlatform1(true);
+		map.createAddLinkText(0, 0, "Platform A", true, FONT);
+		expect(removePlatform(map, 0, 0)).toBe(true);
+		expect(map.getTextList()).toEqual([]);
+	});
+
 	it("keeps text on a named bridge/underpass after removePlatform", () => {
 		const map = new Map_();
 		map.addTrack(

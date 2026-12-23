@@ -111,12 +111,13 @@ export function liveShortcuts(
 		modeOperate: !overlayOpen,
 		// why: the key that opens the reference has to close it, so it cannot be gated on that overlay. Only the edit dialogs, where the user is typing, block it.
 		help: !typingDialogOpen,
-		undo: editing && state.canUndo && !state.documentsLocked,
-		redo: editing && state.canRedo && !state.documentsLocked,
-		// why: Escape has to work because an overlay is open. Save and load stay live behind overlays, but not while operating: loading would swap the map under the worker session.
+		// why: undo and load can take away the element a dialog is naming, and undo behind any overlay changes a map the author cannot see.
+		undo: editing && state.canUndo && !overlayOpen,
+		redo: editing && state.canRedo && !overlayOpen,
+		// why: Escape has to work because an overlay is open. Save stays live behind every overlay and load behind the list of shortcuts, but not while operating: loading would swap the map under the worker session.
 		escape: true,
 		save: editing,
-		load: editing && !state.documentsLocked,
+		load: editing && !typingDialogOpen,
 	};
 
 	return recordOf(SHORTCUT_ORDER, (id) => exceptions[id] ?? !overlayOpen);

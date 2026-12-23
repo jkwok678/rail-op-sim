@@ -132,8 +132,11 @@ export class SectionTool implements EditorTool {
 		this.ctx.layers.linkHighlight.setSectionPreview(null, null);
 	}
 
+	/** why: undo and redo can remove track the section runs over, and the open form still holds the old values. */
 	reset(): void {
 		this.clear();
+		this.ctx.stores.editor.getState().clearSectionSelection();
+		this.clearSectionHighlight();
 	}
 
 	applySectionEdit(values: SectionEdit): void {

@@ -27,6 +27,7 @@ import { useOperateSession } from "#/hooks/useOperateSession";
 import { emptyTimetable, lineMap } from "#/host/__tests__/fixture";
 import { startEngineHost } from "#/host/engine-host";
 import { AUTOSAVE_ID, listSaves, readSave } from "#/lib/db";
+import { openSave as openSaveRecord } from "#/lib/savesActions";
 import { createAutosave } from "#/lib/sessionActions";
 import { useModeStore } from "#/store/mode-store";
 import { useOperateStore } from "#/store/operate-store";
@@ -458,6 +459,40 @@ describe("opening", () => {
 			time: sessionAt(60).state.time,
 		});
 		expect(confirmLeaveOperate).not.toHaveBeenCalled();
+	});
+
+	it("ends the running session before the save's begins, on React's own schedule", async () => {
+		await saveRun();
+		await act(async () => {
+			await bridge.simCommand({ type: "run" });
+			runFor(5000);
+		});
+		const run = await saveNamed("Run");
+		const events: string[] = [];
+		const { closeSimSession, openSimSession } = bridge;
+		vi.spyOn(bridge, "closeSimSession").mockImplementation(() => {
+			events.push("close");
+			closeSimSession();
+		});
+		vi.spyOn(bridge, "openSimSession").mockImplementation((...args) => {
+			events.push("open");
+			return openSimSession(...args);
+		});
+		// why: `act` flushes effects by itself, and would hide a switch that React sees as no change.
+		vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", false);
+		const opened = openSaveRecord(run);
+		await vi.waitFor(() =>
+			expect(useReplacePromptStore.getState().open).toBe(true),
+		);
+		useReplacePromptStore.getState().answer(true);
+		await opened;
+		await vi.waitFor(() =>
+			expect(useOperateStore.getState().view).toMatchObject({
+				run: "paused",
+				time: sessionAt(60).state.time,
+			}),
+		);
+		expect(events).toEqual(["close", "open"]);
 	});
 
 	it("closes the welcome screen it was opened from, and forgets the offered session", async () => {

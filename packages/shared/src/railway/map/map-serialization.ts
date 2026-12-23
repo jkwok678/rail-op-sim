@@ -159,11 +159,17 @@ export function deserializeMap(data: SerializedMap, target: Map_): void {
 			if (s.linkedTo) linkPairs.push([[s.x, s.y], s.linkedTo]);
 		}
 
-		// why: both ends store the partner, so each side is wired when its own entry is read.
+		// why: a damaged file can link one way only, or to plain track. Such an end is left unlinked, for the author to pair again.
+		const partnerCells = new Map(
+			linkPairs.map(([from, to]) => [from.join(), to.join()]),
+		);
 		for (const [a, b] of linkPairs) {
+			if (partnerCells.get(b.join()) !== a.join()) continue;
 			const ta = target.getTrackAt(a[0], a[1]);
 			const tb = target.getTrackAt(b[0], b[1]);
-			if (ta && tb) ta.setOtherLinkedTrack(tb);
+			if (ta?.data.kind === "linked" && tb?.data.kind === "linked") {
+				ta.setOtherLinkedTrack(tb);
+			}
 		}
 
 		for (const s of data.namedLocations) {

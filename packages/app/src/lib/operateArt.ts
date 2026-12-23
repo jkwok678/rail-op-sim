@@ -1,6 +1,5 @@
 import {
 	type BarrierState,
-	getRails,
 	SignalAspect,
 	type SimView,
 	SwitchType,
@@ -154,31 +153,20 @@ const FILLET_LINKS: Partial<
 	],
 };
 
-/**
- * why: a rail takes the fillet that joins the same two links. SWITCHSPLIT3–6
- * pair their links differently from RailOS, so an unmatched rail takes the one left over.
- */
 const FILLETED_SWITCHES = Object.values(SwitchType).flatMap((subtype) => {
 	const fillets = FILLET_LINKS[subtype];
 	return fillets ? [{ subtype, fillets }] : [];
 });
 
+/** why: a rail takes the fillet that joins the same two links. */
 const FILLET_BY_RAIL: Record<string, Map<string, 0 | 1>> = Object.fromEntries(
-	FILLETED_SWITCHES.map(({ subtype, fillets }) => {
-		const keys = fillets.map(([a, b]) => pairKey(a, b));
-		const rails = getRails("switch", subtype).map((r) => pairKey(r.a, r.b));
-		const byRail = new Map<string, 0 | 1>();
-		for (const rail of rails) {
-			const i = keys.indexOf(rail);
-			if (i === 0 || i === 1) byRail.set(rail, i);
-		}
-		for (const rail of rails) {
-			if (byRail.has(rail)) continue;
-			const taken = new Set(byRail.values());
-			byRail.set(rail, taken.has(0) ? 1 : 0);
-		}
-		return [subtype, byRail];
-	}),
+	FILLETED_SWITCHES.map(({ subtype, fillets: [first, second] }) => [
+		subtype,
+		new Map<string, 0 | 1>([
+			[pairKey(first[0], first[1]), 0],
+			[pairKey(second[0], second[1]), 1],
+		]),
+	]),
 );
 
 const stem = (file: string): string => file.replace(/\.svg$/, "");

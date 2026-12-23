@@ -121,6 +121,8 @@ export function RailosImportControl() {
 				<DialogContent
 					// why: Escape must close this dialog and stop, not also run the editor's Escape cascade.
 					onEscapeKeyDown={(e) => e.stopPropagation()}
+					// why: whether it is open is known only here, so the editor's shortcuts cannot be switched off for it.
+					onKeyDown={(e) => e.stopPropagation()}
 					{...prompt.dialogProps}
 				>
 					<ReplaceWorkStep host="railosImport">

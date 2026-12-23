@@ -90,6 +90,18 @@ describe("SectionTool", () => {
 		expect(h.layers.linkHighlight.clearSectionHighlight).toHaveBeenCalled();
 	});
 
+	it("reset drops the selection, which an undo may have taken the track from", () => {
+		tool.click(at(1, 0));
+		tool.click(at(3, 0));
+		tool.reset();
+		expect(useEditorStore.getState()).toMatchObject({
+			sectionStart: null,
+			sectionEnd: null,
+			sectionTracks: [],
+		});
+		expect(h.layers.linkHighlight.clearSectionHighlight).toHaveBeenCalled();
+	});
+
 	it("reset drops the route preview", () => {
 		tool.click(at(1, 0));
 		tool.preview(at(3, 0));

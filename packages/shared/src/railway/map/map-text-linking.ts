@@ -61,7 +61,12 @@ export function linkLocalText(
 ): void {
 	if (!map.checkElementExists(locationX, locationY)) return;
 
-	const track = map.getTrackHasPlatformAt(locationX, locationY);
+	const trackHere = map.getTrackAt(locationX, locationY);
+	// why: a named location can sit on track that could take a platform, and its name goes to other named locations, not to stations. A bridge belongs to a station without a platform.
+	const track =
+		trackHere?.hasPlatform() || trackHere?.data.kind === "bridgeUnderpass"
+			? trackHere
+			: null;
 	const concourse = map.getConcourseAt(locationX, locationY);
 	const namedLocation = map.getNamedLocationAt(locationX, locationY);
 	const bridgeUnderpassTrack = map.getTrackAt(locationX, locationY);

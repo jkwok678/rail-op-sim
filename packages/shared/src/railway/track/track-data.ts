@@ -494,25 +494,25 @@ const SWITCH_PAIRS: Readonly<Partial<Record<SubtypeKey, ReadonlySet<number>>>> =
 		SWITCHSPLIT3: new Set(
 			bothWays([
 				[2, 3],
-				[3, 7],
+				[2, 7],
 			]),
 		),
 		SWITCHSPLIT4: new Set(
 			bothWays([
-				[1, 5],
+				[1, 6],
 				[5, 6],
 			]),
 		),
 		SWITCHSPLIT5: new Set(
 			bothWays([
-				[1, 3],
+				[1, 8],
 				[3, 8],
 			]),
 		),
 		SWITCHSPLIT6: new Set(
 			bothWays([
 				[0, 5],
-				[5, 7],
+				[0, 7],
 			]),
 		),
 		SWITCHSPLIT7: new Set(

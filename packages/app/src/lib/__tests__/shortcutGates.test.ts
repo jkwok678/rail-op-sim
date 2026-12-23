@@ -97,6 +97,19 @@ describe("liveShortcuts", () => {
 		expect(liveShortcuts(state({ editDialogOpen: true })).help).toBe(false);
 	});
 
+	it("changes nothing behind a dialog or the shortcuts overlay", () => {
+		for (const mode of ["railway", "timetable"] as const) {
+			const keys = (overrides: Partial<ShortcutGateState>) => {
+				const { undo, redo, load } = liveShortcuts(
+					state({ mode, ...overrides }),
+				);
+				return [undo, redo, load];
+			};
+			expect(keys({ editDialogOpen: true })).toEqual([false, false, false]);
+			expect(keys({ shortcutsOpen: true })).toEqual([false, false, true]);
+		}
+	});
+
 	it("freezes the documents while asking to replace them", () => {
 		const live = liveShortcuts(
 			state({ canUndo: true, canRedo: true, documentsLocked: true }),
