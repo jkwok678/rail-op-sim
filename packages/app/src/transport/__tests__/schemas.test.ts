@@ -6,6 +6,7 @@ import {
 } from "@rail-op-sim/shared";
 import { describe, expect, it } from "vitest";
 import { engineToHostSchema, parseHostMessage } from "#/transport/schemas";
+import { trainView } from "../../lib/__tests__/test-helpers";
 
 describe("parseHostMessage", () => {
 	it("accepts each command the engine understands", () => {
@@ -175,6 +176,13 @@ describe("engineToHostSchema", () => {
 			engineToHostSchema.safeParse({ type: "state_changes", changes: null })
 				.success,
 		).toBe(false);
+		const longRef = engineToHostSchema.safeParse({
+			type: "state_changes",
+			changes: { trains: [trainView({ longServiceRef: "5-1A01" })] },
+		});
+		expect(longRef.success && longRef.data).toMatchObject({
+			changes: { trains: [{ longServiceRef: "5-1A01" }] },
+		});
 		expect(engineToHostSchema.safeParse({ type: "ready" }).success).toBe(true);
 		expect(
 			engineToHostSchema.safeParse({

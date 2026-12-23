@@ -191,6 +191,7 @@ export interface EditorState extends DisplaySettings {
 	toggleShowTrainInfo: () => void;
 	toggleShowTrainTimetable: () => void;
 	toggleShowGrid: () => void;
+	toggleShowLongServiceRefs: () => void;
 	toggleFlashWarnings: () => void;
 	toggleWarningSound: () => void;
 	setSaveFormat: (format: MapFileFormat) => void;
@@ -362,6 +363,8 @@ export const useEditorStore = create<EditorState>((set) => ({
 			};
 		}),
 	toggleShowGrid: () => set((s) => ({ showGrid: !s.showGrid })),
+	toggleShowLongServiceRefs: () =>
+		set((s) => ({ showLongServiceRefs: !s.showLongServiceRefs })),
 	toggleFlashWarnings: () => set((s) => ({ flashWarnings: !s.flashWarnings })),
 	toggleWarningSound: () => set((s) => ({ warningSound: !s.warningSound })),
 	setSaveFormat: (format) => {

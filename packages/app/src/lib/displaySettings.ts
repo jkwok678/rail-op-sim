@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ZOOMED_OUT } from "#/lib/zoomConstants";
 
 const STORAGE_KEY = "display-settings";
 
@@ -9,6 +10,7 @@ const displaySettings = z.object({
 	showTrackInfo: z.boolean().catch(false),
 	showTrainInfo: z.boolean().catch(false),
 	showTrainTimetable: z.boolean().catch(false),
+	showLongServiceRefs: z.boolean().catch(false),
 	flashWarnings: z.boolean().catch(true),
 	warningSound: z.boolean().catch(true),
 });
@@ -16,6 +18,13 @@ const displaySettings = z.object({
 export type DisplaySettings = z.infer<typeof displaySettings>;
 
 export const DEFAULT_DISPLAY_SETTINGS = displaySettings.parse({});
+
+/** why: RailOS leaves long references out of its zoomed-out view, though our headcodes stay. */
+export const longServiceRefsShown = ({
+	showLongServiceRefs,
+	zoom,
+}: Pick<DisplaySettings, "showLongServiceRefs"> & { zoom: number }): boolean =>
+	showLongServiceRefs && zoom > ZOOMED_OUT;
 
 const SETTING_NAMES = displaySettings.keyof().options;
 
