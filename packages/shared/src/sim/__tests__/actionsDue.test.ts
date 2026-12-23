@@ -17,16 +17,26 @@ import {
 	timetable,
 } from "./fixtures";
 
-/** Every cell is 100 m, so a train at the least speed assumed, 30 km/h, takes 12 s over each. */
+/** why: every cell is 100 m, so a train that can only do this takes 12 s over each. */
+const SLOW_KMH = 30;
+const SLOW = { ...TRAIN, startSpeedKmh: SLOW_KMH, maxSpeedKmh: SLOW_KMH };
+
 const plain = (cells: number) => "-".repeat(cells);
 
 const listed = (engine: Engine) =>
 	engine.view().actionsDue.map(({ headcode, due }) => [headcode, due]);
 
+function setLimits(engine: Engine, speedKmh: number): void {
+	for (const { paths } of engine.graph.nodes) {
+		for (const path of paths) path.speedKmh = speedKmh;
+	}
+}
+
 /** A train standing with its front at the end of cell 2, and the signal `cells` beyond it. */
 function trainBefore(cells: number, beyond = "-X") {
 	const engine = engineFor(line(`X--${plain(cells)}>${beyond}`));
 	const train = addTrain(engine, cell(1), cell(2));
+	train.maxSpeed = SLOW_KMH / 3.6;
 	return { engine, train };
 }
 
@@ -56,23 +66,48 @@ const onlyTrain = (engine: Engine): Train =>
 	defined(engine.state.trains[0], "train");
 
 describe("how long until a train needs the signaller", () => {
-	it("is the distance to its next red signal at its present speed", () => {
-		const { engine, train } = trainBefore(30);
-		train.speed = 20;
+	it("is the distance to its next red signal at the speed RailOS expects", () => {
+		const { engine, train } = trainBefore(100);
+		train.maxSpeed = 400 / 3.6;
+		setLimits(engine, 400);
+		// why: 10 km, so 60 + 44√10 = 199 km/h.
 		expect(engine.view().actionsDue).toEqual([
-			{ headcode: "1A01", due: 2, where: { trainId: train.id } },
+			{ headcode: "1A01", due: 3, where: { trainId: train.id } },
 		]);
-		train.speed = 10;
-		expect(listed(engine)).toEqual([["1A01", 5]]);
 	});
 
-	it("takes a crawling train to run at 30 km/h, or its own top speed if less", () => {
-		const { engine, train } = trainBefore(30);
-		train.speed = 1;
-		expect(listed(engine)).toEqual([["1A01", 6]]);
-		train.maxSpeed = 5;
-		expect(listed(engine)).toEqual([["1A01", 10]]);
+	it.each([
+		{ limited: "the train", max: 60, limits: 400, due: 10 },
+		{ limited: "the track", max: 400, limits: 60, due: 10 },
+		{ limited: "RailOS's least", max: 400, limits: 10, due: 20 },
+		{ limited: "a train slower than that", max: 20, limits: 10, due: 30 },
+	])("is held down by $limited", ({ max, limits, due }) => {
+		const { engine, train } = trainBefore(100);
+		train.maxSpeed = max / 3.6;
+		setLimits(engine, limits);
+		expect(listed(engine)).toEqual([["1A01", due]]);
 	});
+
+	it("takes the mean of the limits ahead", () => {
+		const { engine, train } = trainBefore(100);
+		train.maxSpeed = 400 / 3.6;
+		setLimits(engine, 90);
+		for (const node of engine.graph.nodes.slice(53)) {
+			for (const path of node.paths) path.speedKmh = 30;
+		}
+		expect(listed(engine)).toEqual([["1A01", 9]]);
+	});
+
+	it.each([0, 5, 30])(
+		"does not depend on a present speed of %s m/s",
+		(speed) => {
+			const { engine, train } = trainBefore(50);
+			train.maxSpeed = 120 / 3.6;
+			train.speed = speed;
+			// why: from a stand it really takes three minutes, not the ten it would at a crawl.
+			expect(listed(engine)).toEqual([["1A01", 2]]);
+		},
+	);
 
 	it.each([
 		{ cells: 1, due: "now" },
@@ -189,6 +224,7 @@ describe("trains that need nothing", () => {
 		const { engine } = trainBefore(10);
 		const ahead = addTrain(engine, cell(6), cell(7));
 		ahead.headcode = "2B02";
+		ahead.maxSpeed = SLOW_KMH / 3.6;
 		expect(listed(engine)).toEqual([["2B02", 1]]);
 	});
 
@@ -217,14 +253,14 @@ describe("trains that need nothing", () => {
 describe("trains that call at a station", () => {
 	const stopping = (...rest: Action[]) => [
 		service("1A01", [enter("06:00"), ...rest], {
-			train: { ...TRAIN, startSpeedKmh: 60 },
+			train: SLOW,
 		}),
 	];
 	const platformAt = (gx: number, after: string) =>
 		line(`X${plain(gx - 1)}P${after}`, { [gx]: "Barton" });
 
 	const dwelling = (rest: Action[], after = "->-X") => {
-		const engine = running(platformAt(4, after), stopping(...rest), 60);
+		const engine = running(platformAt(4, after), stopping(...rest), 70);
 		expect(onlyTrain(engine).status).toBe("dwelling");
 		return engine;
 	};
@@ -237,8 +273,8 @@ describe("trains that call at a station", () => {
 
 	it("adds the time until it leaves to the run at 30 km/h", () => {
 		const engine = dwelling([call, leave(7)], `${plain(10)}>-X`);
-		// why: nine minutes until 06:10, then ten cells of 12 s.
-		expect(listed(engine)).toEqual([["1A01", 11]]);
+		// why: 8 min 50 s until 06:10, then ten cells of 12 s.
+		expect(listed(engine)).toEqual([["1A01", 10]]);
 	});
 
 	it("leaves out one with something other than leaving to do there", () => {
@@ -264,7 +300,7 @@ describe("trains that call at a station", () => {
 
 	it("leaves out one held by a train right in front", () => {
 		const engine = dwelling([call, leave(7)], `${plain(5)}>-X`);
-		expect(listed(engine)).toEqual([["1A01", 10]]);
+		expect(listed(engine)).toEqual([["1A01", 9]]);
 		addTrain(engine, cell(5), cell(6)).status = "crashed";
 		runFor(engine, 1);
 		expect(onlyTrain(engine).wait).toBe("train");
@@ -302,7 +338,8 @@ describe("trains that call at a station", () => {
 			5,
 		);
 		engine.handle({ type: "takeControl", trainId: onlyTrain(engine).id });
-		expect(listed(engine)).toEqual([["1A01", 1]]);
+		// why: about 21 cells of 12 s, and none of the wait until 06:10.
+		expect(listed(engine)).toEqual([["1A01", 4]]);
 	});
 });
 
@@ -313,6 +350,7 @@ describe("trains yet to enter", () => {
 	it("adds the wait before the next one in at each exit", () => {
 		const engine = entering(
 			service("1A01", [enter("06:05"), leave(12)], {
+				train: SLOW,
 				repeat: { intervalMinutes: 10, headcodeIncrement: 2, count: 2 },
 			}),
 		);
@@ -322,7 +360,9 @@ describe("trains yet to enter", () => {
 	});
 
 	it("counts from now for one that is overdue but held out", () => {
-		const engine = entering(service("1A01", [enter("06:05"), leave(12)]));
+		const engine = entering(
+			service("1A01", [enter("06:05"), leave(12)], { train: SLOW }),
+		);
 		engine.state.time = t("06:20");
 		expect(listed(engine)).toEqual([["1A01", 2]]);
 	});
@@ -332,6 +372,15 @@ describe("trains yet to enter", () => {
 		const inside = addTrain(engine, cell(1), cell(0));
 		inside.headcode = "2B02";
 		expect(listed(engine)).toEqual([]);
+	});
+
+	it("takes one entering under signaller control to run at the signaller's speed", () => {
+		const engine = entering(
+			service("1A01", [enter("06:05", { signallerControl: true })], {
+				train: { ...TRAIN, signallerSpeedKmh: SLOW_KMH },
+			}),
+		);
+		expect(listed(engine)).toEqual([["1A01", 7]]);
 	});
 
 	it("leaves out a service that has no train to enter", () => {
@@ -348,7 +397,7 @@ describe("the list", () => {
 			const rear = 1 + i * 23;
 			const train = addTrain(engine, cell(rear), cell(rear + 1));
 			train.headcode = `1A${String(i).padStart(2, "0")}`;
-			train.speed = 9 + i;
+			train.maxSpeed = 9 + i;
 		}
 		return engine;
 	}

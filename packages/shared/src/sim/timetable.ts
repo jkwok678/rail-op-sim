@@ -248,6 +248,15 @@ function reportBlocked(
 	run.blockedReported = true;
 }
 
+export const startingUnderSignaller = (
+	order: "move" | "stop",
+): Train["control"] => ({
+	mode: "signaller",
+	order: { kind: order },
+	restoreLocation: null,
+	allowedRedSignalNode: null,
+});
+
 /** why: not yet anywhere on the railway. Whoever makes it gives it a position. */
 export function trainForRun(
 	id: number,
@@ -349,23 +358,13 @@ function introduce(
 	}
 	if (start.kind === "startNew" && start.signallerControl) {
 		if (rear.kind === "exit") {
-			train.control = {
-				mode: "signaller",
-				order: { kind: "move" },
-				restoreLocation: null,
-				allowedRedSignalNode: null,
-			};
+			train.control = startingUnderSignaller("move");
 			if (train.speed <= 0) {
 				train.status = "waiting";
 				train.wait = null;
 			}
 		} else {
-			train.control = {
-				mode: "signaller",
-				order: { kind: "stop" },
-				restoreLocation: null,
-				allowedRedSignalNode: null,
-			};
+			train.control = startingUnderSignaller("stop");
 			train.speed = 0;
 			train.status = "waiting";
 			train.wait = "signaller";

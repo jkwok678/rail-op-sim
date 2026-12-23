@@ -6,6 +6,7 @@
  */
 
 import type { SimTime } from "../railway/timetable/time";
+import type { ActionOf } from "../railway/timetable/types";
 import { occKeyOf, type Seg, segLength } from "./graph";
 import { nextSeg, sameSeg, trainKeys } from "./occupancy";
 import {
@@ -16,6 +17,7 @@ import {
 	nextStop,
 	type RunnerContext,
 	repeatHeadcode,
+	startingUnderSignaller,
 	trainForRun,
 } from "./timetable";
 import {
@@ -24,6 +26,7 @@ import {
 	isRedAgainst,
 	isWrecked,
 	locationOf,
+	speedLimit,
 	startPosition,
 } from "./trains";
 import type { ActionDueView, SimState, Train, TrainWorking } from "./types";
@@ -32,8 +35,7 @@ const MAX_ACTIONS = 20;
 const HORIZON_S = 60 * 60;
 /** why: RailOS calls anything under a quarter of a minute "NOW". */
 const NOW_S = 15;
-/** why: the speed RailOS assumes for a train that is standing or crawling. */
-const MIN_SPEED_MS = 30 / 3.6;
+const MIN_SPEED_KMH = 30;
 
 /** why: an id no train has, for one that has yet to enter. */
 const NOT_ENTERED = -1;
@@ -110,6 +112,9 @@ function secondsToEnterAndAct(
 	const train = trainForRun(NOT_ENTERED, run, service, service.train, from);
 	train.segs = position.segs;
 	train.frontM = position.frontM;
+	if (start.kind === "startNew" && start.signallerControl) {
+		train.control = startingUnderSignaller("move");
+	}
 	if (train.segs.some((seg) => isHeld(outlook, train, seg))) return null;
 	const red = timeAtRed(outlook, train, from);
 	return red === null ? null : red - state.time;
@@ -127,65 +132,131 @@ const clearsItself = (state: SimState, signal: Seg): boolean =>
 			kind === "auto" && segs.some((seg) => sameSeg(seg, signal)),
 	);
 
+interface Call {
+	stop: ActionOf<"stop">;
+	index: number;
+	distanceM: number;
+}
+
+interface RunToRed {
+	distanceM: number;
+	/** why: a plain mean over the cells, whatever their lengths, as RailOS takes it. */
+	meanLimitMs: number;
+	calls: Call[];
+}
+
+/** why: "other" is anything that ends the run without the signaller being needed. Null when the way is clear. */
+function whatStopsAt(
+	outlook: Outlook,
+	train: Train,
+	next: Seg | null,
+): "red" | "other" | null {
+	if (!next) return "other";
+	const { graph, state } = outlook.ctx;
+	const { control } = train;
+	const allowedRedSignalNode =
+		control.mode === "signaller" ? control.allowedRedSignalNode : null;
+	if (isRedAgainst({ graph, state, allowedRedSignalNode }, next)) {
+		return clearsItself(state, next) ? "other" : "red";
+	}
+	return isHeld(outlook, train, next) ? "other" : null;
+}
+
 /**
  * why: null when no red signal is the next thing to stop the train for good. It
  * leaves the railway, runs out of track, comes up behind another train, or has
- * more to do at a stop first. Its working is worked through on the way, so
- * this must be given a copy.
+ * more to do at a stop first.
  */
-function timeAtRed(
-	outlook: Outlook,
-	train: Train,
-	from: SimTime,
-): SimTime | null {
+function runToRed(outlook: Outlook, train: Train): RunToRed | null {
 	const { ctx } = outlook;
 	const { graph, state } = ctx;
-	const signals = {
-		graph,
-		state,
-		allowedRedSignalNode:
-			train.control.mode === "signaller"
-				? train.control.allowedRedSignalNode
-				: null,
-	};
-	const speed = Math.min(
-		Math.max(train.speed, MIN_SPEED_MS),
-		effectiveMaxSpeed(train),
-	);
-	let seg = train.segs.at(-1);
-	let time = from - train.frontM / speed;
+	const working = { ...train.working };
+	const calls: Call[] = [];
+	let seg = train.segs.at(-1) ?? null;
+	let distanceM = -train.frontM;
+	let limits = 0;
 	// why: a train can circle a loop with no red signal in it for ever.
-	for (let i = 0; seg && i < graph.nodes.length * 2; i++) {
-		time += segLength(graph, seg) / speed;
+	for (let cells = 1; seg && cells <= graph.nodes.length * 2; cells++) {
+		distanceM += segLength(graph, seg);
+		limits += speedLimit(graph, seg);
 		const next = nextSeg(graph, state.lies, seg);
-		const leaves = timeAfterStop(ctx, train, seg, next, time);
-		if (leaves === null || !next) return null;
-		time = leaves;
-		if (isRedAgainst(signals, next)) {
-			return clearsItself(state, next) ? null : time;
+		const due = callDue(ctx, { control: train.control, working }, seg, next);
+		if (due) {
+			calls.push({ ...due, distanceM });
+			// why: when it leaves does not matter yet, only whether it does.
+			if (leaveAfter(ctx, working, due, 0) === null) return null;
 		}
-		if (isHeld(outlook, train, next)) return null;
+		const ahead = whatStopsAt(outlook, train, next);
+		if (ahead === "other") return null;
+		if (ahead === "red") {
+			return { distanceM, meanLimitMs: limits / cells, calls };
+		}
 		seg = next;
 	}
 	return null;
 }
 
-/** why: the same time when the train does not call here, and null when it has more to do here than leave. */
-function timeAfterStop(
+/** why: RailOS's own estimates, found by experiment, so a train just setting off is not taken to crawl all the way. */
+function averageSpeed(
+	train: Train,
+	{ distanceM, meanLimitMs, calls }: RunToRed,
+): number {
+	const topSpeed = effectiveMaxSpeed(train);
+	if (train.control.mode === "signaller") return topSpeed;
+	const km = distanceM / 1000;
+	const kmh =
+		calls.length > 0
+			? 44 + 8.75 * (km / calls.length)
+			: 60 + 44 * Math.sqrt(Math.max(0, km));
+	const allowed = Math.min(kmh / 3.6, meanLimitMs);
+	return Math.min(Math.max(allowed, MIN_SPEED_KMH / 3.6), topSpeed);
+}
+
+/** why: the train's working is worked through on the way, so this must be given a copy. */
+function timeAtRed(
+	outlook: Outlook,
+	train: Train,
+	from: SimTime,
+): SimTime | null {
+	const run = runToRed(outlook, train);
+	if (!run) return null;
+	const speed = averageSpeed(train, run);
+	let time = from;
+	let distanceM = 0;
+	for (const call of run.calls) {
+		time += (call.distanceM - distanceM) / speed;
+		distanceM = call.distanceM;
+		const leaves = leaveAfter(outlook.ctx, train.working, call, time);
+		if (leaves === null) return null;
+		time = leaves;
+	}
+	return time + (run.distanceM - distanceM) / speed;
+}
+
+/** why: null when the train does not call where this track ends. */
+function callDue(
 	ctx: RunnerContext,
-	{ control, working }: Train,
+	{ control, working }: Pick<Train, "control" | "working">,
 	seg: Seg,
 	next: Seg | null,
+): ReturnType<typeof nextStop> {
+	if (control.mode === "signaller") return null;
+	const here = locationOf(ctx.graph, seg);
+	if (here === null || here === locationOf(ctx.graph, next)) return null;
+	const due = nextStop(actionsOf(ctx, working), working.index);
+	return due?.stop.location === here ? due : null;
+}
+
+/** why: null when it has more to do there than leave. */
+function leaveAfter(
+	ctx: RunnerContext,
+	working: TrainWorking,
+	{ stop, index }: Pick<Call, "stop" | "index">,
 	time: SimTime,
 ): SimTime | null {
-	if (control.mode === "signaller") return time;
-	const here = locationOf(ctx.graph, seg);
-	if (here === null || here === locationOf(ctx.graph, next)) return time;
-	const due = nextStop(actionsOf(ctx, working), working.index);
-	if (due?.stop.location !== here) return time;
-	working.index = due.index;
+	working.index = index;
 	working.extraDwell = 0;
-	arriveAt(working, due.stop, time);
+	arriveAt(working, stop, time);
 	return leave(ctx, working);
 }
 

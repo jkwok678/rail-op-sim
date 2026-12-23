@@ -256,7 +256,7 @@ Not agreed yet. On-screen warnings with a sound, and an alert for an action the 
 
 ## PR 11: Actions Due panel (§11)
 
-- `sim/actionsDue.ts` works out how long until each train needs the signaller: the distance to its next red signal at its present speed, with trains about to enter added.
+- `sim/actionsDue.ts` works out how long until each train needs the signaller: the distance to its next red signal at the average speed RailOS expects of it, plus any stops on the way, with trains about to enter added.
 - The panel lists up to 20, soonest first. Clicking one centres the map on it.
 - The key is `K`, next to `J` for the log. RailOS uses `D`, which already toggles directions here.
 

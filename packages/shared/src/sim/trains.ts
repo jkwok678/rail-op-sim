@@ -179,7 +179,7 @@ function front(train: Train): Seg {
 	return seg;
 }
 
-function speedLimit(graph: RailGraph, seg: Seg): number {
+export function speedLimit(graph: RailGraph, seg: Seg): number {
 	return (pathOf(graph, seg)?.speedKmh ?? 0) / 3.6;
 }
 
