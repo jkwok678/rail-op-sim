@@ -440,6 +440,61 @@ describe("undo and redo", () => {
 	});
 });
 
+describe("shifting a service", () => {
+	const startOf2B01 = () => {
+		const start = store().timetable.services[1]?.actions[0];
+		return start?.kind === "startNewService" ? start.time : null;
+	};
+	const steps = () => store().history.past.length;
+
+	beforeEach(() => store().replaceTimetable(twoServices(), null));
+
+	it("moves only that service, and reports the link that no longer matches", () => {
+		const linked = store().timetable.services[0];
+		expect(store().shiftService("2B01", 300, null)).toBeNull();
+		expect(startOf2B01()).toBe(parseSimTime("06:35"));
+		expect(store().timetable.services[0]).toBe(linked);
+		expect(codes()).not.toEqual([]);
+	});
+
+	it("makes each shift its own undo step, even with a single time", () => {
+		store().shiftService("2B01", 60, null);
+		store().shiftService("2B01", 60, null);
+		expect(steps()).toBe(2);
+		store().undo(null);
+		expect(startOf2B01()).toBe(parseSimTime("06:31"));
+		store().undo(null);
+		expect(startOf2B01()).toBe(parseSimTime("06:30"));
+	});
+
+	it("does not join the typing before or after it", () => {
+		const type = (time: string) =>
+			store().updateAction(
+				"2B01",
+				0,
+				{ kind: "startNewService", time: parseSimTime(time), fromRef: "1A01" },
+				null,
+			);
+		type("06:40");
+		store().shiftService("2B01", 60, null);
+		type("06:50");
+		expect(steps()).toBe(3);
+		store().undo(null);
+		expect(startOf2B01()).toBe(parseSimTime("06:41"));
+		store().undo(null);
+		expect(startOf2B01()).toBe(parseSimTime("06:40"));
+	});
+
+	it("changes nothing when refused, and says which time stopped it", () => {
+		const { timetable, history } = store();
+		expect(store().shiftService("1A01", -6 * 3600, null)).toBe(
+			parseSimTime("05:55"),
+		);
+		expect(store().timetable).toBe(timetable);
+		expect(store().history).toBe(history);
+	});
+});
+
 describe("the timetable as a whole", () => {
 	it("re-validates when the start time moves past a service", () => {
 		store().replaceTimetable(twoServices(), null);

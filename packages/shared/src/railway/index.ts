@@ -139,6 +139,7 @@ export {
 	type SerializedTimetable,
 } from "./timetable/serialization";
 export { insertServiceBelow, moveService } from "./timetable/serviceOrder";
+export { shiftService } from "./timetable/shiftService";
 export {
 	dayOffset,
 	formatDuration,

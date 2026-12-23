@@ -10,6 +10,8 @@ import {
 	type Patch,
 	type Service,
 	type ServiceRef,
+	type SimTime,
+	shiftService,
 	type Timetable,
 	type TimetableIssue,
 	validateTimetable,
@@ -66,6 +68,12 @@ export interface TimetableState {
 		patch: Patch<Omit<Service, "actions">>,
 		map: Map_ | null,
 	) => void;
+	/** why: gives back the time that stopped the shift, or null once it is done, so the editor can name it. */
+	shiftService: (
+		ref: ServiceRef,
+		seconds: number,
+		map: Map_ | null,
+	) => SimTime | null;
 
 	/** why: every tool that makes a service comes through here, so all of them place it, name it and select it alike. */
 	insertService: (service: Service, map: Map_ | null) => ServiceRef;
@@ -276,6 +284,21 @@ export const useTimetableStore = create<TimetableState>((set, get) => {
 			const ref = get().selectedServiceRef;
 			if (ref === null) return;
 			commit(map, (timetable) => moveService(timetable, ref, direction));
+		},
+
+		shiftService: (ref, seconds, map) => {
+			const service = get().timetable.services.find((s) => s.ref === ref);
+			if (!service) return null;
+			const result = shiftService(service, seconds);
+			if (!result.ok) return result.time;
+			// why: shifting a service with one time looks like typing in that field, so without these it would join the edit before or after it.
+			get().endFieldEdit();
+			commit(map, (timetable) =>
+				mapService(timetable, ref, () => result.service),
+			);
+			get().endFieldEdit();
+			debugLog("store", `timetable shiftService: ${ref} by ${seconds}s`);
+			return null;
 		},
 
 		addAction: (ref, action, map, index) => {

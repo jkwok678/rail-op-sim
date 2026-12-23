@@ -460,3 +460,54 @@ describe("TimetableEditor service detail", () => {
 		).toBeUndefined();
 	});
 });
+
+describe("shifting a service's times", () => {
+	const button = (name: string) =>
+		screen.getByRole<HTMLButtonElement>("button", { name });
+	const minutes = (value: string) =>
+		fireEvent.change(screen.getByLabelText("Minutes to shift by"), {
+			target: { value },
+		});
+	const start = () => {
+		const action = store().timetable.services[1]?.actions[0];
+		return action?.kind === "startNewService" ? action.time : null;
+	};
+
+	beforeEach(() => {
+		seed(timetable(), "2B01");
+		render(<TimetableEditor />);
+	});
+
+	it("moves the service later and earlier by the minutes given", () => {
+		minutes("12");
+		fireEvent.click(button("Later"));
+		expect(start()).toBe(parseSimTime("07:12"));
+		fireEvent.click(button("Earlier"));
+		expect(start()).toBe(parseSimTime("07:00"));
+	});
+
+	it.each(["", "0", "-5", "1.5"])("takes no shift of %j minutes", (value) => {
+		minutes(value);
+		expect(button("Earlier").disabled).toBe(true);
+		expect(button("Later").disabled).toBe(true);
+	});
+
+	it("names the time that stopped a shift until one succeeds", () => {
+		minutes("421");
+		fireEvent.click(button("Earlier"));
+		expect(screen.getByRole("alert").textContent).toContain("07:00");
+		expect(start()).toBe(parseSimTime("07:00"));
+
+		minutes("420");
+		fireEvent.click(button("Earlier"));
+		expect(screen.queryByRole("alert")).toBeNull();
+		expect(start()).toBe(0);
+	});
+
+	it("drops the refusal when another service is chosen", () => {
+		minutes("421");
+		fireEvent.click(button("Earlier"));
+		act(() => store().selectService("1A01"));
+		expect(screen.queryByRole("alert")).toBeNull();
+	});
+});

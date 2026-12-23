@@ -47,6 +47,7 @@ import { HeadcodeField, NumberField, TextField, TimeField } from "./fields";
 import { HistoryButtons } from "./HistoryButtons";
 import { contentRowKeys, useStableRowKeys } from "./rowKeys";
 import { ServiceList } from "./ServiceList";
+import { ServiceTools } from "./ServiceTools";
 import { scrollNearest } from "./scrollNearest";
 
 /** why: the map is read from the placement controller so the store can re-validate without importing Pixi. */
@@ -228,6 +229,8 @@ function ServiceDetail({
 					store().updateService(service.ref, { repeat }, map)
 				}
 			/>
+
+			<ServiceTools service={service} />
 
 			<div className="mt-3 mb-1 flex items-center justify-between">
 				<span className="font-medium">Actions</span>
