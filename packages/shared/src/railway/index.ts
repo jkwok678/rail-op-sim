@@ -49,6 +49,8 @@ export {
 	isInArea,
 	moveArea,
 	placePiece,
+	turnPiece,
+	turnPoint,
 } from "./map/area";
 export type {
 	ConnectivityReport,

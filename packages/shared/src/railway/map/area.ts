@@ -1,4 +1,10 @@
 import type { NamedElement, Text } from "../element";
+import {
+	type Turn,
+	turnLink,
+	turnParapet,
+	turnTrack,
+} from "../track/pieceTurns";
 import { Track } from "../track/track";
 import type { Point } from "../types";
 import type { Map_ } from "./map";
@@ -6,6 +12,8 @@ import {
 	addSavedContents,
 	type SerializedMap,
 	type SerializedNamedElement,
+	type SerializedText,
+	type SerializedTrack,
 	serializeMap,
 } from "./map-serialization";
 
@@ -256,9 +264,106 @@ export function placePiece(map: Map_, piece: MapPiece, at: Point): void {
 	});
 }
 
-/** why: the piece is taken before anything is deleted, so an area may move onto part of itself. */
-export function moveArea(map: Map_, area: MapArea, to: Point): void {
-	const piece = copyArea(map, area, { names: true });
+type Size = Pick<MapPiece, "width" | "height">;
+
+/** why: +Y is up here and down in the link grid, so these cannot share the table of turnLink. */
+const TURN_POINT: Record<Turn, (point: Point, size: Size) => Point> = {
+	mirror: ({ x, y }, { width }) => ({ x: width - 1 - x, y }),
+	flip: ({ x, y }, { height }) => ({ x, y: height - 1 - y }),
+	right: ({ x, y }, { width }) => ({ x: y, y: width - 1 - x }),
+	left: ({ x, y }, { height }) => ({ x: height - 1 - y, y: x }),
+	half: ({ x, y }, { width, height }) => ({
+		x: width - 1 - x,
+		y: height - 1 - y,
+	}),
+};
+
+/** why: both count from the bottom left cell, that of the piece before the turn and that of the piece after it. */
+export function turnPoint(point: Point, size: Size, turn: Turn): Point {
+	return TURN_POINT[turn](point, size);
+}
+
+/** why: the map draws two pixels to a point, on cells of 32 pixels. */
+const POINTS_PER_CELL = 16;
+
+/** why: only the canvas knows the real width, so this is RailOS's estimate: half the font height for each letter. */
+function labelWidth({ readableText, font }: SerializedText): number {
+	return (readableText.length * font.pointSize) / 2 / POINTS_PER_CELL;
+}
+
+/** why: a label stays horizontal and grows right from its position, so its middle is what turns with the area. */
+function turnLabel(
+	text: SerializedText,
+	size: Size,
+	turn: Turn,
+): SerializedText {
+	const half = labelWidth(text) / 2;
+	const middle = turnPoint({ x: text.x + half, y: text.y }, size, turn);
+	return { ...text, x: middle.x - half, y: middle.y };
+}
+
+function turnSavedTrack(
+	track: SerializedTrack,
+	size: Size,
+	turn: Turn,
+): SerializedTrack {
+	const { data, swapsRails } = turnTrack(track.data, turn);
+	const turned = { ...track, ...turnPoint(track, size, turn), data };
+	if (swapsRails) {
+		turned.mainSpeed = track.secondarySpeed;
+		turned.mainLength = track.secondaryLength;
+		turned.secondarySpeed = track.mainSpeed;
+		turned.secondaryLength = track.mainLength;
+	}
+	if (track.linkedTo) {
+		const [x, y] = track.linkedTo;
+		const partner = turnPoint({ x, y }, size, turn);
+		turned.linkedTo = [partner.x, partner.y];
+	}
+	if (track.preferredDirections) {
+		turned.preferredDirections = track.preferredDirections.map(
+			({ entry, exit }) => ({
+				entry: turnLink(entry, turn),
+				exit: turnLink(exit, turn),
+			}),
+		);
+	}
+	return turned;
+}
+
+export function turnPiece(piece: MapPiece, turn: Turn): MapPiece {
+	const { width, height, contents } = piece;
+	const turnPlace = <T extends Point>(item: T): T => ({
+		...item,
+		...turnPoint(item, piece, turn),
+	});
+	const isQuarter = turn === "left" || turn === "right";
+	return {
+		width: isQuarter ? height : width,
+		height: isQuarter ? width : height,
+		contents: {
+			...contents,
+			tracks: contents.tracks.map((track) =>
+				turnSavedTrack(track, piece, turn),
+			),
+			namedLocations: contents.namedLocations.map(turnPlace),
+			concourses: contents.concourses.map(turnPlace),
+			parapets: contents.parapets.map((parapet) => ({
+				...turnPlace(parapet),
+				type: turnParapet(parapet.type, turn),
+			})),
+			texts: contents.texts.map((text) => turnLabel(text, piece, turn)),
+		},
+	};
+}
+
+/** why: the piece is taken before anything is deleted, so an area may move onto part of itself. One turned on the way is passed in. */
+export function moveArea(
+	map: Map_,
+	area: MapArea,
+	to: Point,
+	piece: MapPiece = copyArea(map, area, { names: true }),
+): void {
 	map.deferPreferredDirectionRevalidation(() => {
 		deleteArea(map, area);
 		placePiece(map, piece, to);
