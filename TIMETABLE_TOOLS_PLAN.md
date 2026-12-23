@@ -2,7 +2,7 @@
 
 The detail for **Phase C** of [PARITY_PLAN.md](PARITY_PLAN.md): the RailOS timetable editor's tools for copying, retiming, sorting, expanding, printing and checking services.
 
-**Proposed 2026-12-23.** Checked against the RailOS source (v2.23.4), our code at `a96e45d`, and the real timetable in `test-data/Lea Valley Lines 2022.ttb`. It follows the parity rule: match RailOS, and add nothing it doesn't have.
+**Agreed 2026-12-23.** Checked against the RailOS source (v2.23.4), our code at `a96e45d`, and the real timetable in `test-data/Lea Valley Lines 2022.ttb`. It follows the parity rule: match RailOS, and add nothing it doesn't have.
 
 ## Status
 
@@ -24,9 +24,9 @@ The detail for **Phase C** of [PARITY_PLAN.md](PARITY_PLAN.md): the RailOS timet
 
 ## Three things that shape all of this
 
-**1. Our references are unique, and RailOS's are not.** RailOS lets two unlinked services share a reference. We treat it as an error, because the editor finds a service by its reference and the engine runs only the first match. So every tool that makes a service must give it a free one. The importer already does this with `uniqueRef` (a second `5V60` becomes `2-5V60`). C1 moves that function out of the importer so C4b can use it too.
+**1. Our references are unique, and RailOS's are not.** RailOS lets two unlinked services share a reference. We treat it as an error, because the editor finds a service by its reference and the engine runs only the first match. So every tool that makes a service must give it a free one. The importer already does this with `uniqueRef` (a second `5V60` becomes `2-5V60`). It is now in `timetable/serviceRefs.ts`, so C1 and C4b can use it too.
 
-**2. A stop's lone time can carry the wrong label.** When a train stops, reverses and leaves, RailOS writes two lone times at the same place. The second is a departure, but our importer stores it as `arrive`. The sample timetable has 21 of these. The engine copes, because it treats a train already standing there as leaving. So no tool here may read `arrive` and `depart` directly. C4a adds one function that says what each time means, and C6 to C8 use it.
+**2. A stop's lone time can carry the wrong label.** When a train stops, reverses and leaves, RailOS writes two lone times at the same place. The second is a departure, but our importer stores it as `arrive`. The sample timetable has 21 of these. The engine copes, because it treats a train already standing there as leaving. So no tool here may read `arrive` and `depart` directly. `readStopTimes` in `timetable/stopTimes.ts` says what each time means, and C4a and C6 to C8 use it.
 
 **3. Order in the list matters.** When several trains are waiting to come on, they are tried in list order. Sorting must never change the stored order without the author asking.
 
@@ -105,16 +105,14 @@ The detail for **Phase C** of [PARITY_PLAN.md](PARITY_PLAN.md): the RailOS timet
 - Write the start as "Take over from another service" and the finish as "next service", at the right times, with the other service blank. We cannot store a placeholder. Blank links show as problems, so the author is told what to fill in, and can choose another kind.
 - Turn it off for a service with errors, or with only one action.
 
-This PR also adds the function that says what each stop time means (point 2 above). The `.ttb` writer has the same rule in `loneTimeRead`, so move it out and share it.
-
-**Files:** new `timetable/stopTimes.ts` and `timetable/reverseService.ts` in `shared`, `timetableWriter.ts`, `timetable-store.ts`, the service details.
+**Files:** new `timetable/reverseService.ts` in `shared`, `timetable-store.ts`, the service details.
 
 **Look at:**
 
 - A finish that stays at its last stop has no time. Mirror from the last action that has one.
 - Changing an action's kind in the editor must keep its time, or the author loses the mirrored start and finish.
 
-**Tests:** reversing twice gives back every time and place between the start and finish; a stop with a change of direction in the middle keeps both halves; the `.ttb` writer's tests pass unchanged.
+**Tests:** reversing twice gives back every time and place between the start and finish; a stop with a change of direction in the middle keeps both halves.
 
 ## C4b: Expand repeats
 
@@ -136,7 +134,7 @@ This PR also adds the function that says what each stop time means (point 2 abov
 
 - Say first how many services it will make ("1A00 and 3 linked services become 44"), and ask. It is one undo step, so RailOS's advice to save a copy first isn't needed.
 
-**Files:** new `timetable/expandRepeats.ts` in `shared`, `timetable-store.ts`, the service details. Move `repeatHeadcode` and `repeatOffset` from `sim/timetable.ts` to `timetable/`, in their own commit.
+**Files:** new `timetable/expandRepeats.ts` in `shared`, `timetable-store.ts`, the service details.
 
 **Look at:** the references.
 
@@ -268,21 +266,19 @@ The sample timetable has 20, nearly all headings such as `*LO to Chingford`. So 
 1. **C1**, with **C2** alongside. Then **C3**.
 2. **C5**, before C4b. Until it lands, every new list tool is another place that would have to learn about comments.
 3. **C4a**, then **C4b**.
-4. **C6a**, then **C6b** and **C7a**, then **C7b** and **C8**. This group doesn't need the others, except that whichever of C4a and C6a comes first adds the shared stop-time function.
+4. **C6a**, then **C6b** and **C7a**, then **C7b** and **C8**. This group doesn't need the others.
 
 If time is short, **C1 to C3** save authors the most, and **C7a** finds the most mistakes.
 
 The timetable tutorial teaches adding a service. Check it still matches after C1 and C3 change the list.
 
-## Decisions to confirm
+## Decided
 
-Each has a recommendation, which the plan above already follows.
+**2026-12-23:**
 
-| Question | Recommendation |
-|---|---|
-| Keep the one-click duplicate? | **No.** RailOS doesn't have it. |
-| What reference does a copy get? | **The next free number**, `1A01` to `1A02`. The alternative is `2-1A01`, which keeps the headcode. RailOS leaves the two the same, and we can't. |
-| Analysis on screen, in a file, or both? | **Both.** The list is far easier to act on, and RailOS authors can keep a file. |
+- No one-click duplicate, because RailOS doesn't have it.
+- A copy gets the next free number, so `1A01` becomes `1A02`.
+- Analysis is listed on screen, and can be saved to a file.
 
 ## Not included
 
