@@ -1,6 +1,5 @@
 import { ArrowLeft, X } from "@phosphor-icons/react";
 import {
-	aspectToLabel,
 	BridgeUnderpassType,
 	BufferType,
 	CrossoverType,
@@ -12,8 +11,6 @@ import {
 	LinkedType,
 	ParapetType,
 	recordOf,
-	SignalAspect,
-	type SignalAspectValue,
 	SignalType,
 	StraightType,
 	SwitchType,
@@ -22,9 +19,8 @@ import {
 } from "@rail-op-sim/shared";
 import { Button } from "#/components/ui/button";
 import { Separator } from "#/components/ui/separator";
-import { ASPECT_SVG_MAP } from "#/lib/svgMap";
 import { type ElementKind, useEditorStore } from "#/store/editor-store";
-import { AspectPreview } from "./AspectPreview";
+import { AspectPicker } from "./AspectPicker";
 import { TrackPreview } from "./TrackPreview";
 
 /** why: the palette is laid out this far right of the toolbar, and its crash card must use the same offset so the two never overlap. */
@@ -132,33 +128,6 @@ function isDirectPlacementKind(kind: ElementKind): kind is DirectPlacementKind {
 	);
 }
 
-const ASPECT_OPTIONS: {
-	value: SignalAspectValue;
-	label: string;
-	filename: string;
-}[] = [
-	{
-		value: SignalAspect.FOUR_ASPECT,
-		label: aspectToLabel(SignalAspect.FOUR_ASPECT),
-		filename: ASPECT_SVG_MAP[SignalAspect.FOUR_ASPECT],
-	},
-	{
-		value: SignalAspect.THREE_ASPECT,
-		label: aspectToLabel(SignalAspect.THREE_ASPECT),
-		filename: ASPECT_SVG_MAP[SignalAspect.THREE_ASPECT],
-	},
-	{
-		value: SignalAspect.TWO_ASPECT,
-		label: aspectToLabel(SignalAspect.TWO_ASPECT),
-		filename: ASPECT_SVG_MAP[SignalAspect.TWO_ASPECT],
-	},
-	{
-		value: SignalAspect.SHUNT,
-		label: aspectToLabel(SignalAspect.SHUNT),
-		filename: ASPECT_SVG_MAP[SignalAspect.SHUNT],
-	},
-];
-
 export function AddPalette() {
 	const tool = useEditorStore((s) => s.tool);
 	const selectedKind = useEditorStore((s) => s.selectedKind);
@@ -250,23 +219,7 @@ export function AddPalette() {
 					{selectedKind === "signal" && (
 						<>
 							<Separator className="my-2" />
-							<div className="mb-1.5 text-xs font-medium text-muted-foreground">
-								Signal type
-							</div>
-							<div className="flex flex-wrap gap-1">
-								{ASPECT_OPTIONS.map(({ value, label, filename }) => (
-									<Button
-										key={value}
-										variant={selectedAspect === value ? "secondary" : "ghost"}
-										size="icon-lg"
-										aria-label={label}
-										aria-pressed={selectedAspect === value}
-										onClick={() => setAspect(value)}
-									>
-										<AspectPreview filename={filename} />
-									</Button>
-								))}
-							</div>
+							<AspectPicker value={selectedAspect} onChange={setAspect} />
 						</>
 					)}
 				</>
