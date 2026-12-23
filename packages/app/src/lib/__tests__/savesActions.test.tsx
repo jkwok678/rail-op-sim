@@ -4,6 +4,7 @@ import {
 	createEngine,
 	deserializeMap,
 	type EngineSnapshot,
+	type HomeView,
 	Map as RailMap,
 	serializeMap,
 	type Timetable,
@@ -28,6 +29,7 @@ import { emptyTimetable, lineMap } from "#/host/__tests__/fixture";
 import { startEngineHost } from "#/host/engine-host";
 import { AUTOSAVE_ID, listSaves, readSave } from "#/lib/db";
 import { createAutosave } from "#/lib/sessionActions";
+import { FIT_PADDING } from "#/lib/viewportActions";
 import { useModeStore } from "#/store/mode-store";
 import { useOperateStore } from "#/store/operate-store";
 import { useReplacePromptStore } from "#/store/replace-prompt-store";
@@ -381,8 +383,9 @@ describe("saving", () => {
 
 describe("opening", () => {
 	/** Saves a session a minute in as "Run", then clears the editor. */
-	async function saveRun() {
+	async function saveRun(home: HomeView | null = null) {
 		build();
+		controller.map.setHome(home);
 		render(
 			<>
 				<Session />
@@ -434,6 +437,18 @@ describe("opening", () => {
 		});
 		expect(sessionTime()).toBeGreaterThan(6 * 3600 + 65);
 		expect([await saveNamed("Run"), await stored("Run")]).toEqual(before);
+	});
+
+	it("opens at the railway's home", async () => {
+		await saveRun({ left: 1, bottom: 1, right: 5, top: 3 });
+		await clearEditor();
+		const frame = vi.spyOn(controller.viewport, "frame");
+		await openSave("Run");
+		await settle(() => expect(frame).toHaveBeenCalledOnce());
+		expect(frame).toHaveBeenCalledWith(
+			{ left: 32, top: -96, right: 160, bottom: -32 },
+			FIT_PADDING,
+		);
 	});
 
 	it("asks once over a running session, and cancelling changes nothing", async () => {

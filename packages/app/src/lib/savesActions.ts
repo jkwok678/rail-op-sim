@@ -13,6 +13,7 @@ import {
 	writeSave,
 } from "#/lib/db";
 import { saveProblem } from "#/lib/documentFile";
+import { showHome } from "#/lib/frameRailway";
 import { replaceWork } from "#/lib/replaceWork";
 import {
 	parseSavedState,
@@ -20,7 +21,7 @@ import {
 	storedSession,
 } from "#/lib/savedState";
 import { captureDocuments, capturePlace } from "#/lib/sessionActions";
-import { errorText, resumeSession } from "#/lib/welcomeActions";
+import { errorText, restoreMode } from "#/lib/welcomeActions";
 import { useSavesStore } from "#/store/saves-store";
 import { refreshSnapshot } from "#/store/sim-bridge";
 import { useWelcomeStore } from "#/store/welcome-store";
@@ -180,6 +181,7 @@ export function openSave(save: SaveRecord): Promise<void> {
 		if (!replaced) return;
 		getState().close();
 		useWelcomeStore.getState().close();
-		resumeSession({ mode, operate, savedAt: stored.savedAt });
+		restoreMode({ mode, operate, savedAt: stored.savedAt });
+		showHome();
 	});
 }

@@ -120,12 +120,16 @@ export const errorText = (err: unknown) =>
 	err instanceof Error ? err.message : String(err);
 
 /** why: the operate snapshot is handed over before the mode changes, because entering operate opens the session. */
-export function resumeSession(session: RestoredSession): void {
+export function restoreMode(session: RestoredSession): void {
 	useImportNoticeStore.getState().dismiss();
 	if (session.mode === "operate") resumeNextSession(session.operate);
 	if (!useModeStore.getState().setMode(session.mode)) resumeNextSession(null);
+	debugLog("store", `restored ${session.mode} mode`);
+}
+
+export function resumeSession(session: RestoredSession): void {
+	restoreMode(session);
 	frameRailway();
-	debugLog("store", `welcome: resumed in ${session.mode} mode`);
 }
 
 export async function startNewRailway(
