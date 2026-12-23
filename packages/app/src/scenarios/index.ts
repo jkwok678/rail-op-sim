@@ -86,3 +86,21 @@ export const SCENARIOS: readonly Scenario[] = [
 		],
 	},
 ];
+
+/** why: kept out of `SCENARIOS`, because it only makes sense with the tutorial's steps beside it. */
+export const TUTORIAL: Scenario = {
+	id: "tutorial",
+	name: "the tutorial",
+	description: "One line with one station and one train.",
+	credit: "",
+	railway: () => import("./tutorial/railway.yaml?raw"),
+	defaultTimetable: "0800",
+	timetables: [
+		{
+			id: "0800",
+			label: "Tutorial",
+			services: 1,
+			load: () => import("./tutorial/timetable.yaml?raw"),
+		},
+	],
+};

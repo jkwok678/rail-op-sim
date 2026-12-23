@@ -30,7 +30,7 @@ Size is an estimate of production code, without tests. **S** is under 100 lines,
 | 14 | Change a signal's aspects; Delete key | M5 | S | 13 | In review |
 | 15 | `.ttb` export | M20 | M | – | In review |
 | 16 | Side panels on narrow screens | part of M34 | S | – | In review |
-| 17 | Step-by-step tutorial | M34 | M | 16 | Not started |
+| 17 | Step-by-step tutorial | M34 | M | 16 | In review |
 
 ---
 

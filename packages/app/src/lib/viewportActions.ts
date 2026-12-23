@@ -79,3 +79,15 @@ export function frameCells(
 	const rect = cellsRect(cells);
 	if (viewport && rect) viewport.frame(rect, FIT_PADDING);
 }
+
+/** why: any narrower, as on a phone, and the railway is better framed under a panel the user can hide. */
+const MIN_FRAME_WIDTH = 240;
+
+/** why: in a narrow window the side panel lies over the map instead of beside it. */
+export function uncoveredWidth(
+	map: { left: number; width: number },
+	panelLeft = Number.POSITIVE_INFINITY,
+): number {
+	const free = panelLeft - map.left;
+	return free < MIN_FRAME_WIDTH ? map.width : Math.min(map.width, free);
+}

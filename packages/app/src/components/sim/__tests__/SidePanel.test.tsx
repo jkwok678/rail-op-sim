@@ -55,6 +55,9 @@ function panelOf(button: HTMLElement): HTMLElement {
 function expectShown(button: HTMLElement, shown: boolean) {
 	expect(button.getAttribute("aria-expanded")).toBe(String(shown));
 	expect(panelOf(button).classList.contains("max-lg:invisible")).toBe(!shown);
+	expect(document.querySelector("[data-side-panel]")).toBe(
+		shown ? panelOf(button) : null,
+	);
 }
 
 const beginPick = () =>

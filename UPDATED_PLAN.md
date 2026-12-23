@@ -59,7 +59,7 @@ Numbers are PLAN.md's. M2–M19 were sketched for a vertex/edge graph; what was 
 | 31 | Labels and text | ✅ Done | |
 | 32 | Recording and replay | ❌ Not started | The groundwork exists: a deterministic engine and snapshots |
 | 33 | Performance | ✅ Done | See [PERFORMANCE_PLAN.md](PERFORMANCE_PLAN.md), including why off-screen hiding and low-zoom detail were left out |
-| 34 | Production polish | 🟡 Partial | See section 3 |
+| 34 | Production polish | ✅ Done | |
 
 ---
 
@@ -111,6 +111,7 @@ Numbers are PLAN.md's. M2–M19 were sketched for a vertex/edge graph; what was 
 - [x] Named saves in the browser: save as, open, rename and delete, from every mode and the welcome screen (§14)
 - [x] Llandudno Junction as a ready-made railway, with eight timetables
 - [x] Error boundaries, loading and empty states, shortcut reference
+- [x] A step-by-step tutorial on a small ready-made railway, from the welcome screen
 - [x] Side panels open over the map below 1024px, with a button to hide them
 - [x] Property tests for determinism and interlocking safety
 - [x] Security headers and a nonce-based content security policy (`ce5e7ec`)
@@ -163,9 +164,6 @@ Each of these gives a warning, because we have nowhere to keep it yet.
 - [ ] **(new)** The home view, which needs a saved home view in the builder
 - [ ] **(new)** User graphics, which need background images in the builder
 - [ ] **(new)** Timetable comments
-
-### Polish
-- [ ] Step-by-step tutorial
 
 ### Later
 - [ ] Multiplayer: a server host and a WebSocket transport behind the existing `SimTransport`

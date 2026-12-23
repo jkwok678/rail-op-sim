@@ -5,6 +5,7 @@ import {
 	ArrowLeft,
 	Clock,
 	FolderOpen,
+	GraduationCap,
 	Path,
 	Play,
 	Train,
@@ -27,6 +28,7 @@ import { Spinner } from "#/components/ui/spinner";
 import { pickFiles } from "#/lib/documentFile";
 import { showSaves } from "#/lib/savesActions";
 import type { RestoredSession } from "#/lib/sessionActions";
+import { startTutorial } from "#/lib/tutorialActions";
 import {
 	errorText,
 	type LoadedRailway,
@@ -131,6 +133,7 @@ export function WelcomeDialog() {
 							onRailway={() => void choose(startNewRailway)}
 							onTimetable={() => go("timetable")}
 							onOperate={() => go("operate")}
+							onTutorial={() => void run(startTutorial)}
 						/>
 					) : null}
 					{step === "timetable" ? (
@@ -222,6 +225,7 @@ function HomeStep({
 	onRailway,
 	onTimetable,
 	onOperate,
+	onTutorial,
 }: {
 	disabled: boolean;
 	resume: RestoredSession | null;
@@ -229,6 +233,7 @@ function HomeStep({
 	onRailway: () => void;
 	onTimetable: () => void;
 	onOperate: () => void;
+	onTutorial: () => void;
 }) {
 	return (
 		<>
@@ -264,16 +269,26 @@ function HomeStep({
 					onClick={onOperate}
 				/>
 			</div>
-			<Button
-				variant="outline"
-				size="sm"
-				className="justify-self-start"
-				disabled={disabled}
-				onClick={() => void showSaves()}
-			>
-				<Archive />
-				Saves…
-			</Button>
+			<div className="flex gap-2">
+				<Button
+					variant="outline"
+					size="sm"
+					disabled={disabled}
+					onClick={onTutorial}
+				>
+					<GraduationCap />
+					Tutorial
+				</Button>
+				<Button
+					variant="outline"
+					size="sm"
+					disabled={disabled}
+					onClick={() => void showSaves()}
+				>
+					<Archive />
+					Saves…
+				</Button>
+			</div>
 			{resume ? (
 				<p className="text-muted-foreground">
 					Building or loading something new replaces the work you can resume.

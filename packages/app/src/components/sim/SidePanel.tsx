@@ -51,6 +51,8 @@ export function SidePanel({
 			</Button>
 			<div
 				id={id}
+				// why: only a panel on screen takes room from the map when the railway is framed.
+				data-side-panel={shown ? "" : undefined}
 				className={cn(
 					"flex shrink-0 flex-col border-l border-border bg-background max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-[5] max-lg:max-w-full max-lg:pt-16",
 					width,
