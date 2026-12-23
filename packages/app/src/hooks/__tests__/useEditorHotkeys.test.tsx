@@ -76,6 +76,7 @@ const reset = () => {
 	useTimetableStore.setState({
 		timetable: createEmptyTimetable(),
 		selectedServiceRef: null,
+		selectedCommentIndex: null,
 		selectedActionIndex: null,
 		issues: [],
 		pendingCellPick: null,
@@ -570,6 +571,7 @@ describe("timetable list keys", () => {
 			timetable: twoServices(),
 			issues: problems,
 			selectedServiceRef: "1A01",
+			selectedCommentIndex: null,
 			selectedActionIndex: 1,
 			pendingCellPick: null,
 		});
@@ -582,8 +584,9 @@ describe("timetable list keys", () => {
 		useTimetableStore.setState({
 			timetable: twoServices(),
 			selectedServiceRef: "1A02",
+			selectedCommentIndex: null,
 			selectedActionIndex: 0,
-			copiedService: null,
+			copiedEntry: null,
 		});
 		render(<Harness />);
 		act(() => void press("c", modInit()));
@@ -603,7 +606,8 @@ describe("timetable list keys", () => {
 		useTimetableStore.setState({
 			timetable: twoServices(),
 			selectedServiceRef: "1A01",
-			copiedService: null,
+			selectedCommentIndex: null,
+			copiedEntry: null,
 		});
 		render(<Harness />);
 		const text = document.createElement("p");
@@ -613,7 +617,7 @@ describe("timetable list keys", () => {
 		for (const key of ["c", "x"]) {
 			expect(press(key, modInit()).defaultPrevented).toBe(false);
 		}
-		expect(useTimetableStore.getState().copiedService).toBeNull();
+		expect(useTimetableStore.getState().copiedEntry).toBeNull();
 		expect(useTimetableStore.getState().timetable.services).toHaveLength(2);
 		window.getSelection()?.removeAllRanges();
 	});

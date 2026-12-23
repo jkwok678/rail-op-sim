@@ -48,6 +48,7 @@ import {
 	createAction,
 	describeAction,
 } from "./actionKinds";
+import { CommentDetail } from "./CommentDetail";
 import { HeadcodeField, NumberField, TextField, TimeField } from "./fields";
 import { HistoryButtons } from "./HistoryButtons";
 import { contentRowKeys, useStableRowKeys } from "./rowKeys";
@@ -60,21 +61,10 @@ export function TimetableEditor() {
 	const timetable = useTimetableStore((s) => s.timetable);
 	const issues = useTimetableStore((s) => s.issues);
 	const selectedServiceRef = useTimetableStore((s) => s.selectedServiceRef);
-	const selectedActionIndex = useTimetableStore((s) => s.selectedActionIndex);
-	const pendingCellPick = useTimetableStore((s) => s.pendingCellPick);
 	const loadError = useTimetableStore((s) => s.loadError);
 	const store = useTimetableStore.getState;
 	const analysis = useTimetableAnalysis();
 
-	const trackStatus = useEditorStore((s) => s.trackStatus);
-	const locations = useMemo(() => {
-		const map = placement.current?.map;
-		// why: trackStatus is republished after every map edit, including a rename, so this list follows a platform renamed under a booked service.
-		if (!map || !trackStatus) return [];
-		return getLocationNames(map);
-	}, [trackStatus]);
-
-	const map = placement.current?.map ?? null;
 	const selected = timetable.services.find((s) => s.ref === selectedServiceRef);
 
 	return (
@@ -104,33 +94,10 @@ export function TimetableEditor() {
 			) : null}
 
 			<div className="flex min-h-0 flex-1">
-				<ServiceList
-					services={timetable.services}
-					issues={issues}
-					selectedRef={selectedServiceRef}
-					onSelect={(ref) => store().selectService(ref)}
-					onAdd={() => store().addService(map)}
-					onRemove={(ref, at) => store().removeService(ref, map, at)}
-				/>
+				<ServiceList timetable={timetable} issues={issues} />
 
 				<div className="flex min-w-0 flex-1 flex-col">
-					{selected ? (
-						<ServiceDetail
-							service={selected}
-							locations={locations}
-							otherRefs={timetable.services
-								.map((s) => s.ref)
-								.filter((ref) => ref !== selected.ref)}
-							selectedActionIndex={selectedActionIndex}
-							pendingCellPick={pendingCellPick}
-						/>
-					) : (
-						<p className="p-3 text-muted-foreground">
-							{timetable.services.length === 0
-								? "No services yet. Add one to begin."
-								: "Choose a service on the left."}
-						</p>
-					)}
+					<EntryDetail service={selected} />
 
 					<IssuePanel
 						issues={selected ? issuesForService(issues, selected.ref) : issues}
@@ -141,6 +108,46 @@ export function TimetableEditor() {
 
 			<AnalysisPanel {...analysis} />
 		</aside>
+	);
+}
+
+function EntryDetail({ service }: { service: Service | undefined }) {
+	const timetable = useTimetableStore((s) => s.timetable);
+	const commentIndex = useTimetableStore((s) => s.selectedCommentIndex);
+	const selectedActionIndex = useTimetableStore((s) => s.selectedActionIndex);
+	const pendingCellPick = useTimetableStore((s) => s.pendingCellPick);
+	const trackStatus = useEditorStore((s) => s.trackStatus);
+	const locations = useMemo(() => {
+		const map = placement.current?.map;
+		// why: trackStatus is republished after every map edit, including a rename, so this list follows a platform renamed under a booked service.
+		if (!map || !trackStatus) return [];
+		return getLocationNames(map);
+	}, [trackStatus]);
+
+	if (service) {
+		return (
+			<ServiceDetail
+				service={service}
+				locations={locations}
+				otherRefs={timetable.services
+					.map((s) => s.ref)
+					.filter((ref) => ref !== service.ref)}
+				selectedActionIndex={selectedActionIndex}
+				pendingCellPick={pendingCellPick}
+			/>
+		);
+	}
+	const comment =
+		commentIndex === null ? undefined : timetable.comments?.[commentIndex];
+	if (comment && commentIndex !== null) {
+		return <CommentDetail at={commentIndex} text={comment.text} />;
+	}
+	return (
+		<p className="p-3 text-muted-foreground">
+			{timetable.services.length === 0
+				? "No services yet. Add one to begin."
+				: "Choose a service on the left."}
+		</p>
 	);
 }
 

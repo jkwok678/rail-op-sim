@@ -1,5 +1,6 @@
 /** why: a .ttb names cells and locations, not track, so it converts alone and is checked later against whichever railway it lands on. */
 
+import { type TimetableEntry, withEntries } from "../timetable/entries";
 import { SERIALIZED_TIMETABLE_VERSION } from "../timetable/serialization";
 import { uniqueRef } from "../timetable/serviceRefs";
 import type { SimTime } from "../timetable/time";
@@ -314,25 +315,71 @@ function parseService(entry: string): Service {
 
 function openingTime(
 	entries: string[],
-): { startTime: SimTime; rest: string[] } | null {
+): { before: string[]; startTime: SimTime; rest: string[] } | null {
 	for (const [index, entry] of entries.entries()) {
 		const startTime = timeOf(stripSpaces(entry));
 		if (startTime === null) continue;
-		return { startTime, rest: entries.slice(index + 1) };
+		return {
+			before: entries.slice(0, index),
+			startTime,
+			rest: entries.slice(index + 1),
+		};
 	}
 	return null;
 }
 
-/** why: RailOS stops at an empty entry, and an entry that starts with a star is a comment. */
-function splitEntries(raw: readonly string[]): {
-	entries: string[];
-	comments: number;
+const isBlank = (entry: string): boolean => /^[\s,]*$/.test(entry);
+
+/** why: RailOS stops at a blank entry. */
+function splitAtEnd(raw: readonly string[]): {
+	live: readonly string[];
+	after: readonly string[];
 } {
-	const all = raw.map(stripSpaces);
-	const end = all.findIndex((entry) => /^,*$/.test(entry));
-	const live = end < 0 ? all : all.slice(0, end);
-	const entries = live.filter((entry) => !entry.startsWith("*"));
-	return { entries, comments: live.length - entries.length };
+	const end = raw.findIndex(isBlank);
+	return end < 0
+		? { live: raw, after: [] }
+		: { live: raw.slice(0, end), after: raw.slice(end) };
+}
+
+/** why: RailOS passes over an entry that starts with a star, whatever is in it. The rest is kept as written, so it exports the same. */
+function commentText(entry: string): string | null {
+	const text = entry.trim();
+	return text.startsWith("*")
+		? text.slice(1).replace(/\s*[\r\n]+\s*/g, " ")
+		: null;
+}
+
+function readEntries(
+	live: readonly string[],
+	warnings: string[],
+): TimetableEntry[] {
+	const entries: TimetableEntry[] = [];
+	const seenRefs = new Set<string>();
+	for (const raw of live) {
+		const text = commentText(raw);
+		if (text !== null) {
+			entries.push({ kind: "comment", text });
+			continue;
+		}
+		const entry = stripSpaces(raw);
+		try {
+			const service = parseService(entry);
+			const ref = uniqueRef(service.ref, seenRefs);
+			if (ref !== service.ref) {
+				warnings.push(
+					`duplicate service ref "${service.ref}" renamed to "${ref}".`,
+				);
+				service.ref = ref;
+			}
+			seenRefs.add(ref);
+			entries.push({ kind: "service", service });
+		} catch (error) {
+			warnings.push(
+				`timetable entry "${entry.slice(0, 40)}…": ${error instanceof Error ? error.message : String(error)}; skipped.`,
+			);
+		}
+	}
+	return entries;
 }
 
 /** why: the caller decodes Latin-1; a bad entry is skipped with a warning, and a file with no start time throws InvalidRailosFileError. */
@@ -347,40 +394,29 @@ export function convertRailosTimetable(
 			"Not a RailOS timetable: no start time found.",
 		);
 	}
-	const { startTime, rest } = opened;
-	const { entries, comments } = splitEntries(rest);
-	const services: Service[] = [];
-	const seenRefs = new Set<string>();
-	for (const entry of entries) {
-		try {
-			const service = parseService(entry);
-			const ref = uniqueRef(service.ref, seenRefs);
-			if (ref !== service.ref) {
-				warnings.push(
-					`duplicate service ref "${service.ref}" renamed to "${ref}".`,
-				);
-				service.ref = ref;
-			}
-			seenRefs.add(ref);
-			services.push(service);
-		} catch (error) {
-			warnings.push(
-				`timetable entry "${entry.slice(0, 40)}…": ${error instanceof Error ? error.message : String(error)}; skipped.`,
-			);
-		}
-	}
-	if (comments > 0) {
+	const { before, startTime, rest } = opened;
+	const { live, after } = splitAtEnd(rest);
+	if (!before.every(isBlank)) {
 		warnings.push(
-			`${comments} comment${comments === 1 ? " was" : "s were"} not imported.`,
+			"Text before the start time was not imported; RailOS ignores it.",
+		);
+	}
+	const entries = readEntries(live, warnings);
+	if (!after.every(isBlank)) {
+		warnings.push(
+			"Text after the end of the timetable was not imported; RailOS ignores it.",
 		);
 	}
 	return {
-		timetable: {
-			version: SERIALIZED_TIMETABLE_VERSION,
-			...(options.title ? { title: options.title } : {}),
-			startTime,
-			services,
-		},
+		timetable: withEntries(
+			{
+				version: SERIALIZED_TIMETABLE_VERSION,
+				...(options.title ? { title: options.title } : {}),
+				startTime,
+				services: [],
+			},
+			entries,
+		),
 		warnings,
 	};
 }

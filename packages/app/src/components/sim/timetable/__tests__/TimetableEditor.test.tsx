@@ -81,6 +81,7 @@ function seed(tt: Timetable, selected: string | null = null) {
 		timetable: tt,
 		issues: validateTimetable(tt),
 		selectedServiceRef: selected,
+		selectedCommentIndex: null,
 		selectedActionIndex: null,
 		pendingCellPick: null,
 		loadError: null,
@@ -155,7 +156,7 @@ describe("TimetableEditor service list", () => {
 	});
 
 	it("cuts, copies, pastes and moves from the buttons, which rest when they cannot act", () => {
-		useTimetableStore.setState({ copiedService: null });
+		useTimetableStore.setState({ copiedEntry: null });
 		render(<TimetableEditor />);
 		const button = (name: string) =>
 			screen.getByRole<HTMLButtonElement>("button", { name });
@@ -197,8 +198,86 @@ describe("TimetableEditor service list", () => {
 
 		act(() => store().selectAction(null));
 		scroll.mockClear();
-		act(() => store().moveService(1, null));
+		act(() => store().moveEntry(1, null));
 		expect(scroll).toHaveBeenCalledWith({ block: "nearest" });
+	});
+
+	describe("comments", () => {
+		const button = (name: string | RegExp) =>
+			screen.getByRole<HTMLButtonElement>("button", { name });
+		const field = () => screen.getByLabelText<HTMLInputElement>("Comment");
+		const comments = () => store().timetable.comments;
+
+		beforeEach(() => {
+			Element.prototype.scrollIntoView = () => {};
+			useTimetableStore.setState({ copiedEntry: null });
+			seed({
+				...timetable(),
+				comments: [{ text: "Down trains", above: 1 }],
+			});
+			render(<TimetableEditor />);
+		});
+
+		it("adds one below the selected service and edits it", () => {
+			fireEvent.click(button(/^2B01/));
+			fireEvent.click(button("Add a comment"));
+			expect(field().value).toBe("");
+			expect(button("(empty comment)").getAttribute("aria-current")).toBe(
+				"true",
+			);
+			for (const value of ["U", "Up"]) {
+				fireEvent.change(field(), { target: { value } });
+			}
+			expect(button("Up")).toBeTruthy();
+			expect(comments()).toEqual([
+				{ text: "Down trains", above: 1 },
+				{ text: "Up", above: 2 },
+			]);
+			fireEvent.click(button("Undo"));
+			expect(field().value).toBe("");
+			fireEvent.click(button("Undo"));
+			expect(comments()).toHaveLength(1);
+		});
+
+		it("shows a comment or a service, never both", () => {
+			fireEvent.click(button("Down trains"));
+			expect(field().value).toBe("Down trains");
+			expect(screen.queryByLabelText("Description")).toBeNull();
+			fireEvent.click(button(/^2B01/));
+			expect(screen.queryByLabelText("Comment")).toBeNull();
+			expect(screen.getByLabelText("Description")).toBeTruthy();
+		});
+
+		it("copies, moves, cuts and deletes one from the same buttons", () => {
+			fireEvent.click(button("Down trains"));
+			fireEvent.click(button("Copy comment"));
+			fireEvent.click(button("Move comment up"));
+			expect(comments()).toEqual([{ text: "Down trains", above: 0 }]);
+			expect(button("Move comment up").disabled).toBe(true);
+			fireEvent.click(button("Cut comment"));
+			expect(comments()).toBeUndefined();
+			fireEvent.click(button("Paste comment"));
+			fireEvent.click(button("Delete comment Down trains"));
+			expect(comments()).toBeUndefined();
+		});
+
+		it("lets the last service move past a heading below it", () => {
+			act(() => {
+				const tt = store().timetable;
+				seed({ ...tt, comments: [{ text: "End", above: 3 }] }, "3C01");
+			});
+			fireEvent.click(button("Move service down"));
+			expect(comments()).toEqual([{ text: "End", above: 2 }]);
+			expect(button("Move service down").disabled).toBe(true);
+		});
+
+		it("shows comments first in a sorted list", () => {
+			act(() => store().setServiceOrder("time"));
+			const rows = screen
+				.getAllByRole("button", { name: /^Delete / })
+				.map((b) => b.getAttribute("aria-label"));
+			expect(rows[0]).toBe("Delete comment Down trains");
+		});
 	});
 
 	describe("sorted", () => {
@@ -605,6 +684,99 @@ describe("reversing a service", () => {
 		render(<TimetableEditor />);
 		expect(reverse().disabled).toBe(true);
 		expect(reverse().parentElement?.title).toContain(reason);
+	});
+});
+
+describe("expanding repeats", () => {
+	const expand = () =>
+		screen.getByRole<HTMLButtonElement>("button", { name: "Expand repeats" });
+	const repeat = { intervalMinutes: 30, headcodeIncrement: 2, count: 2 };
+	const time = parseSimTime("07:00");
+	const pair = (linkedRepeat = repeat): Timetable => {
+		const [first] = timetable().services;
+		return {
+			...timetable(),
+			services: [
+				{
+					...defined(first, "services[0]"),
+					actions: [
+						...defined(first, "services[0]").actions.slice(0, -1),
+						{ kind: "finishNewService", time, nextRef: "2B01" },
+					],
+					repeat,
+				},
+				{
+					ref: "2B01",
+					actions: [
+						{ kind: "startNewService", time, fromRef: "1A01" },
+						{ kind: "finishRemainHere" },
+					],
+					repeat: linkedRepeat,
+				},
+			],
+		};
+	};
+
+	it("says how many services it will make, and waits for the answer", () => {
+		seed(pair(), "2B01");
+		render(<TimetableEditor />);
+		fireEvent.click(expand());
+		expect(
+			screen.getByText("2B01 and 1 linked service will become 6 services."),
+		).toBeDefined();
+		fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+		expect(screen.queryByText(/will become/)).toBeNull();
+		expect(document.activeElement).toBe(expand());
+		expect(store().timetable).toEqual(pair());
+	});
+
+	it("is one step to undo, and the service stays selected throughout", () => {
+		seed(pair(), "2B01");
+		render(<TimetableEditor />);
+		act(() => store().selectAction(1));
+		fireEvent.click(expand());
+		fireEvent.click(screen.getByRole("button", { name: "Expand" }));
+		const refs = ["1A01", "1A03", "1A05", "2B01", "2B03", "2B05"];
+		const selected = { selectedServiceRef: "2B01", selectedActionIndex: 1 };
+		expect(store().timetable.services.map((s) => s.ref)).toEqual(refs);
+		expect(store()).toMatchObject(selected);
+		expect(screen.queryByText(/will become/)).toBeNull();
+		expect(expand().parentElement?.title).toBe("This service does not repeat");
+
+		act(() => store().undo(null));
+		expect(store().timetable).toEqual(pair());
+		expect(store()).toMatchObject(selected);
+
+		act(() => store().redo(null));
+		expect(store().timetable.services.map((s) => s.ref)).toEqual(refs);
+		expect(store()).toMatchObject(selected);
+	});
+
+	it("drops the question when another service is chosen", () => {
+		seed(pair(), "2B01");
+		render(<TimetableEditor />);
+		fireEvent.click(expand());
+		act(() => store().selectService("1A01"));
+		expect(screen.queryByText(/will become/)).toBeNull();
+	});
+
+	it.each([
+		["does not repeat", timetable(), "This service does not repeat"],
+		[
+			"is in a timetable with problems",
+			{ ...pair(), services: pair().services.slice(0, 1) },
+			"Fix the timetable's problems",
+		],
+		[
+			"is linked to one that repeats differently",
+			pair({ ...repeat, count: 1 }),
+			"2B01 is linked to these repeats",
+		],
+	])("rests when the service %s, and says why", (_, tt, reason) => {
+		seed(tt, "1A01");
+		render(<TimetableEditor />);
+		expect(expand().disabled).toBe(true);
+		expect(expand().parentElement?.title).toContain(reason);
 	});
 });
 

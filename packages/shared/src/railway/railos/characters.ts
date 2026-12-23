@@ -15,14 +15,18 @@ export function encodeRailosText(text: string): Uint8Array<ArrayBuffer> {
 	return Uint8Array.from([...text], (char) => byteOf(char) ?? unknown);
 }
 
-/** why: a comma or semicolon would end the field early, and a NUL the whole entry. */
-export function plainText(text: string): string {
+/** why: a NUL would end the entry, and RailOS refuses a file with other control characters. */
+export function knownCharacters(text: string): string {
 	const known = [...text].map((char) => {
 		if (char < " " || char === "\u007f") return " ";
 		return byteOf(char) === undefined ? "?" : char;
 	});
-	return known
-		.join("")
+	return known.join("");
+}
+
+/** why: a comma or semicolon would end the field early. */
+export function plainText(text: string): string {
+	return knownCharacters(text)
 		.replace(/\s*[,;]\s*/g, " ")
 		.trim();
 }
