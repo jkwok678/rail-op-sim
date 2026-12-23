@@ -69,6 +69,46 @@ describe("convertRailosFiles", () => {
 		);
 	});
 
+	it("takes images along with the railway, whatever the case of their extension", () => {
+		const { bytes } = source(RLY);
+		const { railway, warnings } = convertRailosFiles([
+			text("Logo.PNG", "x"),
+			{ name: RLY, bytes },
+			text("plan.jpg", "x"),
+		]);
+		expect(railway?.data.tracks.length).toBe(1557);
+		expect(warnings).toContainEqual(
+			expect.stringContaining("does not use: “Logo.PNG”, “plan.jpg”."),
+		);
+	});
+
+	it("keeps the pictures in the railway it gives", () => {
+		const rly = [
+			...["v2.0", "0", "0", "1", "**Active elements**1"],
+			...["0", "1", "0", "0", "100", "100", "100", "100", "", "", ""],
+			...["0", "**Inactive elements**", "0", "0"],
+			...["1", "Logo.bmp", "24", "8"],
+		].join("\n");
+		const { railway, warnings } = convertRailosFiles([
+			text("line.rly", rly),
+			text("logo.bmp", "BM and the rest"),
+		]);
+		expect(warnings).toEqual([]);
+		expect(railway?.data.pictures).toMatchObject({
+			images: [{ name: "logo.bmp", type: "image/bmp" }],
+			places: [{ image: 0, x: 1, y: 0 }],
+		});
+	});
+
+	it.each([
+		["on their own", []],
+		["with a timetable alone", [text("line.ttb", "")]],
+	])("refuses images %s", (_, files) => {
+		expect(() => convertRailosFiles([...files, text("logo.png", "")])).toThrow(
+			"Pick the .rly railway that uses these pictures",
+		);
+	});
+
 	it("names the file the converter could not read", () => {
 		expect(() =>
 			convertRailosFiles([text("broken.rly", "v2.0\nnot a number\n")]),

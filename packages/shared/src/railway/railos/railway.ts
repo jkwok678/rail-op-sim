@@ -17,6 +17,11 @@ import {
 } from "../track/track-data";
 import { createTrackData } from "../track/track-factory";
 import {
+	placeRailosPictures,
+	type RailosImageFile,
+	type RlyPicture,
+} from "./pictures";
+import {
 	flyoverSubtype,
 	linkOf,
 	linksOf,
@@ -73,7 +78,7 @@ interface Rly {
 	texts: RlyText[];
 	prefDirs: RlyPrefDir[];
 	home: [number, number];
-	graphics: number;
+	pictures: RlyPicture[];
 }
 
 export interface RailosRailwayResult {
@@ -200,8 +205,12 @@ function readRly(text: string): Rly {
 		lines.skipStrs(["marker"]);
 		prefDirs.push({ tv, entryCompass: eLink, exitCompass: xLink });
 	}
-	const graphics = hasGraphics ? lines.int() : 0;
-	return { active, inactive, texts, prefDirs, home, graphics };
+	const pictures: RlyPicture[] = [];
+	const nPictures = hasGraphics ? lines.int() : 0;
+	for (let k = 0; k < nPictures; k++) {
+		pictures.push({ file: lines.str(), h: lines.int(), v: lines.int() });
+	}
+	return { active, inactive, texts, prefDirs, home, pictures };
 }
 
 /** why: RailOS (H, V) counts screen y downward; our cell counts +Y up. */
@@ -671,33 +680,36 @@ function applyFigures(track: Track, el: ActiveElement): void {
 	}
 }
 
-/** why: these have no place in our model, so the author is told what to put back by hand. */
-function droppedWarnings({ home, graphics }: Rly): string[] {
+/** why: this has no place in our model, so the author is told what to put back by hand. */
+function droppedWarnings({ home }: Rly): string[] {
 	const dropped: string[] = [];
 	if (home.some((offset) => offset !== 0)) {
 		dropped.push(
 			`the home view, at screen offset (${home.join(", ")}) in RailOS, was not imported.`,
 		);
 	}
-	if (graphics > 0) {
-		dropped.push(
-			`${graphics} picture${graphics === 1 ? " was" : "s were"} not imported; RailOS keeps ${graphics === 1 ? "it" : "them"} in separate files.`,
-		);
-	}
 	return dropped;
 }
 
 /** why: the caller decodes Latin-1; this throws InvalidRailosFileError when the text is not a railway. */
-export function convertRailosRailway(text: string): RailosRailwayResult {
+export function convertRailosRailway(
+	text: string,
+	images: readonly RailosImageFile[] = [],
+): RailosRailwayResult {
 	const rly = readRly(text);
 	if (rly.active.length === 0) {
 		throw new InvalidRailosFileError("The RailOS railway has no track.");
 	}
 	const builder = new RailwayBuilder(rly);
 	const map = builder.build();
+	const pictureWarnings = placeRailosPictures(map, rly.pictures, images);
 	return {
 		map,
-		warnings: [...builder.warnings, ...droppedWarnings(rly)],
+		warnings: [
+			...builder.warnings,
+			...droppedWarnings(rly),
+			...pictureWarnings,
+		],
 		counts: {
 			trackElements: rly.active.length,
 			otherElements: rly.inactive.length,

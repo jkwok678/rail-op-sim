@@ -248,9 +248,10 @@ describe("WelcomeDialog", () => {
 
 	it("operates an uploaded railway and timetable", async () => {
 		const rly = new File([""], "Line.rly");
+		const image = new File([""], "logo.png");
 		const ttb = new File([""], "Line.ttb");
 		vi.mocked(pickFiles)
-			.mockResolvedValueOnce([rly])
+			.mockResolvedValueOnce([rly, image])
 			.mockResolvedValueOnce([ttb]);
 		vi.mocked(readRailwayFile).mockResolvedValue(railway);
 		vi.mocked(readTimetableFile).mockResolvedValue(timetable);
@@ -259,9 +260,10 @@ describe("WelcomeDialog", () => {
 		fireEvent.click(button(/Operate a railway/));
 		expect(button("Operate").hasAttribute("disabled")).toBe(true);
 		fireEvent.click(button("Railway…"));
-		await screen.findByText("Line.rly");
+		await screen.findByText(railway.name);
+		expect(readRailwayFile).toHaveBeenCalledWith(rly, image);
 		fireEvent.click(button("Timetable…"));
-		await screen.findByText("Line.ttb");
+		await screen.findByText(timetable.name);
 		fireEvent.click(button("Operate"));
 		expect(operateWith).toHaveBeenCalledWith(railway, timetable);
 		await vi.waitFor(() => expect(useWelcomeStore.getState().open).toBe(false));

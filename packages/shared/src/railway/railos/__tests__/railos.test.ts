@@ -370,19 +370,11 @@ describe("convertRailosRailway, how things look", () => {
 	});
 
 	it("says what it had to leave out", () => {
-		const warningsOf = (opts: {
-			home?: [number, number];
-			graphics?: string[];
-		}) => convertRailosRailway(buildRly({ active: [track], ...opts })).warnings;
-		expect(warningsOf({})).toEqual([]);
-		expect(warningsOf({ home: [-1, 0] })).toEqual([
+		const warningsOf = (home: [number, number]) =>
+			convertRailosRailway(buildRly({ active: [track], home })).warnings;
+		expect(warningsOf([0, 0])).toEqual([]);
+		expect(warningsOf([-1, 0])).toEqual([
 			"the home view, at screen offset (-1, 0) in RailOS, was not imported.",
-		]);
-		expect(warningsOf({ graphics: ["logo.bmp"] })).toEqual([
-			"1 picture was not imported; RailOS keeps it in separate files.",
-		]);
-		expect(warningsOf({ graphics: ["logo.bmp", "map.png"] })).toEqual([
-			"2 pictures were not imported; RailOS keeps them in separate files.",
 		]);
 	});
 

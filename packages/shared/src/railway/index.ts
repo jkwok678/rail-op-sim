@@ -113,6 +113,7 @@ export {
 	convertRailosTimetable,
 	encodeRailosText,
 	InvalidRailosFileError,
+	type RailosImageFile,
 	type RailosRailwayResult,
 	type RailosTimetableResult,
 	type RailosTimetableText,
