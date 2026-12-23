@@ -187,12 +187,15 @@ export function clearTimetable(host?: PromptHost): Promise<ReplaceResult> {
 
 /** why: the timetable is booked onto the railway, so an empty map would make every service an error. */
 export function newRailway(host?: PromptHost): Promise<ReplaceResult> {
+	const map = new Map_();
+	// why: image size 1 makes a neighbour step of ±1 match the integer grid the app stores.
+	map.setImageSize(1);
 	return replaceWork(
 		{
 			title: "Start a new railway?",
 			confirm: "Start new railway",
 			railway: {
-				data: serializeMap(new Map_()),
+				data: serializeMap(map),
 				format: useEditorStore.getState().saveFormat,
 			},
 			timetable: emptyTimetable(),

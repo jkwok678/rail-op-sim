@@ -117,6 +117,7 @@ describe("replacing work", () => {
 		await newRailway();
 		addLine(controller.map, 1, 3);
 		expect(checkAllTracksConnected(controller.map)).toBe(true);
+		expect(controller.serialize().imageSize).toBe(1);
 	});
 
 	it("repairs a railway saved with the wrong grid step", () => {
