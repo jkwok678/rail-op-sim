@@ -205,7 +205,10 @@ function spreadNames(
 ): void {
 	let unnamed = elements.filter((element) => !element.getNamed());
 	for (;;) {
-		unnamed.forEach(tryToName);
+		for (const element of unnamed) {
+			// why: naming one can name the rest of its station, which must not then be asked about the next station.
+			if (!element.getNamed()) tryToName(element);
+		}
 		const left = unnamed.filter((element) => !element.getNamed());
 		if (left.length === unnamed.length) return;
 		unnamed = left;
