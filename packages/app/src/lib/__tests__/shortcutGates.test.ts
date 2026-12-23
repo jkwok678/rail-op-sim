@@ -146,6 +146,7 @@ describe("liveShortcuts — operate mode", () => {
 		"routeUnrestricted",
 		"routeCancel",
 		"operateLog",
+		"operateActionsDue",
 	] as const;
 
 	it("arms the signalling keys only in operate mode", () => {

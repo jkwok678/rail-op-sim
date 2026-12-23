@@ -44,6 +44,10 @@ export function toggleLog(): void {
 	useOperateStore.getState().toggleLog();
 }
 
+export function toggleActionsDue(): void {
+	useOperateStore.getState().toggleActionsDue();
+}
+
 export async function applyOperateIntent(intent: OperateIntent): Promise<void> {
 	const store = useOperateStore.getState();
 	if (intent.type === "openTrainMenu") {

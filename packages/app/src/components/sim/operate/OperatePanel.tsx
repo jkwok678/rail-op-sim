@@ -12,6 +12,7 @@ import {
 	type TrainView,
 } from "@rail-op-sim/shared";
 import { Fragment, useCallback, useMemo } from "react";
+import { ActionsDue } from "#/components/sim/operate/ActionsDue";
 import { Button } from "#/components/ui/button";
 import { Spinner } from "#/components/ui/spinner";
 import {
@@ -67,6 +68,7 @@ export function OperatePanel() {
 				</p>
 			) : null}
 			<TrainList />
+			<ActionsDue />
 			<PerformanceSummary />
 			<div className="flex items-center justify-between border-t border-border px-3 py-1">
 				<span className="font-medium">Performance log</span>

@@ -35,6 +35,7 @@ export const SHORTCUT_IDS = [
 	"routeCallOn",
 	"routeCancel",
 	"operateLog",
+	"operateActionsDue",
 	"prevService",
 	"nextService",
 	"nextIssue",
@@ -238,6 +239,12 @@ export const SHORTCUTS: Record<ShortcutId, Shortcut> = {
 		label: "Show performance log",
 		group: "Operate",
 	},
+	operateActionsDue: {
+		id: "operateActionsDue",
+		hotkey: "K",
+		label: "Show actions due",
+		group: "Operate",
+	},
 
 	// why: Alt+arrows reorder, leaving the plain arrows for panning the map.
 	prevService: {
@@ -343,6 +350,7 @@ export const SHORTCUT_ORDER: ShortcutId[] = [
 	"routeCallOn",
 	"routeCancel",
 	"operateLog",
+	"operateActionsDue",
 	"prevService",
 	"nextService",
 	"nextIssue",
