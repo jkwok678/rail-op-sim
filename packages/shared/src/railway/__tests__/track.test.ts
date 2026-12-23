@@ -1844,3 +1844,28 @@ describe("Track preferred directions", () => {
 		},
 	);
 });
+
+describe("a named track's text forms", () => {
+	function named(name: string): Track {
+		const track = new Track(
+			{ kind: "curved", subtype: CurvedType.CURVE1 },
+			16,
+			32,
+		);
+		track.setText(new Text(16, 32, name, testFont));
+		return track;
+	}
+
+	it("ends with the name", () => {
+		expect(named("Ashfield").toSaveString()).toMatch(/,Ashfield$/);
+		expect(named("Ashfield").toString()).toMatch(
+			/,Text,16,32,Ashfield,Arial,12$/,
+		);
+	});
+
+	it("escapes what would break the comma-separated line", () => {
+		expect(named("A,B\\C\nD\rE\tF").toSaveString()).toMatch(
+			/,A\\,B\\\\C\\nD\\rE\\tF$/,
+		);
+	});
+});
