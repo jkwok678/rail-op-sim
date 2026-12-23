@@ -1,4 +1,4 @@
-import type { NamedElement } from "../element";
+import type { NamedElement, Text } from "../element";
 import type { Track } from "../track/track";
 import type { Map_ } from "./map";
 
@@ -37,12 +37,27 @@ export function isInArea(area: MapArea, x: number, y: number): boolean {
 }
 
 export function deleteCell(map: Map_, x: number, y: number): boolean {
-	// why: taking the platform off first keeps the name on the rest of its station.
-	map.removePlatform(x, y);
+	// why: deleting an element that still has its name takes the name from the whole station.
+	const names = takeNamesOfCell(map, x, y);
 	const deleted = map.deleteElement(x, y);
 	// why: the first delete takes only a named location that sits on the track.
 	if (map.getTrackAt(x, y)) map.deleteElement(x, y);
+	if (names.size > 0) {
+		const namesLeft = new Set(nameableElements(map).map((el) => el.getText()));
+		for (const name of names) if (!namesLeft.has(name)) map.deleteText(name);
+	}
 	return deleted;
+}
+
+function takeNamesOfCell(map: Map_, x: number, y: number): Set<Text> {
+	const names = new Set<Text>();
+	for (const element of [map.getNamedElementAt(x, y), map.getTrackAt(x, y)]) {
+		const name = element?.getText();
+		if (!name) continue;
+		names.add(name);
+		element?.setText(null);
+	}
+	return names;
 }
 
 function nameableElements(map: Map_): NamedElement[] {
