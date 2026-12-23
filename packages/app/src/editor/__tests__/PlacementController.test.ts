@@ -93,6 +93,7 @@ describe("PlacementController dispatch", () => {
 
 	beforeEach(() => {
 		resetStores();
+		localStorage.clear();
 		canvas = document.createElement("canvas");
 		layers = stubLayers();
 		world = new Container();
