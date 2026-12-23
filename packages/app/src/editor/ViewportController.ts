@@ -46,6 +46,7 @@ export class ViewportController implements PlacementViewport {
 	private onWheel: (e: WheelEvent) => void;
 	private onKeyDown: (e: KeyboardEvent) => void;
 	private onKeyUp: (e: KeyboardEvent) => void;
+	private onBlur: () => void;
 	private onTick: (ticker: Ticker) => void;
 
 	constructor(opts: ViewportControllerOptions) {
@@ -64,6 +65,7 @@ export class ViewportController implements PlacementViewport {
 		this.onWheel = this.handleWheel.bind(this);
 		this.onKeyDown = this.handleKeyDown.bind(this);
 		this.onKeyUp = this.handleKeyUp.bind(this);
+		this.onBlur = this.releaseKeys.bind(this);
 		this.onTick = this.handleTick.bind(this);
 	}
 
@@ -88,6 +90,7 @@ export class ViewportController implements PlacementViewport {
 		this.canvas.addEventListener("wheel", this.onWheel, { passive: false });
 		window.addEventListener("keydown", this.onKeyDown);
 		window.addEventListener("keyup", this.onKeyUp);
+		window.addEventListener("blur", this.onBlur);
 		this.app.ticker.add(this.onTick);
 	}
 
@@ -100,6 +103,7 @@ export class ViewportController implements PlacementViewport {
 		this.canvas.removeEventListener("wheel", this.onWheel);
 		window.removeEventListener("keydown", this.onKeyDown);
 		window.removeEventListener("keyup", this.onKeyUp);
+		window.removeEventListener("blur", this.onBlur);
 		this.app.ticker.remove(this.onTick);
 		this.heldKeys.clear();
 	}
@@ -206,7 +210,10 @@ export class ViewportController implements PlacementViewport {
 		if (!this.panning) return;
 
 		this.panning = false;
-		this.canvas.releasePointerCapture(e.pointerId);
+		// why: a cancelled pointer has already lost its capture, and releasing it again throws.
+		if (this.canvas.hasPointerCapture(e.pointerId)) {
+			this.canvas.releasePointerCapture(e.pointerId);
+		}
 		this.updateCursor();
 	}
 
@@ -236,8 +243,12 @@ export class ViewportController implements PlacementViewport {
 	}
 
 	private handleKeyDown(e: KeyboardEvent): void {
+		// why: a menu or list that has moved with this key has already claimed it.
+		if (e.defaultPrevented) return;
 		// why: space and the arrows are typing keys, so a focused field keeps them.
 		if (this.isTypingTarget(e.target)) return;
+
+		if (e.code === "Space" && this.isPressedBySpace(e.target)) return;
 
 		if (e.code === "Space" && !e.repeat) {
 			e.preventDefault();
@@ -262,6 +273,23 @@ export class ViewportController implements PlacementViewport {
 		this.heldKeys.delete(e.code);
 	}
 
+	/** why: a key let go in another window sends no keyup here, and the map would go on moving by itself. */
+	private releaseKeys(): void {
+		this.heldKeys.clear();
+		this.spaceHeld = false;
+		this.updateCursor();
+	}
+
+	/** why: a button keeps the focus after a click, where Space should still drag the map. One reached with Tab must be pressed by it. */
+	private isPressedBySpace(target: EventTarget | null): boolean {
+		return (
+			target instanceof HTMLElement &&
+			target.matches(
+				"button:focus-visible, a:focus-visible, [role]:focus-visible",
+			)
+		);
+	}
+
 	private isArrowKey(code: string): boolean {
 		return (
 			code === "ArrowLeft" ||
@@ -274,7 +302,12 @@ export class ViewportController implements PlacementViewport {
 	private isTypingTarget(target: EventTarget | null): boolean {
 		if (!(target instanceof HTMLElement)) return false;
 		const tag = target.tagName;
-		return tag === "INPUT" || tag === "TEXTAREA" || target.isContentEditable;
+		return (
+			tag === "INPUT" ||
+			tag === "TEXTAREA" ||
+			tag === "SELECT" ||
+			target.isContentEditable
+		);
 	}
 
 	private handleTick(ticker: Ticker): void {
