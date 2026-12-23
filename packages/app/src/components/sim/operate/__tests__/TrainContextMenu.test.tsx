@@ -66,7 +66,26 @@ describe("trainMenuItems", () => {
 		expect(isEnabled(items, "skipActions")).toBe(false);
 		expect(isEnabled(items, "becomeNewService")).toBe(false);
 		expect(isEnabled(items, "setReminder")).toBe(true);
+		expect(isEnabled(items, "setActionReminder")).toBe(true);
 		expect(isEnabled(items, "removeTrain")).toBe(false);
+	});
+
+	it("names the free-text note and the reminder on an action apart", () => {
+		const plain = trainMenuItems(train(), 4);
+		expect(byId(plain, "setReminder")?.label).toBe("Set Note…");
+		expect(byId(plain, "setActionReminder")?.label).toBe("Set Reminder…");
+		const noted = trainMenuItems(train({ reminder: "Hold" }), 4);
+		expect(byId(noted, "setReminder")?.label).toBe("Edit Note…");
+	});
+
+	it("offers a reminder on an action only under timetable control with actions to come", () => {
+		const enabled = (over: Partial<TrainView>, rows = 4) =>
+			isEnabled(trainMenuItems(train(over), rows), "setActionReminder");
+		expect(enabled({ speedKmh: 40 })).toBe(true);
+		expect(enabled({ signallerControl: true })).toBe(false);
+		expect(enabled({ workingDone: true })).toBe(false);
+		expect(enabled({ status: "crashed" })).toBe(false);
+		expect(enabled({ timetableIndex: 4 })).toBe(false);
 	});
 
 	it("enables skipActions and becomeNewService only when stopped in timetable mode with valid targets", () => {
@@ -170,7 +189,7 @@ describe("TrainContextMenu", () => {
 		else Reflect.deleteProperty(HTMLElement.prototype, "offsetHeight");
 	});
 
-	it("renders all 12 items, dispatches commands/dialogs, and supports arrow-key navigation", () => {
+	it("renders all 13 items, dispatches commands/dialogs, and supports arrow-key navigation", () => {
 		const t = train({
 			signallerControl: true,
 			signallerMode: "stop",
@@ -191,7 +210,7 @@ describe("TrainContextMenu", () => {
 		});
 
 		render(<TrainContextMenu />);
-		expect(screen.getAllByRole("menuitem")).toHaveLength(12);
+		expect(screen.getAllByRole("menuitem")).toHaveLength(13);
 
 		const menu = screen.getByRole("menu");
 		fireEvent.keyDown(menu, { key: "ArrowDown" });

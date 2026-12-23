@@ -405,7 +405,7 @@ function TrainList() {
 									) : null}
 									{train.reminder ? (
 										<span
-											title={`Reminder: ${train.reminder}`}
+											title={`Note: ${train.reminder}`}
 											className="ml-1 inline-block rounded bg-sky-500/15 px-1 text-[9px] font-sans font-medium text-sky-700 dark:text-sky-300"
 										>
 											Note

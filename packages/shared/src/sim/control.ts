@@ -22,6 +22,7 @@ import {
 	repeatHeadcode,
 	reverse,
 	segLengthOf,
+	trainTimetableRows,
 } from "./timetable";
 import { hasPower, isWrecked } from "./trains";
 import type {
@@ -219,6 +220,8 @@ export function handleTrainCommand(
 			return becomeNewService(ctx, cmd.trainId);
 		case "setReminder":
 			return setReminder(ctx, cmd.trainId, cmd.reminder);
+		case "setActionReminder":
+			return setActionReminder(ctx, cmd.trainId, cmd.index);
 		default:
 			return null;
 	}
@@ -736,6 +739,40 @@ function becomeNewService(ctx: RunnerContext, trainId: number): CommandResult {
 	train.working.releaseAt = null;
 	train.status = "dwelling";
 	train.wait = null;
+	return ok();
+}
+
+/** why: RailOS `ReminderListBoxMouseUp` (InterfaceUnit.cpp:14691). A reminder is never taken back, and setting it twice changes nothing. */
+function setActionReminder(
+	ctx: RunnerContext,
+	trainId: number,
+	index: number,
+): CommandResult {
+	const train = requireControllableTrain(ctx, trainId, "be given a reminder");
+	if ("ok" in train) return train;
+	if (train.control.mode !== "timetable")
+		return fail("Restore timetable control before setting a reminder.");
+	const w = train.working;
+	const a = actionsOf(ctx, w)[index];
+	if (w.done || !a || index < w.index)
+		return fail("That action has already happened or is not in the timetable.");
+	if (a.kind === "finishJoin")
+		return fail(
+			"Reminders cannot be given for a join. Set one on 'joined by' for the joining train.",
+		);
+	if (a.warning)
+		return fail(
+			"There is already a warning at this action, so a reminder is not needed.",
+		);
+	if (train.actionReminders.some((r) => r.ref === w.ref && r.index === index))
+		return ok("A reminder is already set at this action.");
+	train.actionReminders.push({ ref: w.ref, index });
+	const row = trainTimetableRows(ctx, train)[index];
+	const where = [row?.time, row?.label].filter(Boolean).join(" ");
+	ctx.log.info(
+		ctx.state.time,
+		`${train.headcode} Reminder set at event '${where}'.`,
+	);
 	return ok();
 }
 

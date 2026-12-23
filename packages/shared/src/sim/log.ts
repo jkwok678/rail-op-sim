@@ -17,6 +17,9 @@ function latenessText(mins: number): string {
 	return ` ${n} ${unit} ${mins > 0 ? "late" : "early"}`;
 }
 
+/** why: how RailOS flags a line it also shows on screen. `true` is a `W` action, and `"reminder"` one the player chose. */
+export type LineMark = boolean | "reminder";
+
 type TimedKind = "arrival" | "pass" | "departure" | "exit";
 
 const COUNTED: Record<
@@ -70,9 +73,15 @@ export class PerformanceLog {
 		level: LogLevel,
 		text: string,
 		onScreen: boolean,
+		reminder = false,
 	): void {
-		const prefix =
-			level === "error" ? " ERROR:" : level === "warning" ? " WARNING:" : ":";
+		const prefix = reminder
+			? " REMINDER:"
+			: level === "error"
+				? " ERROR:"
+				: level === "warning"
+					? " WARNING:"
+					: ":";
 		const line: LogLine = {
 			time,
 			level,
@@ -84,8 +93,14 @@ export class PerformanceLog {
 	}
 
 	/** why: RailOS turns the normal line of a `W` action into a warning, rather than adding a second. A `W` line is also shown on screen. */
-	info(time: number, text: string, warned = false): void {
-		this.add(time, warned ? "warning" : "info", text, warned);
+	info(time: number, text: string, mark: LineMark = false): void {
+		this.addMarked(time, text, mark);
+	}
+
+	/** why: RailOS `LogAction` writes `REMINDER:` for a chosen action, counts nothing differently, and shows it on screen like a warning. */
+	private addMarked(time: number, text: string, mark: LineMark): void {
+		if (mark === "reminder") this.add(time, "info", text, true, true);
+		else this.add(time, mark ? "warning" : "info", text, mark);
 	}
 
 	/** why: a warning RailOS keeps in the log only. */
@@ -112,16 +127,11 @@ export class PerformanceLog {
 		booked: number,
 		text: string,
 		kind: TimedKind,
-		warned = false,
+		mark: LineMark = false,
 	): void {
 		const mins = minutesLate(time, booked);
 		this.count(kind, mins);
-		this.add(
-			time,
-			warned ? "warning" : "info",
-			`${text}${latenessText(mins)}`,
-			warned,
-		);
+		this.addMarked(time, `${text}${latenessText(mins)}`, mark);
 	}
 
 	private count(kind: TimedKind, mins: number): void {

@@ -20,6 +20,7 @@ const TRAIN_MENU_ITEM_IDS = [
 	"signallerJoin",
 	"skipActions",
 	"becomeNewService",
+	"setActionReminder",
 	"setReminder",
 	"removeTrain",
 ] as const;
@@ -40,6 +41,7 @@ const DIRECT_COMMAND_IDS = [
 const DIALOG_IDS = [
 	"skipActions",
 	"becomeNewService",
+	"setActionReminder",
 	"setReminder",
 	"removeTrain",
 ] as const satisfies readonly TrainDialogKind[];
@@ -195,8 +197,17 @@ function timetableMenuItems({
 			group: 3,
 		},
 		{
+			id: "setActionReminder",
+			label: "Set Reminder…",
+			enabled:
+				inTimetable &&
+				!train.workingDone &&
+				train.timetableIndex < timetableRowCount,
+			group: 3,
+		},
+		{
 			id: "setReminder",
-			label: train.reminder ? "Edit Reminder…" : "Set Reminder…",
+			label: train.reminder ? "Edit Note…" : "Set Note…",
 			enabled: true,
 			group: 3,
 		},

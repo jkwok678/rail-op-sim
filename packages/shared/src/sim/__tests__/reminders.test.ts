@@ -1,0 +1,267 @@
+import { describe, expect, it } from "vitest";
+import { defined } from "../../railway/__tests__/test-helpers";
+import type { Action } from "../../railway/timetable/types";
+import type { LogLine } from "../types";
+import {
+	cell,
+	engineFor,
+	line,
+	nameCells,
+	service,
+	t,
+	timetable,
+} from "./fixtures";
+
+function twoStations() {
+	const map = line("X-P-P-X");
+	nameCells(map, [2], "Ashfield");
+	nameCells(map, [4], "Barton");
+	return map;
+}
+
+const enter: Action = {
+	kind: "startNew",
+	time: t("06:00"),
+	rear: cell(0),
+	front: cell(1),
+};
+
+const through = (extra: { warning?: true } = {}): Action[] => [
+	enter,
+	{
+		kind: "stop",
+		location: "Ashfield",
+		arrive: t("06:01"),
+		depart: t("06:02"),
+		...extra,
+	},
+	{ kind: "pass", time: t("06:03"), location: "Barton" },
+	{ kind: "finishExit", time: t("06:05"), exits: [cell(6)] },
+];
+
+/** why: the rows are the actions, so 0 is the start, 1 the stop, 2 the pass and 3 the exit. */
+function started(actions: Action[], seconds = 30) {
+	const engine = engineFor(
+		twoStations(),
+		timetable([service("1A01", actions)]),
+	);
+	engine.handle({ type: "run" });
+	engine.advance(seconds);
+	const train = defined(engine.state.trains[0]);
+	return { engine, train };
+}
+
+const reminders = (lines: LogLine[]) =>
+	lines.filter((l) => l.text.includes("REMINDER"));
+
+/** why: the train runs ahead of its booked times, so a test names the line and not the second. */
+const body = (l: LogLine | undefined) =>
+	l?.text.replace(/^\d\d:\d\d:\d\d /, "");
+
+describe("a reminder on a later action", () => {
+	it("is raised in place of the normal line, shown on screen, and counts as usual", () => {
+		const plain = started(through());
+		plain.engine.advance(600);
+		const chosen = started(through());
+		expect(
+			chosen.engine.handle({
+				type: "setActionReminder",
+				trainId: chosen.train.id,
+				index: 2,
+			}),
+		).toEqual({ ok: true });
+		chosen.engine.advance(600);
+		const lines = chosen.engine.drainLog();
+		const [line] = reminders(lines);
+		expect(reminders(lines)).toHaveLength(1);
+		expect(line?.level).toBe("info");
+		expect(body(line)).toMatch(/^REMINDER: 1A01 passed Barton /);
+		expect(line?.screen).toBe(line?.text.replace(" REMINDER:", ":"));
+		expect(chosen.engine.state.counters).toEqual(plain.engine.state.counters);
+		expect(lines.length).toBe(plain.engine.drainLog().length + 1);
+	});
+
+	it("says when it was set", () => {
+		const { engine, train } = started(through());
+		engine.handle({ type: "setActionReminder", trainId: train.id, index: 2 });
+		const set = engine.drainLog().find((l) => l.text.includes("Reminder set"));
+		expect(set?.text).toBe(
+			"06:00:30: 1A01 Reminder set at event '06:03 pass Barton'.",
+		);
+		expect(set?.screen).toBeUndefined();
+	});
+
+	it("is raised once, on the first line of its action", () => {
+		const { engine, train } = started(through());
+		engine.handle({ type: "setActionReminder", trainId: train.id, index: 1 });
+		engine.advance(600);
+		const lines = engine.drainLog();
+		expect(reminders(lines).map(body)).toEqual([
+			"REMINDER: 1A01 arrived at Ashfield on time",
+		]);
+		expect(lines.some((l) => l.text.includes("departed from Ashfield"))).toBe(
+			true,
+		);
+		expect(train.actionReminders).toEqual([]);
+	});
+
+	it("is raised for the exit and for a train that stays", () => {
+		const exit = started(through());
+		exit.engine.handle({
+			type: "setActionReminder",
+			trainId: exit.train.id,
+			index: 3,
+		});
+		exit.engine.advance(600);
+		expect(body(reminders(exit.engine.drainLog())[0])).toMatch(
+			/^REMINDER: 1A01 left railway at \(6, 0\) /,
+		);
+
+		const stays = started([
+			enter,
+			{ kind: "stop", location: "Ashfield", arrive: t("06:01") },
+			{ kind: "finishRemainHere" },
+		]);
+		stays.engine.handle({
+			type: "setActionReminder",
+			trainId: stays.train.id,
+			index: 2,
+		});
+		stays.engine.advance(300);
+		const lines = reminders(stays.engine.drainLog());
+		expect(lines.map(body)).toEqual(["REMINDER: 1A01 terminated at Ashfield"]);
+		expect(lines[0]?.screen).toMatch(
+			/^06:\d\d:\d\d: 1A01 terminated at Ashfield$/,
+		);
+	});
+
+	it("is never raised for an action the train went past", () => {
+		const { engine, train } = started(through());
+		engine.handle({ type: "setActionReminder", trainId: train.id, index: 1 });
+		// why: skipping and a missed stop both leave the working past the action, which is all that matters here.
+		train.working.index = 2;
+		engine.advance(600);
+		expect(reminders(engine.drainLog())).toEqual([]);
+	});
+
+	it("goes with the action when the train becomes a new service", () => {
+		const engine = engineFor(
+			twoStations(),
+			timetable([
+				service("1A01", [
+					enter,
+					{ kind: "stop", location: "Ashfield", arrive: t("06:01") },
+					{ kind: "finishNewService", time: t("06:05"), nextRef: "1B01" },
+				]),
+				service(
+					"1B01",
+					[
+						{ kind: "startNewService", time: t("06:05"), fromRef: "1A01" },
+						{ kind: "finishRemainHere" },
+					],
+					{ train: undefined },
+				),
+			]),
+		);
+		engine.handle({ type: "run" });
+		engine.advance(5);
+		const train = defined(engine.state.trains[0]);
+		engine.handle({ type: "setActionReminder", trainId: train.id, index: 2 });
+		engine.advance(400);
+		const lines = reminders(engine.drainLog());
+		expect(lines.map(body)).toEqual([
+			"REMINDER: 1A01 became new service 1B01 at Ashfield",
+		]);
+		expect(train.actionReminders).toEqual([]);
+	});
+
+	it("belongs to this train, not to a later repeat of the service", () => {
+		const engine = engineFor(
+			twoStations(),
+			timetable([
+				service("1A01", through(), {
+					repeat: { intervalMinutes: 10, headcodeIncrement: 1, count: 1 },
+				}),
+			]),
+		);
+		engine.handle({ type: "run" });
+		engine.advance(30);
+		const first = defined(engine.state.trains[0]);
+		engine.handle({ type: "setActionReminder", trainId: first.id, index: 2 });
+		engine.advance(1800);
+		expect(reminders(engine.drainLog()).map(body)).toEqual([
+			"REMINDER: 1A01 passed Barton on time",
+		]);
+	});
+});
+
+describe("setting a reminder", () => {
+	const refusal = (
+		actions: Action[],
+		index: number,
+		prepare: (e: ReturnType<typeof started>) => void = () => {},
+	) => {
+		const s = started(actions);
+		prepare(s);
+		return s.engine.handle({
+			type: "setActionReminder",
+			trainId: s.train.id,
+			index,
+		});
+	};
+
+	it("is refused where the action already has a warning", () => {
+		const result = refusal(through({ warning: true }), 1);
+		expect(result).toMatchObject({ ok: false });
+		expect(result.message).toContain("already a warning");
+	});
+
+	it("is refused for a join, and for an action that has happened", () => {
+		const join: Action[] = [
+			enter,
+			{ kind: "finishJoin", time: t("06:05"), otherRef: "1B01" },
+		];
+		expect(refusal(join, 1).message).toContain("join");
+		expect(refusal(through(), 0)).toMatchObject({ ok: false });
+		expect(refusal(through(), 9)).toMatchObject({ ok: false });
+	});
+
+	it("is refused under signaller control, and for a train that is gone", () => {
+		const taken = refusal(through(), 2, ({ engine, train }) => {
+			engine.handle({ type: "takeControl", trainId: train.id });
+		});
+		expect(taken.message).toContain("Restore timetable control");
+		const { engine } = started(through());
+		expect(
+			engine.handle({ type: "setActionReminder", trainId: 99, index: 2 }),
+		).toEqual({ ok: false, message: "Train not found." });
+	});
+
+	it("works for a train that is moving", () => {
+		const { engine, train } = started(through(), 20);
+		expect(train.speed).toBeGreaterThan(0);
+		expect(
+			engine.handle({ type: "setActionReminder", trainId: train.id, index: 2 }),
+		).toEqual({ ok: true });
+	});
+
+	it("keeps one reminder when set twice", () => {
+		const { engine, train } = started(through());
+		engine.handle({ type: "setActionReminder", trainId: train.id, index: 2 });
+		const again = engine.handle({
+			type: "setActionReminder",
+			trainId: train.id,
+			index: 2,
+		});
+		expect(again).toMatchObject({ ok: true });
+		expect(train.actionReminders).toHaveLength(1);
+	});
+
+	it("leaves the free-text note alone", () => {
+		const { engine, train } = started(through());
+		engine.handle({ type: "setReminder", trainId: train.id, reminder: "hold" });
+		engine.handle({ type: "setActionReminder", trainId: train.id, index: 2 });
+		expect(train.reminder).toBe("hold");
+		expect(train.actionReminders).toHaveLength(1);
+	});
+});

@@ -28,7 +28,7 @@ Size is an estimate of production code, without tests. **S** is under 100 lines,
 | A1 | Keep the RailOS notes in this repo (docs only) | S | – | In review |
 | A2 | `W` warnings: tick them in the editor, log them in the engine | S | – | In review |
 | A3 | Warnings on the screen, with sound | M | A2 | In review |
-| A4 | Reminders on a chosen action | S | A3 | Proposed |
+| A4 | Reminders on a chosen action | S | A3 | In review |
 | A5 | Lights for trains that need attention | S | – | In review |
 | A6 | Overall score and rating | M | – | In review |
 | A7 | Save the performance log to a file | S | A6 | In review |

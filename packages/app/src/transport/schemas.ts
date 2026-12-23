@@ -75,6 +75,11 @@ const simCommand = z.discriminatedUnion("type", [
 		trainId: z.number(),
 		reminder: z.string().nullable(),
 	}),
+	z.object({
+		type: z.literal("setActionReminder"),
+		trainId: z.number(),
+		index: z.number(),
+	}),
 ]);
 
 export const hostToEngineSchema = z.discriminatedUnion("type", [
