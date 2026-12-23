@@ -12,38 +12,56 @@ import { useTimetableStore } from "#/store/timetable-store";
 
 /** why: one place, so the operate panel and the keyboard cannot disagree. */
 
+/** why: bumps when a hover hold is superseded or dropped, so an older resume reply cannot clear a newer one. */
+let warningResumeSeq = 0;
+
+function clearWarningHold(): void {
+	warningResumeSeq++;
+	const store = useOperateStore.getState();
+	if (store.clockHeldByWarnings) store.setClockHeldByWarnings(false);
+	if (store.warningResume !== "none") store.setWarningResume("none");
+}
+
 export function runOrPause(): void {
 	// why: browsers keep sound off until the player has acted, and pressing Run is that act.
 	primeWarningSound();
+	// why: an explicit Run/Pause while hovering overrides the warning hold, so leaving the list does not undo it.
+	clearWarningHold();
 	const run = useOperateStore.getState().view?.run;
 	void simCommand({ type: run === "running" ? "pause" : "run" });
 }
 
 export function changeSpeed(direction: 1 | -1): void {
+	primeWarningSound();
 	const speed = useOperateStore.getState().view?.speed ?? 1;
 	void simCommand({ type: "setSpeed", speed: stepSpeed(speed, direction) });
 }
 
 export function jumpClock(minutes: number): void {
+	primeWarningSound();
 	void simCommand({ type: "jumpClock", minutes });
 }
 
 export function chooseRouteKind(kind: RouteKind): void {
+	primeWarningSound();
 	useOperateStore.getState().setRouteKind(kind);
 }
 
 /** why: a half-made route is dropped, because the clicks it was waiting for may now be on a route. */
 export async function setAllAutoRoutes(): Promise<void> {
+	primeWarningSound();
 	const result = await simCommand({ type: "setAllAutoRoutes" });
 	if (result.ok) useOperateStore.getState().setRouteStart(null);
 }
 
 export function toggleRouteCancel(): void {
+	primeWarningSound();
 	const s = useOperateStore.getState();
 	s.setCancelArmed(!s.cancelArmed);
 }
 
 export function toggleCallOn(): void {
+	primeWarningSound();
 	const s = useOperateStore.getState();
 	if (!s.callOnArmed && !s.view?.trains.some((t) => t.callingOnAllowed)) return;
 	s.setCallOnArmed(!s.callOnArmed);
@@ -89,6 +107,7 @@ export function toggleActionsDue(): void {
 }
 
 export async function applyOperateIntent(intent: OperateIntent): Promise<void> {
+	if (intent.type !== "none") primeWarningSound();
 	const store = useOperateStore.getState();
 	if (intent.type === "openTrainMenu") {
 		store.openTrainMenu(intent.trainId, intent.screenX, intent.screenY);
@@ -188,13 +207,28 @@ export function keepRoute(): void {
 export function holdClockForWarnings(hold: boolean): void {
 	const store = useOperateStore.getState();
 	if (hold) {
-		if (store.clockHeldByWarnings || store.view?.run !== "running") return;
+		const runningOrResuming =
+			store.view?.run === "running" || store.warningResume !== "none";
+		if (store.clockHeldByWarnings || !runningOrResuming) return;
+		warningResumeSeq++;
+		store.setWarningResume("none");
 		store.setClockHeldByWarnings(true);
 		void quietSimCommand({ type: "pause" });
 		return;
 	}
 	if (!store.clockHeldByWarnings) return;
 	store.setClockHeldByWarnings(false);
+	const seq = ++warningResumeSeq;
+	store.setWarningResume("sent");
 	// why: sent whatever the view says, as the pointer can leave before the view has caught up with the pause. A clock already running refuses it.
-	void quietSimCommand({ type: "run" });
+	void quietSimCommand({ type: "run" }).then(
+		(result) => {
+			if (seq !== warningResumeSeq) return;
+			useOperateStore.getState().setWarningResume(result.ok ? "acked" : "none");
+		},
+		() => {
+			if (seq !== warningResumeSeq) return;
+			useOperateStore.getState().setWarningResume("none");
+		},
+	);
 }

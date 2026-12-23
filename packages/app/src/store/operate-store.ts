@@ -65,6 +65,8 @@ export interface OperateState {
 	warnings: ScreenWarning[];
 	/** why: the warnings stopped the clock by being hovered, so leaving them is what starts it again. */
 	clockHeldByWarnings: boolean;
+	/** why: tracks a hover-triggered `run` until the worker refuses it or reports `running`, so a quick re-enter still re-pauses. */
+	warningResume: "none" | "sent" | "acked";
 	/** why: static per working, and only resent when that working changes. */
 	timetables: Record<number, TrainTimetableRow[]>;
 	routeKind: RouteKind;
@@ -92,6 +94,7 @@ export interface OperateState {
 	appendLog: (lines: LogLine[], replayed?: boolean) => void;
 	removeWarning: (seq: number) => void;
 	setClockHeldByWarnings: (held: boolean) => void;
+	setWarningResume: (state: "none" | "sent" | "acked") => void;
 	mergeTimetables: (rows: Record<number, TrainTimetableRow[]>) => void;
 	setRouteKind: (kind: RouteKind) => void;
 	setCancelArmed: (armed: boolean) => void;
@@ -126,6 +129,7 @@ const initial: OperateData = {
 	log: [],
 	warnings: [],
 	clockHeldByWarnings: false,
+	warningResume: "none",
 	timetables: {},
 	routeKind: "preferred",
 	cancelArmed: false,
@@ -146,6 +150,10 @@ const initial: OperateData = {
 function withView(s: OperateState, view: SimView): Partial<OperateState> {
 	const callOnArmed =
 		s.callOnArmed && (view.trains ?? []).some((t) => t.callingOnAllowed);
+	const warningResume =
+		s.warningResume === "acked" && view.run === "running"
+			? "none"
+			: s.warningResume;
 	const live = new Set((view.trains ?? []).map((t) => t.id));
 	const trainMenu =
 		s.trainMenu && !live.has(s.trainMenu.trainId) ? null : s.trainMenu;
@@ -154,12 +162,19 @@ function withView(s: OperateState, view: SimView): Partial<OperateState> {
 	// why: rows of trains that have left would otherwise stay in the tooltip forever.
 	const ids = Object.keys(s.timetables);
 	if (ids.length === 0 || ids.every((id) => live.has(Number(id)))) {
-		return { view, callOnArmed, trainMenu, trainDialog };
+		return { view, callOnArmed, warningResume, trainMenu, trainDialog };
 	}
 	const timetables: Record<number, TrainTimetableRow[]> = Object.fromEntries(
 		Object.entries(s.timetables).filter(([id]) => live.has(Number(id))),
 	);
-	return { view, callOnArmed, timetables, trainMenu, trainDialog };
+	return {
+		view,
+		callOnArmed,
+		warningResume,
+		timetables,
+		trainMenu,
+		trainDialog,
+	};
 }
 
 export const useOperateStore = create<OperateState>((set) => ({
@@ -189,6 +204,7 @@ export const useOperateStore = create<OperateState>((set) => ({
 	removeWarning: (seq) =>
 		set((s) => ({ warnings: s.warnings.filter((w) => w.seq !== seq) })),
 	setClockHeldByWarnings: (clockHeldByWarnings) => set({ clockHeldByWarnings }),
+	setWarningResume: (warningResume) => set({ warningResume }),
 	setRouteKind: (routeKind) =>
 		set({
 			routeKind,

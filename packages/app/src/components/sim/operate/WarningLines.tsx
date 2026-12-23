@@ -8,7 +8,8 @@ import { useOperateStore } from "#/store/operate-store";
  * The newest is red and bold. Right-click removes one, and so does its button,
  * for the keyboard and touch. The region stays mounted when empty, because a
  * screen reader only announces what is added to a region it already knows.
- * Only the lines take the pointer, so the map stays clickable between them.
+ * The list takes the pointer only while it has warnings, so moving across the
+ * gap between lines keeps the clock held instead of leaving and re-entering.
  */
 export function WarningLines() {
 	const warnings = useOperateStore((s) => s.warnings);
@@ -25,7 +26,18 @@ export function WarningLines() {
 			aria-label="Warnings"
 			className="pointer-events-none flex w-full flex-col gap-0.5 -mt-2 has-[li]:mt-0"
 		>
-			<ul className="flex flex-col gap-0.5">
+			<ul
+				onPointerEnter={(e) => {
+					if (warnings.length > 0 && e.pointerType !== "touch") {
+						holdClockForWarnings(true);
+					}
+				}}
+				onPointerLeave={() => holdClockForWarnings(false)}
+				className={cn(
+					"flex flex-col gap-0.5",
+					warnings.length > 0 ? "pointer-events-auto" : "pointer-events-none",
+				)}
+			>
 				{[...warnings].reverse().map((warning, i) => (
 					<li
 						key={warning.seq}
@@ -34,12 +46,8 @@ export function WarningLines() {
 							e.preventDefault();
 							remove(warning.seq);
 						}}
-						onPointerEnter={(e) => {
-							if (e.pointerType !== "touch") holdClockForWarnings(true);
-						}}
-						onPointerLeave={() => holdClockForWarnings(false)}
 						className={cn(
-							"pointer-events-auto flex items-start gap-1 rounded-md border bg-background/90 py-0.5 pl-2 pr-0.5 text-xs shadow-sm backdrop-blur-sm",
+							"flex items-start gap-1 rounded-md border bg-background/90 py-0.5 pl-2 pr-0.5 text-xs shadow-sm backdrop-blur-sm",
 							i === 0
 								? "font-bold text-red-700 dark:text-red-400"
 								: "text-blue-700 dark:text-blue-300",
