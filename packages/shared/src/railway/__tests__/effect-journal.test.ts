@@ -7,9 +7,21 @@ import {
 	redoEntries,
 	undoEntries,
 } from "../effect-journal";
-import { LinkedType, Platform, StraightType } from "../enums";
+import {
+	ExitType,
+	LinkedType,
+	Platform,
+	SignalType,
+	StraightType,
+} from "../enums";
 import { Map_ } from "../map";
-import { type SerializedMap, serializeMap } from "../map/map-serialization";
+import {
+	deserializeMap,
+	type SerializedMap,
+	serializeMap,
+} from "../map/map-serialization";
+import { SignalAspect } from "../track/signal-aspects";
+import { createTrackData } from "../track/track-factory";
 
 const testFont = { family: "JetBrains Mono", pointSize: 12 };
 
@@ -384,5 +396,63 @@ describe("effect journal — repeated cycles", () => {
 			redoEntries(map, entries);
 			expect(serializeMap(map)).toEqual(after);
 		}
+	});
+});
+
+describe("effect journal — signal aspects", () => {
+	it.each(Object.values(SignalAspect))(
+		"changes a signal to %i, keeps everything else, and undoes it",
+		(aspect) => {
+			for (const start of Object.values(SignalAspect)) {
+				const map = newMap();
+				const signal = map.addTrack(
+					createTrackData("signal", SignalType.SIGNALLEFT, { aspect: start }),
+					0,
+					0,
+				);
+				// why: undo drops a direction that runs onto empty ground, so the signal needs a line around it.
+				for (const [subtype, x] of [
+					[ExitType.EXITLEFT, -1],
+					[ExitType.EXITRIGHT, 1],
+				] as const) {
+					const exit = map.addTrack(createTrackData("exit", subtype), x, 0);
+					expect(exit.addPreferredDirection(5, 3)).toBe(true);
+				}
+				map.addPlatform(Platform.UP, 0, 0);
+				map.createAddLinkText(0, 0, "Alton", true, testFont);
+				signal.setTrackMainSpeed(70);
+				signal.setTrackMainLength(250);
+				expect(signal.addPreferredDirection(5, 3)).toBe(true);
+				const before = serializeMap(map);
+				const changed = structuredClone(before);
+				for (const track of changed.tracks) {
+					if (track.data.kind === "signal") track.data.aspect = aspect;
+				}
+
+				beginRecording();
+				signal.setAspect(aspect);
+				const entries = endRecording();
+				expect(entries).toHaveLength(aspect === start ? 0 : 1);
+				expect(serializeMap(map)).toEqual(changed);
+
+				const loaded = newMap();
+				deserializeMap(serializeMap(map), loaded);
+				expect(loaded.getTrackAt(0, 0)?.getAspect()).toBe(aspect);
+
+				undoEntries(map, entries);
+				expect(serializeMap(map)).toEqual(before);
+				redoEntries(map, entries);
+				expect(serializeMap(map)).toEqual(changed);
+			}
+		},
+	);
+
+	it("leaves track that is not a signal alone", () => {
+		const map = newMap();
+		const track = map.addTrack(straight(), 0, 0);
+		beginRecording();
+		track.setAspect(SignalAspect.SHUNT);
+		expect(endRecording()).toEqual([]);
+		expect(track.getAspect()).toBe(-1);
 	});
 });

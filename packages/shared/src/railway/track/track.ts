@@ -1,5 +1,6 @@
 import { record, recordField } from "../effect-journal";
 import { NamedElement, type NamedLocation } from "../element";
+import type { SignalAspectValue } from "./signal-aspects";
 import {
 	DEFAULT_MAIN_LENGTH,
 	DEFAULT_MAIN_SPEED,
@@ -352,6 +353,15 @@ export class Track extends NamedElement {
 
 	getAspect(): number {
 		return this.data.kind === "signal" ? this.data.aspect : -1;
+	}
+
+	setAspect(aspect: SignalAspectValue): void {
+		const d = this.data;
+		if (d.kind !== "signal") return;
+		recordField("aspect", d.aspect, aspect, (v) => {
+			d.aspect = v;
+		});
+		d.aspect = aspect;
 	}
 
 	aspectToString(): string {
