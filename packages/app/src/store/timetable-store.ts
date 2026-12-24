@@ -65,6 +65,8 @@ export interface TimetableState extends TimetableSelection {
 	pendingCellPick: PendingCellPick | null;
 	loadError: string | null;
 	history: TimetableHistory;
+	/** why: every edit replaces the timetable, so only this tells another timetable from a later state of the same one. */
+	loadCount: number;
 	/** why: outside the history and kept through a load, so an entry can be carried from one timetable to another. */
 	copiedEntry: TimetableEntry | null;
 	/** why: only how the list is shown. The stored order decides which waiting train comes on first, so sorting must not touch it. */
@@ -269,6 +271,7 @@ export const useTimetableStore = create<TimetableState>((set, get) => {
 		pendingCellPick: null,
 		loadError: null,
 		history: EMPTY_HISTORY,
+		loadCount: 0,
 		copiedEntry: null,
 		serviceOrder: "timetable",
 
@@ -495,9 +498,10 @@ export const useTimetableStore = create<TimetableState>((set, get) => {
 		},
 
 		replaceTimetable: (timetable, map) => {
-			set({
+			set((state) => ({
 				timetable,
 				issues: validateTimetable(timetable, map),
+				loadCount: state.loadCount + 1,
 				selectedServiceRef: timetable.services[0]?.ref ?? null,
 				selectedCommentIndex: null,
 				selectedActionIndex: null,
@@ -505,7 +509,7 @@ export const useTimetableStore = create<TimetableState>((set, get) => {
 				loadError: null,
 				history: EMPTY_HISTORY,
 				serviceOrder: "timetable",
-			});
+			}));
 			debugLog(
 				"store",
 				`timetable replaceTimetable: ${timetable.services.length} services`,

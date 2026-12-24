@@ -21,17 +21,34 @@ export function trackAtCell(map: Map_, cell: Cell): Track | null {
 	return map.getTrackAt(x, y);
 }
 
+/**
+ * why: the same reading as `getLocationNames`, so a service booked to a label
+ * finds the cells that label names.
+ */
+export function trackLocation(track: Track): string | null {
+	if (!track.hasPlatform() && !track.hasLinkedNamedLocation()) return null;
+	const name =
+		track.getText()?.getReadableText().trim() ||
+		track.getLinkedNamedLocation()?.getText()?.getReadableText().trim();
+	return name || null;
+}
+
+/** why: an exit can be named although no train calls there, so its name is not among the bookable ones. A bridge or underpass can be named after its station too, but RailOS gives that name to no track, so it is not a place for a train. */
+export function trackName(track: Track): string | null {
+	const place = trackLocation(track);
+	if (place !== null || track.data.kind !== "exit") return place;
+	return track.getText()?.getReadableText().trim() || null;
+}
+
 export interface CellInfo {
 	name: string | null;
 	isExit: boolean;
 }
 
-/** why: an exit can be named although no train calls there, so its name is not among the bookable ones. */
 export function describeCell(map: Map_, cell: Cell): CellInfo {
 	const track = trackAtCell(map, cell);
-	const text = track?.getText() ?? track?.getLinkedNamedLocation()?.getText();
 	return {
-		name: text?.getReadableText().trim() || null,
+		name: track && trackName(track),
 		isExit: track?.data.kind === "exit",
 	};
 }

@@ -9,6 +9,7 @@ import {
 	expectedEntryOnNeighbor,
 	neighborThroughLink,
 } from "../railway/map/map-connectivity";
+import { trackLocation } from "../railway/timetable/locations";
 import type { Cell } from "../railway/timetable/types";
 import type { PreferredDirection, Track } from "../railway/track/track";
 import {
@@ -336,7 +337,7 @@ function buildNode(track: Track, id: NodeId, cell: Cell): GraphNode {
 		signalExit: kind === "signal" ? signalFacingExit(subtype) : null,
 		signalAspects: Math.max(0, track.getAspect()),
 		deadEnd,
-		location: locationOf(track),
+		location: trackLocation(track),
 		preferred: track.getPreferredDirections(),
 		occKeys,
 		crossing: null,
@@ -377,16 +378,4 @@ function pathsOf(
 			{ entry: r.b, exit: r.a, ...figures, rail: i },
 		];
 	});
-}
-
-/**
- * why: the same reading as `getLocationNames`, so a service booked to a label
- * finds the cells that label names.
- */
-function locationOf(track: Track): string | null {
-	if (!track.hasPlatform() && !track.hasLinkedNamedLocation()) return null;
-	const name =
-		track.getText()?.getReadableText().trim() ||
-		track.getLinkedNamedLocation()?.getText()?.getReadableText().trim();
-	return name || null;
 }

@@ -125,6 +125,22 @@ export {
 	writeRailosTimetable,
 } from "./railos";
 export {
+	analyseTimetable,
+	type TimetableAnalysis,
+} from "./timetable/analysis/analyse";
+export { timetableAnalysisFile } from "./timetable/analysis/analysisFile";
+export type {
+	ClashCheck,
+	ClashRanges,
+	ClashRow,
+	ClashTrain,
+} from "./timetable/analysis/clashes";
+export type { DirectionFinding } from "./timetable/analysis/directions";
+export type {
+	OccupancyRow,
+	PresentTrain,
+} from "./timetable/analysis/occupancy";
+export {
 	entriesOf,
 	type PlacedEntry,
 	type TimetableEntry,
