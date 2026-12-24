@@ -202,18 +202,18 @@ Update the tutorials when a PR changes something they teach. A3, A5 and D1 might
 
 ## What still differs
 
-Reviewed 2026-12-24 against both codebases. E1 and E4 were agreed the same day. E2 is proposed. E3, `.rly` export, is left out for now.
+Reviewed 2026-12-24 against both codebases. E1, E2 and E4 were agreed the same day. E3, `.rly` export, is left out for now.
 
 ### Worth changing
 
 | | What | RailOS | Here | Proposal | Size |
 |---|---|---|---|---|---|
 | E1 | Acceleration | Constant power, no cap | Was capped at 1 m/s² | **Done.** The cap is gone | S |
-| E2 | Problems with the track | Marks each one on the map | Counts them, and gives the grid position of the first | Click the status bar to go to a problem, then the next | S |
+| E2 | Problems with the track | Marks each one on the map | Counted them, and gave the grid position of the first | **Done.** Click the status bar to go to a problem, then the next | S |
 | E4 | A service that joins another with no stop first | Its timetable check refuses it | Was accepted, and the join might never happen | **Done.** An error in the validator | S |
 
 - **E1:** the cap cost about 2.5 s for each start at Llandudno and 3.6 s at Lea Valley, worked out from the power and mass in their timetables, for reaching 80 km/h. A Lea Valley train with many stops lost up to a minute. Those timetables were written for RailOS, so its trains keep them and ours might not. The speed is now worked out from energy, `v² + 2Pt ÷ m`, because power divided by a speed near zero would make a train jump.
-- **E2:** a comment in `PlacementController.ts` says the footer goes to the first fault, but it can't be clicked. `showCell` in `showOnMap.ts` already moves the map.
+- **E2:** the status bar goes through the problems in the order it counts them, with each cell once, and zooms in when the map is zoomed out. After a problem is fixed, the next click goes to the first one left. We still don't mark them all on the map at once, as RailOS does.
 - **E4:** the train must stop at a named place first, or start at rest at one. In a test before this, such a train stood where it started and waited to join for good. A moving one can run into the other, as [PARTIAL_MILESTONES_PLAN.md](PARTIAL_MILESTONES_PLAN.md) says under PR 10b.
 
 ### Right as it is

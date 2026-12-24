@@ -11,7 +11,7 @@ const status = (overrides: Partial<TrackStatus> = {}): TrackStatus => ({
 	unnamed: 0,
 	undirected: 0,
 	brokenRoutes: 0,
-	firstIssue: null,
+	issues: [],
 	...overrides,
 });
 
@@ -40,13 +40,24 @@ describe("describeConnectivity", () => {
 				unnamed: 3,
 				undirected: 2,
 				brokenRoutes: 1,
-				firstIssue: { gx: 5, gy: 7 },
+				issues: [{ gx: 5, gy: 7 }],
 			}),
 		);
 		expect(pill.color).toBe("bg-amber-500");
 		expect(pill.label).toBe(
 			"4 tracks · 2 with open ends, 1 unpaired portal, 3 unnamed, 2 without directions, 1 broken route · first at (5, 7)",
 		);
+	});
+
+	it("says which place is shown, and starts again once it is fixed", () => {
+		const issues = [
+			{ gx: 5, gy: 7 },
+			{ gx: 6, gy: 7 },
+		];
+		const at = (shown: { gx: number; gy: number }) =>
+			describeConnectivity(status({ dangling: 2, issues }), shown).label;
+		expect(at({ gx: 6, gy: 7 })).toContain("· place 2 of 2 at (6, 7)");
+		expect(at({ gx: 9, gy: 9 })).toContain("· first at (5, 7)");
 	});
 
 	it("falls back to 'incomplete' when no fault is counted", () => {

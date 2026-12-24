@@ -418,7 +418,7 @@ A web page cannot look in a folder, so we have to keep the picture itself.
 
 ## Not needed
 
-- **"Check preferred directions for conflicts"** in RailOS's Edit menu. We check all the time, and the status bar counts tracks with no direction and directions that don't meet. RailOS also marks them all on the map. We only give the position of the first.
+- **"Check preferred directions for conflicts"** in RailOS's Edit menu. We check all the time, and the status bar counts tracks with no direction and directions that don't meet. RailOS also marks them all on the map. We go to each one in turn when the status bar is clicked (E2 in [PARITY_PLAN.md](PARITY_PLAN.md)).
 - **An erase confirmation** for cut and paste. See the table near the top.
 
 ## Done when

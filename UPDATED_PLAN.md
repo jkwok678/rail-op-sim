@@ -145,10 +145,6 @@ Every planned feature is in. What is left:
 - [ ] Playing the same railway and timetable for two hours in RailOS and here, and fixing or writing down each difference
 - [ ] Playing two timetable hours with disruptions at major, on a busy railway
 
-Follow-ups. PARITY_PLAN.md says why:
-
-- [ ] Clicking a problem in the status bar to go to it (E2)
-
 ### Beyond the released RailOS
 - [ ] Train graph (M24)
 - [ ] Recording and replay (M32)
@@ -162,7 +158,6 @@ Follow-ups. PARITY_PLAN.md says why:
 ## 4. Suggested order
 
 1. **The two long sessions**, side by side and at major.
-2. **E2**, which is proposed but not agreed.
 
 PARITY_PLAN.md has the detail.
 

@@ -41,6 +41,7 @@ import { buildHoveredExitInfo } from "#/lib/exitInfo";
 import { failureText } from "#/lib/failureText";
 import { worldToGrid } from "#/lib/grid";
 import { buildHoveredTrackInfo } from "#/lib/trackInfo";
+import { problemCells } from "#/lib/trackProblems";
 import { buildHoveredTrainInfo, findTrainAt } from "#/lib/trainInfo";
 import {
 	FIT_PADDING,
@@ -255,15 +256,6 @@ export class PlacementController {
 		const connected = report.connected;
 		const editor = this.stores.editor.getState();
 
-		// why: the footer jumps to the first fault, in this order: dangling link, unpaired portal, unnamed element, undirected track, broken route.
-		const offender =
-			report.dangling[0]?.track ??
-			report.unpairedLinked[0] ??
-			report.unnamed[0] ??
-			report.undirected[0] ??
-			report.brokenRoutes[0]?.track ??
-			null;
-
 		editor.setTrackStatus({
 			total: report.total,
 			connected,
@@ -273,9 +265,7 @@ export class PlacementController {
 			unnamed: report.unnamed.length,
 			undirected: report.undirected.length,
 			brokenRoutes: report.brokenRoutes.length,
-			firstIssue: offender
-				? { gx: offender.getLocationX(), gy: offender.getLocationY() }
-				: null,
+			issues: problemCells(report),
 		});
 
 		// why: the direction tool needs physically joined track. Names and preferred directions are not this gate.
