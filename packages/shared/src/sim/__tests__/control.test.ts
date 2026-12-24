@@ -232,6 +232,56 @@ describe("signaller train control", () => {
 		});
 	});
 
+	it("forgets the station a train was created at once it is driven away and handed back", () => {
+		const map = line("X--P----P--X");
+		nameCells(map, [3], "Ashfield");
+		nameCells(map, [8], "Barton");
+		const engine = engineFor(
+			map,
+			timetable([
+				service("1A01", [
+					{
+						kind: "startNew",
+						time: t("06:00"),
+						rear: cell(2),
+						front: cell(3),
+						signallerControl: true,
+					},
+					{
+						kind: "stop",
+						location: "Barton",
+						arrive: t("06:05"),
+						depart: t("06:30"),
+					},
+					{ kind: "finishExit", time: t("06:35"), exits: [cell(11)] },
+				]),
+			]),
+		);
+		engine.handle({ type: "run" });
+		runFor(engine, 1);
+		const train = defined(engine.state.trains[0], "trains[0]");
+		expect(train.working.at).toBe("Ashfield");
+
+		for (let step = 0; step < 2; step++) {
+			engine.handle({ type: "stepForward", trainId: train.id });
+			runFor(engine, 35);
+		}
+		expect(train.speed).toBe(0);
+		expect(frontCell(engine, train).gx).toBe(5);
+		expect(
+			engine.handle({ type: "restoreTimetable", trainId: train.id }),
+		).toEqual({ ok: true });
+		expect(train.working).toMatchObject({
+			at: null,
+			arrivedAt: null,
+			releaseAt: null,
+		});
+
+		runFor(engine, 180);
+		expect(train.status).toBe("dwelling");
+		expect(train.working.at).toBe("Barton");
+	});
+
 	it("supports startNew with signallerControl: true for on-track and exit starts", () => {
 		const map = line("X--P--X");
 		nameCells(map, [3], "Ashfield");

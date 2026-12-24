@@ -1012,6 +1012,65 @@ describe("validateTimetableStructure — how shuttles link to other services", (
 		);
 	});
 
+	it.each<[string, Action[], number]>([
+		[
+			"a feeder that hands over to itself",
+			[
+				startNew,
+				{ kind: "finishToShuttle", time: at("06:10"), nextRef: "1A00" },
+			],
+			1,
+		],
+		[
+			"a tail that takes over from itself",
+			[
+				{ kind: "startFromShuttle", time: at("06:10"), fromRef: "1A00" },
+				finishRemainHere,
+			],
+			0,
+		],
+	])("self-reference: %s", (_, actions, actionIndex) => {
+		expect(
+			validateTimetableStructure(withActions("1A00", actions)),
+		).toContainEqual(
+			expect.objectContaining({
+				code: "self-reference",
+				serviceRef: "1A00",
+				actionIndex,
+			}),
+		);
+	});
+
+	it.each([
+		[
+			"unmatched-reference",
+			"a service that does not alternate with it",
+			"1A00",
+		],
+		["unknown-service-ref", "a service that is not there", "9Z99"],
+	])("%s: a shuttle finish that goes back to %s", (code, _, otherRef) => {
+		const tt = withActions("1B01", [
+			startNew,
+			{ kind: "finishShuttleRemainHere", time: at("07:30"), otherRef },
+		]);
+		defined(tt.services[2], "1B01").repeat = repeat;
+		expect(validateTimetableStructure(tt)).toContainEqual(
+			expect.objectContaining({ code, serviceRef: "1B01", actionIndex: 1 }),
+		);
+	});
+
+	it("unknown-service-ref: a tail from a shuttle that is not there", () => {
+		const issues = validateTimetableStructure(
+			withActions("1B01", [
+				{ kind: "startFromShuttle", time: at("07:10"), fromRef: "9Z99" },
+				finishRemainHere,
+			]),
+		);
+		expect(codes(issuesForService(issues, "1B01"))).toContain(
+			"unknown-service-ref",
+		);
+	});
+
 	it("shuttle-needs-repeat: a shuttle told to repeat no times", () => {
 		const tt = shuttleWithFeederAndTail();
 		defined(tt.services[1], "shuttle").repeat = { ...repeat, count: 0 };

@@ -47,7 +47,7 @@ The app runs in development mode on `http://localhost:3000`.
 | `pnpm build` | Build all packages for production |
 | `pnpm start` | Start the built `@rail-op-sim/app` production server |
 | `pnpm test` | Run Vitest test suites across all packages |
-| `pnpm coverage` | Run tests with coverage and merge reports |
+| `pnpm coverage` | Run tests with coverage, check the backend minimums, and merge reports |
 | `pnpm typecheck` | Run TypeScript typechecking across `shared`, `app`, and `.railway` |
 | `pnpm check` | Run Biome lint and format checks |
 | `pnpm lint` | Run Biome linter |

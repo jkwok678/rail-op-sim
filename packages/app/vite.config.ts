@@ -4,7 +4,7 @@ import { devtools } from "@tanstack/devtools-vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { nitro } from "nitro/vite";
-import { defineConfig } from "vite";
+import { defineConfig } from "vitest/config";
 
 const config = defineConfig({
 	resolve: { tsconfigPaths: true },
@@ -12,6 +12,19 @@ const config = defineConfig({
 	// at startup does not crawl. Found late, it is re-optimised mid-session and
 	// the worker's import of the old bundle 504s, so operate mode never loads.
 	optimizeDeps: { include: ["zod"] },
+	test: {
+		coverage: {
+			thresholds: {
+				// why: the engine's worker and its messages are backend code, held to a minimum like packages/shared.
+				"src/{host,transport}/*.ts": {
+					lines: 98,
+					statements: 96,
+					branches: 90,
+					functions: 92,
+				},
+			},
+		},
+	},
 	plugins: [
 		devtools(),
 		tailwindcss(),

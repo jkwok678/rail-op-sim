@@ -921,6 +921,79 @@ describe("splits and joins", () => {
 		).toBe(true);
 	});
 
+	it("splits a train that overhangs a one-cell platform, one cell each way", () => {
+		const map = line("X--P---X");
+		nameCells(map, [3], "Halt");
+		const { engine, log } = runLog(
+			map,
+			timetable([
+				service("1A01", [
+					enter("06:00", 3, 4),
+					{ kind: "frontSplit", time: t("06:00"), newRef: "2B01" },
+					{ kind: "finishRemainHere" },
+				]),
+				portion("2B01", "1A01"),
+			]),
+			60,
+		);
+		const frontOf = (headcode: string) =>
+			frontCell(
+				engine,
+				defined(
+					engine.state.trains.find((tr) => tr.headcode === headcode),
+					headcode,
+				),
+			).gx;
+		expect(frontOf("1A01")).toBe(3);
+		expect(frontOf("2B01")).toBe(5);
+		expect(log).toContain("06:00:30: 2B01 created at Halt");
+	});
+
+	it("counts the stop after a join from when the later train arrived", () => {
+		const map = line("X--PPPPPP--X");
+		nameCells(map, [3, 4, 5, 6, 7, 8], "Bay");
+		const dwell = 300;
+		const engine = engineFor(
+			map,
+			timetable([
+				service("1A01", [
+					enter("06:00"),
+					{ kind: "stop", location: "Bay", arrive: t("06:01") },
+					{ kind: "joinedBy", time: t("06:01"), otherRef: "1B01" },
+					{
+						kind: "stop",
+						location: "Bay",
+						depart: t("06:01"),
+						minDwellSeconds: dwell,
+					},
+					{ kind: "finishExit", time: t("06:15"), exits: [cell(11)] },
+				]),
+				service("1B01", [
+					enter("06:03"),
+					{ kind: "stop", location: "Bay", arrive: t("06:04") },
+					{ kind: "finishJoin", time: t("06:04"), otherRef: "1A01" },
+				]),
+			]),
+		);
+		engine.handle({ type: "run" });
+		const working = (headcode: string) =>
+			engine.state.trains.find((tr) => tr.headcode === headcode)?.working;
+		engine.advance(170);
+		const first = defined(working("1A01")?.arrivedAt, "1A01 arrival");
+		let second: number | null = null;
+		const joined = () =>
+			engine.state.runs.find((r) => r.ref === "1B01")?.status === "done";
+		for (let i = 0; i < 300 && !joined(); i++) {
+			engine.advance(1);
+			second = working("1B01")?.arrivedAt ?? second;
+		}
+		const later = defined(second, "1B01 arrival");
+		expect(later - first).toBeGreaterThan(60);
+		expect(engine.state.trains).toHaveLength(1);
+		engine.advance(1);
+		expect(working("1A01")?.releaseAt).toBeCloseTo(later + dwell);
+	});
+
 	it("uses the straddle and behind split layouts when space ahead is limited", () => {
 		// straddle: 1 named cell ahead (cell 4) and 1 named cell behind (cell 1)
 		const straddleMap = line("XPPPP]");
