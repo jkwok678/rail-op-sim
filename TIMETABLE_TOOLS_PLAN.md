@@ -234,7 +234,7 @@ The sample timetable has 20, nearly all headings such as `*LO to Chingford`. So 
 - Measure each group from its **first** train, as RailOS does, so a busy hour doesn't become one long group. The next group starts from the **last** train of the one before, so groups can overlap and a close pair is never split.
 - Count a pass as both an arrival and a departure, leaving the railway as an arrival, and starting on open track as a departure.
 - Give two arrivals the same letter if they share an earlier place, looking back to the last change of direction. For departures, look ahead to the next one. Sharing doesn't pass from train to train: as in RailOS, each train without a letter gives a new one to every later train it shares with, even one that already has a letter.
-- Star a group where the largest set with one letter is **at least** the number of platforms. In C7a the star means **more than**.
+- Star a group where the largest set with one letter is **at least** the number of platforms. In C7a the star means **more than**. A place with no platforms, such as an unnamed exit, counts as 0 in both, as in RailOS.
 - Add a button that saves all the results as a CSV, because RailOS gives the author a file to keep.
 
 **Files:** new `timetable/analysis/clashes.ts` in `shared`, the panel, an export function.

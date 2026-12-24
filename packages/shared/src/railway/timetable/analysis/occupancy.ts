@@ -22,8 +22,8 @@ export interface OccupancyRow {
 	/** why: the last minute they are all there, so it equals `from` when they meet for one minute. */
 	to: SimTime;
 	trains: PresentTrain[];
-	/** why: null when the railway has no track with this name, so there is nothing to compare with. */
-	platforms: number | null;
+	/** why: 0 for a place with no name, or no track, where RailOS stars any two trains. */
+	platforms: number;
 	overfull: boolean;
 }
 
@@ -256,12 +256,12 @@ function worthReporting(stretches: readonly Stretch[]): Stretch[] {
 export function rowsByLocation<T extends { location: string }, Row>(
 	items: readonly T[],
 	platformCounts: ReadonlyMap<string, number>,
-	rowsAt: (here: T[], location: string, platforms: number | null) => Row[],
+	rowsAt: (here: T[], location: string, platforms: number) => Row[],
 ): Row[] {
 	return [...groupBy(items, (item) => item.location)]
 		.sort(([a], [b]) => a.localeCompare(b))
 		.flatMap(([location, here]) =>
-			rowsAt(here, location, platformCounts.get(location) ?? null),
+			rowsAt(here, location, platformCounts.get(location) ?? 0),
 		);
 }
 
@@ -281,7 +281,7 @@ export function crowdedStretches(
 			to: to * 60,
 			trains,
 			platforms,
-			overfull: platforms !== null && trains.length > platforms,
+			overfull: trains.length > platforms,
 		})),
 	);
 }

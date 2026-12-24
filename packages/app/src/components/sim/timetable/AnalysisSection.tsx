@@ -2,8 +2,7 @@ import type { PresentTrain } from "@rail-op-sim/shared";
 import type { ReactNode } from "react";
 import { useTimetableStore } from "#/store/timetable-store";
 
-export function platformWords(platforms: number | null): string {
-	if (platforms === null) return "";
+export function platformWords(platforms: number): string {
 	return `, ${platforms} platform${platforms === 1 ? "" : "s"}`;
 }
 

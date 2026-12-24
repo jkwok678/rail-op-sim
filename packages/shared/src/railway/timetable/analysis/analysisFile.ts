@@ -49,7 +49,7 @@ function clashSection(
 		],
 		rows: rows.map(({ location, platforms, trains, full }) => [
 			starred(full, location),
-			String(platforms ?? 0),
+			String(platforms),
 			String(trains.length),
 			...trains.flatMap((train) => [
 				runName(train),
@@ -90,7 +90,7 @@ const occupancySection = (
 	],
 	rows: rows.map((row) => [
 		starred(row.overfull, row.location),
-		String(row.platforms ?? 0),
+		String(row.platforms),
 		String(row.trains.length),
 		stretchText(row),
 		...row.trains.map(runName),

@@ -27,8 +27,7 @@ export interface ClashTrain {
 export interface ClashRow {
 	location: string;
 	trains: ClashTrain[];
-	/** why: null for a place with no name, which has no platforms to count. */
-	platforms: number | null;
+	platforms: number;
 	/** why: one line's trains take every platform, so it is already true when the two numbers are equal. */
 	full: boolean;
 }
@@ -205,7 +204,7 @@ function check(
 				.filter((group) => group.length > 1)
 				.map((group) => {
 					const { largest, trains } = giveLetters(group, callsBeyond);
-					const full = largest >= (platforms ?? 0);
+					const full = largest >= platforms;
 					return { location, trains, platforms, full };
 				}),
 	);

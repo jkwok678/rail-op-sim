@@ -195,14 +195,14 @@ describe("trains at a location together", () => {
 		expect(rows([WATCHER, shunter])).toEqual([]);
 	});
 
-	it("has no platforms to compare with where the railway has no track", () => {
+	it("stars any trains that meet where there are no platforms", () => {
 		const services = ["1A01", "1A02"].map((ref) =>
 			train(ref, enters("10:00"), calls("10:05", "10:06", "Gone")),
 		);
 		expect(
 			analyseTimetable(timetable(services), railway(), SAME_MINUTE),
 		).toMatchObject({
-			occupancy: [{ location: "Gone", platforms: null, overfull: false }],
+			occupancy: [{ location: "Gone", platforms: 0, overfull: true }],
 		});
 	});
 });

@@ -39,7 +39,7 @@ it("finds where Lea Valley has more trains than platforms, in well under a secon
 		[arrivals, 48],
 		[departures, 46],
 	] as const) {
-		expect(rows.filter((row) => row.platforms === null)).toEqual([]);
+		expect(rows.filter((row) => row.platforms === 0)).toEqual([]);
 		expect(rows.filter((row) => row.full)).toHaveLength(starred);
 		const spans = rows.map(({ trains }) => {
 			const times = trains.map((train) => train.time);
@@ -50,7 +50,7 @@ it("finds where Lea Valley has more trains than platforms, in well under a secon
 
 	const names = new Set(getLocationNames(map));
 	expect(occupancy.filter((row) => !names.has(row.location))).toEqual([]);
-	expect(occupancy.filter((row) => row.platforms === null)).toEqual([]);
+	expect(occupancy.filter((row) => row.platforms === 0)).toEqual([]);
 	expect(
 		occupancy
 			.filter((row) => row.overfull)
