@@ -15,11 +15,12 @@ function refusalOf(
 	hasProblems: boolean,
 ): string | null {
 	if (!group) return "This service does not repeat";
-	if (hasProblems) {
-		return "Fix the timetable's problems before expanding repeats";
-	}
+	// why: this is one of the timetable's problems too, and says more than that there are some.
 	if (group.mismatch) {
 		return `${group.mismatch.ref} is linked to these repeats but does not repeat in the same way`;
+	}
+	if (hasProblems) {
+		return "Fix the timetable's problems before expanding repeats";
 	}
 	return null;
 }

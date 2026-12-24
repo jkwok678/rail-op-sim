@@ -768,6 +768,29 @@ describe("validateTimetableStructure — references between services", () => {
 		expect(structureCodes(tt)).toContain("reference-time-mismatch");
 	});
 
+	it("repeat-mismatch: a linked service that repeats differently, or not at all", () => {
+		const repeat = { intervalMinutes: 30, headcodeIncrement: 2, count: 4 };
+		const repeating = (first?: typeof repeat, second?: typeof repeat) => {
+			const tt = twoServiceTimetable();
+			const [a, b] = tt.services;
+			if (first) defined(a, "services[0]").repeat = first;
+			if (second) defined(b, "services[1]").repeat = second;
+			return structureCodes(tt);
+		};
+		expect(repeating(repeat, { ...repeat })).toEqual([]);
+		expect(repeating(repeat)).toEqual(["repeat-mismatch"]);
+		expect(repeating(undefined, repeat)).toEqual(["repeat-mismatch"]);
+		for (const change of [
+			{ intervalMinutes: 60 },
+			{ headcodeIncrement: 1 },
+			{ count: 2 },
+		]) {
+			expect(repeating(repeat, { ...repeat, ...change })).toEqual([
+				"repeat-mismatch",
+			]);
+		}
+	});
+
 	it("ambiguous-reference: a service that takes over from the same train twice", () => {
 		const tt = timetable([
 			{

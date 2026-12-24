@@ -16,3 +16,9 @@ export function repeatHeadcode(service: Service, repeat: number): string {
 	if (step === 0 || Number.isNaN(tail)) return headcode;
 	return headcode.slice(0, -2) + String((tail + step) % 100).padStart(2, "0");
 }
+
+/** why: linked services meet run by run, so one with other repeats, or none, leaves some runs without a partner. */
+export const repeatsAlike = (a: Service, b: Service): boolean =>
+	a.repeat?.intervalMinutes === b.repeat?.intervalMinutes &&
+	a.repeat?.headcodeIncrement === b.repeat?.headcodeIncrement &&
+	a.repeat?.count === b.repeat?.count;
