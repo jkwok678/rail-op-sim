@@ -21,6 +21,21 @@ export function trackAtCell(map: Map_, cell: Cell): Track | null {
 	return map.getTrackAt(x, y);
 }
 
+export interface CellInfo {
+	name: string | null;
+	isExit: boolean;
+}
+
+/** why: an exit can be named although no train calls there, so its name is not among the bookable ones. */
+export function describeCell(map: Map_, cell: Cell): CellInfo {
+	const track = trackAtCell(map, cell);
+	const text = track?.getText() ?? track?.getLinkedNamedLocation()?.getText();
+	return {
+		name: text?.getReadableText().trim() || null,
+		isExit: track?.data.kind === "exit",
+	};
+}
+
 /**
  * why: a timetable location is the text label, so two platforms that share one
  * are the same station. Concourses and bridges are named to complete the

@@ -137,6 +137,7 @@ export {
 } from "./timetable/expandRepeats";
 export {
 	cellToLocation,
+	describeCell,
 	getExitCells,
 	getLocationNames,
 	getStartableCells,
@@ -158,6 +159,8 @@ export {
 	servicesInOrder,
 } from "./timetable/serviceOrder";
 export { shiftService } from "./timetable/shiftService";
+export { timetableSpreadsheet } from "./timetable/spreadsheet";
+export { timetableTextList } from "./timetable/textList";
 export {
 	dayOffset,
 	formatDuration,

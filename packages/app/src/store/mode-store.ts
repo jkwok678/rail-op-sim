@@ -38,17 +38,26 @@ export function timetableBlockedReason(
 	return "Finish the railway first — every element named and directed";
 }
 
+/** why: a timetable with a fault in it cannot be run, nor written out run by run. */
+export function unusableTimetableReason(
+	timetable: Timetable,
+	issues: readonly TimetableIssue[],
+): string | null {
+	if (timetable.services.length === 0) return "Write a timetable first";
+	if (hasErrors(issues)) return "Fix the timetable's errors first";
+	return null;
+}
+
 /** why: operate needs a complete railway plus a timetable that has services and no errors. */
 export function operateBlockedReason(
 	trackStatus: TrackStatus | null,
 	timetable: Timetable,
 	issues: readonly TimetableIssue[],
 ): string | null {
-	const railway = timetableBlockedReason(trackStatus);
-	if (railway) return railway;
-	if (timetable.services.length === 0) return "Write a timetable first";
-	if (hasErrors(issues)) return "Fix the timetable's errors first";
-	return null;
+	return (
+		timetableBlockedReason(trackStatus) ??
+		unusableTimetableReason(timetable, issues)
+	);
 }
 
 /** why: a session that errored has nothing left worth confirming. Its engine is gone. */
