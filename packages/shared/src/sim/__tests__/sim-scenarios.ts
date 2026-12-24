@@ -40,6 +40,7 @@ import {
 import {
 	checkInvariants,
 	crossingIndexAt,
+	failedSince,
 	type InvariantOptions,
 } from "./invariants";
 
@@ -65,10 +66,19 @@ export const FIXTURES: Fixture[] = [
 	{ name: "flyover", make: () => crossingLines({ flyover: true }) },
 ];
 
-const WITH_POINTS = FIXTURES.filter((f) =>
-	["passing loop", "signalled loop", "crossover points"].includes(f.name),
-);
 const SIGNAL_ROWS = FIXTURES.filter((f) => f.name.startsWith("signals"));
+/** why: railways with points, or with several signals along a route. */
+const CAN_FAIL = [
+	...FIXTURES.filter((f) =>
+		[
+			"passing loop",
+			"signalled loop",
+			"crossover points",
+			"ground signals",
+		].includes(f.name),
+	),
+	...SIGNAL_ROWS,
+];
 
 interface Entry {
 	rear: Cell;
@@ -458,6 +468,8 @@ export class Harness {
 	/** why: lets a test confirm that play with failures on really has some, and goes on after them. */
 	failures = 0;
 	stepsAfterFailure = 0;
+	signalsFailedByRoute = 0;
+	signalsFailedUnderTrain = 0;
 
 	constructor(engine: Engine, safe: boolean) {
 		this.engine = engine;
@@ -500,7 +512,7 @@ export class Harness {
 			afterCommand: true,
 			routeCancelled: ok && cmd.type === "cancelRoute",
 		});
-		this.failures += this.engine.state.failures.length - prev.failures.length;
+		this.countFailures(prev);
 		this.closeMessages();
 	}
 
@@ -508,8 +520,22 @@ export class Harness {
 		const prev = structuredClone(this.engine.state);
 		this.engine.advance(SIM_DT);
 		if (this.failures > 0) this.stepsAfterFailure++;
+		this.countFailures(prev);
 		this.assertClean(prev, null, during, extra);
 		this.closeMessages();
+	}
+
+	/** why: a repair in the same step would hide one if only their number were compared. */
+	private countFailures(prev: SimState): void {
+		const { graph, state } = this.engine;
+		for (const { node } of failedSince(prev, state)) {
+			this.failures++;
+			const { kind } = nodeOf(graph, node);
+			if (kind !== "signal") continue;
+			if (state.trains.some((t) => t.segs.some((s) => s.node === node)))
+				this.signalsFailedUnderTrain++;
+			else this.signalsFailedByRoute++;
+		}
 	}
 
 	/** why: an open message holds the clock and refuses every command, so play would prove nothing after the first. */
@@ -688,11 +714,11 @@ export interface Scenario {
 /** why: the map comes first so every generated cell, entry and exit belongs to it. */
 export function scenarioArb(
 	safe: boolean,
-	onlyPoints = false,
+	onlyFailing = false,
 ): fc.Arbitrary<Scenario> {
 	// why: a third of the runs are on lines with several signals, where a route has signals along it to be cut at.
-	const fixtures = onlyPoints
-		? fc.constantFrom(...WITH_POINTS)
+	const fixtures = onlyFailing
+		? fc.constantFrom(...CAN_FAIL)
 		: fc.oneof(
 				{ weight: 2, arbitrary: fc.constantFrom(...FIXTURES) },
 				{ weight: 1, arbitrary: fc.constantFrom(...SIGNAL_ROWS) },
@@ -801,10 +827,13 @@ function placeTrains(
 	}
 }
 
-/** why: one in three, so points fail in a short run and also move in it. */
-const FAILING_CHANCES = { points: { minor: 3, moderate: 3, major: 3 } };
+/** why: one in a few, so points and signals fail in a short run and also work in it. */
+const FAILING_CHANCES = {
+	points: { minor: 3, moderate: 3, major: 3 },
+	signal: { minor: 4, moderate: 4, major: 4 },
+};
 
-/** why: with a `failingSeed`, points fail often, and that seed says when. */
+/** why: with a `failingSeed`, points and signals fail often, and that seed says when. */
 export function runScenario(
 	scenario: Scenario,
 	safe: boolean,
@@ -832,5 +861,7 @@ export function runScenario(
 		disrupted: harness.disrupted,
 		failures: harness.failures,
 		stepsAfterFailure: harness.stepsAfterFailure,
+		signalsFailedByRoute: harness.signalsFailedByRoute,
+		signalsFailedUnderTrain: harness.signalsFailedUnderTrain,
 	};
 }

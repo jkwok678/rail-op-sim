@@ -111,6 +111,7 @@ it("redraws the signals of a running railway too", () => {
 		aspect: 3,
 		aspects: SignalAspect.FOUR_ASPECT,
 		callingOn: false,
+		failed: false,
 	};
 	act(() => {
 		useModeStore.setState({ mode: "operate" });

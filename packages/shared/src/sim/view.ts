@@ -6,7 +6,7 @@ import {
 	trainJustAhead,
 } from "./control";
 import { wholeMinutes } from "./delays";
-import { failureKind, repairBand } from "./failures";
+import { failureKind, hasFailed, repairBand } from "./failures";
 import { nodeOf, type RailGraph, type Seg } from "./graph";
 import { scoringBasis } from "./lateness";
 import {
@@ -81,6 +81,7 @@ function buildSignals({ graph, state }: RunnerContext): SimView["signals"] {
 			aspect: state.aspects[n.id] ?? 0,
 			aspects: n.signalAspects,
 			callingOn: state.callingOnSignals.includes(n.id),
+			failed: hasFailed(state, n.id),
 		}));
 }
 
@@ -222,7 +223,12 @@ export function trackViewChanges(
 		const failures = buildFailures(ctx);
 		return {
 			...buildMoving(ctx),
-			...(signalsChanged([...state.aspects, ...state.callingOnSignals]) && {
+			// why: a signal can fail while it is red, which moves no aspect.
+			...(signalsChanged([
+				...state.aspects,
+				...state.callingOnSignals,
+				...state.failures,
+			]) && {
 				signals: buildSignals(ctx),
 			}),
 			...(pointsChanged([...state.lies]) && { points: buildPoints(ctx) }),

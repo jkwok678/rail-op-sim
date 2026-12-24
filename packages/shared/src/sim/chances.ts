@@ -8,9 +8,12 @@ export interface Chances {
 	trainFailureStepsPerHour: number;
 	/** why: rolled each time a set of points is about to move. */
 	points: ByLevel;
+	/** why: rolled for each signal along a route as it is set, and as a train passes one. */
+	signal: ByLevel;
 }
 
 export const RAILOS_CHANCES: Chances = {
 	trainFailureStepsPerHour: 36_000,
 	points: { minor: 1000, moderate: 400, major: 200 },
+	signal: { minor: 2000, moderate: 1000, major: 500 },
 };

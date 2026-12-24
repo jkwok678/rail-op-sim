@@ -20,9 +20,10 @@ import {
 import { handleTrainCommand } from "./control";
 import { initialCrossings, toggleCrossing, workCrossings } from "./crossings";
 import { setDelayMode } from "./delays";
-import { repairDue, setFailureMode } from "./failures";
+import { repairDue, setFailureMode, signalFails } from "./failures";
 import {
 	buildGraph,
+	isFacingSignal,
 	nodeOf,
 	placeName,
 	type RailGraph,
@@ -231,6 +232,10 @@ function handleEnteredEvent(
 		);
 	}
 	releaseUpTo(state, event.seg);
+	const booked = train.control.mode === "timetable" && !event.calledOn;
+	if (booked && isFacingSignal(graph, event.seg)) {
+		signalFails(ctx, event.seg.node);
+	}
 	const location = locationOf(graph, event.seg);
 	if (location && location !== locationOf(graph, event.from)) {
 		onEnterLocation(ctx, train, location);

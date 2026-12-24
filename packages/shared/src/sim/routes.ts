@@ -9,7 +9,7 @@ import type { Cell } from "../railway/timetable/types";
 import type { Rail } from "../railway/track/track-data";
 import { MinHeap } from "../util/min-heap";
 import { crossingChanging, isMoving, lowerCrossingsOn } from "./crossings";
-import { failsNow, hasFailed, recordFailure } from "./failures";
+import { failsNow, hasFailed, recordFailure, signalFails } from "./failures";
 import {
 	diagonalKeysOf,
 	endsAtBuffers,
@@ -491,6 +491,26 @@ function withLies(graph: RailGraph, state: SimState, segs: Seg[]): RouteFound {
 	return { ok: true, segs, lies };
 }
 
+/**
+ * why: RailOS rolls from the far end back and passes over the last signal it
+ * finds, which does not change. Where a route ends at a signal that is the end
+ * one, which our routes stop short of.
+ */
+function signalsAlongFail(
+	ctx: RunnerContext,
+	segs: readonly Seg[],
+	to: Cell,
+): string | null {
+	const { graph } = ctx;
+	const signals = segs.filter((seg) => isFacingSignal(graph, seg)).reverse();
+	const stopsShort = segs.at(-1)?.node !== nodeAt(graph, to);
+	for (const { node } of stopsShort ? signals : signals.slice(1)) {
+		const message = signalFails(ctx, node);
+		if (message) return message;
+	}
+	return null;
+}
+
 /** why: rolled just before points move, so a refused click can never break them. The message, or null when they still work. */
 function pointsFail(
 	ctx: RunnerContext,
@@ -522,6 +542,8 @@ export function setRoute(
 		return failed("Wait for the last route to finish setting.");
 	const found = findRoute(graph, state, from, to, via, kind);
 	if (!found.ok) return found;
+	const signalFailure = signalsAlongFail(ctx, found.segs, to);
+	if (signalFailure) return announced(signalFailure);
 	for (const [node] of found.lies) {
 		const message = pointsFail(ctx, node, "during route setting");
 		if (message) return announced(message);

@@ -142,6 +142,7 @@ function loop(): { map: Map_; timetable: Timetable } {
 const CHANCES: Chances = {
 	trainFailureStepsPerHour: 100,
 	points: { minor: 4, moderate: 2, major: 1 },
+	signal: { minor: 6, moderate: 4, major: 3 },
 };
 
 export const SCENARIOS: Scenario[] = [

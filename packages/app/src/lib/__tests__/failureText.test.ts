@@ -1,4 +1,4 @@
-import type { RepairBand } from "@rail-op-sim/shared";
+import type { FailureKind, RepairBand } from "@rail-op-sim/shared";
 import { expect, it } from "vitest";
 import { failureText } from "#/lib/failureText";
 
@@ -13,4 +13,11 @@ it.each<[RepairBand, string]>([
 	expect(failureText({ kind: "points", repair })).toBe(
 		`Points failed. Repair time ${text}`,
 	);
+});
+
+it.each<[FailureKind, string]>([
+	["points", "Points failed. Repair time over 2 hours."],
+	["signal", "Signal failed. Repair time over 2 hours."],
+])("says what has failed: %s", (kind, text) => {
+	expect(failureText({ kind, repair: "overTwoHours" })).toBe(text);
 });

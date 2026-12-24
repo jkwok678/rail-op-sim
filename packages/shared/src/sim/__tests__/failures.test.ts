@@ -29,7 +29,10 @@ function failing(map: Map_, oneIn = 1, seed = 0): Engine {
 			map,
 			timetable: timetable([]),
 			seed,
-			chances: { points: { minor: oneIn, moderate: oneIn, major: oneIn } },
+			chances: {
+				points: { minor: oneIn, moderate: oneIn, major: oneIn },
+				signal: { minor: NEVER, moderate: NEVER, major: NEVER },
+			},
 		}),
 	);
 	engine.handle({ type: "setFailureMode", mode: "major" });

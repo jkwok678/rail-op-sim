@@ -499,6 +499,7 @@ export interface SimView {
 		aspect: number;
 		aspects: number;
 		callingOn: boolean;
+		failed: boolean;
 	}[];
 	/** why: `a`–`b` is the rail the points lie on, which is what the route locked. */
 	points: { gx: number; gy: number; subtype: string; a: number; b: number }[];

@@ -2,11 +2,13 @@
  * why: every aspect is recomputed each step. RailOS updates them incrementally;
  * recomputing is correct by construction and cheap on a hand-built railway.
  * A signal clears only along a set route, one step better than the next signal
- * ahead, and stays red while a train or a crossing that is not down stands between.
+ * ahead, and stays red while a train or a crossing that is not down stands between,
+ * or until it is repaired if it has failed.
  */
 
 import { SignalAspect } from "../railway/track/signal-aspects";
 import { crossingOpen } from "./crossings";
+import { hasFailed } from "./failures";
 import {
 	endsAtBuffers,
 	isFacingSignal,
@@ -112,6 +114,7 @@ interface RouteSignal {
 	node: NodeId;
 	/** why: something stands between this signal and the next one ahead on the route. */
 	blocked: boolean;
+	failed: boolean;
 }
 
 interface RouteAspects {
@@ -153,7 +156,11 @@ function surveyRoute(
 		if (!seg) continue;
 		blocked ||= isOccupied(route, i) || !crossingOpen(graph, state, seg.node);
 		if (!isFacingSignal(graph, seg)) continue;
-		signals.push({ node: seg.node, blocked });
+		signals.push({
+			node: seg.node,
+			blocked,
+			failed: hasFailed(state, seg.node),
+		});
 		blocked = false;
 	}
 	return { signals, end: routeEnd(graph, state, route) };
@@ -170,8 +177,8 @@ function stepUp(
 			? end.value
 			: seenFromBehind(graph, end.signal, aspects[end.signal] ?? RED);
 	let moved = false;
-	for (const { node, blocked } of signals) {
-		const aspect = behind(blocked ? BLOCKED : ahead);
+	for (const { node, blocked, failed } of signals) {
+		const aspect = failed ? RED : behind(blocked ? BLOCKED : ahead);
 		ahead = seenFromBehind(graph, node, aspect);
 		if (aspects[node] === aspect) continue;
 		aspects[node] = aspect;

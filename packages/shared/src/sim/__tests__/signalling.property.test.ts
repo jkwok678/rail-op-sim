@@ -44,7 +44,7 @@ function join(routes: readonly Route[], joins: readonly boolean[]): Route[] {
 	return joined;
 }
 
-it("matches the reference for any routes, trains and barriers", () => {
+it("matches the reference for any routes, trains, barriers and failed signals", () => {
 	const { graph, state } = signalledLine();
 	const departed = (since: number): Departure => {
 		const first = state.time - since;
@@ -65,15 +65,22 @@ it("matches the reference for any routes, trains and barriers", () => {
 		/** Seconds since the train that last left was due to clear the first signal outside. */
 		sinceLeft: fc.option(fc.integer({ min: -30, max: 90 })),
 		barriers: fc.constantFrom("up", "lowering", "down", "raising"),
+		failed: fc.subarray(SECTIONS.map(([from = 0]) => from)),
 		trains: fc.uniqueArray(fc.nat({ max: LINE.length - 1 }), { maxLength: 2 }),
 	});
 	fc.assert(
-		fc.property(caseArb, ({ routes, kinds, sinceLeft, barriers, trains }) => {
+		fc.property(caseArb, (c) => {
+			const { routes, kinds, sinceLeft, barriers, failed, trains } = c;
 			const given = {
 				...state,
 				routes: routes.map((r, i) => ({ ...r, kind: kinds[i] ?? r.kind })),
 				departures: sinceLeft === null ? [] : [departed(sinceLeft)],
-				crossings: state.crossings.map((c) => ({ ...c, barriers })),
+				crossings: state.crossings.map((lc) => ({ ...lc, barriers })),
+				failures: failed.map((node) => ({
+					node,
+					failedAt: state.time,
+					repairAt: state.time + 600,
+				})),
 			};
 			const isOccupied = (route: Route, i: number) =>
 				trains.includes(route.segs[i]?.node ?? -1);

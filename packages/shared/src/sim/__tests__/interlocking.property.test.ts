@@ -68,6 +68,69 @@ describe("with failures on", () => {
 		TIMEOUT_MS,
 	);
 
+	/** why: random play seldom gets trains past several signals, so here they follow each other along automatic ones. */
+	it(
+		"signals that fail in front of following trains cause no SPAD",
+		() => {
+			const setAuto = (from: number, to: number) =>
+				new SimOp({
+					op: "setRoute",
+					from: cell(from),
+					to: cell(to),
+					kind: "auto",
+					via: [],
+				});
+			const wait = (steps: number) => new SimOp({ op: "advance", steps });
+			let failedUnderTrain = 0;
+			const play = fc.record({
+				seed: fc.nat({ max: 0xffff }),
+				gaps: fc.array(fc.integer({ min: 15, max: 60 }), {
+					minLength: 2,
+					maxLength: 2,
+				}),
+			});
+			fc.assert(
+				fc.property(play, ({ seed, gaps: [first = 0, second = 0] }) => {
+					const played = runScenario(
+						{
+							fixture: "signals in a row",
+							services: [0, first, first + second].map((after, i) =>
+								service(`1A0${i + 1}`, [
+									{
+										kind: "startNew",
+										time: t("06:00") + after,
+										rear: cell(0),
+										front: cell(1),
+									},
+									{ kind: "finishExit", time: t("06:10"), exits: [cell(13)] },
+								]),
+							),
+							placed: [],
+							running: true,
+							// why: a route that fails to set is tried again, so trains do get going.
+							ops: [1, 2, 3].flatMap(() => [
+								setAuto(5, 13),
+								wait(6),
+								setAuto(3, 5),
+								wait(6),
+								setAuto(1, 3),
+								wait(600),
+							]),
+						},
+						true,
+						seed,
+					);
+					failedUnderTrain += played.signalsFailedUnderTrain;
+					expect(played.disrupted).toBe(false);
+					expect(played.engine.state.counters.spads).toBe(0);
+				}),
+				{ numRuns: runs },
+			);
+			expect(failedUnderTrain).toBeGreaterThan(runs / 5);
+		},
+		TIMEOUT_MS,
+	);
+
 	it("play reaches failures and goes on after them", () => {
 		const played = fc
 			.sample(failing(false), { numRuns: 30, seed: 1 })
@@ -77,6 +140,9 @@ describe("with failures on", () => {
 		expect(
 			reached.filter((p) => p.stepsAfterFailure > 100).length,
 		).toBeGreaterThan(5);
+		expect(
+			played.filter((p) => p.signalsFailedByRoute > 0).length,
+		).toBeGreaterThan(2);
 	}, 30_000);
 });
 

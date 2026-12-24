@@ -37,11 +37,16 @@ const TEXTS: Record<
 		failed: (at) => `Points failed at ${at}`,
 		restored: (at) => `Points at ${at} restored to full working order`,
 	},
+	signal: {
+		failed: (at) => `Signal failed at ${at}`,
+		restored: (at) => `Signal at ${at} restored to full working order`,
+	},
 };
 
 /** why: the node already says what failed, so the kind is not stored where the two could differ. Null is track that cannot fail. */
 export function failureKind(node: GraphNode): FailureKind | null {
-	return node.kind === "switch" ? "points" : null;
+	if (node.kind === "switch") return "points";
+	return node.kind === "signal" ? "signal" : null;
 }
 
 function textsFor(node: GraphNode) {
@@ -70,6 +75,17 @@ export function hasFailed(state: SimState, node: NodeId): boolean {
 	return state.failures.some((f) => f.node === node);
 }
 
+/** why: a failed signal holds trains by staying red, so the track under it keeps its own speed. */
+export function slowsTrains(
+	graph: RailGraph,
+	state: SimState,
+	node: NodeId,
+): boolean {
+	return (
+		hasFailed(state, node) && failureKind(nodeOf(graph, node)) !== "signal"
+	);
+}
+
 /** why: draws nothing while failures are off, so such a session plays out as it did before there were any. */
 export function failsNow(
 	{ state, chances }: FailureContext,
@@ -96,6 +112,14 @@ export function recordFailure(
 	const at = nodeOf(graph, node);
 	const text = textsFor(at).failed(placeName(at));
 	announce({ state, log }, { level: "warning", text, message });
+}
+
+/** why: a signal may fail whenever it changes, by a route or under a train. The message, or null when it still works. */
+export function signalFails(ctx: FailureContext, node: NodeId): string | null {
+	if (hasFailed(ctx.state, node) || !failsNow(ctx, "signal")) return null;
+	const message = `Signal at ${placeName(nodeOf(ctx.graph, node))} failed when changing aspect. Trains can only pass under signaller control.`;
+	recordFailure(ctx, node, message);
+	return message;
 }
 
 /** why: one in a step, as each repair has a message of its own that stops the clock. */

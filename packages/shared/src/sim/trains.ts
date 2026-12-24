@@ -14,7 +14,7 @@ import {
 	clearedCallOnNode,
 } from "./callingOn";
 import { hitsRoadTraffic } from "./crossings";
-import { FAILED_LIMIT_KMH, hasFailed } from "./failures";
+import { FAILED_LIMIT_KMH, slowsTrains } from "./failures";
 import {
 	isFacingSignal,
 	leavesMap,
@@ -61,7 +61,14 @@ const CREEP_SPEED = 1;
 const STEP_SPEED_MS = 15 / 3.6;
 
 export type MoveEvent =
-	| { type: "entered"; train: Train; seg: Seg; from: Seg }
+	| {
+			type: "entered";
+			train: Train;
+			seg: Seg;
+			from: Seg;
+			/** why: the signal's calling-on is cleared before the event is dealt with. */
+			calledOn: boolean;
+	  }
 	| { type: "left"; train: Train; seg: Seg }
 	| { type: "stopped"; train: Train; reason: WaitReason }
 	| { type: "spad"; train: Train; seg: Seg }
@@ -193,7 +200,7 @@ export function speedLimit(
 ): number {
 	const booked = pathOf(graph, seg)?.speedKmh ?? 0;
 	// why: track already slower keeps its own limit, where RailOS would raise it.
-	const limit = hasFailed(state, seg.node)
+	const limit = slowsTrains(graph, state, seg.node)
 		? Math.min(booked, FAILED_LIMIT_KMH)
 		: booked;
 	return limit / 3.6;
@@ -580,7 +587,8 @@ function advanceFront(
 		}
 		train.frontM -= len;
 		train.segs.push(next);
-		events.push({ type: "entered", train, seg: next, from: current });
+		const calledOn = train.allowedCallOnNode === next.node;
+		events.push({ type: "entered", train, seg: next, from: current, calledOn });
 		const wasAllowed = consumeRedSignalAuthority(state, train, next.node);
 		recordEntryHazards(graph, state, train, next, wasAllowed, events);
 	}

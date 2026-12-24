@@ -27,6 +27,7 @@ const view = (over: Partial<SimView> = {}): SimView =>
 				aspect: 2,
 				aspects: 4,
 				callingOn: false,
+				failed: false,
 			},
 			{
 				gx: 5,
@@ -35,6 +36,7 @@ const view = (over: Partial<SimView> = {}): SimView =>
 				aspect: 0,
 				aspects: 4,
 				callingOn: false,
+				failed: false,
 			},
 		],
 		points: [{ gx: 4, gy: 0, subtype: "SWITCH3", a: 3, b: 5 }],

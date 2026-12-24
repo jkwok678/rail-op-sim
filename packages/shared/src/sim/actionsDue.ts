@@ -9,6 +9,7 @@ import { repeatHeadcode } from "../railway/timetable/repeats";
 import type { SimTime } from "../railway/timetable/time";
 import type { ActionOf } from "../railway/timetable/types";
 import { wholeMinutes } from "./delays";
+import { hasFailed } from "./failures";
 import { occKeyOf, type Seg, segLength } from "./graph";
 import { nextSeg, sameSeg, trainKeys } from "./occupancy";
 import {
@@ -132,8 +133,9 @@ function isHeld({ ctx, held }: Outlook, train: Train, seg: Seg): boolean {
 	return holder !== undefined && holder !== train.id;
 }
 
-/** why: a signal in an automatic route clears by itself, as the train or crossing ahead of it does. */
+/** why: a signal in an automatic route clears by itself, as the train or crossing ahead of it does. One that has failed does not. */
 const clearsItself = (state: SimState, signal: Seg): boolean =>
+	!hasFailed(state, signal.node) &&
 	state.routes.some(
 		({ kind, segs }) =>
 			kind === "auto" && segs.some((seg) => sameSeg(seg, signal)),
