@@ -142,7 +142,7 @@ describe("resolveEscape", () => {
 		expect(
 			resolveEscape(
 				at({
-					operateTrainDialogOpen: true,
+					operateDialogOpen: true,
 					operateTrainMenuOpen: true,
 				}),
 			),

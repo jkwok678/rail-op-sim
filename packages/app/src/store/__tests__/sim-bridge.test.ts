@@ -67,11 +67,11 @@ describe("startSimBridge", () => {
 	it("lays changes over the view and leaves the rest as it was", () => {
 		const { engine } = setUp();
 		engine.send({ type: "state_update", view });
-		const { run, speed, trains, counters } = view;
+		const { run, speed, message, trains, counters } = view;
 		const routes = [{ id: "R1", kind: "auto" as const, segs: [] }];
 		engine.send({
 			type: "state_changes",
-			changes: { time: 2, run, speed, trains, counters, routes },
+			changes: { time: 2, run, speed, message, trains, counters, routes },
 		});
 		const next = useOperateStore.getState().view;
 		expect(next).toEqual({ ...view, time: 2, routes });

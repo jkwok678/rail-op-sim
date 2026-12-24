@@ -134,15 +134,19 @@ class EngineWorker extends EventTarget {
 			onError: () => () => {},
 			close: () => {},
 		};
-		startEngineHost(engineEnd, {
-			now: () => EngineWorker.now,
-			schedule: (frame) => {
-				EngineWorker.frame = frame;
-				return () => {
-					EngineWorker.frame = () => {};
-				};
+		startEngineHost(
+			engineEnd,
+			{
+				now: () => EngineWorker.now,
+				schedule: (frame) => {
+					EngineWorker.frame = frame;
+					return () => {
+						EngineWorker.frame = () => {};
+					};
+				},
 			},
-		});
+			() => 0,
+		);
 	}
 
 	postMessage(message: unknown) {

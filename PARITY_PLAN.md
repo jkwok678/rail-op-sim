@@ -33,7 +33,7 @@ Size is an estimate of production code, without tests. **S** is under 100 lines,
 | A6 | Overall score and rating | M | – | Merged |
 | A7 | Save the performance log to a file | S | A6 | Merged |
 | A8 | Slower clock speeds, and jumping the clock forward | S | – | Merged |
-| B1a | Seeded random numbers, and messages that stop the clock | M | A3, A6 | Proposed |
+| B1a | Seeded random numbers, and messages that stop the clock | M | A3, A6 | In review |
 | B1b | Random delays | M | B1a | Proposed |
 | B2a | Train failures and repair | M | A5, B1a | Proposed |
 | B2b | Rescue, and failures in the score | S | B1b, B2a | Proposed |

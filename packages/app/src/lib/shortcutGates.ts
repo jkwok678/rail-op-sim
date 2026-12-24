@@ -28,7 +28,7 @@ export interface ShortcutGateState {
 	timetablePicking: boolean;
 	/** why: calling-on (§5.13) is offered only while some train can take it. */
 	canCallOn?: boolean;
-	trainDialogOpen?: boolean;
+	operateDialogOpen?: boolean;
 	/** why: a dialog that is saving or replacing the documents is open, so no key may change or reload them behind it. */
 	documentsLocked?: boolean;
 }
@@ -127,7 +127,7 @@ export function liveShortcuts(
 	// why: `ignoreInputs` misses a tab to a button, and the shortcuts overlay has no input, so letters would reach the canvas behind it.
 	const typingDialogOpen =
 		state.editDialogOpen ||
-		Boolean(state.trainDialogOpen || state.documentsLocked);
+		Boolean(state.operateDialogOpen || state.documentsLocked);
 	const overlayOpen = typingDialogOpen || state.shortcutsOpen;
 	const editing = state.mode !== "operate";
 	// why: leaving a session throws it away. R and T sit among the signalling keys, so a slip would end it. The switcher's buttons remain the way out.

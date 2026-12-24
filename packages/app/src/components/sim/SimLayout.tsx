@@ -17,6 +17,7 @@ import { NameElementDialog } from "./NameElementDialog";
 import { AttentionLights } from "./operate/AttentionLights";
 import { LockRouteDialog } from "./operate/LockRouteDialog";
 import { OperatePanel } from "./operate/OperatePanel";
+import { SimMessageDialog } from "./operate/SimMessageDialog";
 import { TrainContextMenu } from "./operate/TrainContextMenu";
 import { TrainDialogs } from "./operate/TrainDialogs";
 import { WarningLines } from "./operate/WarningLines";
@@ -146,6 +147,12 @@ function ModeSidePanel({ mode }: { mode: AppMode }) {
 					<TrainContextMenu />
 					<TrainDialogs />
 					<LockRouteDialog />
+				</ErrorBoundary>
+				<ErrorBoundary
+					name="The message"
+					fallback={(args) => <PanelCrash name="The message" {...args} />}
+				>
+					<SimMessageDialog />
 				</ErrorBoundary>
 			</>
 		);

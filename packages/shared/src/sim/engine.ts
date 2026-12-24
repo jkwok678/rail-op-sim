@@ -21,7 +21,9 @@ import { initialCrossings, toggleCrossing, workCrossings } from "./crossings";
 import { buildGraph, nodeOf, type RailGraph, type Seg } from "./graph";
 import { trackMaxLateness } from "./lateness";
 import { PerformanceLog } from "./log";
+import { acknowledge, isHeld } from "./messages";
 import { holderOf, trainKeys } from "./occupancy";
+import { seedRandom } from "./random";
 import { cancelRoute } from "./routeCancel";
 import { releaseLocks } from "./routeLock";
 import {
@@ -74,6 +76,8 @@ export interface EngineOptions {
 	timetable: Timetable;
 	/** why: resumes a saved session on the same railway and timetable instead of starting at prestart. */
 	snapshot?: EngineSnapshot | undefined;
+	/** why: for a new session's random events. A resumed one carries on with the generator it was saved with. */
+	seed?: number;
 }
 
 export interface FullLog {
@@ -144,7 +148,11 @@ export function emptyCounters(): Counters {
 	};
 }
 
-function initialState(graph: RailGraph, timetable: Timetable): SimState {
+function initialState(
+	graph: RailGraph,
+	timetable: Timetable,
+	seed: number,
+): SimState {
 	return {
 		time: timetable.startTime,
 		carry: 0,
@@ -164,6 +172,9 @@ function initialState(graph: RailGraph, timetable: Timetable): SimState {
 		runs: expandRuns(timetable),
 		takenOver: [],
 		counters: emptyCounters(),
+		random: seedRandom(seed),
+		messages: [],
+		nextMessageId: 1,
 	};
 }
 
@@ -434,11 +445,12 @@ export function createEngine({
 	map,
 	timetable,
 	snapshot,
+	seed = 0,
 }: EngineOptions): Engine {
 	const graph = buildGraph(map);
 	const state = snapshot
 		? resumedState(graph, snapshot)
-		: initialState(graph, timetable);
+		: initialState(graph, timetable, seed);
 	const log = new PerformanceLog(state.counters);
 	if (snapshot) log.lines.push(...snapshot.log);
 	const ctx: RunnerContext = {
@@ -463,15 +475,19 @@ export function createEngine({
 		},
 		handle(cmd) {
 			version++;
+			if (cmd.type === "acknowledge") return acknowledge(state, cmd.id);
+			if (isHeld(state)) return fail("Close the message first.");
 			return handleEngineCommand(ctx, cmd);
 		},
 		advance(seconds) {
-			if (state.run !== "running") return;
+			if (state.run !== "running" || isHeld(state)) return;
 			state.carry += seconds;
 			while (state.carry >= SIM_DT - 1e-9) {
 				state.carry -= SIM_DT;
 				version++;
 				stepEngine(ctx);
+				// why: time left over when a message stops the clock is dropped, or it would run in one go once the message is closed.
+				if (isHeld(state)) state.carry = 0;
 			}
 		},
 		view: () => buildView(ctx, maxLateness),

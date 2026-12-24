@@ -19,4 +19,5 @@ startEngineHost(
 		now: () => performance.now(),
 		schedule: (fn, ms) => after(ms, fn),
 	},
+	() => Math.floor(Math.random() * 2 ** 32),
 );

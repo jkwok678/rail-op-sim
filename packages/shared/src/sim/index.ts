@@ -51,6 +51,7 @@ export type {
 	SignallerMode,
 	SignallerOrder,
 	SimCommand,
+	SimMessage,
 	SimState,
 	SimView,
 	SimViewChanges,

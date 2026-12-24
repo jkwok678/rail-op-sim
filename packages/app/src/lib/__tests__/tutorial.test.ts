@@ -51,15 +51,19 @@ let frame: () => void = () => {};
 /** The real engine host, on a clock the test moves. */
 function openSession() {
 	const [host, engine] = memoryTransports<HostToEngine, EngineToHost>();
-	startEngineHost(engine, {
-		now: () => now,
-		schedule: (run) => {
-			frame = run;
-			return () => {
-				frame = () => {};
-			};
+	startEngineHost(
+		engine,
+		{
+			now: () => now,
+			schedule: (run) => {
+				frame = run;
+				return () => {
+					frame = () => {};
+				};
+			},
 		},
-	});
+		() => 0,
+	);
 	openSimSession(railway.map, timetable.timetable, host);
 }
 

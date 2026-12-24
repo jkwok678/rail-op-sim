@@ -6,6 +6,7 @@
 import type { SimTime } from "../railway/timetable/time";
 import type { Cell, ServiceRef } from "../railway/timetable/types";
 import type { NodeId, Seg } from "./graph";
+import type { RandomState } from "./random";
 
 /** why: RailOS `Level2OperMode`: set up, running, or stopped part way. */
 export type RunState = "prestart" | "running" | "paused";
@@ -182,6 +183,12 @@ export interface LogLine {
 	screen?: string | undefined;
 }
 
+/** why: a message box in RailOS. The clock waits until the player closes it. */
+export interface SimMessage {
+	id: number;
+	text: string;
+}
+
 /** why: RailOS performance counters. Minutes are whole minutes, matching the operate display. */
 export interface Counters {
 	onTimeArrivals: number;
@@ -295,6 +302,11 @@ export interface SimState {
 	 */
 	takenOver: WorkingRef[] | null;
 	counters: Counters;
+	/** why: in the state, so a replay or a resumed session draws the same numbers. */
+	random: RandomState;
+	/** why: oldest first. While there is one, the engine takes no steps. */
+	messages: SimMessage[];
+	nextMessageId: number;
 }
 
 export type SimCommand =
@@ -302,6 +314,7 @@ export type SimCommand =
 	| { type: "pause" }
 	| { type: "setSpeed"; speed: number }
 	| { type: "jumpClock"; minutes: number }
+	| { type: "acknowledge"; id: number }
 	| { type: "checkRouteStart"; at: Cell; kind: RouteKind }
 	| {
 			type: "setRoute";
@@ -424,6 +437,8 @@ export interface SimView {
 	time: SimTime;
 	run: RunState;
 	speed: number;
+	/** why: only the oldest, as they are shown one after the other. */
+	message: SimMessage | null;
 	signals: {
 		gx: number;
 		gy: number;

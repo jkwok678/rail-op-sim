@@ -20,7 +20,7 @@ const runs = numRuns(100);
 /** why: a soak run with a raised `FC_NUM_RUNS` outlasts vitest's default timeout. */
 const timeout = Math.max(10_000, runs * 60);
 
-const MOVING = ["counters", "run", "speed", "time", "trains"];
+const MOVING = ["counters", "message", "run", "speed", "time", "trains"];
 
 describe.each(SCENARIOS)("$name", (scenario) => {
 	it(

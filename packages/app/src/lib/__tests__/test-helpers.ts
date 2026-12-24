@@ -26,6 +26,7 @@ export function simView(overrides: Partial<SimView> = {}): SimView {
 			time: 0,
 			run: "prestart" as const,
 			speed: 1,
+			message: null,
 			signals: [],
 			points: [],
 			levelCrossings: [],

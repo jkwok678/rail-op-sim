@@ -2,7 +2,7 @@
 
 The detailed plan for phase B of [PARITY_PLAN.md](PARITY_PLAN.md): random delays, train failures, points failures, signal failures and temporary speed restrictions.
 
-**Proposed 2026-12-23.** Checked against our code at `a96e45d`, the top of the phase A stack, and the RailOS source. RailOS line numbers are in brackets. The rules here replace the shorter notes in §9 of [OPERATE-MODE.md](docs/railos/OPERATE-MODE.md) where the two differ.
+**Proposed 2026-12-23, started 2026-12-24.** Checked against our code at `a96e45d`, the top of the phase A stack, and the RailOS source. RailOS line numbers are in brackets. The rules here replace the shorter notes in §9 of [OPERATE-MODE.md](docs/railos/OPERATE-MODE.md) where the two differ.
 
 ## The PRs
 
@@ -10,7 +10,7 @@ The five PRs in the outline are too big for our limit of about 250 lines, so the
 
 | PR | What | Size | Depends on | Status |
 |---|---|---|---|---|
-| B1a | Seeded random numbers, and messages that stop the clock | M | phase A | Proposed |
+| B1a | Seeded random numbers, and messages that stop the clock | M | phase A | In review |
 | B1b | Random delays | M | B1a | Proposed |
 | B2a | Train failures and repair | M | B1a | Proposed |
 | B2b | Rescue, and failures in the score | S | B1b, B2a | Proposed |
@@ -18,8 +18,6 @@ The five PRs in the outline are too big for our limit of about 250 lines, so the
 | B3b | Points failures on the map, and the failure setting | M | B3a | Proposed |
 | B4 | Signal failures | M | B3b | Proposed |
 | B5 | Temporary speed restrictions | S | B3b | Proposed |
-
-**Merge phase A first.** Eight PRs are open in one stack, and B changes the same files: `engine.ts`, `types.ts`, `snapshot.ts` and `OperatePanel.tsx`.
 
 **Order:** B1a, B1b, B2a, B2b, B3a, B3b, then B4 and B5 in either order.
 
@@ -203,7 +201,7 @@ extra   = min(extra, total)
 **Look at:**
 
 - If neither train has power, RailOS clears the failure anyway, which leaves a train that can never move. Keep it failed, so that it can be repaired.
-- In the RailOS source, only the failed train checks this rule. The other train does not, and may go ahead with the join. **Try it in RailOS before writing this part.** The plan follows what the message says.
+- In the RailOS source, only the failed train checks this rule. The other train does not, and may go ahead with the join. Here both sides check, so the join always waits for the repair.
 
 **Tests:** a failed train rescued from the front and from behind. Two failed trains. A refused join that works after a repair.
 
@@ -361,14 +359,15 @@ Setting all automatic routes at once does not roll, as in RailOS.
 | Why a route was refused | One general message | Says that failed points are in the way |
 | Track already slower than 10 km/h | A failure raises it to 10 | Keeps its own limit |
 | Splitting a failed train | The new one can never be repaired | Both can be repaired |
+| A failed train joining another on its timetable | A message says it can't, but the other train may go ahead with the join | Always waits for the repair |
 | Joining two trains without power | The failure is cleared, and it can never move | Stays failed, and can be repaired |
 | Settings in the log at the start | Always logged | Logged when changed |
 | Booked times in a train's timetable | Move on by its delay | Stay as booked, with the delay shown on hover |
 
-## To settle
+## Decided 2026-12-24
 
-1. **Failed trains and `Fjo`:** try it in RailOS, as in B2b.
-2. **Keeping the settings:** they start at none in every session, as in RailOS. A player who always wants them must set them each time.
+1. **Failed trains and `Fjo`:** a failed train can't join another on its timetable until it is repaired. After that it can. The repair comes in B2a, before this rule in B2b.
+2. **The settings:** they go back to none in every new session, as in RailOS.
 
 ## When it is done
 

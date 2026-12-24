@@ -136,6 +136,7 @@ function buildMoving(ctx: RunnerContext) {
 		time: state.time,
 		run: state.run,
 		speed: state.speed,
+		message: state.messages[0] ?? null,
 		trains: state.trains.map((t) => buildTrain(ctx, t)),
 		counters: { ...state.counters },
 	};

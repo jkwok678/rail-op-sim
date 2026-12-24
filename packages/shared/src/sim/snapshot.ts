@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { RailGraph } from "./graph";
+import { type RandomState, seedRandom } from "./random";
 import type {
 	Counters,
 	CrossingState,
@@ -10,6 +11,7 @@ import type {
 	PendingRoute,
 	Route,
 	ServiceRun,
+	SimMessage,
 	SimState,
 	Train,
 	TrainControl,
@@ -205,6 +207,19 @@ const counters = z.object({
 	excessLcDownMins: count,
 }) satisfies z.ZodType<Counters>;
 
+const word = int.nonnegative();
+const random = z.tuple([
+	word,
+	word,
+	word,
+	word,
+]) satisfies z.ZodType<RandomState>;
+
+const simMessage = z.object({
+	id: int,
+	text: z.string(),
+}) satisfies z.ZodType<SimMessage>;
+
 const simState = z.object({
 	time,
 	// why: sessions saved before the carry was kept have none, and lose at most one partial step.
@@ -228,6 +243,11 @@ const simState = z.object({
 	// why: sessions saved before takeovers were kept do not say which services started, so none are counted as not started.
 	takenOver: z.array(workingRef).nullable().default(null),
 	counters,
+	// why: sessions saved before random events have no generator, so they all start from the same one.
+	random: random.default(() => seedRandom(0)),
+	// why: sessions saved before messages stopped the clock have none waiting.
+	messages: z.array(simMessage).default([]),
+	nextMessageId: int.default(1),
 }) satisfies z.ZodType<SimState>;
 
 const logLine = z.object({

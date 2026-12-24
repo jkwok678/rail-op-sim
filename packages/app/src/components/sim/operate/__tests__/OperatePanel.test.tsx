@@ -35,6 +35,7 @@ const view = (over: Partial<SimView> = {}): SimView => ({
 	time: 6 * 3600 + 5,
 	run: "prestart",
 	speed: 1,
+	message: null,
 	signals: [],
 	points: [],
 	levelCrossings: [],

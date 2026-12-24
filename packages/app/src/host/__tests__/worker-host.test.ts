@@ -9,8 +9,10 @@ const startEngineHost = vi.hoisted(() =>
 				now: () => number;
 				schedule: (fn: () => void, ms: number) => () => void;
 			},
+			newSeed: () => number,
 		) => {
 			void clock;
+			void newSeed;
 		},
 	),
 );
@@ -44,5 +46,6 @@ describe("worker-host", () => {
 		const clock = started[1];
 		expect(clock.now()).toEqual(expect.any(Number));
 		clock.schedule(() => {}, 1)();
+		expect(started[2]()).toEqual(expect.any(Number));
 	});
 });
