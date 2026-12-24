@@ -1,6 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { Cell } from "../../railway/timetable/types";
+import { propertyTimeout } from "../../testing";
 import { cell, engineFor, line, service, t, timetable } from "./fixtures";
 import { type Op, runScenario, SimOp, scenarioArb } from "./sim-scenarios";
 
@@ -19,8 +20,7 @@ function fuzzRuns(fallback: number): number {
 }
 
 const RUNS = fuzzRuns(100);
-/** why: a run takes up to ~50 ms and a failing case then shrinks for a while, both past vitest's default timeout. */
-const TIMEOUT_MS = 60_000 + RUNS * 100;
+const TIMEOUT_MS = propertyTimeout(RUNS);
 
 describe("interlocking and safety invariants", () => {
 	it(
@@ -131,34 +131,51 @@ describe("with failures on", () => {
 		TIMEOUT_MS,
 	);
 
-	it("play reaches failures and goes on after them", () => {
-		const played = fc
-			.sample(failing(false), { numRuns: 30, seed: 1 })
-			.map(([scenario, seed]) => runScenario(scenario, false, seed));
-		const reached = played.filter((p) => p.failures > 0);
-		expect(reached.length).toBeGreaterThan(5);
-		expect(
-			reached.filter((p) => p.stepsAfterFailure > 100).length,
-		).toBeGreaterThan(5);
-		expect(
-			played.filter((p) => p.signalsFailedByRoute > 0).length,
-		).toBeGreaterThan(2);
-	}, 30_000);
+	it(
+		"play reaches failures and goes on after them",
+		() => {
+			const played = fc
+				.sample(failing(false), { numRuns: 30, seed: 1 })
+				.map(([scenario, seed]) => runScenario(scenario, false, seed));
+			const reached = played.filter((p) => p.failures > 0);
+			expect(reached.length).toBeGreaterThan(5);
+			expect(
+				reached.filter((p) => p.stepsAfterFailure > 100).length,
+			).toBeGreaterThan(5);
+			expect(
+				played.filter((p) => p.signalsFailedByRoute > 0).length,
+			).toBeGreaterThan(2);
+		},
+		TIMEOUT_MS,
+	);
 });
 
 describe("random play", () => {
-	it("reaches crossings lowered by hand", () => {
-		const scenarios = fc.sample(scenarioArb(false), { numRuns: 200, seed: 1 });
-		const reached = scenarios.filter((s) => runScenario(s, false).handLowered);
-		expect(reached.length).toBeGreaterThan(5);
-	}, 30_000);
+	it(
+		"reaches crossings lowered by hand",
+		() => {
+			const scenarios = fc.sample(scenarioArb(false), {
+				numRuns: 200,
+				seed: 1,
+			});
+			const reached = scenarios.filter(
+				(s) => runScenario(s, false).handLowered,
+			);
+			expect(reached.length).toBeGreaterThan(5);
+		},
+		TIMEOUT_MS,
+	);
 
 	/** why: a run stops proving anything once it is excused, so most must never be. */
-	it("mostly keeps signalled trains out of trouble", () => {
-		const scenarios = fc.sample(scenarioArb(true), { numRuns: 200, seed: 1 });
-		const excused = scenarios.filter((s) => runScenario(s, true).disrupted);
-		expect(excused.length).toBeLessThan(40);
-	}, 60_000);
+	it(
+		"mostly keeps signalled trains out of trouble",
+		() => {
+			const scenarios = fc.sample(scenarioArb(true), { numRuns: 200, seed: 1 });
+			const excused = scenarios.filter((s) => runScenario(s, true).disrupted);
+			expect(excused.length).toBeLessThan(40);
+		},
+		TIMEOUT_MS,
+	);
 });
 
 describe("cases the properties found", () => {

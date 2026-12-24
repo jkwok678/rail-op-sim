@@ -6,9 +6,11 @@ Goal: everything a player or railway author can do in the released RailOS, **v2.
 
 [PARTIAL_MILESTONES_PLAN.md](PARTIAL_MILESTONES_PLAN.md) is finished. This takes over its two open items, 10c and 10d, and covers M25, M26 and M30.
 
-## What is left
+## What it covers
 
-Routes, signals, crossings, calling-on, timetabled running and signaller control already match, apart from small differences listed in the older plan. Four areas are left:
+**Every PR in the table below had merged by 2026-12-24.** What is left is the side-by-side session under [Done when](#done-when), and the follow-ups under [What still differs](#what-still-differs).
+
+Routes, signals, crossings, calling-on, timetabled running and signaller control already matched, apart from small differences listed in the older plan. Four areas were left:
 
 | Phase | Gap | PRs |
 |---|---|---|
@@ -33,25 +35,25 @@ Size is an estimate of production code, without tests. **S** is under 100 lines,
 | A6 | Overall score and rating | M | – | Merged |
 | A7 | Save the performance log to a file | S | A6 | Merged |
 | A8 | Slower clock speeds, and jumping the clock forward | S | – | Merged |
-| B1a | Seeded random numbers, and messages that stop the clock | M | A3, A6 | In review |
-| B1b | Random delays | M | B1a | In review |
-| B2a | Train failures and repair | M | A5, B1a | In review |
-| B2b | Rescue, and failures in the score | S | B1b, B2a | In review |
-| B3a | Points failures in the engine | M | B1a | In review |
-| B3b | Points failures on the map, and the failure setting | M | B3a | In review |
-| B4 | Signal failures | M | B3b | In review |
-| B5 | Temporary speed restrictions | S | B3b | In review |
-| C1 | Cut, copy, paste and move services | M | – | In review |
-| C2 | Shift a service's times | S | – | In review |
-| C3 | Sort the list by reference or by time | S | C1 | In review |
-| C4a | Reverse a service | M | C1 | In review |
-| C4b | Expand repeats | M | C1, C5 | In review |
-| C5 | Keep timetable comments | M | C1 | In review |
-| C6a | Export a text list in time order | M | – | In review |
-| C6b | Export a spreadsheet, one column for each train | S | C6a | In review |
-| C7a | Analysis: more trains than platforms | M | C6a | In review |
-| C7b | Analysis: arrivals and departures close together | M | C6b, C7a | In review |
-| C8 | Analysis: directions | M | C7a | In review |
+| B1a | Seeded random numbers, and messages that stop the clock | M | A3, A6 | Merged |
+| B1b | Random delays | M | B1a | Merged |
+| B2a | Train failures and repair | M | A5, B1a | Merged |
+| B2b | Rescue, and failures in the score | S | B1b, B2a | Merged |
+| B3a | Points failures in the engine | M | B1a | Merged |
+| B3b | Points failures on the map, and the failure setting | M | B3a | Merged |
+| B4 | Signal failures | M | B3b | Merged |
+| B5 | Temporary speed restrictions | S | B3b | Merged |
+| C1 | Cut, copy, paste and move services | M | – | Merged |
+| C2 | Shift a service's times | S | – | Merged |
+| C3 | Sort the list by reference or by time | S | C1 | Merged |
+| C4a | Reverse a service | M | C1 | Merged |
+| C4b | Expand repeats | M | C1, C5 | Merged |
+| C5 | Keep timetable comments | M | C1 | Merged |
+| C6a | Export a text list in time order | M | – | Merged |
+| C6b | Export a spreadsheet, one column for each train | S | C6a | Merged |
+| C7a | Analysis: more trains than platforms | M | C6a | Merged |
+| C7b | Analysis: arrivals and departures close together | M | C6b, C7a | Merged |
+| C8 | Analysis: directions | M | C7a | Merged |
 | D0 | Fix four split points that join the wrong rails | S | – | Merged |
 | D1 | Select an area, and delete it | M | – | Merged |
 | D2a | Copy and place an area in `shared`, with nothing on screen yet | M | D1 | Merged |
@@ -198,6 +200,33 @@ Keep at most three open at once.
 
 Update the tutorials when a PR changes something they teach. A3, A5 and D1 might.
 
+## What still differs
+
+Reviewed 2026-12-24 against both codebases. E1 and E4 were agreed the same day. E2 is proposed. E3, `.rly` export, is left out for now.
+
+### Worth changing
+
+| | What | RailOS | Here | Proposal | Size |
+|---|---|---|---|---|---|
+| E1 | Acceleration | Constant power, no cap | Capped at 1 m/s² | Remove the cap | S |
+| E2 | Problems with the track | Marks each one on the map | Counts them, and gives the grid position of the first | Click the status bar to go to a problem, then the next | S |
+| E4 | A service that joins another with no stop first | Its timetable check refuses it | Accepted, and the join may never happen | Report it in the validator | S |
+
+- **E1:** the cap costs about 2.5 s for each start at Llandudno and 3.6 s at Lea Valley, worked out from the power and mass in their timetables, for reaching 80 km/h. A Lea Valley train with many stops loses up to a minute. Those timetables were written for RailOS, so its trains keep them and ours may not. Without a cap, work the speed out from energy, `v² + 2Pt ÷ m`. Dividing power by a speed near zero would make a train jump.
+- **E2:** a comment in `PlacementController.ts` says the footer goes to the first fault, but it can't be clicked. `showCell` in `showOnMap.ts` already moves the map.
+- **E4:** in a test, such a train stood where it started and waited to join for good. A moving one can run into the other, as [PARTIAL_MILESTONES_PLAN.md](PARTIAL_MILESTONES_PLAN.md) says under PR 10b.
+
+### Right as it is
+
+- **No `.rly` export (E3):** only worth the work if people want to share railways with RailOS players. Until then an exported `.ttb` only fits a railway that came from RailOS.
+- **Opening `.ssn` files, the config file and `session.ini`:** see "Not in this plan".
+- **Safer than RailOS:** a route down to one cell stays on a level crossing, and a service waits for a train on the diagonal across its first cell. Neither makes a session harder.
+- **Unique service references:** the importer adds a prefix, and the headcode doesn't change.
+- **Trains under 10 kW:** RailOS raises them to 10 kW. No train in the two real railways is that weak.
+- **Disruptions and building tools:** the tables in [DISRUPTIONS_PLAN.md](DISRUPTIONS_PLAN.md) and [BUILDING_TOOLS_PLAN.md](BUILDING_TOOLS_PLAN.md) mostly avoid RailOS faults or make use of undo.
+
+---
+
 ## Done when
 
 - Every row in the status table is merged, or moved to "Not in this plan" with a reason.
@@ -218,7 +247,7 @@ The rules in [PARTIAL_MILESTONES_PLAN.md](PARTIAL_MILESTONES_PLAN.md) still appl
 - A failure stops the clock, with no setting to turn that off.
 - The player cannot cause a failure or place a speed restriction.
 - Partial power, track circuit faults and dark signals, sketched in M25, are dropped.
-- `.rly` export waits until after parity.
+- `.rly` export waits until after parity. Left out for now on 2026-12-24.
 
 ## Not in this plan
 

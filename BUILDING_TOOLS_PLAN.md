@@ -2,7 +2,7 @@
 
 The detail for **Phase D** of [PARITY_PLAN.md](PARITY_PLAN.md): editing an area of the map, the home view, heatmaps, map images, pictures, right-hand signals and long service references.
 
-**Proposed 2026-12-23.** Checked against the RailOS source (v2.23.4) and manual (§3.1 to 3.6), our code at `a96e45d`, and the real railway in `test-data/Lea Valley.rly`. It follows the parity rule: match RailOS, and add nothing it doesn't have.
+**Merged 2026-12-23.** Checked against the RailOS source (v2.23.4) and manual (§3.1 to 3.6), our code at `a96e45d`, and the real railway in `test-data/Lea Valley.rly`. It follows the parity rule: match RailOS, and add nothing it doesn't have.
 
 ## Status
 

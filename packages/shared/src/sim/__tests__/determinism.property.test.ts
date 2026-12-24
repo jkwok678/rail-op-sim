@@ -1,6 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { numRuns } from "../../testing";
+import { numRuns, propertyTimeout } from "../../testing";
 import type { Engine } from "../engine";
 import { parseEngineSnapshot } from "../snapshot";
 import {
@@ -13,8 +13,7 @@ import {
 } from "./arbitraries";
 
 const runs = numRuns(60);
-/** why: a soak run with a raised `FC_NUM_RUNS` outlasts vitest's default timeout. */
-const timeout = Math.max(10_000, runs * 60);
+const timeout = propertyTimeout(runs);
 
 /** why: everything a host can read back from an engine, so "the same" means the same to the signaller and to a save. */
 function observe(engine: Engine) {

@@ -2,27 +2,27 @@
 
 The detail for **Phase C** of [PARITY_PLAN.md](PARITY_PLAN.md): the RailOS timetable editor's tools for copying, retiming, sorting, expanding, printing and checking services.
 
-**Agreed 2026-12-23.** Checked against the RailOS source (v2.23.4), our code at `a96e45d`, and the real timetable in `test-data/Lea Valley Lines 2022.ttb`. It follows the parity rule: match RailOS, and add nothing it doesn't have.
+**Agreed 2026-12-23, merged 2026-12-24** in #115, #116 and #118. Checked against the RailOS source (v2.23.4), our code at `a96e45d`, and the real timetable in `test-data/Lea Valley Lines 2022.ttb`. It follows the parity rule: match RailOS, and add nothing it doesn't have.
 
 ## Status
 
 **S** is under 100 lines of production code, **M** is 100 to 250. C4, C6 and C7 are each split in two, because each held two ideas. Sizes are the estimates from before the work: C4b, C5, C6a, C7a, C7b and C8 all came out over 250 lines.
 
-They ship as three stacked pull requests: **C1 to C5**, then **C6a and C6b**, then **C7a to C8**.
+They shipped as three stacked pull requests: **C1 to C5**, then **C6a and C6b**, then **C7a to C8**.
 
 | PR | What | Size | Depends on | Status |
 |---|---|---|---|---|
-| C1 | Cut, copy, paste and move services | M | – | In review |
-| C2 | Shift a service's times | S | – | In review |
-| C3 | Sort the list by reference or by time | S | C1 | In review |
-| C4a | Reverse a service | M | C1 | In review |
-| C4b | Expand repeats | M | C1, C5 | In review |
-| C5 | Keep timetable comments | M | C1 | In review |
-| C6a | Export a text list in time order | M | – | In review |
-| C6b | Export a spreadsheet, one column for each train | S | C6a | In review |
-| C7a | Analysis: more trains than platforms | M | C6a | In review |
-| C7b | Analysis: arrivals and departures close together | M | C6b, C7a | In review |
-| C8 | Analysis: directions | M | C7a | In review |
+| C1 | Cut, copy, paste and move services | M | – | Merged |
+| C2 | Shift a service's times | S | – | Merged |
+| C3 | Sort the list by reference or by time | S | C1 | Merged |
+| C4a | Reverse a service | M | C1 | Merged |
+| C4b | Expand repeats | M | C1, C5 | Merged |
+| C5 | Keep timetable comments | M | C1 | Merged |
+| C6a | Export a text list in time order | M | – | Merged |
+| C6b | Export a spreadsheet, one column for each train | S | C6a | Merged |
+| C7a | Analysis: more trains than platforms | M | C6a | Merged |
+| C7b | Analysis: arrivals and departures close together | M | C6b, C7a | Merged |
+| C8 | Analysis: directions | M | C7a | Merged |
 
 ## Three things that shape all of this
 

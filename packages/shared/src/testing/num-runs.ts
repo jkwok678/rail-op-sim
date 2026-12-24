@@ -11,3 +11,8 @@ export function numRuns(fallback = 60): number {
 	const n = Number(raw);
 	return Number.isInteger(n) && n > 0 ? n : fallback;
 }
+
+/** why: the slowest CI job runs these under coverage, several times slower than a laptop, and a failing case then needs time to shrink. */
+export function propertyTimeout(runs: number): number {
+	return 60_000 + runs * 100;
+}
