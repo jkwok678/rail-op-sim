@@ -47,7 +47,7 @@ const view = (over: Partial<SimView> = {}): SimView => ({
 	actionsDue: [],
 	counters: emptyCounters(),
 	scoring: emptyScoring(),
-	disruptions: { delays: "none" },
+	disruptions: { delays: "none", trainFailureHours: 0 },
 	...over,
 });
 
@@ -64,6 +64,19 @@ describe("OperatePanel", () => {
 		expect(screen.getByText("Starting the simulation…")).toBeTruthy();
 		useOperateStore.setState({ status: "loading" });
 		expect(screen.getByText("Starting the simulation…")).toBeTruthy();
+	});
+
+	it("has each section once", () => {
+		useOperateStore.setState({ status: "ready", view: view() });
+		render(<OperatePanel />);
+		for (const name of [
+			"Actions due",
+			"Disruptions",
+			"Performance summary",
+			"Performance log",
+		]) {
+			expect(screen.getAllByText(name), name).toHaveLength(1);
+		}
 	});
 
 	it("says the clock has not started when nothing is on the railway before Run", () => {
@@ -248,6 +261,7 @@ describe("OperatePanel", () => {
 						followOnServiceRef: null,
 						reminder: "Hold at home",
 						callingOnAllowed: false,
+						failed: false,
 					},
 				],
 			}),

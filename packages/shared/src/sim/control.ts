@@ -1,6 +1,6 @@
 import { repeatHeadcode } from "../railway/timetable/repeats";
 import type { Action } from "../railway/timetable/types";
-import { clearCallingOnSignal } from "./callingOn";
+import { endCallingOn } from "./callingOn";
 import {
 	isFacingSignal,
 	leavesMap,
@@ -25,6 +25,7 @@ import {
 	segLengthOf,
 	trainTimetableRows,
 } from "./timetable";
+import { failurePlace } from "./trainFailures";
 import { hasPower, isWrecked } from "./trains";
 import type {
 	CommandResult,
@@ -223,6 +224,8 @@ export function handleTrainCommand(
 			return setReminder(ctx, cmd.trainId, cmd.reminder);
 		case "setActionReminder":
 			return setActionReminder(ctx, cmd.trainId, cmd.index, cmd.departure);
+		case "repairTrain":
+			return repairTrain(ctx, cmd.trainId);
 		default:
 			return null;
 	}
@@ -245,12 +248,7 @@ function takeControl(ctx: RunnerContext, trainId: number): CommandResult {
 	if (train.control.mode === "signaller")
 		return fail("Train is already under signaller control.");
 
-	train.callingOn = false;
-	train.callingOnAllowed = false;
-	if (train.allowedCallOnNode !== null) {
-		clearCallingOnSignal(ctx.state, train.allowedCallOnNode);
-		train.allowedCallOnNode = null;
-	}
+	endCallingOn(ctx.state, train);
 	const restoreLocation =
 		train.speed <= 0 && train.working.at !== null ? train.working.at : null;
 
@@ -463,6 +461,29 @@ function passRed(ctx: RunnerContext, trainId: number): CommandResult {
 	ctx.log.info(
 		ctx.state.time,
 		`${train.headcode} authorised to pass red signal at ${placeName(nodeOf(graph, next.node))}`,
+	);
+	return ok();
+}
+
+function repairTrain(ctx: RunnerContext, trainId: number): CommandResult {
+	const train = requireControllableTrain(ctx, trainId, "be repaired");
+	if ("ok" in train) return train;
+	if (!train.failed) return fail("The train has not failed.");
+	if (train.control.mode !== "signaller")
+		return fail("Take signaller control before repairing the train.");
+	if (train.speed > 0)
+		return fail("Train must be stopped before it can be repaired.");
+
+	train.failed = false;
+	// why: an order given before the failure must not send it off again by itself.
+	train.control.order = { kind: "stop" };
+	train.status = "waiting";
+	train.wait = "signaller";
+	// why: a second failure at the same stop is worth a second line.
+	train.working.heldReported = false;
+	ctx.log.info(
+		ctx.state.time,
+		`${train.headcode} failure repaired at ${failurePlace(ctx.graph, train)}`,
 	);
 	return ok();
 }

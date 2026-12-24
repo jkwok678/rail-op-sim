@@ -87,6 +87,8 @@ const simCommand = z.discriminatedUnion("type", [
 		index: z.number(),
 		departure: z.boolean(),
 	}),
+	z.object({ type: z.literal("setTrainFailureRate"), hours: z.number() }),
+	z.object({ type: z.literal("repairTrain"), trainId: z.number() }),
 ]);
 
 export const hostToEngineSchema = z.discriminatedUnion("type", [

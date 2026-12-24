@@ -41,6 +41,7 @@ export type {
 	BarrierState,
 	CommandResult,
 	Counters,
+	DisruptionsView,
 	ExitArrivalView,
 	LogLevel,
 	LogLine,

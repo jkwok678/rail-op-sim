@@ -82,7 +82,9 @@ const PLANNING_BRAKE_FRACTION = 0.5;
 const planningBrake = (train: Train): number =>
 	train.brakeRate * PLANNING_BRAKE_FRACTION;
 
-export const hasPower = (train: Train): boolean => train.powerW > 0;
+/** why: a failed train keeps its `powerW`, so a repair has nothing to restore. */
+export const hasPower = (train: Train): boolean =>
+	train.powerW > 0 && !train.failed;
 
 /** why: a wreck stays where it is until the signaller removes it. */
 export const isWrecked = (train: Pick<Train, "status">): boolean =>
@@ -110,6 +112,7 @@ export function trainFromSpec(
 		description,
 		massKg,
 		powerW: spec.powerKw * 1000,
+		failed: false,
 		brakeRate: (spec.brakeForceTonnes * G) / spec.massTonnes,
 		maxSpeed: spec.maxSpeedKmh / 3.6,
 		signallerMaxSpeed:

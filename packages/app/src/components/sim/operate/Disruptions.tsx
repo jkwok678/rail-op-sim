@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { DelaySetting } from "#/components/sim/operate/DelaySetting";
+import { TrainFailureRate } from "#/components/sim/operate/TrainFailureRate";
 import { Button } from "#/components/ui/button";
 
+/** why: closed by default, as most sessions run with everything off. */
 export function Disruptions() {
 	const [shown, setShown] = useState(false);
 	return (
@@ -24,6 +26,7 @@ export function Disruptions() {
 					className="flex flex-col gap-1.5 border-t border-border px-3 py-1.5"
 				>
 					<DelaySetting />
+					<TrainFailureRate />
 				</section>
 			) : null}
 		</>

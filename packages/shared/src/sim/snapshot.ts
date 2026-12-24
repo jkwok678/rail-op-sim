@@ -119,6 +119,8 @@ const train = z.object({
 	description: z.string(),
 	massKg: z.number(),
 	powerW: z.number(),
+	// why: sessions saved before trains could fail have none that did.
+	failed: z.boolean().default(false),
 	brakeRate: z.number(),
 	maxSpeed: z.number(),
 	signallerMaxSpeed: z.number().nullable(),
@@ -210,6 +212,8 @@ const counters = z.object({
 	excessLcDownMins: count,
 	// why: sessions saved before random delays have none.
 	randomDelayMins: count.default(0),
+	// why: sessions saved before trains could fail have none that did.
+	trainFailures: count.default(0),
 }) satisfies z.ZodType<Counters>;
 
 const word = int.nonnegative();
@@ -256,6 +260,8 @@ const simState = z.object({
 	// why: sessions saved before random delays play on without them.
 	delayMode: z.enum(DISRUPTION_LEVELS).default("none"),
 	lastDelayAt: time.nullable().default(null),
+	// why: sessions saved before trains could fail go on without failures.
+	trainFailureHours: int.nonnegative().default(0),
 }) satisfies z.ZodType<SimState>;
 
 const logLine = z.object({

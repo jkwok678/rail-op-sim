@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { SimView } from "@rail-op-sim/shared";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Disruptions } from "#/components/sim/operate/Disruptions";
@@ -13,22 +14,28 @@ vi.mock("#/store/sim-bridge", () => ({
 	},
 }));
 
+const HOURS = "Hours between failures of a train";
+const OFF: SimView["disruptions"] = { delays: "none", trainFailureHours: 0 };
+
+function open(
+	run: SimView["run"],
+	disruptions: Partial<SimView["disruptions"]>,
+) {
+	useOperateStore.setState({
+		view: simView({ run, disruptions: { ...OFF, ...disruptions } }),
+	});
+	render(<Disruptions />);
+	fireEvent.click(screen.getByRole("button", { name: "Show disruptions" }));
+}
+const level = (name: string) =>
+	expectInstance(screen.getByRole("radio", { name }), HTMLButtonElement);
+
 beforeEach(() => {
 	sent.length = 0;
 	useOperateStore.getState().reset();
-	useOperateStore.setState({
-		status: "ready",
-		view: simView({ disruptions: { delays: "minor" } }),
-	});
+	useOperateStore.setState({ status: "ready", view: simView() });
 });
 afterEach(cleanup);
-
-const open = () => {
-	render(<Disruptions />);
-	fireEvent.click(screen.getByRole("button", { name: "Show disruptions" }));
-};
-const level = (name: string) =>
-	expectInstance(screen.getByRole("radio", { name }), HTMLButtonElement);
 
 describe("Disruptions", () => {
 	it("is closed at first", () => {
@@ -37,7 +44,7 @@ describe("Disruptions", () => {
 	});
 
 	it("shows how often trains are delayed, and changes it", () => {
-		open();
+		open("running", { delays: "minor" });
 		expect(level("Minor").getAttribute("aria-checked")).toBe("true");
 		expect(level("None").getAttribute("aria-checked")).toBe("false");
 		fireEvent.click(level("Major"));
@@ -46,7 +53,30 @@ describe("Disruptions", () => {
 
 	it("cannot be changed once the session has failed", () => {
 		useOperateStore.setState({ status: "error", error: "boom" });
-		open();
+		open("paused", {});
 		expect(level("Major").disabled).toBe(true);
+	});
+
+	it("takes the hours before the start, whole numbers only", () => {
+		open("prestart", {});
+		const box = expectInstance(screen.getByLabelText(HOURS), HTMLInputElement);
+		fireEvent.change(box, { target: { value: "2x4" } });
+		expect(box.value).toBe("24");
+		fireEvent.change(box, { target: { value: "" } });
+		expect(sent).toEqual([
+			{ type: "setTrainFailureRate", hours: 24 },
+			{ type: "setTrainFailureRate", hours: 0 },
+		]);
+	});
+
+	it("only shows the hours once the clock has started", () => {
+		open("running", { trainFailureHours: 24 });
+		expect(screen.queryByRole("textbox")).toBeNull();
+		expect(screen.getByText("24")).toBeTruthy();
+	});
+
+	it("leaves the hours out once started with none", () => {
+		open("paused", {});
+		expect(screen.queryByText(HOURS)).toBeNull();
 	});
 });

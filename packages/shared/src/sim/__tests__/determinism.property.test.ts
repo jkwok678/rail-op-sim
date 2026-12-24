@@ -5,6 +5,7 @@ import { createEngine, type Engine } from "../engine";
 import { parseEngineSnapshot } from "../snapshot";
 import {
 	advanceSeconds,
+	CHANCES,
 	commandLogArb,
 	frameAdvanceSeconds,
 	newEngine,
@@ -64,7 +65,12 @@ describe.each(SCENARIOS)("$name", (scenario) => {
 						play(first, log.slice(0, at));
 						const saved = saveAndLoad(first);
 						const { map, timetable } = scenario.build();
-						const resumed = createEngine({ map, timetable, snapshot: saved });
+						const resumed = createEngine({
+							map,
+							timetable,
+							snapshot: saved,
+							chances: CHANCES,
+						});
 						// why: a session resumes paused, so the signaller restarts the clock only if it was running.
 						// why: set directly, as a message waiting in the save refuses the command.
 						resumed.state.run = saved.state.run;

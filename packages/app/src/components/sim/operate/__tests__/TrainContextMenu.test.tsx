@@ -41,6 +41,7 @@ const train = (over: Partial<TrainView> = {}): TrainView => ({
 	followOnServiceRef: null,
 	reminder: null,
 	callingOnAllowed: false,
+	failed: false,
 	...over,
 });
 
@@ -161,6 +162,22 @@ describe("trainMenuItems", () => {
 		expect(isEnabled(items, "moveForwards")).toBe(false);
 		expect(isEnabled(items, "stepForward")).toBe(false);
 		expect(isEnabled(items, "changeDirection")).toBe(true);
+	});
+
+	it("offers a repair for a failed train once it stands under signaller control", () => {
+		const items = (over: Partial<TrainView>) =>
+			trainMenuItems(train({ failed: true, ...over }), 4);
+		const held = { signallerControl: true, speedKmh: 0 };
+		expect(byId(trainMenuItems(train(held), 4), "repairTrain")).toBeUndefined();
+		expect(isEnabled(items({ speedKmh: 0 }), "repairTrain")).toBe(false);
+		expect(isEnabled(items({ signallerControl: true }), "repairTrain")).toBe(
+			false,
+		);
+		expect(byId(items(held), "repairTrain")).toMatchObject({
+			label: "Repair Failed Train",
+			enabled: true,
+		});
+		expect(isEnabled(items(held), "moveForwards")).toBe(false);
 	});
 });
 

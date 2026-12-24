@@ -52,6 +52,11 @@ export function setDelayMode(mode: DisruptionLevel): void {
 	void simCommand({ type: "setDelayMode", mode });
 }
 
+export function setTrainFailureHours(hours: number): void {
+	primeWarningSound();
+	void simCommand({ type: "setTrainFailureRate", hours });
+}
+
 export function chooseRouteKind(kind: RouteKind): void {
 	primeWarningSound();
 	useOperateStore.getState().setRouteKind(kind);

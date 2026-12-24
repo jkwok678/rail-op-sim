@@ -17,6 +17,7 @@ import {
 } from "../railway/timetable/types";
 import { applyPatch } from "../util/patch";
 import { clearCallingOnSignal } from "./callingOn";
+import type { Chances } from "./chances";
 import { countDelay, delayDeparture } from "./delays";
 import {
 	cellKey,
@@ -69,6 +70,7 @@ export interface RunnerContext {
 	state: SimState;
 	services: ServiceIndex;
 	log: PerformanceLog;
+	chances: Chances;
 }
 
 export function expandRuns(tt: Timetable): ServiceRun[] {
@@ -1296,6 +1298,7 @@ function portionTrain(
 	markTakenOver(ctx.state, service.ref, parent.working.repeat);
 	portion.massKg = massKg;
 	portion.powerW = powerW;
+	portion.failed = parent.failed;
 	portion.brakeRate = parent.brakeRate;
 	portion.maxSpeed = parent.maxSpeed;
 	portion.signallerMaxSpeed = parent.signallerMaxSpeed;

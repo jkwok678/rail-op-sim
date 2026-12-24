@@ -58,6 +58,7 @@ function buildTrain(ctx: RunnerContext, t: Train): SimView["trains"][number] {
 		reminder: t.reminder,
 		callingOnAllowed: t.callingOnAllowed,
 		...(randomDelayMins > 0 && { randomDelayMins }),
+		failed: t.failed,
 	};
 }
 
@@ -134,7 +135,10 @@ function buildPendingRoute({
 }
 
 function buildDisruptions({ state }: RunnerContext): SimView["disruptions"] {
-	return { delays: state.delayMode };
+	return {
+		delays: state.delayMode,
+		trainFailureHours: state.trainFailureHours,
+	};
 }
 
 function buildMoving(ctx: RunnerContext) {
@@ -191,6 +195,7 @@ export function trackViewChanges(
 		const arrivals = nextExitArrivals(ctx, entrants);
 		const due = actionsDue(ctx, entrants);
 		const scoring = scoringBasis(ctx, maxLateness());
+		const disruptions = buildDisruptions(ctx);
 		return {
 			...buildMoving(ctx),
 			...(signalsChanged([...state.aspects, ...state.callingOnSignals]) && {
@@ -242,9 +247,7 @@ export function trackViewChanges(
 				scoring.maxLateness.line,
 				...scoring.crossingsDownSince,
 			]) && { scoring }),
-			...(disruptionsChanged(Object.values(buildDisruptions(ctx))) && {
-				disruptions: buildDisruptions(ctx),
-			}),
+			...(disruptionsChanged(Object.values(disruptions)) && { disruptions }),
 		};
 	};
 	drain();

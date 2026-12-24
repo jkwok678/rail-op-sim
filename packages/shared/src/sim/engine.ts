@@ -6,6 +6,7 @@
 import type { Map_ } from "../railway/map/map";
 import type { Timetable } from "../railway/timetable/types";
 import { callOn, refreshCallingOnFlags } from "./callingOn";
+import { type Chances, RAILOS_CHANCES } from "./chances";
 import {
 	afterPause,
 	afterRun,
@@ -58,6 +59,7 @@ import {
 	trainTimetableRows,
 	workDwelling,
 } from "./timetable";
+import { failTrains, setTrainFailureRate } from "./trainFailures";
 import { isWrecked, type MoveEvent, moveTrain } from "./trains";
 import type {
 	CommandResult,
@@ -79,6 +81,7 @@ export interface EngineOptions {
 	snapshot?: EngineSnapshot | undefined;
 	/** why: for a new session's random events. A resumed one carries on with the generator it was saved with. */
 	seed?: number;
+	chances?: Partial<Chances>;
 }
 
 export interface FullLog {
@@ -147,6 +150,7 @@ export function emptyCounters(): Counters {
 		crashedTrains: 0,
 		excessLcDownMins: 0,
 		randomDelayMins: 0,
+		trainFailures: 0,
 	};
 }
 
@@ -179,6 +183,7 @@ function initialState(
 		nextMessageId: 1,
 		delayMode: "none",
 		lastDelayAt: null,
+		trainFailureHours: 0,
 	};
 }
 
@@ -324,6 +329,7 @@ function stepEngine(ctx: RunnerContext): void {
 	dropSingleCells(graph, state);
 	workCrossings(graph, state, log);
 	dispatchDue(ctx);
+	failTrains(ctx);
 	for (const train of state.trains) {
 		if (train.status === "dwelling" && train.control.mode === "timetable") {
 			workDwelling(ctx, train);
@@ -360,6 +366,8 @@ function routeSimCommand(ctx: RunnerContext, cmd: SimCommand): CommandResult {
 			return toggleCrossing(graph, state, cmd.at);
 		case "setDelayMode":
 			return setDelayMode(ctx, cmd.mode);
+		case "setTrainFailureRate":
+			return setTrainFailureRate(ctx, cmd.hours);
 		default:
 			return fail("Unknown command.");
 	}
@@ -452,6 +460,7 @@ export function createEngine({
 	timetable,
 	snapshot,
 	seed = 0,
+	chances,
 }: EngineOptions): Engine {
 	const graph = buildGraph(map);
 	const state = snapshot
@@ -464,6 +473,7 @@ export function createEngine({
 		state,
 		services: indexServices(timetable),
 		log,
+		chances: { ...RAILOS_CHANCES, ...chances },
 	};
 	const logCutBefore = snapshot?.logCut ?? false;
 	const maxLateness = trackMaxLateness(log.lines, snapshot?.maxLateness);

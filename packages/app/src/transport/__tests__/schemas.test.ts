@@ -44,6 +44,8 @@ describe("parseHostMessage", () => {
 			{ type: "setReminder", trainId: 1, reminder: "Check path" },
 			{ type: "setReminder", trainId: 1, reminder: null },
 			{ type: "setActionReminder", trainId: 1, index: 4, departure: true },
+			{ type: "setTrainFailureRate", hours: 24 },
+			{ type: "repairTrain", trainId: 1 },
 		]) {
 			expect(
 				parseHostMessage({ type: "command", id: 1, cmd }).ok,

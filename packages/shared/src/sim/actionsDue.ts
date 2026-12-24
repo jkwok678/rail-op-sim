@@ -85,10 +85,15 @@ function needsNothing(train: Train): boolean {
 	return calledOn || settled || (train.speed === 0 && !hasPower(train));
 }
 
+/** why: one already under signaller control has had the attention it needs. */
+const awaitsRepair = (train: Train): boolean =>
+	train.failed && train.speed <= 0 && train.control.mode === "timetable";
+
 /** why: null when the train needs nothing from the signaller. */
 function secondsToAct(outlook: Outlook, train: Train): number | null {
 	const { time } = outlook.ctx.state;
 	if (isWrecked(train) || train.status === "spad") return 0;
+	if (awaitsRepair(train)) return 0;
 	if (needsNothing(train)) return null;
 	const probe = { ...train, working: { ...train.working } };
 	let from = time;

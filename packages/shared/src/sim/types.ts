@@ -147,6 +147,8 @@ export interface Train {
 	massKg: number;
 	/** why: the engine's own output, as the timetable gives it. Less than this reaches the rail. */
 	powerW: number;
+	/** why: no power until repaired, but it keeps its place in the timetable. */
+	failed: boolean;
 	/** why: full-service deceleration, in m/s². */
 	brakeRate: number;
 	maxSpeed: number;
@@ -231,6 +233,7 @@ export interface Counters {
 	excessLcDownMins: number;
 	/** why: the random delay each train had as it departed. The score takes it off the lateness, as it is not the player's fault. */
 	randomDelayMins: number;
+	trainFailures: number;
 }
 
 /**
@@ -315,6 +318,8 @@ export interface SimState {
 	delayMode: DisruptionLevel;
 	/** why: a delay to any train rules out another for five minutes. */
 	lastDelayAt: SimTime | null;
+	/** why: the mean hours between failures of one train, or 0 for never. */
+	trainFailureHours: number;
 }
 
 export type SimCommand =
@@ -361,7 +366,9 @@ export type SimCommand =
 			index: number;
 			/** why: for a stop with two different times, remind at the departure and not the arrival. */
 			departure: boolean;
-	  };
+	  }
+	| { type: "setTrainFailureRate"; hours: number }
+	| { type: "repairTrain"; trainId: number };
 
 /**
  * why: a refusal always carries a message; a success only does when there is something to say.
@@ -424,6 +431,7 @@ export interface TrainView {
 	callingOnAllowed: boolean;
 	/** why: whole minutes, and left out under one, as most trains have none. */
 	randomDelayMins?: number;
+	failed: boolean;
 }
 
 /** why: one per exit, the earliest run still to enter there, so the view stays small however long the timetable is. */
@@ -444,6 +452,12 @@ export interface ActionDueView {
 	where: { trainId: number } | Cell;
 	/** why: marks a train with a random delay. Left out otherwise. */
 	delayed?: true;
+}
+
+/** why: the settings for things going wrong, which the player sees and changes in one place. */
+export interface DisruptionsView {
+	delays: DisruptionLevel;
+	trainFailureHours: number;
 }
 
 export interface SimView {
@@ -481,7 +495,7 @@ export interface SimView {
 	actionsDue: ActionDueView[];
 	counters: Counters;
 	scoring: ScoringBasis;
-	disruptions: { delays: DisruptionLevel };
+	disruptions: DisruptionsView;
 }
 
 /** why: these sit still for most of a session, while the clock, trains and counters move on nearly every step. */

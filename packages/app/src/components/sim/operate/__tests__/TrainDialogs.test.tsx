@@ -38,6 +38,7 @@ const train = (over: Partial<TrainView> = {}): TrainView => ({
 	followOnServiceRef: "2B99",
 	reminder: null,
 	callingOnAllowed: false,
+	failed: false,
 	...over,
 });
 

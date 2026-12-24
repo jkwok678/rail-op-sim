@@ -1,13 +1,11 @@
 import type { SimView, TrainView } from "@rail-op-sim/shared";
 
-/**
- * why: RailOS `InterfaceUnit.cpp` order, top to bottom. A train-failed light
- * joins after SPAD when failures exist (PARITY_PLAN B2).
- */
+/** why: RailOS `InterfaceUnit.cpp` order, top to bottom. */
 export const ATTENTION_LIGHTS = [
 	"crash",
 	"derail",
 	"spad",
+	"failed",
 	"callOn",
 	"signalStop",
 	"buffers",
@@ -31,6 +29,7 @@ export function trainAttention(train: TrainView): TrainLight | null {
 	if (train.status === "crashed") return "crash";
 	if (train.status === "derailed") return "derail";
 	if (train.status === "spad") return "spad";
+	if (train.failed) return "failed";
 	if (train.status !== "waiting") return null;
 	if (train.callingOnAllowed) return "callOn";
 	if (train.wait === "signal") return "signalStop";

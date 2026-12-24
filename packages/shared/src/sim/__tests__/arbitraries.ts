@@ -1,6 +1,7 @@
 import fc from "fast-check";
 import type { Map_ } from "../../railway/map/map";
 import type { Cell, Timetable } from "../../railway/timetable/types";
+import type { Chances } from "../chances";
 import { SPEEDS } from "../clock";
 import { DISRUPTION_LEVELS } from "../disruptions";
 import { createEngine, type Engine } from "../engine";
@@ -135,6 +136,9 @@ function loop(): { map: Map_; timetable: Timetable } {
 	return { map, timetable: tt };
 }
 
+/** why: at RailOS's own chances no short session would ever see a failure. */
+export const CHANCES: Partial<Chances> = { trainFailureStepsPerHour: 100 };
+
 export const SCENARIOS: Scenario[] = [
 	{
 		name: "two-way line",
@@ -186,7 +190,8 @@ function commandArb(scenario: Scenario): fc.Arbitrary<SimCommand> {
 			| "passRed"
 			| "removeTrain"
 			| "signallerJoin"
-			| "becomeNewService",
+			| "becomeNewService"
+			| "repairTrain",
 	) => trainId.map((id): SimCommand => ({ type, trainId: id }));
 	// why: weighted towards routes and train orders, the commands that move a session on; a pause or a removal mostly ends one.
 	return fc.oneof(
@@ -260,6 +265,7 @@ function commandArb(scenario: Scenario): fc.Arbitrary<SimCommand> {
 				onTrain("passRed"),
 				onTrain("signallerJoin"),
 				onTrain("becomeNewService"),
+				onTrain("repairTrain"),
 			),
 		},
 		{ weight: 1, arbitrary: onTrain("removeTrain") },
@@ -286,6 +292,18 @@ function commandArb(scenario: Scenario): fc.Arbitrary<SimCommand> {
 			arbitrary: fc
 				.record({ trainId, reminder: fc.option(fc.string({ maxLength: 8 })) })
 				.map((c): SimCommand => ({ type: "setReminder", ...c })),
+		},
+		{
+			weight: 3,
+			arbitrary: fc
+				.integer({ min: 1, max: 5 })
+				.map((id): SimCommand => ({ type: "acknowledge", id })),
+		},
+		{
+			weight: 1,
+			arbitrary: fc
+				.constantFrom(0, 1, 9999, -1)
+				.map((hours): SimCommand => ({ type: "setTrainFailureRate", hours })),
 		},
 	);
 }
@@ -334,17 +352,23 @@ export function commandLogArb(
 			fc.oneof({ weight: 9, arbitrary: fc.constant(true) }, fc.constant(false)),
 			fc.oneof({ weight: 3, arbitrary: fc.constant(false) }, fc.constant(true)),
 			fc.array(stepArb(scenario, secondsArb), { maxLength: 30 }),
+			// why: it can only be set before the clock starts, which is nearly always the first step.
+			fc.oneof({ weight: 2, arbitrary: fc.constant(0) }, fc.constant(1)),
 		)
-		.map(([start, locked, steps]) => {
-			if (locked) return [...scenario.lockPrelude, ...steps];
+		.map(([start, locked, steps, hours]) => {
+			const setUp: Step[] =
+				hours > 0
+					? [{ kind: "command", cmd: { type: "setTrainFailureRate", hours } }]
+					: [];
+			if (locked) return [...setUp, ...scenario.lockPrelude, ...steps];
 			const run: Step = { kind: "command", cmd: { type: "run" } };
-			return start ? [run, ...steps] : steps;
+			return start ? [...setUp, run, ...steps] : [...setUp, ...steps];
 		});
 }
 
 export function newEngine(scenario: Scenario): Engine {
 	const { map, timetable: tt } = scenario.build();
-	return createEngine({ map, timetable: tt });
+	return createEngine({ map, timetable: tt, chances: CHANCES });
 }
 
 /** why: returns each command's result, so two runs can be compared on what the signaller was told as well as on the state. */

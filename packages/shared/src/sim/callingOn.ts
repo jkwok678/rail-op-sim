@@ -111,7 +111,7 @@ const segKey = (seg: Seg): number =>
 	(seg.node * LINKS_PER_NODE + seg.entry) * LINKS_PER_NODE + seg.exit;
 
 function isEligibleForCallingOn(state: SimState, train: Train): boolean {
-	if (state.pending) return false;
+	if (state.pending || train.failed) return false;
 	if (train.control.mode !== "timetable" || train.working.done) return false;
 	if (
 		train.status !== "waiting" ||
@@ -297,6 +297,15 @@ export function refreshCallingOnFlags(
 export function clearCallingOnSignal(state: SimState, nodeId: NodeId): void {
 	if (!state.callingOnSignals.includes(nodeId)) return;
 	state.callingOnSignals = state.callingOnSignals.filter((id) => id !== nodeId);
+}
+
+/** why: the signal must go back to a plain red, or it would still let the train past. */
+export function endCallingOn(state: SimState, train: Train): void {
+	train.callingOn = false;
+	train.callingOnAllowed = false;
+	if (train.allowedCallOnNode === null) return;
+	clearCallingOnSignal(state, train.allowedCallOnNode);
+	train.allowedCallOnNode = null;
 }
 
 /**

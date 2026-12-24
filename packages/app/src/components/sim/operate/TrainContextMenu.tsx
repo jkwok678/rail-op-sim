@@ -18,6 +18,7 @@ const TRAIN_MENU_ITEM_IDS = [
 	"stepForward",
 	"stop",
 	"signallerJoin",
+	"repairTrain",
 	"skipActions",
 	"becomeNewService",
 	"setActionReminder",
@@ -36,6 +37,7 @@ const DIRECT_COMMAND_IDS = [
 	"stepForward",
 	"stop",
 	"signallerJoin",
+	"repairTrain",
 ] as const satisfies readonly TrainMenuItemId[];
 
 const DIALOG_IDS = [
@@ -63,6 +65,7 @@ const menuCommand = {
 	stepForward: (trainId: number) => ({ type: "stepForward", trainId }),
 	stop: (trainId: number) => ({ type: "stop", trainId }),
 	signallerJoin: (trainId: number) => ({ type: "signallerJoin", trainId }),
+	repairTrain: (trainId: number) => ({ type: "repairTrain", trainId }),
 	removeTrain: (trainId: number) => ({ type: "removeTrain", trainId }),
 } satisfies {
 	[K in MenuCommandId]: (trainId: number) => Extract<SimCommand, { type: K }>;
@@ -127,13 +130,14 @@ function movementMenuItems({
 	const canMove = alive && controlled;
 	const canStopAction = canMove && stopped;
 	const waitingFor = train.status === "waiting" ? train.wait : null;
-	const blocked = train.wait !== null && BLOCKED_WAITS.has(train.wait);
+	const noPower = stopped && (train.failed || waitingFor === "power");
+	const blocked =
+		noPower || (train.wait !== null && BLOCKED_WAITS.has(train.wait));
 	return [
 		{
 			id: "moveForwards",
 			label: "Move Forwards",
-			enabled:
-				canMove && train.signallerMode !== "move" && waitingFor !== "power",
+			enabled: canMove && train.signallerMode !== "move" && !noPower,
 			group: 2,
 		},
 		{
@@ -145,7 +149,7 @@ function movementMenuItems({
 		{
 			id: "passRed",
 			label: "Pass Red Signal",
-			enabled: canStopAction && waitingFor === "signal",
+			enabled: canStopAction && waitingFor === "signal" && !noPower,
 			group: 2,
 		},
 		{
@@ -166,6 +170,16 @@ function movementMenuItems({
 			enabled: canStopAction && waitingFor === "train",
 			group: 2,
 		},
+		...(train.failed && alive
+			? [
+					{
+						id: "repairTrain",
+						label: "Repair Failed Train",
+						enabled: canStopAction,
+						group: 2,
+					} as const,
+				]
+			: []),
 	];
 }
 
