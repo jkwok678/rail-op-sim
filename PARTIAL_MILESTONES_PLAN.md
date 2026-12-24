@@ -239,7 +239,7 @@ Derailments are counted, and shown in the performance summary. A wrecked train s
 
 **Still different, on purpose or because it is small:**
 
-- Acceleration is still capped at 1 m/s². RailOS has no cap.
+- Acceleration is still capped at 1 m/s². RailOS has no cap. **Removed 2026-12-24** as E1 in [PARITY_PLAN.md](PARITY_PLAN.md).
 - RailOS gives every train at least 8 kW. Ours can have none.
 - A service is also held while a train is on the diagonal that crosses its first cell.
 - A service told to join another, with no stop booked first, runs into it. RailOS cannot express that timetable.

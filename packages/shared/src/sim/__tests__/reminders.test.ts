@@ -40,7 +40,7 @@ const through = (extra: { warning?: true } = {}): Action[] => [
 ];
 
 /** why: the rows are the actions, so 0 is the start, 1 the stop, 2 the pass and 3 the exit. */
-function started(actions: Action[], seconds = 30) {
+function started(actions: Action[], seconds = 10) {
 	const engine = engineFor(
 		twoStations(),
 		timetable([service("1A01", actions)]),
@@ -92,7 +92,7 @@ describe("a reminder on a later action", () => {
 		});
 		const set = engine.drainLog().find((l) => l.text.includes("Reminder set"));
 		expect(set?.text).toBe(
-			"06:00:30: 1A01 Reminder set at event '06:03 pass Barton'.",
+			"06:00:10: 1A01 Reminder set at event '06:03 pass Barton'.",
 		);
 		expect(set?.screen).toBeUndefined();
 	});

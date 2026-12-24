@@ -305,7 +305,7 @@ describe("refusing a cut", () => {
 		setRoute(engine, 1, 15, "preferred");
 		runFor(engine, 0.6);
 		const train = addTrain(engine, cell(0), cell(1));
-		runFor(engine, 45);
+		while (frontCell(engine, train).gx < 7) engine.advance(1);
 		return { engine, train };
 	};
 

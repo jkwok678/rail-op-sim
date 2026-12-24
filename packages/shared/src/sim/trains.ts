@@ -44,8 +44,6 @@ const DEFAULT_TRAIN_LENGTH_M = 200;
  * many cells the train covers, so a train does not stretch over short track.
  */
 export const TRAIN_CELLS = 2;
-/** why: power can ask for more, but adhesion will not give it. */
-const MAX_ACCEL = 1.0;
 const G = 9.81;
 /** why: RailOS takes 80% of a train's power as reaching the rail. */
 const POWER_AT_RAIL = 0.8;
@@ -361,11 +359,13 @@ function nextSpeed(
 	const v = train.speed;
 	if (v > target) return Math.max(target, v - train.brakeRate * dt);
 	if (!hasPower(train)) return Math.min(target, coastedSpeed(graph, train, dt));
-	const accel = Math.min(
-		MAX_ACCEL,
-		(train.powerW * POWER_AT_RAIL) / (train.massKg * Math.max(v, 0.1)),
-	);
-	return Math.min(target, v + accel * dt);
+	return Math.min(target, poweredSpeed(train, dt));
+}
+
+/** why: RailOS puts constant power into a train with no limit for grip, and its timetables count on that. Worked out from energy, as power over speed has no answer at rest. */
+function poweredSpeed(train: Train, dt: number): number {
+	const energyPerKg = (train.powerW * POWER_AT_RAIL * dt) / train.massKg;
+	return Math.sqrt(train.speed ** 2 + 2 * energyPerKg);
 }
 
 /** why: a train coming in or going out keeps its speed, as in RailOS, so it never stands half off the railway. */
@@ -463,6 +463,15 @@ function settleTrainMotion(
 	return move;
 }
 
+/** why: a step ends once it is within reach of the end of the cell, and a train left just short of it covers three cells, so it would reverse into the wrong one. */
+function moveOfStep({ control }: Train, move: number): number {
+	if (control.mode !== "signaller" || control.order.kind !== "step") {
+		return move;
+	}
+	const { remainingM } = control.order;
+	return remainingM - move <= SNAP_M ? remainingM : move;
+}
+
 function advanceStepOrder(train: Train, move: number): void {
 	if (
 		train.control.mode !== "signaller" ||
@@ -501,7 +510,7 @@ export function moveTrain(
 
 	const wasMoving = train.speed > 0;
 	train.speed = nextSpeed(graph, train, ahead, dt);
-	const move = settleTrainMotion(
+	const settled = settleTrainMotion(
 		train,
 		ahead,
 		train.speed * dt,
@@ -509,6 +518,7 @@ export function moveTrain(
 		isStopping,
 		events,
 	);
+	const move = moveOfStep(train, settled);
 	advanceFront(graph, state, train, move, events);
 	advanceStepOrder(train, move);
 	dropRear(graph, train, events);

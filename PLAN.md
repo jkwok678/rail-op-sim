@@ -876,7 +876,7 @@ Restated, as M20 was, against what the codebase actually is: a grid of cells wit
 - [x] Points have a lie: the main rail by default, set by routes, and thrown by hand when nothing holds them.
 - [x] Trains are a 200 m body laid back from the front, measured in metres. Each step:
   - they look ahead for their movement authority: a red signal, buffers, their stop point, or a train ahead where they are due to stop or the signaller drives them;
-  - they brake on a curve at half their brake rate, and accelerate under power up to an adhesion cap;
+  - they brake on a curve at half their brake rate, and accelerate at constant power, with no cap for grip, as in RailOS;
   - they keep to speed limits ahead;
   - they enter from an exit or start standing on two cells, and leave by an exit.
 - [x] Faults: a SPAD stops the train, two trains on one rail crash, and points set against a train derail it.
