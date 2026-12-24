@@ -143,7 +143,7 @@ Codes such as A2 are PRs in [PARITY_PLAN.md](PARITY_PLAN.md).
 Every planned feature is in. What is left:
 
 - [ ] Playing the same railway and timetable for two hours in RailOS and here, and fixing or writing down each difference
-- [ ] Playing two timetable hours with disruptions at major, on a busy railway
+- [x] Playing two timetable hours with disruptions at major, on a busy railway. A scripted signaller played it; see [DISRUPTIONS_PLAN.md](DISRUPTIONS_PLAN.md)
 
 ### Beyond the released RailOS
 - [ ] Train graph (M24)
@@ -157,7 +157,7 @@ Every planned feature is in. What is left:
 
 ## 4. Suggested order
 
-1. **The two long sessions**, side by side and at major.
+1. **The side-by-side session** with RailOS.
 
 PARITY_PLAN.md has the detail.
 
