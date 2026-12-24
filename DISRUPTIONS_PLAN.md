@@ -375,8 +375,27 @@ Setting all automatic routes at once does not roll, as in RailOS.
 
 ## When it is done
 
-The first two are done. The third is still to do.
+All three are done.
 
 - Update the status here and in [PARITY_PLAN.md](PARITY_PLAN.md), and close M25 and M26 in [UPDATED_PLAN.md](UPDATED_PLAN.md).
 - Correct §9 of [OPERATE-MODE.md](docs/railos/OPERATE-MODE.md), which leaves out signals failing as a route is set.
 - Play two timetable hours at major, on a busy railway.
+
+### The session at major
+
+Played 2026-12-24 on Lea Valley, from 04:24 to 08:54, so the last two hours are the morning peak. A scripted signaller played it (`signaller.ts`, beside the engine's tests), giving only the commands a player has. Trains failed every 10 hours on average, and everything else was at major with RailOS's own chances.
+
+| | Everything off | Seed 1 | Seed 2 | Seed 3 |
+|---|---|---|---|---|
+| Arrivals on time or early | 996 of 1,018 | 611 of 881 | 798 of 974 | 626 of 840 |
+| Random delay, in minutes | 0 | 1,115 | 725 | 894 |
+| Failures: trains, points, signals, track | None | 13, 4, 23, 12 | 6, 3, 34, 4 | 10, 7, 17, 8 |
+| Trains the signaller removed | 0 | 10 | 1 | 2 |
+| SPADs, crashes and derailments | 0 | 0 | 0 | 0 |
+
+- The engine's invariants were checked every 20 seconds, and none broke.
+- **Points can block a line for up to three hours.** In seed 3 the points at (43, -5), near Hackney Downs, failed at 07:28, and 27 trains were waiting by the end. RailOS has the same repair times.
+- **A train can come in behind one that is trapped.** At Stratford no signal stands between the edge of the map and the platform. If failed points hold a train there, the next one to enter runs into it. RailOS checks only the two cells a train starts on too, so this is not a fault here. The signaller removes the trapped train.
+- **Not covered:** Lea Valley has no level crossings, nobody has played this by hand, and it was not compared with RailOS.
+
+`disruptedSession.test.ts` plays 20 minutes of the peak in CI, with failures made common. Its comment says how to play the whole session.
