@@ -93,8 +93,11 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # Real coverage, so complexity is scored against what the tests exercise
-      # rather than Fallow's estimate from export references.
-      - run: pnpm run coverage
+      # rather than Fallow's estimate from export references. This also fails if
+      # the backend drops below the minimums in packages/shared/vitest.config.ts
+      # and packages/app/vite.config.ts.
+      - name: Coverage and backend minimums
+        run: pnpm run coverage
       - name: Fallow audit against merge base
         run: pnpm exec fallow audit --base ${{ github.event.pull_request.base.sha || 'HEAD~1' }} --coverage coverage/coverage-final.json
 
