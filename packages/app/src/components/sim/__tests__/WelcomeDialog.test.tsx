@@ -15,7 +15,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WelcomeDialog } from "#/components/sim/WelcomeDialog";
 import { defined } from "#/lib/__tests__/test-helpers";
 import { startBuildTutorial } from "#/lib/buildLesson";
+import { startControlTutorial } from "#/lib/controlLesson";
 import { pickFiles } from "#/lib/documentFile";
+import { startPassTutorial } from "#/lib/passLesson";
 import type { RestoredSession } from "#/lib/sessionActions";
 import { startTimetableTutorial } from "#/lib/timetableLesson";
 import { startTutorial } from "#/lib/tutorialActions";
@@ -50,6 +52,12 @@ vi.mock("#/lib/buildLesson", () => ({
 }));
 vi.mock("#/lib/timetableLesson", () => ({
 	startTimetableTutorial: vi.fn(async () => ({ ok: true })),
+}));
+vi.mock("#/lib/passLesson", () => ({
+	startPassTutorial: vi.fn(async () => ({ ok: true })),
+}));
+vi.mock("#/lib/controlLesson", () => ({
+	startControlTutorial: vi.fn(async () => ({ ok: true })),
 }));
 vi.mock("#/lib/tutorialActions", () => ({
 	startTutorial: vi.fn(async () => ({ ok: true })),
@@ -150,6 +158,8 @@ describe("WelcomeDialog", () => {
 		[/Run a railway/, startTutorial],
 		[/Build a railway/, startBuildTutorial],
 		[/Write a timetable/, startTimetableTutorial],
+		[/Pass two trains/, startPassTutorial],
+		[/Take control of a train/, startControlTutorial],
 	])(
 		"starts the tutorial %s, or stays open when the user keeps their work",
 		async (name, start) => {

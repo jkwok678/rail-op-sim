@@ -81,17 +81,22 @@ export type TutorialSession = Pick<
 >;
 
 /** why: a route the other way over the signal would not clear it. */
-export const routeSetEast = (
+export const routeSetThrough = (
 	view: SimView | null,
-	signal: Cell,
+	{ at, exit }: { at: Cell; exit: number },
 	to: Cell,
 ): boolean =>
 	view?.routes.some(
 		({ segs }) =>
-			segs.some(
-				(s) => s.gx === signal.gx && s.gy === signal.gy && s.exit === EAST_LINK,
-			) && segs.some((s) => s.gx === to.gx && s.gy === to.gy),
+			segs.some((s) => s.gx === at.gx && s.gy === at.gy && s.exit === exit) &&
+			segs.some((s) => s.gx === to.gx && s.gy === to.gy),
 	) ?? false;
+
+export const routeSetEast = (
+	view: SimView | null,
+	signal: Cell,
+	to: Cell,
+): boolean => routeSetThrough(view, { at: signal, exit: EAST_LINK }, to);
 
 const routeInSet = (view: SimView | null) =>
 	routeSetEast(view, { gx: SIGNAL_1, gy: 0 }, { gx: SIGNAL_2 - 1, gy: 0 });
@@ -196,8 +201,17 @@ const trainHarmed = (view: SimView | null): boolean =>
 		["crashed", "derailed", "spad"].includes(status),
 	) ?? false;
 
-export function operateProblem(
+export function sessionProblem(
 	{ view, status }: TutorialSession,
+	missedStop: boolean,
+	missedMessage: string,
+): string | null {
+	if (status === "error") return "The simulation stopped. Press Start again.";
+	return trainHarmed(view) || missedStop ? missedMessage : null;
+}
+
+export function operateProblem(
+	session: TutorialSession,
 	{
 		called,
 		trainSeen,
@@ -210,11 +224,12 @@ export function operateProblem(
 		missedMessage: string;
 	},
 ): string | null {
-	if (status === "error") return "The simulation stopped. Press Start again.";
+	const { view } = session;
 	const gone = trainSeen && view?.trains.length === 0;
 	const missedStop =
-		!called && (gone || view?.trains.some((t) => t.timetableIndex > stopIndex));
-	return trainHarmed(view) || missedStop ? missedMessage : null;
+		!called &&
+		(gone || (view?.trains.some((t) => t.timetableIndex > stopIndex) ?? false));
+	return sessionProblem(session, missedStop, missedMessage);
 }
 
 export function operateHints(view: SimView | null): string {

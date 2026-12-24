@@ -342,7 +342,7 @@ const STEPS: readonly Step[] = [
 		title: "That's it",
 		done: () => false,
 		text: () =>
-			"You wrote a timetable and ran your train from start to finish. Next, try a ready-made railway with a full timetable.",
+			"You wrote a timetable and ran your train from start to finish. Next, run two trains that meet on a single line.",
 	},
 ];
 

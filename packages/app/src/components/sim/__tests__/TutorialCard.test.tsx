@@ -142,6 +142,7 @@ describe("startTutorial", () => {
 		expect(operateWith).toHaveBeenCalledWith(
 			expect.objectContaining({ name: "the tutorial" }),
 			expect.objectContaining({ name: "Tutorial" }),
+			"welcome",
 		);
 		expect(useTutorialStore.getState().lesson).not.toBeNull();
 	});

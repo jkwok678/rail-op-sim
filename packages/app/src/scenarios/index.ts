@@ -104,3 +104,21 @@ export const TUTORIAL: Scenario = {
 		},
 	],
 };
+
+/** why: kept out of `SCENARIOS` for the same reason. */
+export const PASSING_LOOP: Scenario = {
+	id: "passing-loop",
+	name: "the passing loop tutorial",
+	description: "A single line with a passing loop and two trains.",
+	credit: "",
+	railway: () => import("./passing-loop/railway.yaml?raw"),
+	defaultTimetable: "0800",
+	timetables: [
+		{
+			id: "0800",
+			label: "Passing loop tutorial",
+			services: 2,
+			load: () => import("./passing-loop/timetable.yaml?raw"),
+		},
+	],
+};
