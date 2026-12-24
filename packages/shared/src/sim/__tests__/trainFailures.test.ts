@@ -401,6 +401,168 @@ describe("calling on", () => {
 	});
 });
 
+describe("a rescue by the signaller", () => {
+	const join = (engine: Engine, trainId: number) =>
+		engine.handle({ type: "signallerJoin", trainId });
+	const aheadOf = (engine: Engine, id: number) =>
+		engine.view().trains.find((train) => train.id === id)?.trainAhead;
+
+	it("couples a train that drives up from behind, and the pair moves on its power alone", () => {
+		const engine = running(line(LONG));
+		const failed = addTrain(engine, cell(10), cell(11), { startSpeedKmh: 3 });
+		failNow(engine);
+		const rescuer = addTrain(engine, cell(1), cell(2), {
+			maxSpeedKmh: 40,
+			powerKw: 1000,
+		});
+		for (const { id } of [failed, rescuer]) {
+			engine.handle({ type: "takeControl", trainId: id });
+		}
+		expect(aheadOf(engine, rescuer.id)).toBeUndefined();
+		engine.handle({ type: "moveForwards", trainId: rescuer.id });
+		engine.advance(180);
+		expect(rescuer).toMatchObject({ speed: 0, wait: "train" });
+		expect(aheadOf(engine, rescuer.id)).toBe(true);
+		expect(aheadOf(engine, failed.id)).toBeUndefined();
+
+		expect(join(engine, rescuer.id)).toEqual({ ok: true });
+		expect(engine.state.trains).toEqual([failed]);
+		expect(failed).toMatchObject({ failed: false, powerW: 1_000_000 });
+		engine.handle({ type: "moveForwards", trainId: failed.id });
+		engine.advance(10);
+		expect(failed.speed).toBeGreaterThan(0);
+	});
+
+	it("couples a failed train to the working one in front of it, from either menu", () => {
+		for (const fromFailed of [true, false]) {
+			const engine = running(line(LONG));
+			const failed = addTrain(engine, cell(2), cell(3));
+			failNow(engine);
+			const rescuer = addTrain(engine, cell(4), cell(5), { powerKw: 1000 });
+			for (const { id } of [failed, rescuer]) {
+				engine.handle({ type: "takeControl", trainId: id });
+			}
+			if (!fromFailed) {
+				engine.handle({ type: "changeDirection", trainId: rescuer.id });
+			}
+			engine.advance(1);
+			const asked = fromFailed ? failed : rescuer;
+			expect(aheadOf(engine, asked.id)).toBe(true);
+			expect(join(engine, asked.id)).toEqual({ ok: true });
+			expect(engine.state.trains).toHaveLength(1);
+			expect(engine.state.trains).toMatchObject([
+				{ failed: false, powerW: 1_000_000 },
+			]);
+		}
+	});
+
+	it.each([
+		{ name: "another failed train", failed: true, powerW: 2_000_000 },
+		{ name: "one without an engine", failed: false, powerW: 0 },
+	])("leaves it failed with $name, to be repaired", ({ failed, powerW }) => {
+		const engine = running(line(LONG));
+		const ahead = addTrain(engine, cell(4), cell(5));
+		const behind = addTrain(engine, cell(2), cell(3));
+		const pair = [ahead, behind];
+		for (const { id } of pair) {
+			engine.handle({ type: "takeControl", trainId: id });
+		}
+		ahead.failed = failed;
+		ahead.powerW = powerW;
+		behind.failed = true;
+		expect(join(engine, behind.id)).toEqual({ ok: true });
+		const power = powerW + 2_000_000;
+		expect(ahead).toMatchObject({ failed: true, powerW: power });
+		engine.handle({ type: "repairTrain", trainId: ahead.id });
+		expect(ahead).toMatchObject({ failed: false, powerW: power });
+	});
+});
+
+describe("a join on the timetable", () => {
+	const REFUSED =
+		"1B01: A failed train can't join another under timetable control";
+
+	/** why: the two stand end to end, 1B01 booked to join on to 1A01 a minute in. */
+	function couple(): { engine: Engine; onto: Train; joining: Train } {
+		const map = line("X-PPPP-X");
+		nameCells(map, [2, 3, 4, 5], "Bay");
+		const engine = running(
+			map,
+			timetable([
+				service("1A01", [
+					enter(2, 3),
+					{ kind: "joinedBy", time: t("06:01"), otherRef: "1B01" },
+					{ kind: "finishRemainHere" },
+				]),
+				service("1B01", [
+					enter(4, 5),
+					{ kind: "finishJoin", time: t("06:01"), otherRef: "1A01" },
+				]),
+			]),
+		);
+		engine.advance(5);
+		return {
+			engine,
+			onto: trainOf(engine, "1A01"),
+			joining: trainOf(engine, "1B01"),
+		};
+	}
+
+	it("ends the failure of the train that is joined", () => {
+		const { engine, onto } = couple();
+		onto.failed = true;
+		engine.advance(120);
+		expect(engine.state.trains).toEqual([onto]);
+		expect(onto).toMatchObject({ failed: false, powerW: 2_000_000 });
+		expect(engine.state.messages).toEqual([]);
+	});
+
+	it("is refused to a failed train, with one message, and goes ahead after a repair", () => {
+		const { engine, onto, joining } = couple();
+		joining.failed = true;
+		engine.drainLog();
+		engine.advance(120);
+		expect(engine.state.time).toBeCloseTo(t("06:01"), 0);
+		expect(engine.view().message?.text).toBe(REFUSED);
+		expect(engine.drainLog()).toMatchObject([
+			{
+				text: `06:01:00 WARNING: ${REFUSED}`,
+				screen: `06:01:00: ${REFUSED}`,
+			},
+		]);
+		engine.handle({ type: "acknowledge", id: 1 });
+
+		const trainId = joining.id;
+		engine.advance(120);
+		engine.handle({ type: "takeControl", trainId });
+		engine.handle({ type: "restoreTimetable", trainId });
+		engine.advance(120);
+		expect(engine.state.messages).toEqual([]);
+		expect(engine.state.trains).toHaveLength(2);
+
+		engine.handle({ type: "takeControl", trainId });
+		engine.handle({ type: "repairTrain", trainId });
+		engine.handle({ type: "restoreTimetable", trainId });
+		engine.advance(60);
+		expect(engine.state.trains).toEqual([onto]);
+		expect(onto.powerW).toBe(4_000_000);
+	});
+
+	it("is refused again after a repair and a second failure", () => {
+		const { engine, joining } = couple();
+		const trainId = joining.id;
+		for (const id of [1, 2]) {
+			joining.failed = true;
+			engine.advance(120);
+			expect(engine.state.messages).toEqual([{ id, text: REFUSED }]);
+			engine.handle({ type: "acknowledge", id });
+			engine.handle({ type: "takeControl", trainId });
+			engine.handle({ type: "repairTrain", trainId });
+			engine.handle({ type: "restoreTimetable", trainId });
+		}
+	});
+});
+
 it("a saved session keeps its failed trains and the hours", () => {
 	const map = line(LONG);
 	const engine = running(map);

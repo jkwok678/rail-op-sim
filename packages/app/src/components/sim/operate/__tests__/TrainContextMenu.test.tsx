@@ -131,6 +131,7 @@ describe("trainMenuItems", () => {
 		const awayFromRestore = train({
 			status: "waiting",
 			wait: "train",
+			trainAhead: true,
 			speedKmh: 0,
 			signallerControl: true,
 			signallerMode: "stop",
@@ -178,6 +179,23 @@ describe("trainMenuItems", () => {
 			enabled: true,
 		});
 		expect(isEnabled(items(held), "moveForwards")).toBe(false);
+	});
+
+	it("offers a join to a failed train and to its rescuer, but only right behind another train", () => {
+		const held = { signallerControl: true, speedKmh: 0 };
+		for (const kind of [
+			{ failed: true, wait: "power" },
+			{ failed: false, wait: "train" },
+		] as const) {
+			const join = (over: Partial<TrainView>) =>
+				isEnabled(
+					trainMenuItems(train({ status: "waiting", ...kind, ...over }), 4),
+					"signallerJoin",
+				);
+			expect(join({ ...held, trainAhead: true })).toBe(true);
+			expect(join(held)).toBe(false);
+			expect(join({ ...held, signallerControl: false })).toBe(false);
+		}
 	});
 });
 

@@ -15,7 +15,6 @@ import {
  * why: RailOS writes its performance log to a file as it goes, then its
  * summary, overall score and rating when operation stops (`SendPerformanceSummary`,
  * `TrainUnit.cpp:21999`). This builds the same text from what the engine holds.
- * Lines for train failures are left out, as they do not exist yet.
  */
 
 const STARS = "***************************************";
@@ -25,7 +24,7 @@ export interface PerformanceLogInput {
 	/** why: the file's first lines name the timetable and the time it starts. */
 	timetableTitle: string | undefined;
 	startTime: SimTime;
-	view: Pick<SimView, "time" | "counters" | "scoring">;
+	view: Pick<SimView, "time" | "counters" | "scoring" | "disruptions">;
 }
 
 /** why: RailOS prints `FormatFloat("####0.0")`. */
@@ -107,6 +106,16 @@ function summaryLines(view: PerformanceLogInput["view"]): string[] {
 			"incorrect train exit",
 			"incorrect train exits",
 		),
+		countOf(counters.trainFailures, "train failure", "train failures"),
+		...(summary.trainFailureHours > 0
+			? [
+					countOf(
+						summary.trainFailureHours,
+						"hour mean time between train failures",
+						"hours mean time between train failures",
+					),
+				]
+			: []),
 		...(summary.unreached
 			? [
 					`${summary.unreached.count} locations that trains failed to reach (average lateness ${oneDecimal(summary.unreached.averageLateMins)} min)`,

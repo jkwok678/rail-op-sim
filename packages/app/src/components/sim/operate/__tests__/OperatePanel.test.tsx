@@ -318,6 +318,34 @@ describe("OperatePanel", () => {
 		expect(toggle.getAttribute("aria-expanded")).toBe("false");
 	});
 
+	it("shows the train failures, and the hours between them only when they are set", () => {
+		const show = (trainFailureHours: number) => {
+			useOperateStore.setState({
+				status: "ready",
+				showSummary: true,
+				view: view({
+					counters: { ...emptyCounters(), trainFailures: 3 },
+					disruptions: { ...view().disruptions, trainFailureHours },
+				}),
+			});
+			render(<OperatePanel />);
+			const region = screen.getByRole("region", {
+				name: "Performance summary",
+			});
+			const values = [
+				"Train failures",
+				"Mean hours between train failures",
+			].map(
+				(label) =>
+					within(region).queryByText(label)?.nextElementSibling?.textContent,
+			);
+			cleanup();
+			return values;
+		};
+		expect(show(24)).toEqual(["3", "24"]);
+		expect(show(0)).toEqual(["3", undefined]);
+	});
+
 	it("expands the performance summary with event rows and incidents", () => {
 		useOperateStore.setState({
 			status: "ready",

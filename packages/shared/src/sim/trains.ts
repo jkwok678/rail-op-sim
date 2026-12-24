@@ -113,6 +113,7 @@ export function trainFromSpec(
 		massKg,
 		powerW: spec.powerKw * 1000,
 		failed: false,
+		joinRefused: false,
 		brakeRate: (spec.brakeForceTonnes * G) / spec.massTonnes,
 		maxSpeed: spec.maxSpeedKmh / 3.6,
 		signallerMaxSpeed:

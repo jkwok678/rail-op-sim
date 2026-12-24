@@ -53,6 +53,8 @@ export interface ScoredSummary extends PerformanceSummary {
 	/** why: null when there are none, as RailOS says nothing then. */
 	unreached: { count: number; averageLateMins: number } | null;
 	maxLateness: MaxLateness;
+	/** why: 0 when trains cannot fail, as the setting itself is. */
+	trainFailureHours: number;
 }
 
 /**
@@ -60,7 +62,7 @@ export interface ScoredSummary extends PerformanceSummary {
  * excess crossing time is the one the score used, so the two agree.
  */
 export function summarisePerformance(
-	view: Pick<SimView, "time" | "counters" | "scoring">,
+	view: Pick<SimView, "time" | "counters" | "scoring" | "disruptions">,
 ): ScoredSummary {
 	const performance = performanceAt(view);
 	const { count, lateMins } = performance.unreached;
@@ -94,10 +96,17 @@ export function summarisePerformance(
 				severity: "warning",
 				unit: "minutes",
 			},
+			{
+				label: "Train failures",
+				value: view.counters.trainFailures,
+				severity: "warning",
+				unit: "count",
+			},
 		],
 		score: performance.score,
 		unreached: count > 0 ? { count, averageLateMins: lateMins / count } : null,
 		maxLateness: performance.maxLateness,
+		trainFailureHours: view.disruptions.trainFailureHours,
 	};
 }
 

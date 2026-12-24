@@ -8,6 +8,8 @@ import {
 	summarisePerformance,
 } from "#/lib/performanceSummary";
 
+import { simView } from "./test-helpers";
+
 describe("performanceSummary", () => {
 	it("handles all-zero counters with null punctuality and zero incidents", () => {
 		const summary = summariseCounters(emptyCounters());
@@ -215,7 +217,10 @@ describe("performanceSummary", () => {
 	describe("summarisePerformance", () => {
 		const at = (over: Parameters<typeof summarisePerformance>[0]) =>
 			summarisePerformance(over);
-		const base = { time: 6 * 3600 + 30 * 60, scoring: emptyScoring() };
+		const base = {
+			...simView(),
+			time: 6 * 3600 + 30 * 60,
+		};
 
 		it("has no score before any event, and says so", () => {
 			const summary = at({ ...base, counters: emptyCounters() });
@@ -266,6 +271,22 @@ describe("performanceSummary", () => {
 				severity: "warning",
 				unit: "minutes",
 			});
+		});
+
+		it("counts the train failures and passes on the hours between them", () => {
+			const summary = at({
+				...base,
+				counters: { ...emptyCounters(), trainFailures: 2 },
+				disruptions: { ...base.disruptions, trainFailureHours: 24 },
+			});
+			expect(summary.trainFailureHours).toBe(24);
+			expect(summary.incidents).toContainEqual({
+				label: "Train failures",
+				value: 2,
+				severity: "warning",
+				unit: "count",
+			});
+			expect(summary.incidentCount).toBe(0);
 		});
 
 		it("reports unreached locations with their average lateness", () => {

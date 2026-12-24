@@ -29,6 +29,7 @@ import {
 	type Seg,
 } from "./graph";
 import type { PerformanceLog } from "./log";
+import { announce } from "./messages";
 import { fouledKey, heldBy, liesAgainst, nextSeg, sameSeg } from "./occupancy";
 import { markOf } from "./reminders";
 import { lockedHolder } from "./routeLock";
@@ -1457,7 +1458,17 @@ function joinedBy(
 		);
 		return false;
 	}
+	if (partner.failed) return false;
 	return couple(ctx, train, partner, where, a.warning);
+}
+
+function refuseJoin(ctx: RunnerContext, train: Train): void {
+	if (train.joinRefused) return;
+	train.joinRefused = true;
+	announce(ctx, {
+		level: "warning",
+		text: `${train.headcode}: A failed train can't join another under timetable control`,
+	});
 }
 
 /** why: the train being joined onto does the couple. This end only waits. */
@@ -1467,6 +1478,10 @@ function awaitJoin(
 	a: ActionOf<"finishJoin">,
 ): void {
 	if (!actionDue(ctx, train, a.time)) return;
+	if (train.failed) {
+		refuseJoin(ctx, train);
+		return;
+	}
 	const partner = joinPartner(ctx, train, a.otherRef, "joinedBy");
 	if (partner && trainsAdjacent(ctx, train, partner)) return;
 	reportOnce(train, () =>
@@ -1475,6 +1490,15 @@ function awaitJoin(
 			`${train.headcode} waiting to join ${linkedHeadcode(ctx, train, a.otherRef)} at ${standingAt(ctx, train)}`,
 		),
 	);
+}
+
+/** why: with neither part working, RailOS leaves a train that can never move. Here it keeps all its power, for a repair to bring back. */
+function joinPower(into: Train, absorbed: Train): void {
+	const working = [into, absorbed].filter(hasPower);
+	const parts = working.length > 0 ? working : [into, absorbed];
+	into.failed = parts.some((part) => part.failed);
+	into.powerW = parts.reduce((sum, part) => sum + part.powerW, 0);
+	into.joinRefused = false;
 }
 
 /** why: a timetabled join and a signaller join both fold one train into the other and remove it. */
@@ -1488,7 +1512,7 @@ export function mergeTrainInto(
 		(into.brakeRate * into.massKg + absorbed.brakeRate * absorbed.massKg) /
 		mass;
 	into.massKg = mass;
-	into.powerW += absorbed.powerW;
+	joinPower(into, absorbed);
 	into.maxSpeed = Math.min(into.maxSpeed, absorbed.maxSpeed);
 	if (absorbed.signallerMaxSpeed !== null) {
 		into.signallerMaxSpeed =

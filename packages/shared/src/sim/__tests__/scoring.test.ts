@@ -229,12 +229,36 @@ describe("overall score", () => {
 			[0, "Abysmal"],
 		];
 		for (const [percent, rating] of bands) {
-			expect(ratingFor(percent, false, false)).toBe(rating);
+			expect(ratingFor(percent, false, false, 0)).toBe(rating);
 		}
-		expect(ratingFor(5, true, false)).toBe(
+		expect(ratingFor(5, true, false, 0)).toBe(
 			"Disastrous - potential loss of life",
 		);
-		expect(ratingFor(0, false, true)).toBe("Catastrophic - loss of life");
+		expect(ratingFor(0, false, true, 0)).toBe("Catastrophic - loss of life");
+	});
+
+	it("excuses a poor rating when trains have failed, but not the best or the very worst", () => {
+		const one = ", though the failure would account for some poor performance";
+		for (const [percent, rating] of [
+			[69, "Unacceptable"],
+			[50, "Poor"],
+			[40, "Bad"],
+			[30, "Very bad"],
+			[20, "Terrible"],
+			[10, "Appalling"],
+			[5, "Dire"],
+		] as const) {
+			expect(ratingFor(percent, false, false, 1)).toBe(rating + one);
+		}
+		expect(ratingFor(50, false, false, 2)).toBe(
+			"Poor, though the failures would account for some poor performance",
+		);
+		expect(ratingFor(70, false, false, 1)).toBe("Fair");
+		expect(ratingFor(4, false, false, 1)).toBe("Abysmal");
+		expect(ratingFor(5, true, false, 1)).toBe(
+			"Disastrous - potential loss of life",
+		);
+		expect(ratingFor(0, false, true, 1)).toBe("Catastrophic - loss of life");
 	});
 });
 

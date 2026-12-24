@@ -83,6 +83,7 @@ describe("performanceLogText", () => {
 				"0 skipped timetable events",
 				"0 unexpected train exits",
 				"0 incorrect train exits",
+				"0 train failures",
 				"0 SPAD risks",
 				"0 SPADs",
 				"0 derailments",
@@ -151,6 +152,34 @@ describe("performanceLogText", () => {
 			"\n4 minutes lost due to random delays when stopped at locations\n0 missed stops",
 		);
 		expect(text(0.9)).not.toContain("random delays");
+	});
+
+	it("counts the train failures, gives the hours between them when set, and excuses a poor rating", () => {
+		const text = (trainFailures: number, trainFailureHours: number) => {
+			const blank = simView();
+			return performanceLogText({
+				...base,
+				view: simView({
+					counters: {
+						...emptyCounters(),
+						onTimeArrivals: 1,
+						totLateArrMins: 4,
+						trainFailures,
+					},
+					disruptions: { ...blank.disruptions, trainFailureHours },
+				}),
+			});
+		};
+		expect(text(1, 1)).toContain(
+			"\n1 train failure\n1 hour mean time between train failures\n0 SPAD risks",
+		);
+		expect(text(1, 1)).toContain(
+			"\nOverall score: 50%\nOverall rating: Poor, though the failure would account for some poor performance\n",
+		);
+		expect(text(2, 24)).toContain(
+			"\n2 train failures\n24 hours mean time between train failures\n",
+		);
+		expect(text(0, 0)).toContain("\n0 train failures\n0 SPAD risks");
 	});
 
 	it("says there is no score when nothing was timed", () => {

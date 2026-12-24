@@ -37,7 +37,7 @@ function excessLcDownMins(
 	return excess > MIN_EXCESS_MINS ? excess : 0;
 }
 
-export function ratingFor(
+function plainRating(
 	percent: number,
 	spadOrDerailed: boolean,
 	crashed: boolean,
@@ -57,6 +57,31 @@ export function ratingFor(
 		return spadOrDerailed ? "Disastrous - potential loss of life" : "Dire";
 	}
 	return crashed ? "Catastrophic - loss of life" : "Abysmal";
+}
+
+/** why: RailOS makes no excuse for a good score, a loss of life or the very lowest rating. */
+function failureNote(
+	percent: number,
+	spadOrDerailed: boolean,
+	trainFailures: number,
+): string {
+	const excused =
+		percent < 70 && percent >= 5 && !(percent < 10 && spadOrDerailed);
+	if (!excused || trainFailures === 0) return "";
+	const failures = trainFailures === 1 ? "failure" : "failures";
+	return `, though the ${failures} would account for some poor performance`;
+}
+
+export function ratingFor(
+	percent: number,
+	spadOrDerailed: boolean,
+	crashed: boolean,
+	trainFailures: number,
+): string {
+	return (
+		plainRating(percent, spadOrDerailed, crashed) +
+		failureNote(percent, spadOrDerailed, trainFailures)
+	);
 }
 
 /**
@@ -107,7 +132,7 @@ export function overallScore(
 	return {
 		scored: true,
 		percent,
-		rating: ratingFor(percent, spadOrDerailed, crashed),
+		rating: ratingFor(percent, spadOrDerailed, crashed, c.trainFailures),
 	};
 }
 

@@ -475,6 +475,7 @@ function repairTrain(ctx: RunnerContext, trainId: number): CommandResult {
 		return fail("Train must be stopped before it can be repaired.");
 
 	train.failed = false;
+	train.joinRefused = false;
 	// why: an order given before the failure must not send it off again by itself.
 	train.control.order = { kind: "stop" };
 	train.status = "waiting";
@@ -537,6 +538,22 @@ function joinOrientation(other: Train, next: Seg): "front" | "rear" | null {
 	return rear && sameSeg(rear, next) ? "rear" : null;
 }
 
+/** why: the menu offers a join from the same check that carries it out. */
+export function trainJustAhead(
+	ctx: RunnerContext,
+	train: Train,
+): { other: Train; next: Seg } | null {
+	const front = train.segs.at(-1);
+	const next = front ? segJustAhead(ctx, train, front) : null;
+	if (!next) return null;
+	const { graph, state } = ctx;
+	const nextKey = occKeyOf(graph, next);
+	const other = state.trains.find(
+		(t) => t !== train && t.segs.some((s) => occKeyOf(graph, s) === nextKey),
+	);
+	return other ? { other, next } : null;
+}
+
 function signallerJoin(ctx: RunnerContext, trainId: number): CommandResult {
 	const train = requireControllableTrain(ctx, trainId, "join another train");
 	if ("ok" in train) return train;
@@ -546,15 +563,9 @@ function signallerJoin(ctx: RunnerContext, trainId: number): CommandResult {
 	const front = train.segs.at(-1);
 	if (!front) return fail("Train is not on the railway.");
 
-	const { graph, state } = ctx;
-	const next = segJustAhead(ctx, train, front);
-	if (!next) return fail("There is no train immediately ahead to join.");
-
-	const nextKey = occKeyOf(graph, next);
-	const other = state.trains.find(
-		(t) => t !== train && t.segs.some((s) => occKeyOf(graph, s) === nextKey),
-	);
-	if (!other) return fail("There is no train immediately ahead to join.");
+	const ahead = trainJustAhead(ctx, train);
+	if (!ahead) return fail("There is no train immediately ahead to join.");
+	const { other, next } = ahead;
 	if (isWrecked(other)) return fail(`Cannot join to a ${other.status} train.`);
 	if (other.speed > 0)
 		return fail("The train ahead must be stopped before joining.");
@@ -568,7 +579,7 @@ function signallerJoin(ctx: RunnerContext, trainId: number): CommandResult {
 	if (!meets) return fail("Cannot join trains at this track configuration.");
 	if (meets === "front") reverse(ctx, other);
 
-	const oldFrontLen = segLengthOf(graph, front);
+	const oldFrontLen = segLengthOf(ctx.graph, front);
 	if (train.frontM < oldFrontLen) {
 		train.frontM = oldFrontLen;
 	}

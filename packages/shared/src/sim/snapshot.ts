@@ -121,6 +121,7 @@ const train = z.object({
 	powerW: z.number(),
 	// why: sessions saved before trains could fail have none that did.
 	failed: z.boolean().default(false),
+	joinRefused: z.boolean().default(false),
 	brakeRate: z.number(),
 	maxSpeed: z.number(),
 	signallerMaxSpeed: z.number().nullable(),

@@ -149,6 +149,8 @@ export interface Train {
 	powerW: number;
 	/** why: no power until repaired, but it keeps its place in the timetable. */
 	failed: boolean;
+	/** why: RailOS says a failed train cannot join another once, and not again until it is repaired. */
+	joinRefused: boolean;
 	/** why: full-service deceleration, in m/s². */
 	brakeRate: number;
 	maxSpeed: number;
@@ -432,6 +434,8 @@ export interface TrainView {
 	/** why: whole minutes, and left out under one, as most trains have none. */
 	randomDelayMins?: number;
 	failed: boolean;
+	/** why: `wait` says "power" for a train without any, which hides the train it could join. Left out when there is none. */
+	trainAhead?: true;
 }
 
 /** why: one per exit, the earliest run still to enter there, so the view stays small however long the timetable is. */

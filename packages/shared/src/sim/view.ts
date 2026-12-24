@@ -1,6 +1,10 @@
 import { changeCheck } from "../util/change-check";
 import { actionsDue } from "./actionsDue";
-import { availableFollowOnService, canRestoreTimetable } from "./control";
+import {
+	availableFollowOnService,
+	canRestoreTimetable,
+	trainJustAhead,
+} from "./control";
 import { wholeMinutes } from "./delays";
 import { nodeOf, type RailGraph, type Seg } from "./graph";
 import { scoringBasis } from "./lateness";
@@ -31,6 +35,9 @@ function longServiceRef(t: Train): string | null {
 	return prefix ? prefix + t.headcode : null;
 }
 
+const canLookToJoin = (t: Train): boolean =>
+	t.speed <= 0 && t.control.mode === "signaller";
+
 function buildTrain(ctx: RunnerContext, t: Train): SimView["trains"][number] {
 	const { graph } = ctx;
 	const longRef = longServiceRef(t);
@@ -59,6 +66,8 @@ function buildTrain(ctx: RunnerContext, t: Train): SimView["trains"][number] {
 		callingOnAllowed: t.callingOnAllowed,
 		...(randomDelayMins > 0 && { randomDelayMins }),
 		failed: t.failed,
+		...(canLookToJoin(t) &&
+			trainJustAhead(ctx, t) && { trainAhead: true as const }),
 	};
 }
 

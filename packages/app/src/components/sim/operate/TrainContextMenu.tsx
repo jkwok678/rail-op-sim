@@ -167,7 +167,7 @@ function movementMenuItems({
 		{
 			id: "signallerJoin",
 			label: "Signaller Join",
-			enabled: canStopAction && waitingFor === "train",
+			enabled: canStopAction && train.trainAhead === true,
 			group: 2,
 		},
 		...(train.failed && alive

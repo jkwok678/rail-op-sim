@@ -36,7 +36,7 @@ Size is an estimate of production code, without tests. **S** is under 100 lines,
 | B1a | Seeded random numbers, and messages that stop the clock | M | A3, A6 | In review |
 | B1b | Random delays | M | B1a | In review |
 | B2a | Train failures and repair | M | A5, B1a | In review |
-| B2b | Rescue, and failures in the score | S | B1b, B2a | Proposed |
+| B2b | Rescue, and failures in the score | S | B1b, B2a | In review |
 | B3a | Points failures in the engine | M | B1a | Proposed |
 | B3b | Points failures on the map, and the failure setting | M | B3a | Proposed |
 | B4 | Signal failures | M | B3b | Proposed |
