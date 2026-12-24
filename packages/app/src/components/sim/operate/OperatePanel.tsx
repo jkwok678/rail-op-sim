@@ -6,6 +6,7 @@ import {
 } from "@rail-op-sim/shared";
 import { Fragment, useCallback, useMemo, useState } from "react";
 import { ActionsDue } from "#/components/sim/operate/ActionsDue";
+import { Disruptions } from "#/components/sim/operate/Disruptions";
 import { Button } from "#/components/ui/button";
 import { Spinner } from "#/components/ui/spinner";
 import {
@@ -73,6 +74,7 @@ export function OperatePanel() {
 			) : null}
 			<TrainList />
 			<ActionsDue />
+			<Disruptions />
 			<PerformanceSummary />
 			<div className="flex items-center justify-between border-t border-border px-3 py-1">
 				<span className="font-medium">Performance log</span>
@@ -438,17 +440,72 @@ const SEVERITY_CLASS: Record<IncidentSeverity, string> = {
 	error: "text-destructive",
 };
 
+function SummaryTotals({
+	summary,
+}: {
+	summary: ReturnType<typeof summarisePerformance>;
+}) {
+	return (
+		<dl className="mt-1.5 grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 border-t border-border pt-1.5">
+			{summary.incidents.map((item) => {
+				const valueText =
+					item.unit === "minutes"
+						? formatMinutes(item.value)
+						: String(item.value);
+				const valueClass =
+					item.value > 0
+						? `font-medium ${SEVERITY_CLASS[item.severity]}`
+						: "text-muted-foreground";
+				return (
+					<Fragment key={item.label}>
+						<dt className="text-muted-foreground">{item.label}</dt>
+						<dd className={`text-right tabular-nums ${valueClass}`}>
+							{valueText}
+						</dd>
+					</Fragment>
+				);
+			})}
+			{summary.unreached ? (
+				<>
+					<dt className="text-muted-foreground">
+						Locations trains failed to reach
+					</dt>
+					<dd className="text-right font-medium tabular-nums text-amber-700 dark:text-amber-300">
+						{summary.unreached.count} (average{" "}
+						{formatMinutes(summary.unreached.averageLateMins)} late)
+					</dd>
+				</>
+			) : null}
+			{summary.trainFailureHours > 0 ? (
+				<>
+					<dt className="text-muted-foreground">
+						Mean hours between train failures
+					</dt>
+					<dd className="text-right tabular-nums">
+						{summary.trainFailureHours}
+					</dd>
+				</>
+			) : null}
+			<dt className="text-muted-foreground">Maximum lateness</dt>
+			<dd className="text-right tabular-nums">
+				{formatWholeMinutes(summary.maxLateness.mins)}
+			</dd>
+		</dl>
+	);
+}
+
 function PerformanceSummary() {
 	const counters = useOperateStore((s) => s.view?.counters);
 	const scoring = useOperateStore((s) => s.view?.scoring);
 	const time = useOperateStore((s) => s.view?.time);
+	const disruptions = useOperateStore((s) => s.view?.disruptions);
 	const showSummary = useOperateStore((s) => s.showSummary);
 	const summary = useMemo(
 		() =>
-			counters && scoring && time !== undefined
-				? summarisePerformance({ time, counters, scoring })
+			counters && scoring && disruptions && time !== undefined
+				? summarisePerformance({ time, counters, scoring, disruptions })
 				: null,
-		[counters, scoring, time],
+		[counters, scoring, disruptions, time],
 	);
 	if (!summary) return null;
 
@@ -547,41 +604,7 @@ function PerformanceSummary() {
 							))}
 						</tbody>
 					</table>
-					<dl className="mt-1.5 grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 border-t border-border pt-1.5">
-						{summary.incidents.map((item) => {
-							const valueText =
-								item.unit === "minutes"
-									? formatMinutes(item.value)
-									: String(item.value);
-							const valueClass =
-								item.value > 0
-									? `font-medium ${SEVERITY_CLASS[item.severity]}`
-									: "text-muted-foreground";
-							return (
-								<Fragment key={item.label}>
-									<dt className="text-muted-foreground">{item.label}</dt>
-									<dd className={`text-right tabular-nums ${valueClass}`}>
-										{valueText}
-									</dd>
-								</Fragment>
-							);
-						})}
-						{summary.unreached ? (
-							<>
-								<dt className="text-muted-foreground">
-									Locations trains failed to reach
-								</dt>
-								<dd className="text-right font-medium tabular-nums text-amber-700 dark:text-amber-300">
-									{summary.unreached.count} (average{" "}
-									{formatMinutes(summary.unreached.averageLateMins)} late)
-								</dd>
-							</>
-						) : null}
-						<dt className="text-muted-foreground">Maximum lateness</dt>
-						<dd className="text-right tabular-nums">
-							{formatWholeMinutes(summary.maxLateness.mins)}
-						</dd>
-					</dl>
+					<SummaryTotals summary={summary} />
 					{summary.maxLateness.line ? (
 						<p className="mt-0.5 text-muted-foreground">
 							{summary.maxLateness.line}

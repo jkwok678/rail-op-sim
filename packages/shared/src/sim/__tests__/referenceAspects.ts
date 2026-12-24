@@ -72,7 +72,8 @@ function setRouteAspects(
 			ahead = BLOCKED;
 		}
 		if (isFacingSignal(graph, seg)) {
-			const aspect = behind(ahead);
+			const failed = state.failures.some((f) => f.node === seg.node);
+			const aspect = failed ? RED : behind(ahead);
 			aspects[seg.node] = aspect;
 			ahead = pastSignal(graph, seg.node, aspect);
 		}

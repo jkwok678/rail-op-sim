@@ -27,6 +27,7 @@ const view = (over: Partial<SimView> = {}): SimView =>
 				aspect: 2,
 				aspects: 4,
 				callingOn: false,
+				failed: false,
 			},
 			{
 				gx: 5,
@@ -35,6 +36,7 @@ const view = (over: Partial<SimView> = {}): SimView =>
 				aspect: 0,
 				aspects: 4,
 				callingOn: false,
+				failed: false,
 			},
 		],
 		points: [{ gx: 4, gy: 0, subtype: "SWITCH3", a: 3, b: 5 }],
@@ -99,12 +101,15 @@ function createTestSource(): {
 	setView: (next: SimView | null) => void;
 	setMarks: (next: { gx: number; gy: number }[]) => void;
 	setLongRefs: (next: boolean) => void;
+	setDark: (next: boolean) => void;
 	reset: () => void;
 } {
 	let mode: "railway" | "operate" = "operate";
 	let currentView: SimView | null = null;
 	let marks: { gx: number; gy: number }[] = [];
 	let longRefsOn = false;
+	let dark = false;
+	const darkListeners = new Set<() => void>();
 	const longRefListeners = new Set<() => void>();
 	const modeListeners = new Set<() => void>();
 	const viewListeners = new Set<() => void>();
@@ -132,6 +137,11 @@ function createTestSource(): {
 				markListeners.add(onChange);
 				return () => markListeners.delete(onChange);
 			},
+			isDark: () => dark,
+			subscribeDark: (onChange) => {
+				darkListeners.add(onChange);
+				return () => darkListeners.delete(onChange);
+			},
 		},
 		setMode(next) {
 			if (next === mode) return;
@@ -141,6 +151,10 @@ function createTestSource(): {
 		setLongRefs(next) {
 			longRefsOn = next;
 			for (const listener of longRefListeners) listener();
+		},
+		setDark(next) {
+			dark = next;
+			for (const listener of darkListeners) listener();
 		},
 		setMarks(next) {
 			marks = next;
@@ -156,6 +170,7 @@ function createTestSource(): {
 			currentView = null;
 			marks = [];
 			longRefsOn = false;
+			dark = false;
 		},
 	};
 }
@@ -475,6 +490,62 @@ describe("attachOperateLayers", () => {
 		expect(rings().bounds.width).toBeGreaterThan(0);
 		testSource.setMarks([]);
 		expect(rings().bounds.width).toBe(0);
+	});
+
+	describe("failed points", () => {
+		const failed = (over: Partial<SimView> = {}) =>
+			view({
+				pendingRoute: null,
+				levelCrossings: [],
+				failures: [{ gx: 4, gy: 0, kind: "points", repair: "unknown" }],
+				...over,
+			});
+		const outline = () => childOf(layer(world, "failures"), 0, Graphics);
+		const solid = () => childOf(layer(world, "failures"), 1, Graphics);
+		/** What shows at each of the next four flashes. */
+		const flashes = () =>
+			Array.from({ length: 4 }, () => {
+				vi.advanceTimersByTime(250);
+				return [outline().visible, solid().visible];
+			});
+
+		it("have a steady square over their cell, until repaired", () => {
+			testSource.setView(failed());
+			const { minX, maxX, minY, maxY } = outline().bounds;
+			const { x, y } = gridToWorld(4, 0);
+			expect((minX + maxX) / 2).toBeCloseTo(x);
+			expect((minY + maxY) / 2).toBeCloseTo(y);
+			expect(maxX - minX).toBeCloseTo(CELL_SIZE);
+			expect(flashes()).toEqual(Array(4).fill([true, false]));
+			testSource.setView(failed({ failures: [] }));
+			expect(drawn(world, "failures")).toBe(false);
+		});
+
+		it("flash a solid square when zoomed out, and are steady after zooming in", () => {
+			testSource.setView(failed());
+			world.scale.set(DEFAULT_MIN_ZOOM);
+			expect(flashes()).toEqual([
+				[false, false],
+				[false, true],
+				[false, false],
+				[false, true],
+			]);
+			world.scale.set(DEFAULT_ZOOM);
+			expect(flashes()).toEqual(Array(4).fill([true, false]));
+		});
+
+		it("are black on a light map and white on a dark one", () => {
+			const container = layer(world, "failures");
+			expect(container.tint).toBe(0x000000);
+			testSource.setDark(true);
+			expect(container.tint).toBe(0xffffff);
+		});
+
+		it("are not shown outside operate mode", () => {
+			testSource.setView(failed());
+			testSource.setMode("railway");
+			expect(drawn(world, "failures")).toBe(false);
+		});
 	});
 
 	describe("locked track", () => {

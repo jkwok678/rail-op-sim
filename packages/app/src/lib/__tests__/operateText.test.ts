@@ -25,6 +25,7 @@ const train = (over: Partial<TrainView>): TrainView => ({
 	followOnServiceRef: null,
 	reminder: null,
 	callingOnAllowed: false,
+	failed: false,
 	...over,
 });
 
@@ -60,6 +61,13 @@ describe("operate panel words", () => {
 		expect(trainStatusLabel(train({ status: "waiting", wait: "power" }))).toBe(
 			"No power",
 		);
+	});
+
+	it("says a train has failed until it is wrecked", () => {
+		const failed = train({ failed: true });
+		expect(trainStatusLabel(failed)).toBe("Failed");
+		expect(needsAttention(failed)).toBe(true);
+		expect(trainStatusLabel({ ...failed, status: "crashed" })).toBe("Crashed");
 	});
 
 	it("flags trains that need the signaller", () => {

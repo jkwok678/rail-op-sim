@@ -6,8 +6,9 @@ import { createHeatmapLayer } from "#/renderer/layers/HeatmapLayer";
 
 export function mountPlacementController() {
 	const layers = stubLayers();
+	const canvas = document.createElement("canvas");
 	const controller = new PlacementController({
-		app: { canvas: document.createElement("canvas") },
+		app: { canvas },
 		world: new Container(),
 		trackLayer: layers.track,
 		elementLayer: layers.element,
@@ -28,5 +29,9 @@ export function mountPlacementController() {
 			visibleRect: () => null,
 		},
 	});
-	return { controller, loadFromData: vi.spyOn(controller, "loadFromData") };
+	return {
+		canvas,
+		controller,
+		loadFromData: vi.spyOn(controller, "loadFromData"),
+	};
 }

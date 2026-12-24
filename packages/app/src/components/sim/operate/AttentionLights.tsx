@@ -9,6 +9,7 @@ import {
 	TrafficSignal,
 	TrainSimple,
 	Warning,
+	Wrench,
 } from "@phosphor-icons/react";
 import { useMemo } from "react";
 import { Button } from "#/components/ui/button";
@@ -46,6 +47,12 @@ const LIGHTS: Record<AttentionLight, LightInfo> = {
 		hint: "A train has passed a signal at danger.",
 		icon: Siren,
 		colour: "text-yellow-600 dark:text-yellow-400",
+	},
+	failed: {
+		label: "Train failed",
+		hint: "A train has failed. Once it has stopped, take signaller control and repair it.",
+		icon: Wrench,
+		colour: "text-orange-600 dark:text-orange-400",
 	},
 	callOn: {
 		label: "Train waiting to be called on",

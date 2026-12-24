@@ -156,8 +156,11 @@ function withView(s: OperateState, view: SimView): Partial<OperateState> {
 			? "none"
 			: s.warningResume;
 	const live = new Set((view.trains ?? []).map((t) => t.id));
+	// why: a message takes the menu away, as the engine refuses every order until it is closed.
 	const trainMenu =
-		s.trainMenu && !live.has(s.trainMenu.trainId) ? null : s.trainMenu;
+		s.trainMenu && !view.message && live.has(s.trainMenu.trainId)
+			? s.trainMenu
+			: null;
 	const trainDialog =
 		s.trainDialog && !live.has(s.trainDialog.trainId) ? null : s.trainDialog;
 	// why: rows of trains that have left would otherwise stay in the tooltip forever.
@@ -248,3 +251,13 @@ export const useOperateStore = create<OperateState>((set) => ({
 	toggleActionsDue: () => set((s) => ({ showActionsDue: !s.showActionsDue })),
 	reset: () => set({ ...initial }),
 }));
+
+/** why: one answer for the keys and for Escape, so neither can act behind a dialog the other yields to. */
+export const operateDialogOpen = ({
+	trainDialog,
+	lockPrompt,
+	view,
+}: OperateState): boolean =>
+	trainDialog !== null ||
+	lockPrompt !== null ||
+	(view?.message ?? null) !== null;

@@ -1,5 +1,11 @@
 export { SIM_DT, SPEEDS, stepSpeed } from "./clock";
 export {
+	DISRUPTION_LEVELS,
+	type DisruptionLevel,
+	type FailureKind,
+	type RepairBand,
+} from "./disruptions";
+export {
 	createEngine,
 	type Engine,
 	type EngineOptions,
@@ -40,7 +46,9 @@ export type {
 	BarrierState,
 	CommandResult,
 	Counters,
+	DisruptionsView,
 	ExitArrivalView,
+	FailureView,
 	LogLevel,
 	LogLine,
 	MaxLateness,
@@ -51,6 +59,7 @@ export type {
 	SignallerMode,
 	SignallerOrder,
 	SimCommand,
+	SimMessage,
 	SimState,
 	SimView,
 	SimViewChanges,

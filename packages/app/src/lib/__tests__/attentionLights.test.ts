@@ -18,6 +18,16 @@ describe("trainAttention", () => {
 		expect(trainAttention(trainView({ status: "spad" }))).toBe("spad");
 	});
 
+	it("lights a failed train even as it coasts, unless it is wrecked", () => {
+		expect(trainAttention(trainView({ failed: true }))).toBe("failed");
+		expect(
+			trainAttention(trainView({ failed: true, status: "dwelling" })),
+		).toBe("failed");
+		expect(trainAttention(trainView({ failed: true, status: "crashed" }))).toBe(
+			"crash",
+		);
+	});
+
 	it("lights a train stopped at a signal, or the call-on light if it can be called on", () => {
 		const stopped = { status: "waiting", wait: "signal" } as const;
 		expect(trainAttention(trainView(stopped))).toBe("signalStop");

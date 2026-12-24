@@ -47,6 +47,18 @@ describe("TrainInfoTooltip", () => {
 		expect(tip.textContent).not.toContain("·");
 	});
 
+	it("gives the random delay only when there is one", () => {
+		expect(show().textContent).not.toContain("random delay");
+		cleanup();
+		expect(show({ randomDelayMins: 4 }).textContent).toContain(
+			"Total random delay 4 minutes",
+		);
+		cleanup();
+		expect(show({ randomDelayMins: 1 }).textContent).toMatch(
+			/Total random delay 1 minute(?!s)/,
+		);
+	});
+
 	it("follows the pointer", () => {
 		const tip = show({ screenX: 100, screenY: 200 });
 		expect(tip.style.left).toBe("114px");

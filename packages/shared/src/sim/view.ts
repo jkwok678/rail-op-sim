@@ -1,6 +1,12 @@
 import { changeCheck } from "../util/change-check";
 import { actionsDue } from "./actionsDue";
-import { availableFollowOnService, canRestoreTimetable } from "./control";
+import {
+	availableFollowOnService,
+	canRestoreTimetable,
+	trainJustAhead,
+} from "./control";
+import { wholeMinutes } from "./delays";
+import { failureKind, hasFailed, repairBand } from "./failures";
 import { nodeOf, type RailGraph, type Seg } from "./graph";
 import { scoringBasis } from "./lateness";
 import {
@@ -30,9 +36,13 @@ function longServiceRef(t: Train): string | null {
 	return prefix ? prefix + t.headcode : null;
 }
 
+const canLookToJoin = (t: Train): boolean =>
+	t.speed <= 0 && t.control.mode === "signaller";
+
 function buildTrain(ctx: RunnerContext, t: Train): SimView["trains"][number] {
 	const { graph } = ctx;
 	const longRef = longServiceRef(t);
+	const randomDelayMins = wholeMinutes(t.delayS);
 	return {
 		id: t.id,
 		headcode: t.headcode,
@@ -55,6 +65,10 @@ function buildTrain(ctx: RunnerContext, t: Train): SimView["trains"][number] {
 		followOnServiceRef: availableFollowOnService(ctx, t)?.nextRef ?? null,
 		reminder: t.reminder,
 		callingOnAllowed: t.callingOnAllowed,
+		...(randomDelayMins > 0 && { randomDelayMins }),
+		failed: t.failed,
+		...(canLookToJoin(t) &&
+			trainJustAhead(ctx, t) && { trainAhead: true as const }),
 	};
 }
 
@@ -67,6 +81,7 @@ function buildSignals({ graph, state }: RunnerContext): SimView["signals"] {
 			aspect: state.aspects[n.id] ?? 0,
 			aspects: n.signalAspects,
 			callingOn: state.callingOnSignals.includes(n.id),
+			failed: hasFailed(state, n.id),
 		}));
 }
 
@@ -130,12 +145,31 @@ function buildPendingRoute({
 		: null;
 }
 
+function buildDisruptions({ state }: RunnerContext): SimView["disruptions"] {
+	return {
+		delays: state.delayMode,
+		trainFailureHours: state.trainFailureHours,
+		failures: state.failureMode,
+	};
+}
+
+function buildFailures({ graph, state }: RunnerContext): SimView["failures"] {
+	return state.failures.flatMap((failure) => {
+		const node = nodeOf(graph, failure.node);
+		const kind = failureKind(node);
+		return kind
+			? [{ ...node.cell, kind, repair: repairBand(failure, state.time) }]
+			: [];
+	});
+}
+
 function buildMoving(ctx: RunnerContext) {
 	const { state } = ctx;
 	return {
 		time: state.time,
 		run: state.run,
 		speed: state.speed,
+		message: state.messages[0] ?? null,
 		trains: state.trains.map((t) => buildTrain(ctx, t)),
 		counters: { ...state.counters },
 	};
@@ -157,6 +191,8 @@ export function buildView(
 		arrivals: nextExitArrivals(ctx, entrants),
 		actionsDue: actionsDue(ctx, entrants),
 		scoring: scoringBasis(ctx, maxLateness()),
+		disruptions: buildDisruptions(ctx),
+		failures: buildFailures(ctx),
 	};
 }
 
@@ -174,6 +210,8 @@ export function trackViewChanges(
 	const arrivalsChanged = changeCheck();
 	const actionsDueChanged = changeCheck();
 	const scoringChanged = changeCheck();
+	const disruptionsChanged = changeCheck();
+	const failuresChanged = changeCheck();
 
 	const drain = (): SimViewChanges => {
 		const { state } = ctx;
@@ -181,9 +219,16 @@ export function trackViewChanges(
 		const arrivals = nextExitArrivals(ctx, entrants);
 		const due = actionsDue(ctx, entrants);
 		const scoring = scoringBasis(ctx, maxLateness());
+		const disruptions = buildDisruptions(ctx);
+		const failures = buildFailures(ctx);
 		return {
 			...buildMoving(ctx),
-			...(signalsChanged([...state.aspects, ...state.callingOnSignals]) && {
+			// why: a signal can fail while it is red, which moves no aspect.
+			...(signalsChanged([
+				...state.aspects,
+				...state.callingOnSignals,
+				...state.failures,
+			]) && {
 				signals: buildSignals(ctx),
 			}),
 			...(pointsChanged([...state.lies]) && { points: buildPoints(ctx) }),
@@ -218,7 +263,12 @@ export function trackViewChanges(
 				arrivals,
 			}),
 			...(actionsDueChanged(
-				due.flatMap((a) => [a.headcode, a.due, ...Object.values(a.where)]),
+				due.flatMap((a) => [
+					a.headcode,
+					a.due,
+					a.delayed,
+					...Object.values(a.where),
+				]),
 			) && { actionsDue: due }),
 			...(scoringChanged([
 				scoring.unreached.count,
@@ -227,6 +277,10 @@ export function trackViewChanges(
 				scoring.maxLateness.line,
 				...scoring.crossingsDownSince,
 			]) && { scoring }),
+			...(disruptionsChanged(Object.values(disruptions)) && { disruptions }),
+			...(failuresChanged(failures.flatMap((f) => Object.values(f))) && {
+				failures,
+			}),
 		};
 	};
 	drain();

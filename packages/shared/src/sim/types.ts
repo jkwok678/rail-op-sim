@@ -5,7 +5,9 @@
 
 import type { SimTime } from "../railway/timetable/time";
 import type { Cell, ServiceRef } from "../railway/timetable/types";
+import type { DisruptionLevel, FailureKind, RepairBand } from "./disruptions";
 import type { NodeId, Seg } from "./graph";
+import type { RandomState } from "./random";
 
 /** why: RailOS `Level2OperMode`: set up, running, or stopped part way. */
 export type RunState = "prestart" | "running" | "paused";
@@ -145,6 +147,10 @@ export interface Train {
 	massKg: number;
 	/** why: the engine's own output, as the timetable gives it. Less than this reaches the rail. */
 	powerW: number;
+	/** why: no power until repaired, but it keeps its place in the timetable. */
+	failed: boolean;
+	/** why: RailOS says a failed train cannot join another once, and not again until it is repaired. */
+	joinRefused: boolean;
 	/** why: full-service deceleration, in m/s². */
 	brakeRate: number;
 	maxSpeed: number;
@@ -169,6 +175,8 @@ export interface Train {
 	callingOn: boolean;
 	/** why: the red signal this train was called on past. Cleared once the train has entered past it. */
 	allowedCallOnNode: NodeId | null;
+	/** why: seconds of random delay the train still has. It goes with it to later stops, and into its next service. */
+	delayS: number;
 	working: TrainWorking;
 }
 
@@ -180,6 +188,19 @@ export interface LogLine {
 	text: string;
 	/** why: set only on a line RailOS also shows over the map. Sessions saved before this have none, so they replay nothing. */
 	screen?: string | undefined;
+}
+
+/** why: a message box in RailOS. The clock waits until the player closes it. */
+export interface SimMessage {
+	id: number;
+	text: string;
+}
+
+/** why: what failed follows from the node, so it is not said here. */
+export interface Failure {
+	node: NodeId;
+	failedAt: SimTime;
+	repairAt: SimTime;
 }
 
 /** why: RailOS performance counters. Minutes are whole minutes, matching the operate display. */
@@ -219,6 +240,9 @@ export interface Counters {
 	 * past the allowance.
 	 */
 	excessLcDownMins: number;
+	/** why: the random delay each train had as it departed. The score takes it off the lateness, as it is not the player's fault. */
+	randomDelayMins: number;
+	trainFailures: number;
 }
 
 /**
@@ -295,6 +319,21 @@ export interface SimState {
 	 */
 	takenOver: WorkingRef[] | null;
 	counters: Counters;
+	/** why: in the state, so a replay or a resumed session draws the same numbers. */
+	random: RandomState;
+	/** why: oldest first. While there is one, the engine takes no steps. */
+	messages: SimMessage[];
+	nextMessageId: number;
+	delayMode: DisruptionLevel;
+	/** why: a delay to any train rules out another for five minutes. */
+	lastDelayAt: SimTime | null;
+	/** why: the mean hours between failures of one train, or 0 for never. */
+	trainFailureHours: number;
+	/** why: how often points, signals and track fail. Trains have a setting of their own. */
+	failureMode: DisruptionLevel;
+	failures: Failure[];
+	/** why: a restriction is rolled for once a minute, so a save must say when it last was. */
+	trackCheckedAt: SimTime;
 }
 
 export type SimCommand =
@@ -302,6 +341,9 @@ export type SimCommand =
 	| { type: "pause" }
 	| { type: "setSpeed"; speed: number }
 	| { type: "jumpClock"; minutes: number }
+	| { type: "acknowledge"; id: number }
+	| { type: "setDelayMode"; mode: DisruptionLevel }
+	| { type: "setFailureMode"; mode: DisruptionLevel }
 	| { type: "checkRouteStart"; at: Cell; kind: RouteKind }
 	| {
 			type: "setRoute";
@@ -339,15 +381,18 @@ export type SimCommand =
 			index: number;
 			/** why: for a stop with two different times, remind at the departure and not the arrival. */
 			departure: boolean;
-	  };
+	  }
+	| { type: "setTrainFailureRate"; hours: number }
+	| { type: "repairTrain"; trainId: number };
 
 /**
  * why: a refusal always carries a message; a success only does when there is something to say.
  * `canLock` is set on the one refusal that sending the same cancel again with `lock: true` would turn into a lock, so a client need not read the message to know.
+ * `announced` is set when a message box and the warnings already say the same, so a client need not say it again.
  */
 export type CommandResult =
 	| { ok: true; message?: string }
-	| { ok: false; message: string; canLock?: true };
+	| { ok: false; message: string; canLock?: true; announced?: true };
 
 export interface ViewSeg {
 	gx: number;
@@ -400,6 +445,11 @@ export interface TrainView {
 	followOnServiceRef: string | null;
 	reminder: string | null;
 	callingOnAllowed: boolean;
+	/** why: whole minutes, and left out under one, as most trains have none. */
+	randomDelayMins?: number;
+	failed: boolean;
+	/** why: `wait` says "power" for a train without any, which hides the train it could join. Left out when there is none. */
+	trainAhead?: true;
 }
 
 /** why: one per exit, the earliest run still to enter there, so the view stays small however long the timetable is. */
@@ -418,12 +468,31 @@ export interface ActionDueView {
 	due: "now" | number;
 	/** why: a train's cell would change as it runs, so it is found by its id. One still to enter has only its exit. */
 	where: { trainId: number } | Cell;
+	/** why: marks a train with a random delay. Left out otherwise. */
+	delayed?: true;
+}
+
+/** why: the settings for things going wrong, which the player sees and changes in one place. */
+export interface DisruptionsView {
+	delays: DisruptionLevel;
+	trainFailureHours: number;
+	failures: DisruptionLevel;
+}
+
+export interface FailureView {
+	gx: number;
+	gy: number;
+	kind: FailureKind;
+	/** why: a band and not a time, so it is only sent again when it reads differently. */
+	repair: RepairBand;
 }
 
 export interface SimView {
 	time: SimTime;
 	run: RunState;
 	speed: number;
+	/** why: only the oldest, as they are shown one after the other. */
+	message: SimMessage | null;
 	signals: {
 		gx: number;
 		gy: number;
@@ -432,6 +501,7 @@ export interface SimView {
 		aspect: number;
 		aspects: number;
 		callingOn: boolean;
+		failed: boolean;
 	}[];
 	/** why: `a`–`b` is the rail the points lie on, which is what the route locked. */
 	points: { gx: number; gy: number; subtype: string; a: number; b: number }[];
@@ -453,6 +523,8 @@ export interface SimView {
 	actionsDue: ActionDueView[];
 	counters: Counters;
 	scoring: ScoringBasis;
+	disruptions: DisruptionsView;
+	failures: FailureView[];
 }
 
 /** why: these sit still for most of a session, while the clock, trains and counters move on nearly every step. */
@@ -465,7 +537,9 @@ type SteadySection =
 	| "pendingRoute"
 	| "arrivals"
 	| "actionsDue"
-	| "scoring";
+	| "scoring"
+	| "disruptions"
+	| "failures";
 
 /** why: laid over the view it follows, this gives the next one. A steady section that is missing has not changed. */
 export type SimViewChanges = Omit<SimView, SteadySection> &

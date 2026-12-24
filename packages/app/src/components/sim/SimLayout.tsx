@@ -10,6 +10,7 @@ import { AreaPanel } from "./AreaPanel";
 import { CanvasCrash } from "./CanvasCrash";
 import { ElementPanel } from "./ElementPanel";
 import { ExitInfoTooltip } from "./ExitInfoTooltip";
+import { FailureInfoTooltip } from "./FailureInfoTooltip";
 import { ImportWarningsNotice } from "./ImportWarningsNotice";
 import { ModeGateNotice } from "./ModeGateNotice";
 import { ModeSwitcher } from "./ModeSwitcher";
@@ -17,6 +18,7 @@ import { NameElementDialog } from "./NameElementDialog";
 import { AttentionLights } from "./operate/AttentionLights";
 import { LockRouteDialog } from "./operate/LockRouteDialog";
 import { OperatePanel } from "./operate/OperatePanel";
+import { SimMessageDialog } from "./operate/SimMessageDialog";
 import { TrainContextMenu } from "./operate/TrainContextMenu";
 import { TrainDialogs } from "./operate/TrainDialogs";
 import { WarningLines } from "./operate/WarningLines";
@@ -147,6 +149,12 @@ function ModeSidePanel({ mode }: { mode: AppMode }) {
 					<TrainDialogs />
 					<LockRouteDialog />
 				</ErrorBoundary>
+				<ErrorBoundary
+					name="The message"
+					fallback={(args) => <PanelCrash name="The message" {...args} />}
+				>
+					<SimMessageDialog />
+				</ErrorBoundary>
 			</>
 		);
 	}
@@ -231,6 +239,7 @@ export function SimLayout() {
 						<TrackInfoTooltip />
 						<TrainInfoTooltip />
 						<ExitInfoTooltip />
+						<FailureInfoTooltip />
 					</ErrorBoundary>
 				</div>
 				<ModeSidePanel mode={mode} />

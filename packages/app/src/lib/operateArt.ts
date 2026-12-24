@@ -176,11 +176,13 @@ export function signalArt(
 	aspect: number,
 	capability: number,
 	callingOn = false,
+	failed = false,
 ): string[] | null {
 	const lamp = signalLamp(aspect, capability);
 	if (capability === SignalAspect.SHUNT) {
 		const red = SHUNT_SVG_MAP[subtype];
 		if (!red) return null;
+		if (failed) return [red.replace(/Red\.svg$/, "Failed.svg")];
 		return [
 			lamp === "red" && !callingOn
 				? red
@@ -189,6 +191,8 @@ export function signalArt(
 	}
 	const base = SVG_MAP[subtype];
 	if (!base || !subtype.startsWith("SIGNAL")) return null;
+	// why: RailOS draws a failed signal the same whether or not it is calling a train on.
+	if (failed) return [`${stem(base)}Failed.svg`];
 	if (callingOn) {
 		return [base, `${stem(base)}CallingOn.svg`];
 	}
@@ -236,7 +240,13 @@ export function operateArt(view: SimView | null): Map<string, string[]> {
 	const art = new Map<string, string[]>();
 	if (!view) return art;
 	for (const s of view.signals) {
-		const files = signalArt(s.subtype, s.aspect, s.aspects, s.callingOn);
+		const files = signalArt(
+			s.subtype,
+			s.aspect,
+			s.aspects,
+			s.callingOn,
+			s.failed,
+		);
 		if (files) art.set(cellKey(s.gx, s.gy), files);
 	}
 	for (const p of view.points) {

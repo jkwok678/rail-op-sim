@@ -38,6 +38,7 @@ import {
 } from "#/editor/tools/Tool";
 import { debugLog } from "#/lib/debugLogger";
 import { buildHoveredExitInfo } from "#/lib/exitInfo";
+import { failureText } from "#/lib/failureText";
 import { worldToGrid } from "#/lib/grid";
 import { buildHoveredTrackInfo } from "#/lib/trackInfo";
 import { buildHoveredTrainInfo, findTrainAt } from "#/lib/trainInfo";
@@ -447,6 +448,17 @@ export class PlacementController {
 					this.lastPointer.clientY,
 				);
 			}
+			if (
+				state.view?.failures !== prevState.view?.failures &&
+				this.lastPointer
+			) {
+				const { clientX, clientY } = this.lastPointer;
+				this.updateFailureHoverTooltip(
+					this.screenToGrid(clientX, clientY),
+					clientX,
+					clientY,
+				);
+			}
 		});
 
 		this.unsubMode = this.stores.mode.subscribe((state, prevState) => {
@@ -457,6 +469,7 @@ export class PlacementController {
 				const editor = this.stores.editor.getState();
 				editor.setHoveredTrainInfo(null);
 				editor.setHoveredExitInfo(null);
+				editor.setHoveredFailureInfo(null);
 			}
 		});
 
@@ -630,6 +643,7 @@ export class PlacementController {
 		editor.setHoveredTrackInfo(null);
 		editor.setHoveredTrainInfo(null);
 		editor.setHoveredExitInfo(null);
+		editor.setHoveredFailureInfo(null);
 	}
 
 	private findHoveredTrain(hoverCell: { gx: number; gy: number }) {
@@ -675,6 +689,24 @@ export class PlacementController {
 		return info !== null;
 	}
 
+	/** why: shown whatever the tooltip settings say, as nothing else tells the player when the track will be back. */
+	private updateFailureHoverTooltip(
+		{ gx, gy }: { gx: number; gy: number },
+		screenX: number,
+		screenY: number,
+	): void {
+		const operating = this.stores.mode.getState().mode === "operate";
+		const failures = this.stores.operate.getState().view?.failures ?? [];
+		const failure = operating
+			? failures.find((f) => f.gx === gx && f.gy === gy)
+			: undefined;
+		const editor = this.stores.editor.getState();
+		if (!failure && !editor.hoveredFailureInfo) return;
+		editor.setHoveredFailureInfo(
+			failure ? { text: failureText(failure), screenX, screenY } : null,
+		);
+	}
+
 	private updateTrackHoverTooltip(
 		hoverCell: { gx: number; gy: number },
 		blockedByTrain: boolean,
@@ -705,9 +737,10 @@ export class PlacementController {
 		const { showTrainInfo, showTrainTimetable } = editor;
 		const showTrackInfo = isTrackInfoShown(editor);
 		const wantTrainHover = showTrainInfo || showTrainTimetable;
+		const hoverCell = cell ?? this.screenToGrid(clientX, clientY);
+		this.updateFailureHoverTooltip(hoverCell, clientX, clientY);
 		if (!showTrackInfo && !wantTrainHover) return;
 
-		const hoverCell = cell ?? this.screenToGrid(clientX, clientY);
 		const train = wantTrainHover ? this.findHoveredTrain(hoverCell) : null;
 		if (wantTrainHover) {
 			this.updateTrainHoverTooltip(

@@ -24,6 +24,7 @@ function makeTrain(over: Partial<TrainView> = {}): TrainView {
 		followOnServiceRef: null,
 		reminder: null,
 		callingOnAllowed: false,
+		failed: false,
 		...over,
 	};
 }
@@ -63,6 +64,14 @@ describe("buildHoveredTrainInfo", () => {
 			screenX: 100,
 			screenY: 200,
 		});
+	});
+
+	it("carries the random delay, unless basic info is off", () => {
+		const train = makeTrain({ randomDelayMins: 4 });
+		expect(buildHoveredTrainInfo(train, 0, 0).randomDelayMins).toBe(4);
+		expect(
+			buildHoveredTrainInfo(train, 0, 0, { showBasic: false }),
+		).not.toHaveProperty("randomDelayMins");
 	});
 
 	it("maps empty description and next to null", () => {

@@ -72,7 +72,7 @@ export class PerformanceLog {
 		time: number,
 		level: LogLevel,
 		text: string,
-		onScreen: boolean,
+		screen: string | null,
 		reminder = false,
 	): void {
 		const prefix = reminder
@@ -88,7 +88,7 @@ export class PerformanceLog {
 			text: `${clockText(time)}${prefix} ${text}`,
 		};
 		// why: the on-screen text never carries the level word, as in RailOS `Display->WarningLog`.
-		if (onScreen) line.screen = `${clockText(time)}: ${text}`;
+		if (screen !== null) line.screen = `${clockText(time)}: ${screen}`;
 		this.lines.push(line);
 	}
 
@@ -99,27 +99,32 @@ export class PerformanceLog {
 
 	/** why: RailOS `LogAction` writes `REMINDER:` for a chosen action, counts nothing differently, and shows it on screen like a warning. */
 	private addMarked(time: number, text: string, mark: LineMark): void {
-		if (mark === "reminder") this.add(time, "info", text, true, true);
-		else this.add(time, mark ? "warning" : "info", text, mark);
+		if (mark === "reminder") this.add(time, "info", text, text, true);
+		else this.add(time, mark ? "warning" : "info", text, mark ? text : null);
 	}
 
 	/** why: a warning RailOS keeps in the log only. */
 	warning(time: number, text: string): void {
-		this.add(time, "warning", text, false);
+		this.add(time, "warning", text, null);
 	}
 
 	/** why: a line RailOS also sends to `Display->WarningLog`, which is the one place the player is told while the map is in view. */
 	warningOnScreen(time: number, text: string): void {
-		this.add(time, "warning", text, true);
+		this.add(time, "warning", text, text);
 	}
 
 	error(time: number, text: string): void {
-		this.add(time, "error", text, false);
+		this.add(time, "error", text, null);
 	}
 
 	/** why: as `warningOnScreen`, for a RailOS line that is an error in the log but still shown on screen. */
 	errorOnScreen(time: number, text: string): void {
-		this.add(time, "error", text, true);
+		this.add(time, "error", text, text);
+	}
+
+	/** why: for a line whose words on screen are not the ones in the log. */
+	shown(time: number, level: LogLevel, text: string, screen: string): void {
+		this.add(time, level, text, screen);
 	}
 
 	timed(

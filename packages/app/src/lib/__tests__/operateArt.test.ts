@@ -44,6 +44,25 @@ describe("signalArt", () => {
 		]);
 	});
 
+	it("shows a failed signal the same whatever else it shows", () => {
+		for (const aspect of [0, 3]) {
+			for (const callingOn of [false, true]) {
+				expect(
+					signalArt(
+						"SIGNALUP",
+						aspect,
+						SignalAspect.FOUR_ASPECT,
+						callingOn,
+						true,
+					),
+				).toEqual(["signalUpFailed.svg"]);
+				expect(
+					signalArt("SIGNALUP", aspect, SignalAspect.SHUNT, callingOn, true),
+				).toEqual(["shuntUpFailed.svg"]);
+			}
+		}
+	});
+
 	it("ignores what is not a signal", () => {
 		expect(signalArt("STRAIGHTH", 3, SignalAspect.FOUR_ASPECT)).toBeNull();
 	});
@@ -102,6 +121,16 @@ describe("operateArt", () => {
 						aspect: 3,
 						aspects: 4,
 						callingOn: false,
+						failed: false,
+					},
+					{
+						gx: 4,
+						gy: 2,
+						subtype: "SIGNALLEFT",
+						aspect: 0,
+						aspects: 4,
+						callingOn: false,
+						failed: true,
 					},
 				],
 				points: [{ gx: -1, gy: 0, subtype: "SWITCH3", a: 3, b: 5 }],
@@ -110,6 +139,7 @@ describe("operateArt", () => {
 		expect(art).toEqual(
 			new Map([
 				["1,2", ["signalLeftGreen.svg"]],
+				["4,2", ["signalLeftFailed.svg"]],
 				["-1,0", ["switchGapped3.svg", "switchStraight3.svg"]],
 			]),
 		);
@@ -223,9 +253,13 @@ function operateArtFiles(): Set<string> {
 	const signals = Object.keys(SHUNT_SVG_MAP).flatMap((subtype) =>
 		[1, 2, 3, 4].flatMap((capability) =>
 			[0, 1, 2, 3].flatMap((aspect) =>
-				[false, true].flatMap(
-					(callingOn) =>
-						signalArt(subtype, aspect, capability, callingOn) ?? [],
+				[
+					[false, false],
+					[true, false],
+					[false, true],
+				].flatMap(
+					([callingOn, failed]) =>
+						signalArt(subtype, aspect, capability, callingOn, failed) ?? [],
 				),
 			),
 		),
@@ -255,10 +289,10 @@ describe("operate art", () => {
 	});
 
 	it("covers every signal state and points leg", () => {
-		// 8 directions × (red, yellow, double yellow, green, calling-on, shunt
-		// red, shunt white) + 32 points × (gapped, two legs) + crossings lowered
+		// 8 directions × (red, yellow, double yellow, green, calling-on, failed, shunt
+		// red, shunt white, shunt failed) + 32 points × (gapped, two legs) + crossings lowered
 		// over one track or several (2 × only, first, last; one plain), each also
 		// in its manual form.
-		expect(operateArtFiles().size).toBe(8 * 7 + 32 * 3 + 2 * (2 * 3 + 1));
+		expect(operateArtFiles().size).toBe(8 * 9 + 32 * 3 + 2 * (2 * 3 + 1));
 	});
 });

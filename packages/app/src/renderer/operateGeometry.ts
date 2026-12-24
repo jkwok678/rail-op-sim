@@ -5,6 +5,7 @@ import {
 	type ViewSeg,
 } from "@rail-op-sim/shared";
 import { CELL_SIZE, gridToWorld } from "#/lib/grid";
+import { showsFailure } from "#/lib/operateText";
 
 /**
  * why: pure, with no pixi, so the geometry can be tested on its own. A segment
@@ -261,9 +262,11 @@ const WAIT_COLORS: Record<NonNullable<TrainView["wait"]>, number> = {
 };
 
 const CALL_ON_COLOR = 0xff33ff;
+const FAILED_COLOR = 0xff6600;
 
 export function trainColor(train: TrainView): number {
 	if (train.callingOnAllowed) return CALL_ON_COLOR;
+	if (showsFailure(train)) return FAILED_COLOR;
 	return train.status === "waiting"
 		? WAIT_COLORS[train.wait ?? "station"]
 		: STATUS_COLORS[train.status];

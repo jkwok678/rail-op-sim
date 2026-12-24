@@ -17,16 +17,20 @@ import {
 } from "../railway/timetable/types";
 import { applyPatch } from "../util/patch";
 import { clearCallingOnSignal } from "./callingOn";
+import type { Chances } from "./chances";
+import { countDelay, delayDeparture } from "./delays";
 import {
 	cellKey,
-	type GraphNode,
+	type NodeId,
 	nodeAt,
 	nodeOf,
 	occKeyOf,
+	placeName,
 	type RailGraph,
 	type Seg,
 } from "./graph";
 import type { PerformanceLog } from "./log";
+import { announce } from "./messages";
 import { fouledKey, heldBy, liesAgainst, nextSeg, sameSeg } from "./occupancy";
 import { markOf } from "./reminders";
 import { lockedHolder } from "./routeLock";
@@ -68,6 +72,9 @@ export interface RunnerContext {
 	state: SimState;
 	services: ServiceIndex;
 	log: PerformanceLog;
+	chances: Chances;
+	/** why: the railway never changes, so what a speed restriction can fall on is found once. */
+	plainTrack: readonly NodeId[];
 }
 
 export function expandRuns(tt: Timetable): ServiceRun[] {
@@ -87,10 +94,6 @@ export function expandRuns(tt: Timetable): ServiceRun[] {
 			trainId: null,
 		}));
 	});
-}
-
-export function placeName(node: GraphNode): string {
-	return node.location ?? `(${node.cell.gx}, ${node.cell.gy})`;
 }
 
 export const actionsOf = (ctx: RunnerContext, w: TrainWorking): Action[] =>
@@ -681,6 +684,23 @@ export function expectedDeparture(
 	return { time: w.releaseAt ?? unbookedRelease(w), index };
 }
 
+function delayedRelease(
+	ctx: RunnerContext,
+	train: Train,
+	a: ActionOf<"stop">,
+): SimTime {
+	const w = train.working;
+	const releaseAt = stopRelease(ctx, w, a);
+	if (a.depart === undefined) return releaseAt;
+	return delayDeparture(ctx, train, {
+		location: a.location,
+		arrivedAt: w.arrivedAt,
+		booked: bookedDeparture(ctx, w, a),
+		dwell: minDwell(a) + w.extraDwell,
+		releaseAt,
+	});
+}
+
 function departFromStop(
 	ctx: RunnerContext,
 	train: Train,
@@ -688,7 +708,7 @@ function departFromStop(
 ): void {
 	const w = train.working;
 	const booked = bookedDeparture(ctx, w, a);
-	w.releaseAt ??= stopRelease(ctx, w, a);
+	w.releaseAt ??= delayedRelease(ctx, train, a);
 	if (!isClearToLeave(ctx, train, w.releaseAt)) return;
 	ctx.log.timed(
 		ctx.state.time,
@@ -703,6 +723,7 @@ function departFromStop(
 			true,
 		),
 	);
+	countDelay(ctx, train);
 	w.index++;
 	setOff(ctx, train);
 }
@@ -1277,6 +1298,7 @@ function portionTrain(
 	markTakenOver(ctx.state, service.ref, parent.working.repeat);
 	portion.massKg = massKg;
 	portion.powerW = powerW;
+	portion.failed = parent.failed;
 	portion.brakeRate = parent.brakeRate;
 	portion.maxSpeed = parent.maxSpeed;
 	portion.signallerMaxSpeed = parent.signallerMaxSpeed;
@@ -1435,7 +1457,17 @@ function joinedBy(
 		);
 		return false;
 	}
+	if (partner.failed) return false;
 	return couple(ctx, train, partner, where, a.warning);
+}
+
+function refuseJoin(ctx: RunnerContext, train: Train): void {
+	if (train.joinRefused) return;
+	train.joinRefused = true;
+	announce(ctx, {
+		level: "warning",
+		text: `${train.headcode}: A failed train can't join another under timetable control`,
+	});
 }
 
 /** why: the train being joined onto does the couple. This end only waits. */
@@ -1445,6 +1477,10 @@ function awaitJoin(
 	a: ActionOf<"finishJoin">,
 ): void {
 	if (!actionDue(ctx, train, a.time)) return;
+	if (train.failed) {
+		refuseJoin(ctx, train);
+		return;
+	}
 	const partner = joinPartner(ctx, train, a.otherRef, "joinedBy");
 	if (partner && trainsAdjacent(ctx, train, partner)) return;
 	reportOnce(train, () =>
@@ -1453,6 +1489,15 @@ function awaitJoin(
 			`${train.headcode} waiting to join ${linkedHeadcode(ctx, train, a.otherRef)} at ${standingAt(ctx, train)}`,
 		),
 	);
+}
+
+/** why: with neither part working, RailOS leaves a train that can never move. Here it keeps all its power, for a repair to bring back. */
+function joinPower(into: Train, absorbed: Train): void {
+	const working = [into, absorbed].filter(hasPower);
+	const parts = working.length > 0 ? working : [into, absorbed];
+	into.failed = parts.some((part) => part.failed);
+	into.powerW = parts.reduce((sum, part) => sum + part.powerW, 0);
+	into.joinRefused = false;
 }
 
 /** why: a timetabled join and a signaller join both fold one train into the other and remove it. */
@@ -1466,7 +1511,7 @@ export function mergeTrainInto(
 		(into.brakeRate * into.massKg + absorbed.brakeRate * absorbed.massKg) /
 		mass;
 	into.massKg = mass;
-	into.powerW += absorbed.powerW;
+	joinPower(into, absorbed);
 	into.maxSpeed = Math.min(into.maxSpeed, absorbed.maxSpeed);
 	if (absorbed.signallerMaxSpeed !== null) {
 		into.signallerMaxSpeed =

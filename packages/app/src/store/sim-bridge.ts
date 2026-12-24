@@ -255,10 +255,13 @@ export async function quietSimCommand(cmd: SimCommand): Promise<CommandResult> {
 	return active?.command(cmd) ?? { ok: false, message: "No session is open." };
 }
 
-/** why: the reply becomes the panel's notice. A silent success clears the previous one. */
+/** why: the reply becomes the panel's notice. A silent success clears the previous one, as does a refusal that has its own message box. */
 export async function simCommand(cmd: SimCommand): Promise<CommandResult> {
 	if (!active) return { ok: false, message: "No session is open." };
 	const result = await quietSimCommand(cmd);
-	useOperateStore.getState().setNotice(result.message ?? null);
+	const alreadySaid = !result.ok && result.announced;
+	useOperateStore
+		.getState()
+		.setNotice(alreadySaid ? null : (result.message ?? null));
 	return result;
 }

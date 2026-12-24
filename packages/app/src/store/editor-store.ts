@@ -101,6 +101,7 @@ export type HoveredTrainInfo = {
 	next: string | null;
 	signallerControl: boolean;
 	reminder: string | null;
+	randomDelayMins?: number;
 	timetable: TrainTimetableEntry[] | null;
 	screenX: number;
 	screenY: number;
@@ -114,6 +115,12 @@ export type HoveredExitInfo = {
 		description: string | null;
 		statusLabel: string;
 	} | null;
+	screenX: number;
+	screenY: number;
+};
+
+export type HoveredFailureInfo = {
+	text: string;
 	screenX: number;
 	screenY: number;
 };
@@ -192,6 +199,7 @@ export interface EditorState extends DisplaySettings {
 	hoveredTrackInfo: HoveredTrackInfo | null;
 	hoveredTrainInfo: HoveredTrainInfo | null;
 	hoveredExitInfo: HoveredExitInfo | null;
+	hoveredFailureInfo: HoveredFailureInfo | null;
 
 	/**
 	 * why: plain data pushed by the placement controller. Reaching into pixi
@@ -238,6 +246,7 @@ export interface EditorState extends DisplaySettings {
 	setHoveredTrackInfo: (info: HoveredTrackInfo | null) => void;
 	setHoveredTrainInfo: (info: HoveredTrainInfo | null) => void;
 	setHoveredExitInfo: (info: HoveredExitInfo | null) => void;
+	setHoveredFailureInfo: (info: HoveredFailureInfo | null) => void;
 	setTrackStatus: (status: TrackStatus | null) => void;
 	setHistoryState: (state: {
 		canUndo: boolean;
@@ -323,6 +332,7 @@ export const useEditorStore = create<EditorState>((set) => ({
 	hoveredTrackInfo: null,
 	hoveredTrainInfo: null,
 	hoveredExitInfo: null,
+	hoveredFailureInfo: null,
 	trackStatus: null,
 	historyRevision: 0,
 	canUndo: false,
@@ -461,6 +471,7 @@ export const useEditorStore = create<EditorState>((set) => ({
 	setHoveredTrackInfo: (info) => set({ hoveredTrackInfo: info }),
 	setHoveredTrainInfo: (info) => set({ hoveredTrainInfo: info }),
 	setHoveredExitInfo: (info) => set({ hoveredExitInfo: info }),
+	setHoveredFailureInfo: (info) => set({ hoveredFailureInfo: info }),
 	setTrackStatus: (status) => set({ trackStatus: status }),
 	setHistoryState: (state) =>
 		set((s) => ({ ...state, historyRevision: s.historyRevision + 1 })),

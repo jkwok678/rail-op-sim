@@ -1,15 +1,20 @@
 import { z } from "zod";
+import { DISRUPTION_LEVELS } from "./disruptions";
+import { failureKind } from "./failures";
 import type { RailGraph } from "./graph";
+import { type RandomState, seedRandom } from "./random";
 import type {
 	Counters,
 	CrossingState,
 	Departure,
+	Failure,
 	LockedRoute,
 	LogLine,
 	MaxLateness,
 	PendingRoute,
 	Route,
 	ServiceRun,
+	SimMessage,
 	SimState,
 	Train,
 	TrainControl,
@@ -116,6 +121,9 @@ const train = z.object({
 	description: z.string(),
 	massKg: z.number(),
 	powerW: z.number(),
+	// why: sessions saved before trains could fail have none that did.
+	failed: z.boolean().default(false),
+	joinRefused: z.boolean().default(false),
 	brakeRate: z.number(),
 	maxSpeed: z.number(),
 	signallerMaxSpeed: z.number().nullable(),
@@ -154,6 +162,8 @@ const train = z.object({
 	callingOnAllowed: z.boolean(),
 	callingOn: z.boolean(),
 	allowedCallOnNode: nodeId.nullable(),
+	// why: sessions saved before random delays have none.
+	delayS: z.number().default(0),
 	working,
 }) satisfies z.ZodType<Train>;
 
@@ -203,7 +213,30 @@ const counters = z.object({
 	derailments: count.default(0),
 	crashedTrains: count,
 	excessLcDownMins: count,
+	// why: sessions saved before random delays have none.
+	randomDelayMins: count.default(0),
+	// why: sessions saved before trains could fail have none that did.
+	trainFailures: count.default(0),
 }) satisfies z.ZodType<Counters>;
+
+const word = int.nonnegative();
+const random = z.tuple([
+	word,
+	word,
+	word,
+	word,
+]) satisfies z.ZodType<RandomState>;
+
+const simMessage = z.object({
+	id: int,
+	text: z.string(),
+}) satisfies z.ZodType<SimMessage>;
+
+const failure = z.object({
+	node: nodeId,
+	failedAt: time,
+	repairAt: time,
+}) satisfies z.ZodType<Failure>;
 
 const simState = z.object({
 	time,
@@ -228,6 +261,21 @@ const simState = z.object({
 	// why: sessions saved before takeovers were kept do not say which services started, so none are counted as not started.
 	takenOver: z.array(workingRef).nullable().default(null),
 	counters,
+	// why: sessions saved before random events have no generator, so they all start from the same one.
+	random: random.default(() => seedRandom(0)),
+	// why: sessions saved before messages stopped the clock have none waiting.
+	messages: z.array(simMessage).default([]),
+	nextMessageId: int.default(1),
+	// why: sessions saved before random delays play on without them.
+	delayMode: z.enum(DISRUPTION_LEVELS).default("none"),
+	lastDelayAt: time.nullable().default(null),
+	// why: sessions saved before trains could fail go on without failures.
+	trainFailureHours: int.nonnegative().default(0),
+	// why: sessions saved before anything could fail have failures off and none waiting for repair.
+	failureMode: z.enum(DISRUPTION_LEVELS).default("none"),
+	failures: z.array(failure).default([]),
+	// why: sessions saved before speed restrictions were never checked, so the first check is due at once.
+	trackCheckedAt: time.default(0),
 }) satisfies z.ZodType<SimState>;
 
 const logLine = z.object({
@@ -280,7 +328,11 @@ export function checkSnapshotFits(
 		state.aspects.length === nodes &&
 		state.crossings.length === graph.crossings.length &&
 		segsOf(state).every((s) => s.node < nodes) &&
-		state.departures.every((d) => d.exit < nodes);
+		state.departures.every((d) => d.exit < nodes) &&
+		state.failures.every(({ node: id }) => {
+			const node = graph.nodes[id];
+			return node !== undefined && failureKind(node) !== null;
+		});
 	if (!fits) {
 		throw new InvalidSnapshotError(
 			"The saved session belongs to a different railway.",

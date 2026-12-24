@@ -20,7 +20,7 @@ const runs = numRuns(100);
 /** why: a soak run with a raised `FC_NUM_RUNS` outlasts vitest's default timeout. */
 const timeout = Math.max(10_000, runs * 60);
 
-const MOVING = ["counters", "run", "speed", "time", "trains"];
+const MOVING = ["counters", "message", "run", "speed", "time", "trains"];
 
 describe.each(SCENARIOS)("$name", (scenario) => {
 	it(
@@ -84,6 +84,37 @@ describe("drainChanges", () => {
 		play(engine, [command({ type: "togglePoints", at: cell(at.gx, at.gy) })]);
 		expect(sent(engine)).toContain("points");
 		expect(sent(engine)).not.toContain("points");
+	});
+
+	it("sends failed points again only when the repair time reads differently", () => {
+		const engine = newEngine(signalledLoop);
+		const at = defined(engine.view().points[0], "points[0]");
+		const node = engine.graph.nodes.findIndex(
+			(n) => n.cell.gx === at.gx && n.cell.gy === at.gy,
+		);
+		const { time } = engine.state;
+		engine.state.failures.push({
+			node,
+			failedAt: time,
+			repairAt: time + 20 * 60,
+		});
+		play(engine, [command({ type: "run" })]);
+		const seen: unknown[] = [];
+		for (let i = 0; i <= 20 * 60; i++) {
+			const { failures } = engine.drainChanges();
+			if (failures) seen.push(failures);
+			engine.advance(1);
+		}
+		seen.push(engine.drainChanges().failures);
+		const failed = (repair: string) => [
+			{ gx: at.gx, gy: at.gy, kind: "points", repair },
+		];
+		expect(seen).toEqual([
+			failed("unknown"),
+			failed("underHalfHour"),
+			failed("underTenMinutes"),
+			[],
+		]);
 	});
 
 	const setRoute = (from: number, to: number, kind: RouteKind): Step =>

@@ -40,7 +40,7 @@ export interface EscapeContext {
 	operateRouteStart?: unknown | null;
 	operateCancelArmed?: boolean;
 	operateTrainMenuOpen?: boolean;
-	operateTrainDialogOpen?: boolean;
+	operateDialogOpen?: boolean;
 }
 
 /**
@@ -52,7 +52,7 @@ export function resolveEscape(ctx: EscapeContext): EscapeAction {
 		ctx.pendingText ||
 		ctx.pendingNameTarget ||
 		ctx.showShortcuts ||
-		ctx.operateTrainDialogOpen
+		ctx.operateDialogOpen
 	) {
 		return { type: "none" };
 	}

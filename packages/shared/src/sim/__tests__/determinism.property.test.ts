@@ -1,7 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { numRuns } from "../../testing";
-import { createEngine, type Engine } from "../engine";
+import type { Engine } from "../engine";
 import { parseEngineSnapshot } from "../snapshot";
 import {
 	advanceSeconds,
@@ -63,10 +63,10 @@ describe.each(SCENARIOS)("$name", (scenario) => {
 						const first = newEngine(scenario);
 						play(first, log.slice(0, at));
 						const saved = saveAndLoad(first);
-						const { map, timetable } = scenario.build();
-						const resumed = createEngine({ map, timetable, snapshot: saved });
+						const resumed = newEngine(scenario, saved);
 						// why: a session resumes paused, so the signaller restarts the clock only if it was running.
-						if (saved.state.run === "running") resumed.handle({ type: "run" });
+						// why: set directly, as a message waiting in the save refuses the command.
+						resumed.state.run = saved.state.run;
 						const resumedResults = play(resumed, log.slice(at));
 
 						const firstCommands = log

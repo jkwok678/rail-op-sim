@@ -69,6 +69,7 @@ describe("operate geometry", () => {
 			followOnServiceRef: null,
 			reminder: null,
 			callingOnAllowed: false,
+			failed: false,
 		});
 		expect(paths).toHaveLength(1);
 		expect(paths[0]).toHaveLength(5);
@@ -137,6 +138,7 @@ describe("operate geometry", () => {
 			followOnServiceRef: null,
 			reminder: null,
 			callingOnAllowed: false,
+			failed: false,
 		};
 		expect(trainColor({ ...base, status: "running", wait: null })).toBe(
 			0xcbd5e1,
@@ -153,6 +155,11 @@ describe("operate geometry", () => {
 		expect(trainColor({ ...base, status: "waiting", wait: "signaller" })).toBe(
 			0xfbbf24,
 		);
+		const failed = { ...base, failed: true, wait: null };
+		for (const status of ["running", "dwelling", "waiting"] as const) {
+			expect(trainColor({ ...failed, status })).toBe(0xff6600);
+		}
+		expect(trainColor({ ...failed, status: "crashed" })).toBe(0xdc2626);
 	});
 
 	it("takes the tail of a polyline", () => {

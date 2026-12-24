@@ -20,7 +20,7 @@ import { moveActionTo, nextIssueTarget, stepService } from "#/lib/timetableNav";
 import { fitToView, goHome, zoomIn, zoomOut } from "#/lib/viewportActions";
 import { useEditorStore } from "#/store/editor-store";
 import { useModeStore } from "#/store/mode-store";
-import { useOperateStore } from "#/store/operate-store";
+import { operateDialogOpen, useOperateStore } from "#/store/operate-store";
 import { useReplacePromptStore } from "#/store/replace-prompt-store";
 import { useSavesStore } from "#/store/saves-store";
 import { useTimetableStore } from "#/store/timetable-store";
@@ -55,8 +55,7 @@ function runEscape(): void {
 		operateRouteStart: operate.routeStart,
 		operateCancelArmed: operate.cancelArmed,
 		operateTrainMenuOpen: operate.trainMenu !== null,
-		operateTrainDialogOpen:
-			operate.trainDialog !== null || operate.lockPrompt !== null,
+		operateDialogOpen: operateDialogOpen(operate),
 	});
 	applyEscape[action.type]();
 }
@@ -254,9 +253,7 @@ function useOperateGateState() {
 		canCallOn: useOperateStore(
 			(s) => s.view?.trains.some((t) => t.callingOnAllowed) ?? false,
 		),
-		trainDialogOpen: useOperateStore(
-			(s) => s.trainDialog !== null || s.lockPrompt !== null,
-		),
+		operateDialogOpen: useOperateStore(operateDialogOpen),
 	};
 }
 

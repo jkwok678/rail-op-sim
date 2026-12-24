@@ -1,7 +1,7 @@
 import type { Cell } from "../railway/timetable/types";
 import { crossingChanging } from "./crossings";
 import type { NodeId, RailGraph } from "./graph";
-import { isFacingSignal, nodeAt, nodeOf } from "./graph";
+import { isFacingSignal, nodeAt, nodeOf, placeName } from "./graph";
 import {
 	ALREADY_LOCKED_MESSAGE,
 	lockedAt,
@@ -14,7 +14,7 @@ import {
 	forgetDeparture,
 	isJunction,
 } from "./routes";
-import { placeName, type RunnerContext } from "./timetable";
+import type { RunnerContext } from "./timetable";
 import type { CommandResult, Route, SimState } from "./types";
 
 const failed = (message: string): { ok: false; message: string } => ({

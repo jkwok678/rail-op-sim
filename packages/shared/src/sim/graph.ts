@@ -150,6 +150,10 @@ export function diagonalKeysOf(graph: RailGraph, seg: Seg): readonly number[] {
 	return exit === null ? [entry] : [entry, exit];
 }
 
+export function placeName(node: GraphNode): string {
+	return node.location ?? `(${node.cell.gx}, ${node.cell.gy})`;
+}
+
 export const crossingDiagonal = (key: number): number => key ^ 1;
 
 export function isFacingSignal(graph: RailGraph, seg: Seg): boolean {

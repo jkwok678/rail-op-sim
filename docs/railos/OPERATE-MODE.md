@@ -957,7 +957,8 @@ At departure-time setting (§6.5): `r = random(10000)`; if `r ≠ 0` and `r < cu
 | Moderate | 3000 | 3.0 |
 | Major | 3500 | 6.0 |
 
-Delays < 1 min are dropped, and no new delay is applied within 5 TT-minutes of the previous one for any
+The time booked at the stop comes off both the new delay and the one the train brought, so most draws come
+to nothing. What is left goes with the train to later stops (`TrainUnit.cpp:926`). Delays < 1 min are dropped, and no new delay is applied within 5 TT-minutes of the previous one for any
 train. Trains with an active knock-on delay show `+` after the headcode in Actions Due. The total random
 delay is subtracted from lateness in the performance summary.
 
@@ -984,8 +985,10 @@ without power if stationary. It then coasts at 0.03 m/s² and needs signaller co
 * **Points**: rolled on each change, manual or by route. A failed point can't move; routes needing it
   to move fail.
 * **Signals**: rolled when a timetable-mode train passes and resets the signal (not calling-on
-  signals). A failed signal stays red; only signaller control can pass it.
-* Repair time: `random(170) + 10` TT minutes. Repaired one at a time by the tick.
+  signals), and for nearly every signal along a route as it is set, from the far end back
+  (`TrackUnit.cpp:19860`). If one fails, the route is not set. A failed signal stays red; only signaller control can pass it.
+* Repair time: `random(170) + 10` TT minutes. Repaired one at a time by the tick, each with a
+  message that also stops the clock.
 * All failures log a WARNING, stop the clock with a message, and flash in zoom-out.
 
 ### 9.4 Temporary speed restrictions

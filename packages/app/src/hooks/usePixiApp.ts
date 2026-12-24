@@ -29,6 +29,15 @@ export interface UsePixiAppReturn {
 const themeKey = (): string =>
 	document.documentElement.classList.contains("dark") ? "dark" : "light";
 
+function observeTheme(onChange: () => void): () => void {
+	const observer = new MutationObserver(onChange);
+	observer.observe(document.documentElement, {
+		attributes: true,
+		attributeFilter: ["class"],
+	});
+	return () => observer.disconnect();
+}
+
 const cssVar = (name: string): string =>
 	getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
@@ -131,6 +140,8 @@ function createSceneLayers(
 						onChange();
 					}
 				}),
+			isDark: () => themeKey() === "dark",
+			subscribeDark: observeTheme,
 		},
 	);
 	return {
@@ -291,11 +302,7 @@ function attachCanvasObservers({
 	onGridVisibilityChange: (visible: boolean) => void;
 	onSignalSideChange: (onRight: boolean) => void;
 }): () => void {
-	const themeObserver = new MutationObserver(onThemeChange);
-	themeObserver.observe(document.documentElement, {
-		attributes: true,
-		attributeFilter: ["class"],
-	});
+	const stopTheme = observeTheme(onThemeChange);
 
 	const unsubDisplay = useEditorStore.subscribe((state, prev) => {
 		if (state.showGrid !== prev.showGrid) {
@@ -317,7 +324,7 @@ function attachCanvasObservers({
 
 	return () => {
 		observer.disconnect();
-		themeObserver.disconnect();
+		stopTheme();
 		unsubDisplay();
 	};
 }

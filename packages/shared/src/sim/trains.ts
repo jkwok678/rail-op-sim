@@ -14,6 +14,7 @@ import {
 	clearedCallOnNode,
 } from "./callingOn";
 import { hitsRoadTraffic } from "./crossings";
+import { FAILED_LIMIT_KMH, slowsTrains } from "./failures";
 import {
 	isFacingSignal,
 	leavesMap,
@@ -60,7 +61,14 @@ const CREEP_SPEED = 1;
 const STEP_SPEED_MS = 15 / 3.6;
 
 export type MoveEvent =
-	| { type: "entered"; train: Train; seg: Seg; from: Seg }
+	| {
+			type: "entered";
+			train: Train;
+			seg: Seg;
+			from: Seg;
+			/** why: the signal's calling-on is cleared before the event is dealt with. */
+			calledOn: boolean;
+	  }
 	| { type: "left"; train: Train; seg: Seg }
 	| { type: "stopped"; train: Train; reason: WaitReason }
 	| { type: "spad"; train: Train; seg: Seg }
@@ -82,7 +90,9 @@ const PLANNING_BRAKE_FRACTION = 0.5;
 const planningBrake = (train: Train): number =>
 	train.brakeRate * PLANNING_BRAKE_FRACTION;
 
-export const hasPower = (train: Train): boolean => train.powerW > 0;
+/** why: a failed train keeps its `powerW`, so a repair has nothing to restore. */
+export const hasPower = (train: Train): boolean =>
+	train.powerW > 0 && !train.failed;
 
 /** why: a wreck stays where it is until the signaller removes it. */
 export const isWrecked = (train: Pick<Train, "status">): boolean =>
@@ -110,6 +120,8 @@ export function trainFromSpec(
 		description,
 		massKg,
 		powerW: spec.powerKw * 1000,
+		failed: false,
+		joinRefused: false,
 		brakeRate: (spec.brakeForceTonnes * G) / spec.massTonnes,
 		maxSpeed: spec.maxSpeedKmh / 3.6,
 		signallerMaxSpeed:
@@ -128,6 +140,7 @@ export function trainFromSpec(
 		callingOnAllowed: false,
 		callingOn: false,
 		allowedCallOnNode: null,
+		delayS: 0,
 		working,
 	};
 }
@@ -180,8 +193,17 @@ function front(train: Train): Seg {
 	return seg;
 }
 
-export function speedLimit(graph: RailGraph, seg: Seg): number {
-	return (pathOf(graph, seg)?.speedKmh ?? 0) / 3.6;
+export function speedLimit(
+	graph: RailGraph,
+	state: SimState,
+	seg: Seg,
+): number {
+	const booked = pathOf(graph, seg)?.speedKmh ?? 0;
+	// why: track already slower keeps its own limit, where RailOS would raise it.
+	const limit = slowsTrains(graph, state, seg.node)
+		? Math.min(booked, FAILED_LIMIT_KMH)
+		: booked;
+	return limit / 3.6;
 }
 
 /** why: the look-ahead has to cover the braking distance from the train's current speed. */
@@ -288,7 +310,7 @@ function lookAhead(outlook: Outlook): Ahead {
 	let dist = segLength(graph, seg) - train.frontM;
 	let limit = Math.min(
 		effectiveMaxSpeed(train),
-		...train.segs.map((s) => speedLimit(graph, s)),
+		...train.segs.map((s) => speedLimit(graph, state, s)),
 	);
 	const bp = planningBrake(train);
 	const reach = horizon(train);
@@ -300,7 +322,7 @@ function lookAhead(outlook: Outlook): Ahead {
 		const reason = stopReason(outlook, seg, next);
 		if (reason) return { authority: Math.max(0, dist), reason, limit };
 		if (!next) break;
-		const lim = speedLimit(graph, next);
+		const lim = speedLimit(graph, state, next);
 		limit = Math.min(limit, Math.sqrt(lim * lim + 2 * bp * dist));
 		dist += segLength(graph, next);
 		seg = next;
@@ -565,7 +587,8 @@ function advanceFront(
 		}
 		train.frontM -= len;
 		train.segs.push(next);
-		events.push({ type: "entered", train, seg: next, from: current });
+		const calledOn = train.allowedCallOnNode === next.node;
+		events.push({ type: "entered", train, seg: next, from: current, calledOn });
 		const wasAllowed = consumeRedSignalAuthority(state, train, next.node);
 		recordEntryHazards(graph, state, train, next, wasAllowed, events);
 	}

@@ -26,6 +26,7 @@ export function simView(overrides: Partial<SimView> = {}): SimView {
 			time: 0,
 			run: "prestart" as const,
 			speed: 1,
+			message: null,
 			signals: [],
 			points: [],
 			levelCrossings: [],
@@ -37,6 +38,12 @@ export function simView(overrides: Partial<SimView> = {}): SimView {
 			actionsDue: [],
 			counters: emptyCounters(),
 			scoring: emptyScoring(),
+			disruptions: {
+				delays: "none" as const,
+				trainFailureHours: 0,
+				failures: "none" as const,
+			},
+			failures: [],
 		},
 		overrides,
 	);
@@ -61,6 +68,7 @@ export function trainView(overrides: Partial<TrainView> = {}): TrainView {
 		followOnServiceRef: null,
 		reminder: null,
 		callingOnAllowed: false,
+		failed: false,
 		...overrides,
 	};
 }

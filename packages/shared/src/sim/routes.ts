@@ -9,6 +9,7 @@ import type { Cell } from "../railway/timetable/types";
 import type { Rail } from "../railway/track/track-data";
 import { MinHeap } from "../util/min-heap";
 import { crossingChanging, isMoving, lowerCrossingsOn } from "./crossings";
+import { failsNow, hasFailed, recordFailure, signalFails } from "./failures";
 import {
 	diagonalKeysOf,
 	endsAtBuffers,
@@ -21,6 +22,7 @@ import {
 	nodeOf,
 	occKeyOf,
 	pathOf,
+	placeName,
 	type RailGraph,
 	type Seg,
 	type Step,
@@ -31,6 +33,7 @@ import {
 	fouledKey,
 	heldBy,
 	holderOf,
+	liesAgainst,
 	nextSeg,
 	pathsFrom,
 	routeKeys,
@@ -38,6 +41,7 @@ import {
 	trainKeys,
 } from "./occupancy";
 import { heldMessage, isLocked, LOCKED_MESSAGE, routeInto } from "./routeLock";
+import type { RunnerContext } from "./timetable";
 import type { CommandResult, Route, RouteKind, SimState, Train } from "./types";
 
 /** why: timetable seconds a route spends setting before it locks the rails. Below ×1 it is shortened to keep the real time, as in RailOS. */
@@ -54,6 +58,11 @@ type RouteFound =
 const failed = (message: string): { ok: false; message: string } => ({
 	ok: false,
 	message,
+});
+
+const announced = (message: string): CommandResult => ({
+	...failed(message),
+	announced: true,
 });
 
 export const followsPreferred = (kind: RouteKind): boolean =>
@@ -219,16 +228,29 @@ function findRoute(
 		return failed(blockedReason(graph, state, starts[0]) ?? "");
 	}
 	const goal = { end: endId, vias };
-	const find: Find = (mayUse, overCrossings) =>
+	const ignoringFailures: Find = (mayUse, overCrossings) =>
 		search(graph, state.lies, kind, open, goal, mayUse, overCrossings);
+	// why: failed points cannot move, so every search but the one that asks about them goes by how they lie.
+	const find: Find = (mayUse, overCrossings) =>
+		ignoringFailures(
+			(seg) => mayUse(seg) && !stuckAgainst(graph, state, seg),
+			overCrossings,
+		);
 	const segs = find(free);
 	if (segs) return withLies(graph, state, segs);
+	if (state.failures.length > 0 && ignoringFailures(free)) {
+		return failed("Points on that route have failed.");
+	}
 	return failed(
 		(kind === "auto" && find(unheld, true)
 			? "An automatic signals route cannot pass over a level crossing."
 			: heldReason(graph, state, held, find, unheld)) ??
 			noRouteReason(kind, vias.length > 0),
 	);
+}
+
+function stuckAgainst(graph: RailGraph, state: SimState, seg: Seg): boolean {
+	return hasFailed(state, seg.node) && liesAgainst(graph, state.lies, seg);
 }
 
 interface Held {
@@ -470,24 +492,62 @@ function withLies(graph: RailGraph, state: SimState, segs: Seg[]): RouteFound {
 }
 
 /**
+ * why: RailOS rolls from the far end back and passes over the last signal it
+ * finds, which does not change. Where a route ends at a signal that is the end
+ * one, which our routes stop short of.
+ */
+function signalsAlongFail(
+	ctx: RunnerContext,
+	segs: readonly Seg[],
+	to: Cell,
+): string | null {
+	const { graph } = ctx;
+	const signals = segs.filter((seg) => isFacingSignal(graph, seg)).reverse();
+	const stopsShort = segs.at(-1)?.node !== nodeAt(graph, to);
+	for (const { node } of stopsShort ? signals : signals.slice(1)) {
+		const message = signalFails(ctx, node);
+		if (message) return message;
+	}
+	return null;
+}
+
+/** why: rolled just before points move, so a refused click can never break them. The message, or null when they still work. */
+function pointsFail(
+	ctx: RunnerContext,
+	id: NodeId,
+	when: string,
+): string | null {
+	if (!failsNow(ctx, "points")) return null;
+	const message = `Points at ${placeName(nodeOf(ctx.graph, id))} failed ${when}.`;
+	recordFailure(ctx, id, message);
+	return message;
+}
+
+/**
  * why: outside prestart the route stays pending for the setting delay, longer
  * when points must move, so a train can still be refused if it occupies the
  * rails before the route locks.
  */
 export function setRoute(
-	graph: RailGraph,
-	state: SimState,
+	ctx: RunnerContext,
 	from: Cell,
 	to: Cell,
 	kind: RouteKind,
 	via: readonly Cell[] = [],
 ): CommandResult {
+	const { graph, state } = ctx;
 	if (state.run === "paused")
 		return failed("Routes cannot be set while paused.");
 	if (state.pending)
 		return failed("Wait for the last route to finish setting.");
 	const found = findRoute(graph, state, from, to, via, kind);
 	if (!found.ok) return found;
+	const signalFailure = signalsAlongFail(ctx, found.segs, to);
+	if (signalFailure) return announced(signalFailure);
+	for (const [node] of found.lies) {
+		const message = pointsFail(ctx, node, "during route setting");
+		if (message) return announced(message);
+	}
 	const route: Route = {
 		id: `R${state.nextRouteId++}`,
 		kind,
@@ -682,11 +742,8 @@ function heldPoints(
 	);
 }
 
-export function togglePoints(
-	graph: RailGraph,
-	state: SimState,
-	at: Cell,
-): CommandResult {
+export function togglePoints(ctx: RunnerContext, at: Cell): CommandResult {
+	const { graph, state } = ctx;
 	const id = nodeAt(graph, at);
 	const node = id === null ? null : nodeOf(graph, id);
 	if (node?.kind !== "switch") return failed("Those are not points.");
@@ -697,7 +754,16 @@ export function togglePoints(
 	}
 	if (state.run === "paused")
 		return failed("Points cannot be moved while paused.");
-	for (const { id } of thrown) state.lies[id] = 1 - (state.lies[id] ?? 0);
+	if (hasFailed(state, node.id))
+		return failed("Points failed, unable to change.");
+	const moving = thrown.filter(({ id }) => !hasFailed(state, id));
+	// why: both ends roll before either moves, as both may fail at once.
+	const [message] = moving.flatMap(
+		({ id }) =>
+			pointsFail(ctx, id, "during an attempt to change manually") ?? [],
+	);
+	if (message) return announced(message);
+	for (const { id } of moving) state.lies[id] = 1 - (state.lies[id] ?? 0);
 	return { ok: true };
 }
 

@@ -33,7 +33,12 @@ const WAITING: Record<NonNullable<TrainView["wait"]>, string> = {
 	power: "No power",
 };
 
+/** why: a wreck or a passed signal matters more than the failure, as in RailOS. */
+export const showsFailure = (train: TrainView): boolean =>
+	train.failed && train.status !== "spad" && !isWrecked(train);
+
 export function trainStatusLabel(train: TrainView): string {
+	if (showsFailure(train)) return "Failed";
 	switch (train.status) {
 		case "running":
 			return `${Math.round(train.speedKmh)} km/h`;
@@ -55,6 +60,7 @@ export function trainStatusLabel(train: TrainView): string {
 export function needsAttention(train: TrainView): boolean {
 	return (
 		train.signallerControl ||
+		train.failed ||
 		train.status === "spad" ||
 		isWrecked(train) ||
 		(train.status === "waiting" &&

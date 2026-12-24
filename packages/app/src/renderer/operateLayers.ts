@@ -9,6 +9,7 @@ import { crossingArt, crossingsFlashing, operateArt } from "#/lib/operateArt";
 import { every } from "#/lib/timers";
 import { ZOOMED_OUT } from "#/lib/zoomConstants";
 import type { ElementLayer } from "#/renderer/layers/ElementLayer";
+import { createFailureLayer } from "#/renderer/layers/FailureLayer";
 import { createRouteLayer } from "#/renderer/layers/RouteLayer";
 import type { TrackLayer } from "#/renderer/layers/TrackLayer";
 import { createTrainLayer } from "#/renderer/layers/TrainLayer";
@@ -26,7 +27,16 @@ export interface OperateLayersSource {
 	subscribeLongServiceRefs(onChange: () => void): () => void;
 	getRouteMarks(): readonly Cell[];
 	subscribeRouteMarks(onChange: () => void): () => void;
+	isDark(): boolean;
+	subscribeDark(onChange: () => void): () => void;
 }
+
+/** why: a failure counts at any zoom, so it changes between steady and flashing soon after a zoom. */
+const isFlashing = (view: SimView | null): boolean =>
+	view !== null &&
+	(view.pendingRoute !== null ||
+		view.failures.length > 0 ||
+		crossingsFlashing(view));
 
 export function attachOperateLayers(
 	world: Container,
@@ -36,10 +46,11 @@ export function attachOperateLayers(
 	source: OperateLayersSource,
 ): () => void {
 	const routes = createRouteLayer();
+	const failures = createFailureLayer();
 	const trains = createTrainLayer();
 	const motion = createTrainMotion();
-	// why: routes are added first so trains draw over them.
-	world.addChild(routes.container, trains.container);
+	// why: routes and failures are added first so trains draw over them.
+	world.addChild(routes.container, failures.container, trains.container);
 
 	let flashOn = true;
 	const currentView = () => (source.isOperateMode() ? source.getView() : null);
@@ -49,6 +60,7 @@ export function attachOperateLayers(
 	const routesChanged = changeCheck();
 	const lockedRoutesChanged = changeCheck();
 	const pendingRouteChanged = changeCheck();
+	const failuresChanged = changeCheck();
 
 	const drawTrains = (moved: readonly TrainView[] | null): void => {
 		if (moved) trains.draw(moved);
@@ -58,9 +70,10 @@ export function attachOperateLayers(
 
 	const syncFlashing = (): void => {
 		const view = currentView();
+		const zoomedOut = world.scale.x <= ZOOMED_OUT;
 		routes.showPendingRoute(flashOn);
+		failures.show(zoomedOut, flashOn);
 		if (crossingsChanged([view?.levelCrossings, flashOn])) {
-			const zoomedOut = world.scale.x <= ZOOMED_OUT;
 			elements.setLevelCrossingArt(crossingArt(view, flashOn, zoomedOut));
 		}
 	};
@@ -76,6 +89,9 @@ export function attachOperateLayers(
 		if (pendingRouteChanged([view?.pendingRoute])) {
 			routes.drawPendingRoute(view?.pendingRoute ?? null);
 		}
+		if (failuresChanged([view?.failures])) {
+			failures.draw(view?.failures ?? []);
+		}
 		if (trackChanged([view?.signals, view?.points])) {
 			track.setOverrides(operateArt(view));
 		}
@@ -86,20 +102,23 @@ export function attachOperateLayers(
 	};
 	const syncLongRefs = (): void =>
 		trains.showLongRefs(source.longServiceRefsShown());
+	const syncDark = (): void => failures.setDark(source.isDark());
 	const syncMode = (): void => {
 		syncView();
 		syncMarks();
 	};
 
 	syncLongRefs();
+	syncDark();
 	ticker.add(onTick);
 	const unsubView = source.subscribeView(syncView);
 	const unsubMode = source.subscribeMode(syncMode);
 	const unsubMarks = source.subscribeRouteMarks(syncMarks);
 	const unsubLongRefs = source.subscribeLongServiceRefs(syncLongRefs);
+	const unsubDark = source.subscribeDark(syncDark);
 	const stopFlashing = every(FLASH_MS, () => {
 		const view = source.getView();
-		if (!view?.pendingRoute && !crossingsFlashing(view)) return;
+		if (!isFlashing(view)) return;
 		flashOn = !flashOn;
 		syncFlashing();
 	});
@@ -110,6 +129,7 @@ export function attachOperateLayers(
 		unsubMode();
 		unsubMarks();
 		unsubLongRefs();
+		unsubDark();
 		stopFlashing();
 		track.setOverrides(new Map());
 		elements.setLevelCrossingArt(new Map());

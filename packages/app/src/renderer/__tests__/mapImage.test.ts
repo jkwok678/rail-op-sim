@@ -157,7 +157,7 @@ describe("drawMapImage", () => {
 		[
 			"operating",
 			{ kind: "operating", view, longServiceRefs: false },
-			[...RAILWAY, "routes", "trains"],
+			[...RAILWAY, "routes", "failures", "trains"],
 		],
 	])("includes the right layers when %s", (_name, content, layers) => {
 		const { renderer, drawn } = fakeRenderer((stage) => {

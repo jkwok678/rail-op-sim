@@ -1,11 +1,12 @@
 import { repeatHeadcode } from "../railway/timetable/repeats";
 import type { Action } from "../railway/timetable/types";
-import { clearCallingOnSignal } from "./callingOn";
+import { endCallingOn } from "./callingOn";
 import {
 	isFacingSignal,
 	leavesMap,
 	nodeOf,
 	occKeyOf,
+	placeName,
 	type RailGraph,
 	type Seg,
 	segLength,
@@ -19,12 +20,12 @@ import {
 	isCommand,
 	mergeTrainInto,
 	onStopped,
-	placeName,
 	type RunnerContext,
 	reverse,
 	segLengthOf,
 	trainTimetableRows,
 } from "./timetable";
+import { failurePlace } from "./trainFailures";
 import { hasPower, isWrecked } from "./trains";
 import type {
 	CommandResult,
@@ -223,6 +224,8 @@ export function handleTrainCommand(
 			return setReminder(ctx, cmd.trainId, cmd.reminder);
 		case "setActionReminder":
 			return setActionReminder(ctx, cmd.trainId, cmd.index, cmd.departure);
+		case "repairTrain":
+			return repairTrain(ctx, cmd.trainId);
 		default:
 			return null;
 	}
@@ -245,12 +248,7 @@ function takeControl(ctx: RunnerContext, trainId: number): CommandResult {
 	if (train.control.mode === "signaller")
 		return fail("Train is already under signaller control.");
 
-	train.callingOn = false;
-	train.callingOnAllowed = false;
-	if (train.allowedCallOnNode !== null) {
-		clearCallingOnSignal(ctx.state, train.allowedCallOnNode);
-		train.allowedCallOnNode = null;
-	}
+	endCallingOn(ctx.state, train);
 	const restoreLocation =
 		train.speed <= 0 && train.working.at !== null ? train.working.at : null;
 
@@ -467,6 +465,30 @@ function passRed(ctx: RunnerContext, trainId: number): CommandResult {
 	return ok();
 }
 
+function repairTrain(ctx: RunnerContext, trainId: number): CommandResult {
+	const train = requireControllableTrain(ctx, trainId, "be repaired");
+	if ("ok" in train) return train;
+	if (!train.failed) return fail("The train has not failed.");
+	if (train.control.mode !== "signaller")
+		return fail("Take signaller control before repairing the train.");
+	if (train.speed > 0)
+		return fail("Train must be stopped before it can be repaired.");
+
+	train.failed = false;
+	train.joinRefused = false;
+	// why: an order given before the failure must not send it off again by itself.
+	train.control.order = { kind: "stop" };
+	train.status = "waiting";
+	train.wait = "signaller";
+	// why: a second failure at the same stop is worth a second line.
+	train.working.heldReported = false;
+	ctx.log.info(
+		ctx.state.time,
+		`${train.headcode} failure repaired at ${failurePlace(ctx.graph, train)}`,
+	);
+	return ok();
+}
+
 function removeTrain(ctx: RunnerContext, trainId: number): CommandResult {
 	const train = findTrain(ctx, trainId);
 	if (!train) return fail("Train not found.");
@@ -516,6 +538,22 @@ function joinOrientation(other: Train, next: Seg): "front" | "rear" | null {
 	return rear && sameSeg(rear, next) ? "rear" : null;
 }
 
+/** why: the menu offers a join from the same check that carries it out. */
+export function trainJustAhead(
+	ctx: RunnerContext,
+	train: Train,
+): { other: Train; next: Seg } | null {
+	const front = train.segs.at(-1);
+	const next = front ? segJustAhead(ctx, train, front) : null;
+	if (!next) return null;
+	const { graph, state } = ctx;
+	const nextKey = occKeyOf(graph, next);
+	const other = state.trains.find(
+		(t) => t !== train && t.segs.some((s) => occKeyOf(graph, s) === nextKey),
+	);
+	return other ? { other, next } : null;
+}
+
 function signallerJoin(ctx: RunnerContext, trainId: number): CommandResult {
 	const train = requireControllableTrain(ctx, trainId, "join another train");
 	if ("ok" in train) return train;
@@ -525,15 +563,9 @@ function signallerJoin(ctx: RunnerContext, trainId: number): CommandResult {
 	const front = train.segs.at(-1);
 	if (!front) return fail("Train is not on the railway.");
 
-	const { graph, state } = ctx;
-	const next = segJustAhead(ctx, train, front);
-	if (!next) return fail("There is no train immediately ahead to join.");
-
-	const nextKey = occKeyOf(graph, next);
-	const other = state.trains.find(
-		(t) => t !== train && t.segs.some((s) => occKeyOf(graph, s) === nextKey),
-	);
-	if (!other) return fail("There is no train immediately ahead to join.");
+	const ahead = trainJustAhead(ctx, train);
+	if (!ahead) return fail("There is no train immediately ahead to join.");
+	const { other, next } = ahead;
 	if (isWrecked(other)) return fail(`Cannot join to a ${other.status} train.`);
 	if (other.speed > 0)
 		return fail("The train ahead must be stopped before joining.");
@@ -547,7 +579,7 @@ function signallerJoin(ctx: RunnerContext, trainId: number): CommandResult {
 	if (!meets) return fail("Cannot join trains at this track configuration.");
 	if (meets === "front") reverse(ctx, other);
 
-	const oldFrontLen = segLengthOf(graph, front);
+	const oldFrontLen = segLengthOf(ctx.graph, front);
 	if (train.frontM < oldFrontLen) {
 		train.frontM = oldFrontLen;
 	}

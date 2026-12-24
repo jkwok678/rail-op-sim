@@ -22,6 +22,7 @@ function train(over: Partial<TrainView> = {}): TrainView {
 		followOnServiceRef: null,
 		reminder: null,
 		callingOnAllowed: false,
+		failed: false,
 		...over,
 	};
 }

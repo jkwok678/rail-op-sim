@@ -19,6 +19,7 @@ import { railwayRect, unionRect, type WorldRect } from "#/lib/worldRect";
 import { decodePicture } from "#/renderer/decodePicture";
 import { createDirectionLayer } from "#/renderer/layers/DirectionLayer";
 import { createElementLayer } from "#/renderer/layers/ElementLayer";
+import { createFailureLayer } from "#/renderer/layers/FailureLayer";
 import { createGroundLayer } from "#/renderer/layers/GroundLayer";
 import {
 	createPictureLayer,
@@ -74,13 +75,15 @@ function addOperation(
 	{ view, longServiceRefs }: Extract<MapImageContent, { kind: "operating" }>,
 ): Container {
 	const routes = createRouteLayer();
+	const failures = createFailureLayer();
 	const trains = createTrainLayer();
-	world.addChild(routes.container, trains.container);
+	world.addChild(routes.container, failures.container, trains.container);
 	track.setOverrides(operateArt(view));
 	// why: RailOS draws moving barriers as closed to trains, and a picture has no flashing.
 	elements.setLevelCrossingArt(crossingArt(view, false, false));
 	routes.drawSetRoutes(view.routes);
 	routes.drawLockedRoutes(view.lockedRoutes);
+	failures.draw(view.failures);
 	trains.showLongRefs(longServiceRefs);
 	trains.draw(view.trains);
 	return trains.container;

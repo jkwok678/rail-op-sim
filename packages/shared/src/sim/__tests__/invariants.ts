@@ -191,6 +191,61 @@ function checkSwitchMoves(
 	}
 }
 
+/** why: read from both sides of the call, so points that fail in it must not move in it either. */
+function checkFailedPoints(
+	graph: RailGraph,
+	prev: SimState | null,
+	state: SimState,
+	out: string[],
+) {
+	const failed = new Set(
+		[...(prev?.failures ?? []), ...state.failures].map((f) => f.node),
+	);
+	for (const node of failed) {
+		if (prev && prev.lies[node] !== state.lies[node]) {
+			out.push(`I13: failed points ${node} moved`);
+		}
+	}
+	const waiting = new Set(state.failures.map((f) => f.node));
+	for (const route of routesOf(state)) {
+		for (const seg of route.segs) {
+			if (waiting.has(seg.node) && liesAgainst(graph, state.lies, seg)) {
+				out.push(
+					`I13: route ${route.id} needs failed points ${seg.node} the other way`,
+				);
+			}
+		}
+	}
+}
+
+export const failedSince = (prev: SimState, state: SimState) =>
+	state.failures.filter((f) => !prev.failures.some((p) => p.node === f.node));
+
+/**
+ * why: a failed signal is red whatever lies ahead. One that fails was red
+ * already, or has a train running onto it, so it never drops in front of a
+ * train too close to stop. That is why failures need no excuse in safe play.
+ */
+function checkFailedSignals(
+	graph: RailGraph,
+	prev: SimState | null,
+	state: SimState,
+	out: string[],
+) {
+	for (const { node } of state.failures) {
+		if (nodeOf(graph, node).kind === "signal" && state.aspects[node] !== 0) {
+			out.push(`I14: failed signal ${node} is not red`);
+		}
+	}
+	for (const { node } of prev ? failedSince(prev, state) : []) {
+		if (nodeOf(graph, node).kind !== "signal" || !prev?.aspects[node]) continue;
+		const passed = state.trains.some((t) =>
+			t.segs.some((s) => s.node === node && isFacingSignal(graph, s)),
+		);
+		if (!passed) out.push(`I14: signal ${node} failed while clear ahead`);
+	}
+}
+
 function checkRoutesLocked(graph: RailGraph, state: SimState, out: string[]) {
 	for (const route of state.routes) {
 		for (const seg of route.segs) {
@@ -515,6 +570,8 @@ export function checkInvariants(
 	checkOccupancy(graph, state, out);
 	if (prev) checkSwitchMoves(graph, prev, state, toggledNode, out);
 	if (prev) checkCrossingRises(graph, prev, state, options, out);
+	checkFailedPoints(graph, prev, state, out);
+	checkFailedSignals(graph, prev, state, out);
 	checkRoutesLocked(graph, state, out);
 	checkRouteConflicts(graph, state, out);
 	checkLocks(graph, prev, state, out);

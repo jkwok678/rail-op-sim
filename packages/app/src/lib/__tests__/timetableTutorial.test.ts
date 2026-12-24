@@ -130,15 +130,19 @@ function buildPracticeLine(x: number, y: number, name = "Oakridge") {
 /** The real engine host, on a clock the test moves. */
 function openSession(map: SerializedMap, timetable: Timetable) {
 	const [host, engine] = memoryTransports<HostToEngine, EngineToHost>();
-	startEngineHost(engine, {
-		now: () => now,
-		schedule: (run) => {
-			frame = run;
-			return () => {
-				frame = () => {};
-			};
+	startEngineHost(
+		engine,
+		{
+			now: () => now,
+			schedule: (run) => {
+				frame = run;
+				return () => {
+					frame = () => {};
+				};
+			},
 		},
-	});
+		() => 0,
+	);
 	openSimSession(map, timetable, host);
 }
 

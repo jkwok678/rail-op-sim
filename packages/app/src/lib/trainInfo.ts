@@ -46,6 +46,10 @@ export function buildHoveredTrainInfo(
 		next: showBasic && !redundantNext && train.next ? train.next : null,
 		signallerControl: showBasic && train.signallerControl,
 		reminder: showBasic ? train.reminder : null,
+		...(showBasic &&
+			train.randomDelayMins !== undefined && {
+				randomDelayMins: train.randomDelayMins,
+			}),
 		timetable: showTimetable
 			? timetableEntries(options.timetableRows ?? [], train)
 			: null,

@@ -30,6 +30,8 @@ const SNAPSHOT_MS = 5000;
 export function startEngineHost<In>(
 	transport: SimTransport<In, EngineToHost>,
 	clock: HostClock,
+	/** why: injected like the clock, so a test can fix the random events. */
+	newSeed: () => number,
 ): void {
 	let engine: Engine | null = null;
 	let timer: Cancel | null = null;
@@ -119,6 +121,7 @@ export function startEngineHost<In>(
 			map,
 			timetable: message.timetable,
 			snapshot: message.snapshot,
+			seed: newSeed(),
 		});
 		transport.send({ type: "ready" });
 		publish(publishView);

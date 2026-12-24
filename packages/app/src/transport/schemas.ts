@@ -1,5 +1,6 @@
 import {
 	type CommandResult,
+	DISRUPTION_LEVELS,
 	type EngineSnapshot,
 	type LogLine,
 	parseEngineSnapshot,
@@ -35,6 +36,15 @@ const simCommand = z.discriminatedUnion("type", [
 	z.object({ type: z.literal("pause") }),
 	z.object({ type: z.literal("setSpeed"), speed: z.number() }),
 	z.object({ type: z.literal("jumpClock"), minutes: z.number() }),
+	z.object({ type: z.literal("acknowledge"), id: z.number() }),
+	z.object({
+		type: z.literal("setDelayMode"),
+		mode: z.enum(DISRUPTION_LEVELS),
+	}),
+	z.object({
+		type: z.literal("setFailureMode"),
+		mode: z.enum(DISRUPTION_LEVELS),
+	}),
 	z.object({ type: z.literal("checkRouteStart"), at: cell, kind: routeKind }),
 	z.object({
 		type: z.literal("setRoute"),
@@ -81,6 +91,8 @@ const simCommand = z.discriminatedUnion("type", [
 		index: z.number(),
 		departure: z.boolean(),
 	}),
+	z.object({ type: z.literal("setTrainFailureRate"), hours: z.number() }),
+	z.object({ type: z.literal("repairTrain"), trainId: z.number() }),
 ]);
 
 export const hostToEngineSchema = z.discriminatedUnion("type", [
@@ -144,6 +156,7 @@ const commandResult = z.union([
 		ok: z.literal(false),
 		message: z.string(),
 		canLock: z.exactOptional(z.literal(true)),
+		announced: z.exactOptional(z.literal(true)),
 	}),
 ]) satisfies z.ZodType<CommandResult>;
 

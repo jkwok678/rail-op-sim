@@ -315,7 +315,7 @@ describe("liveShortcuts — operate mode", () => {
 		const live = liveShortcuts(state({ mode: "operate", shortcutsOpen: true }));
 		expect(live.operateRunPause).toBe(false);
 		const dialog = liveShortcuts(
-			state({ mode: "operate", trainDialogOpen: true }),
+			state({ mode: "operate", operateDialogOpen: true }),
 		);
 		expect(dialog.operateRunPause).toBe(false);
 		expect(dialog.help).toBe(false);

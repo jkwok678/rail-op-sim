@@ -81,6 +81,20 @@ describe("overall score", () => {
 		);
 	});
 
+	it("takes random delays off arrival and departure lateness, down to none, and off nothing else", () => {
+		const c = counters({
+			lateArrivals: 1,
+			totLateArrMins: 2,
+			lateDeps: 1,
+			totLateDepMins: 8,
+		});
+		// 2 events, 10 - 6 = 4 minutes: 100 * exp(-0.1732 * 4 / 2) = 70.7
+		expect(percentOf({ ...c, randomDelayMins: 6.9 })).toBe(70);
+		expect(percentOf({ ...c, randomDelayMins: 30 })).toBe(100);
+		const exits = counters({ lateExits: 1, totLateExitMins: 15 });
+		expect(percentOf({ ...exits, randomDelayMins: 30 })).toBe(7);
+	});
+
 	it("scores missed stops, SPAD risks and incorrect exits as a share of events", () => {
 		// 20 events, one missed stop: 100 * exp(-17.33 / 20) = 42.0
 		const c = counters({
@@ -215,12 +229,36 @@ describe("overall score", () => {
 			[0, "Abysmal"],
 		];
 		for (const [percent, rating] of bands) {
-			expect(ratingFor(percent, false, false)).toBe(rating);
+			expect(ratingFor(percent, false, false, 0)).toBe(rating);
 		}
-		expect(ratingFor(5, true, false)).toBe(
+		expect(ratingFor(5, true, false, 0)).toBe(
 			"Disastrous - potential loss of life",
 		);
-		expect(ratingFor(0, false, true)).toBe("Catastrophic - loss of life");
+		expect(ratingFor(0, false, true, 0)).toBe("Catastrophic - loss of life");
+	});
+
+	it("excuses a poor rating when trains have failed, but not the best or the very worst", () => {
+		const one = ", though the failure would account for some poor performance";
+		for (const [percent, rating] of [
+			[69, "Unacceptable"],
+			[50, "Poor"],
+			[40, "Bad"],
+			[30, "Very bad"],
+			[20, "Terrible"],
+			[10, "Appalling"],
+			[5, "Dire"],
+		] as const) {
+			expect(ratingFor(percent, false, false, 1)).toBe(rating + one);
+		}
+		expect(ratingFor(50, false, false, 2)).toBe(
+			"Poor, though the failures would account for some poor performance",
+		);
+		expect(ratingFor(70, false, false, 1)).toBe("Fair");
+		expect(ratingFor(4, false, false, 1)).toBe("Abysmal");
+		expect(ratingFor(5, true, false, 1)).toBe(
+			"Disastrous - potential loss of life",
+		);
+		expect(ratingFor(0, false, true, 1)).toBe("Catastrophic - loss of life");
 	});
 });
 

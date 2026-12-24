@@ -25,7 +25,7 @@ import { useModeStore } from "#/store/mode-store";
 import { useOperateStore } from "#/store/operate-store";
 import { useTimetableStore } from "#/store/timetable-store";
 import { useWelcomeStore } from "#/store/welcome-store";
-import { defined } from "../../lib/__tests__/test-helpers";
+import { defined, simView } from "../../lib/__tests__/test-helpers";
 
 const sent = vi.hoisted((): unknown[] => []);
 vi.mock("#/store/sim-bridge", () => ({
@@ -448,6 +448,33 @@ describe("useEditorHotkeys", () => {
 		press("Escape");
 		expect(useOperateStore.getState().cancelArmed).toBe(false);
 		useOperateStore.getState().reset();
+	});
+
+	it("keeps every operate key and Escape quiet behind a message, and wakes them when it closes", () => {
+		sent.length = 0;
+		const operate = useOperateStore.getState;
+		const start = { gx: 1, gy: 0 };
+		useModeStore.setState({ mode: "operate" });
+		operate().reset();
+		operate().setView(simView({ message: { id: 1, text: "Points failed" } }));
+		operate().setRouteStart(start);
+		const before = operate();
+		const { rerender } = render(<Harness />);
+		for (const key of ["p", ",", ".", "a", "s", "u", "x", "l", "k", "?"])
+			press(key);
+		press("A", { shiftKey: true });
+		press("Escape");
+		expect(sent).toEqual([]);
+		expect(operate()).toEqual(before);
+		expect(useEditorStore.getState().showShortcuts).toBe(false);
+
+		act(() => operate().setView(simView()));
+		rerender(<Harness />);
+		press("p");
+		expect(sent).toHaveLength(1);
+		press("Escape");
+		expect(operate().routeStart).toBeNull();
+		operate().reset();
 	});
 
 	it("shows and hides the actions due with K, only while operating", () => {

@@ -15,7 +15,6 @@ import {
  * why: RailOS writes its performance log to a file as it goes, then its
  * summary, overall score and rating when operation stops (`SendPerformanceSummary`,
  * `TrainUnit.cpp:21999`). This builds the same text from what the engine holds.
- * Lines for random delays and train failures are left out, as neither exists yet.
  */
 
 const STARS = "***************************************";
@@ -25,7 +24,7 @@ export interface PerformanceLogInput {
 	/** why: the file's first lines name the timetable and the time it starts. */
 	timetableTitle: string | undefined;
 	startTime: SimTime;
-	view: Pick<SimView, "time" | "counters" | "scoring">;
+	view: Pick<SimView, "time" | "counters" | "scoring" | "disruptions">;
 }
 
 /** why: RailOS prints `FormatFloat("####0.0")`. */
@@ -65,6 +64,7 @@ function summaryLines(view: PerformanceLogInput["view"]): string[] {
 	const summary = summarisePerformance(view);
 	const { counters } = view;
 	const { excessLcDownMins } = performanceAt(view);
+	const randomDelayMins = Math.trunc(counters.randomDelayMins);
 	const [arrivals, passes, departures, exits] = summary.events;
 	if (!arrivals || !passes || !departures || !exits) {
 		throw new Error("The summary is missing a group of events.");
@@ -78,6 +78,11 @@ function summaryLines(view: PerformanceLogInput["view"]): string[] {
 		...(excessLcDownMins > 0
 			? [
 					`${oneDecimal(excessLcDownMins)} excess minutes of level crossing barrier down time`,
+				]
+			: []),
+		...(randomDelayMins > 0
+			? [
+					`${randomDelayMins} minutes lost due to random delays when stopped at locations`,
 				]
 			: []),
 		countOf(counters.missedStops, "missed stop", "missed stops"),
@@ -101,6 +106,16 @@ function summaryLines(view: PerformanceLogInput["view"]): string[] {
 			"incorrect train exit",
 			"incorrect train exits",
 		),
+		countOf(counters.trainFailures, "train failure", "train failures"),
+		...(summary.trainFailureHours > 0
+			? [
+					countOf(
+						summary.trainFailureHours,
+						"hour mean time between train failures",
+						"hours mean time between train failures",
+					),
+				]
+			: []),
 		...(summary.unreached
 			? [
 					`${summary.unreached.count} locations that trains failed to reach (average lateness ${oneDecimal(summary.unreached.averageLateMins)} min)`,

@@ -56,7 +56,7 @@ function setUp() {
 		}
 		now = end;
 	};
-	startEngineHost(engineEnd, clock);
+	startEngineHost(engineEnd, clock, () => 0);
 	const received: EngineToHost[] = [];
 	host.onMessage((m) => received.push(m));
 	return { host, received, advance, pending: () => tasks.length };

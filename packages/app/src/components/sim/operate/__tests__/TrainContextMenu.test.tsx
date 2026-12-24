@@ -41,6 +41,7 @@ const train = (over: Partial<TrainView> = {}): TrainView => ({
 	followOnServiceRef: null,
 	reminder: null,
 	callingOnAllowed: false,
+	failed: false,
 	...over,
 });
 
@@ -130,6 +131,7 @@ describe("trainMenuItems", () => {
 		const awayFromRestore = train({
 			status: "waiting",
 			wait: "train",
+			trainAhead: true,
 			speedKmh: 0,
 			signallerControl: true,
 			signallerMode: "stop",
@@ -161,6 +163,39 @@ describe("trainMenuItems", () => {
 		expect(isEnabled(items, "moveForwards")).toBe(false);
 		expect(isEnabled(items, "stepForward")).toBe(false);
 		expect(isEnabled(items, "changeDirection")).toBe(true);
+	});
+
+	it("offers a repair for a failed train once it stands under signaller control", () => {
+		const items = (over: Partial<TrainView>) =>
+			trainMenuItems(train({ failed: true, ...over }), 4);
+		const held = { signallerControl: true, speedKmh: 0 };
+		expect(byId(trainMenuItems(train(held), 4), "repairTrain")).toBeUndefined();
+		expect(isEnabled(items({ speedKmh: 0 }), "repairTrain")).toBe(false);
+		expect(isEnabled(items({ signallerControl: true }), "repairTrain")).toBe(
+			false,
+		);
+		expect(byId(items(held), "repairTrain")).toMatchObject({
+			label: "Repair Failed Train",
+			enabled: true,
+		});
+		expect(isEnabled(items(held), "moveForwards")).toBe(false);
+	});
+
+	it("offers a join to a failed train and to its rescuer, but only right behind another train", () => {
+		const held = { signallerControl: true, speedKmh: 0 };
+		for (const kind of [
+			{ failed: true, wait: "power" },
+			{ failed: false, wait: "train" },
+		] as const) {
+			const join = (over: Partial<TrainView>) =>
+				isEnabled(
+					trainMenuItems(train({ status: "waiting", ...kind, ...over }), 4),
+					"signallerJoin",
+				);
+			expect(join({ ...held, trainAhead: true })).toBe(true);
+			expect(join(held)).toBe(false);
+			expect(join({ ...held, signallerControl: false })).toBe(false);
+		}
 	});
 });
 

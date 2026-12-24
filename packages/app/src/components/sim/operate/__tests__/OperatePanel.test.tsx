@@ -35,6 +35,7 @@ const view = (over: Partial<SimView> = {}): SimView => ({
 	time: 6 * 3600 + 5,
 	run: "prestart",
 	speed: 1,
+	message: null,
 	signals: [],
 	points: [],
 	levelCrossings: [],
@@ -46,6 +47,8 @@ const view = (over: Partial<SimView> = {}): SimView => ({
 	actionsDue: [],
 	counters: emptyCounters(),
 	scoring: emptyScoring(),
+	disruptions: { delays: "none", trainFailureHours: 0, failures: "none" },
+	failures: [],
 	...over,
 });
 
@@ -62,6 +65,19 @@ describe("OperatePanel", () => {
 		expect(screen.getByText("Starting the simulation…")).toBeTruthy();
 		useOperateStore.setState({ status: "loading" });
 		expect(screen.getByText("Starting the simulation…")).toBeTruthy();
+	});
+
+	it("has each section once", () => {
+		useOperateStore.setState({ status: "ready", view: view() });
+		render(<OperatePanel />);
+		for (const name of [
+			"Actions due",
+			"Disruptions",
+			"Performance summary",
+			"Performance log",
+		]) {
+			expect(screen.getAllByText(name), name).toHaveLength(1);
+		}
 	});
 
 	it("says the clock has not started when nothing is on the railway before Run", () => {
@@ -246,6 +262,7 @@ describe("OperatePanel", () => {
 						followOnServiceRef: null,
 						reminder: "Hold at home",
 						callingOnAllowed: false,
+						failed: false,
 					},
 				],
 			}),
@@ -300,6 +317,34 @@ describe("OperatePanel", () => {
 		).toBeNull();
 		const toggle = screen.getByRole("button", { name: "Show" });
 		expect(toggle.getAttribute("aria-expanded")).toBe("false");
+	});
+
+	it("shows the train failures, and the hours between them only when they are set", () => {
+		const show = (trainFailureHours: number) => {
+			useOperateStore.setState({
+				status: "ready",
+				showSummary: true,
+				view: view({
+					counters: { ...emptyCounters(), trainFailures: 3 },
+					disruptions: { ...view().disruptions, trainFailureHours },
+				}),
+			});
+			render(<OperatePanel />);
+			const region = screen.getByRole("region", {
+				name: "Performance summary",
+			});
+			const values = [
+				"Train failures",
+				"Mean hours between train failures",
+			].map(
+				(label) =>
+					within(region).queryByText(label)?.nextElementSibling?.textContent,
+			);
+			cleanup();
+			return values;
+		};
+		expect(show(24)).toEqual(["3", "24"]);
+		expect(show(0)).toEqual(["3", undefined]);
 	});
 
 	it("expands the performance summary with event rows and incidents", () => {

@@ -6,6 +6,7 @@
 import type { Map_ } from "../railway/map/map";
 import type { Timetable } from "../railway/timetable/types";
 import { callOn, refreshCallingOnFlags } from "./callingOn";
+import { type Chances, RAILOS_CHANCES } from "./chances";
 import {
 	afterPause,
 	afterRun,
@@ -18,10 +19,21 @@ import {
 } from "./clock";
 import { handleTrainCommand } from "./control";
 import { initialCrossings, toggleCrossing, workCrossings } from "./crossings";
-import { buildGraph, nodeOf, type RailGraph, type Seg } from "./graph";
+import { setDelayMode } from "./delays";
+import { repairDue, setFailureMode, signalFails } from "./failures";
+import {
+	buildGraph,
+	isFacingSignal,
+	nodeOf,
+	placeName,
+	type RailGraph,
+	type Seg,
+} from "./graph";
 import { trackMaxLateness } from "./lateness";
 import { PerformanceLog } from "./log";
+import { acknowledge, isHeld } from "./messages";
 import { holderOf, trainKeys } from "./occupancy";
+import { seedRandom } from "./random";
 import { cancelRoute } from "./routeCancel";
 import { releaseLocks } from "./routeLock";
 import {
@@ -43,18 +55,19 @@ import {
 	type EngineSnapshot,
 	takeSnapshot,
 } from "./snapshot";
+import { plainTrackOf, restrictTrack } from "./speedRestrictions";
 import {
 	dispatchDue,
 	expandRuns,
 	onEnterLocation,
 	onLeftRailway,
 	onStopped,
-	placeName,
 	type RunnerContext,
 	stopTarget,
 	trainTimetableRows,
 	workDwelling,
 } from "./timetable";
+import { failTrains, setTrainFailureRate } from "./trainFailures";
 import { isWrecked, type MoveEvent, moveTrain } from "./trains";
 import type {
 	CommandResult,
@@ -74,6 +87,10 @@ export interface EngineOptions {
 	timetable: Timetable;
 	/** why: resumes a saved session on the same railway and timetable instead of starting at prestart. */
 	snapshot?: EngineSnapshot | undefined;
+	/** why: for a new session's random events. A resumed one carries on with the generator it was saved with. */
+	seed?: number;
+	/** why: only tests change these, as RailOS's own are too rare to meet. */
+	chances?: Partial<Chances>;
 }
 
 export interface FullLog {
@@ -141,10 +158,16 @@ export function emptyCounters(): Counters {
 		derailments: 0,
 		crashedTrains: 0,
 		excessLcDownMins: 0,
+		randomDelayMins: 0,
+		trainFailures: 0,
 	};
 }
 
-function initialState(graph: RailGraph, timetable: Timetable): SimState {
+function initialState(
+	graph: RailGraph,
+	timetable: Timetable,
+	seed: number,
+): SimState {
 	return {
 		time: timetable.startTime,
 		carry: 0,
@@ -164,6 +187,15 @@ function initialState(graph: RailGraph, timetable: Timetable): SimState {
 		runs: expandRuns(timetable),
 		takenOver: [],
 		counters: emptyCounters(),
+		random: seedRandom(seed),
+		messages: [],
+		nextMessageId: 1,
+		delayMode: "none",
+		lastDelayAt: null,
+		trainFailureHours: 0,
+		failureMode: "none",
+		failures: [],
+		trackCheckedAt: timetable.startTime,
 	};
 }
 
@@ -202,6 +234,10 @@ function handleEnteredEvent(
 		);
 	}
 	releaseUpTo(state, event.seg);
+	const booked = train.control.mode === "timetable" && !event.calledOn;
+	if (booked && isFacingSignal(graph, event.seg)) {
+		signalFails(ctx, event.seg.node);
+	}
 	const location = locationOf(graph, event.seg);
 	if (location && location !== locationOf(graph, event.from)) {
 		onEnterLocation(ctx, train, location);
@@ -304,11 +340,14 @@ function handleMoveEvent(ctx: RunnerContext, event: MoveEvent): void {
 function stepEngine(ctx: RunnerContext): void {
 	const { graph, state, services, log } = ctx;
 	state.time += SIM_DT;
+	repairDue(ctx);
+	restrictTrack(ctx);
 	releaseLocks(state);
 	commitPendingRoute(graph, state);
 	dropSingleCells(graph, state);
 	workCrossings(graph, state, log);
 	dispatchDue(ctx);
+	failTrains(ctx);
 	for (const train of state.trains) {
 		if (train.status === "dwelling" && train.control.mode === "timetable") {
 			workDwelling(ctx, train);
@@ -332,7 +371,7 @@ function routeSimCommand(ctx: RunnerContext, cmd: SimCommand): CommandResult {
 		case "checkRouteStart":
 			return checkRouteStart(graph, state, cmd.at, cmd.kind);
 		case "setRoute":
-			return setRoute(graph, state, cmd.from, cmd.to, cmd.kind, cmd.via);
+			return setRoute(ctx, cmd.from, cmd.to, cmd.kind, cmd.via);
 		case "setAllAutoRoutes":
 			return setAllAutoRoutes(graph, state);
 		case "callOn":
@@ -340,9 +379,13 @@ function routeSimCommand(ctx: RunnerContext, cmd: SimCommand): CommandResult {
 		case "cancelRoute":
 			return cancelRoute(ctx, cmd.at, cmd.lock);
 		case "togglePoints":
-			return togglePoints(graph, state, cmd.at);
+			return togglePoints(ctx, cmd.at);
 		case "toggleCrossing":
 			return toggleCrossing(graph, state, cmd.at);
+		case "setDelayMode":
+			return setDelayMode(ctx, cmd.mode);
+		case "setTrainFailureRate":
+			return setTrainFailureRate(ctx, cmd.hours);
 		default:
 			return fail("Unknown command.");
 	}
@@ -372,6 +415,9 @@ function handleEngineCommand(
 				state.speed = cmd.speed;
 				log.info(state.time, clockSpeedLogText(cmd.speed));
 			}
+			return ok;
+		case "setFailureMode":
+			setFailureMode(ctx, cmd.mode);
 			return ok;
 		case "jumpClock": {
 			if (!isJumpMinutes(cmd.minutes)) return fail("That is not a clock jump.");
@@ -434,11 +480,13 @@ export function createEngine({
 	map,
 	timetable,
 	snapshot,
+	seed = 0,
+	chances,
 }: EngineOptions): Engine {
 	const graph = buildGraph(map);
 	const state = snapshot
 		? resumedState(graph, snapshot)
-		: initialState(graph, timetable);
+		: initialState(graph, timetable, seed);
 	const log = new PerformanceLog(state.counters);
 	if (snapshot) log.lines.push(...snapshot.log);
 	const ctx: RunnerContext = {
@@ -446,6 +494,8 @@ export function createEngine({
 		state,
 		services: indexServices(timetable),
 		log,
+		chances: { ...RAILOS_CHANCES, ...chances },
+		plainTrack: plainTrackOf(graph),
 	};
 	const logCutBefore = snapshot?.logCut ?? false;
 	const maxLateness = trackMaxLateness(log.lines, snapshot?.maxLateness);
@@ -463,15 +513,19 @@ export function createEngine({
 		},
 		handle(cmd) {
 			version++;
+			if (cmd.type === "acknowledge") return acknowledge(state, cmd.id);
+			if (isHeld(state)) return fail("Close the message first.");
 			return handleEngineCommand(ctx, cmd);
 		},
 		advance(seconds) {
-			if (state.run !== "running") return;
+			if (state.run !== "running" || isHeld(state)) return;
 			state.carry += seconds;
 			while (state.carry >= SIM_DT - 1e-9) {
 				state.carry -= SIM_DT;
 				version++;
 				stepEngine(ctx);
+				// why: time left over when a message stops the clock is dropped, or it would run in one go once the message is closed.
+				if (isHeld(state)) state.carry = 0;
 			}
 		},
 		view: () => buildView(ctx, maxLateness),
