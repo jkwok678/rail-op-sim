@@ -76,9 +76,11 @@ const reset = () => {
 	useTimetableStore.setState({
 		timetable: createEmptyTimetable(),
 		selectedServiceRef: null,
+		selectedCommentIndex: null,
 		selectedActionIndex: null,
 		issues: [],
 		pendingCellPick: null,
+		serviceOrder: "timetable",
 	});
 	useEditorStore.setState({
 		tool: "select",
@@ -569,10 +571,56 @@ describe("timetable list keys", () => {
 			timetable: twoServices(),
 			issues: problems,
 			selectedServiceRef: "1A01",
+			selectedCommentIndex: null,
 			selectedActionIndex: 1,
 			pendingCellPick: null,
 		});
 	};
+
+	it("cuts, copies, pastes and moves the selected service", () => {
+		const refs = () =>
+			useTimetableStore.getState().timetable.services.map((s) => s.ref);
+		useModeStore.setState({ mode: "timetable" });
+		useTimetableStore.setState({
+			timetable: twoServices(),
+			selectedServiceRef: "1A02",
+			selectedCommentIndex: null,
+			selectedActionIndex: 0,
+			copiedEntry: null,
+		});
+		render(<Harness />);
+		act(() => void press("c", modInit()));
+		act(() => void press("v", modInit()));
+		expect(refs()).toEqual(["1A01", "1A02", "1A03"]);
+		act(() => void press("x", modInit()));
+		expect(refs()).toEqual(["1A01", "1A02"]);
+		const alt = { altKey: true, shiftKey: true };
+		act(() => void press("ArrowUp", alt));
+		expect(refs()).toEqual(["1A02", "1A01"]);
+		act(() => void press("ArrowDown", alt));
+		expect(refs()).toEqual(["1A01", "1A02"]);
+	});
+
+	it("leaves cut and copy to the browser while text is selected", () => {
+		useModeStore.setState({ mode: "timetable" });
+		useTimetableStore.setState({
+			timetable: twoServices(),
+			selectedServiceRef: "1A01",
+			selectedCommentIndex: null,
+			copiedEntry: null,
+		});
+		render(<Harness />);
+		const text = document.createElement("p");
+		text.textContent = "Lea Valley";
+		document.body.appendChild(text);
+		window.getSelection()?.selectAllChildren(text);
+		for (const key of ["c", "x"]) {
+			expect(press(key, modInit()).defaultPrevented).toBe(false);
+		}
+		expect(useTimetableStore.getState().copiedEntry).toBeNull();
+		expect(useTimetableStore.getState().timetable.services).toHaveLength(2);
+		window.getSelection()?.removeAllRanges();
+	});
 
 	it("steps through services and wraps", () => {
 		seed();
@@ -588,6 +636,29 @@ describe("timetable list keys", () => {
 		rerender(<Harness />);
 		press("[");
 		expect(useTimetableStore.getState().selectedServiceRef).toBe("1A02");
+	});
+
+	it("follows the order on screen, and does not move a service in a sorted list", () => {
+		seed();
+		const { timetable } = useTimetableStore.getState();
+		const services = [...timetable.services, { ref: "0Z01", actions: [] }];
+		useTimetableStore.setState({
+			timetable: { ...timetable, services },
+			serviceOrder: "reference",
+		});
+		render(<Harness />);
+
+		act(() => void press("["));
+		expect(useTimetableStore.getState().selectedServiceRef).toBe("0Z01");
+		act(() => void press("]"));
+		expect(useTimetableStore.getState().selectedServiceRef).toBe("1A01");
+
+		const alt = { altKey: true, shiftKey: true };
+		act(() => void press("ArrowDown", alt));
+		expect(useTimetableStore.getState().timetable.services).toBe(services);
+		act(() => useTimetableStore.getState().setServiceOrder("timetable"));
+		act(() => void press("ArrowDown", alt));
+		expect(useTimetableStore.getState().timetable.services).not.toBe(services);
 	});
 
 	it("opens the next problem, wrapping within the service", () => {

@@ -278,6 +278,12 @@ export function actionTime(action: Action): SimTime | null {
 	return null;
 }
 
+/** why: a stop holds the train until its departure, so what follows is timed from there. */
+export function actionEndTime(action: Action): SimTime | null {
+	if (action.kind === "stop") return action.depart ?? action.arrive ?? null;
+	return actionTime(action);
+}
+
 export function actionLocation(action: Action): string | null {
 	if (action.kind === "stop" || action.kind === "pass") return action.location;
 	return null;
@@ -297,10 +303,18 @@ export interface Service {
 	repeat?: Repeat;
 }
 
+export interface TimetableComment {
+	/** why: without RailOS's leading star. */
+	text: string;
+	/** why: how many services come before it. A comment belongs to its place in the list, so deleting the first service under a heading keeps the heading. */
+	above: number;
+}
+
 export interface Timetable {
 	version: 1;
 	title?: string;
 	/** why: no service may start before this. It is RailOS's first `.ttb` line. */
 	startTime: SimTime;
 	services: Service[];
+	comments?: TimetableComment[];
 }

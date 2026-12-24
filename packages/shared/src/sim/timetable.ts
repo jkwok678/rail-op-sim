@@ -3,6 +3,7 @@
  * where it next stops, and listens for what the train reports.
  */
 
+import { repeatHeadcode, repeatOffset } from "../railway/timetable/repeats";
 import { formatSimTime, type SimTime } from "../railway/timetable/time";
 import {
 	type Action,
@@ -86,23 +87,6 @@ export function expandRuns(tt: Timetable): ServiceRun[] {
 			trainId: null,
 		}));
 	});
-}
-
-/** why: `intervalMinutes` is minutes and the clock is seconds. */
-export function repeatOffset(service: Service, repeat: number): number {
-	return repeat * (service.repeat?.intervalMinutes ?? 0) * 60;
-}
-
-/**
- * why: RailOS advances the last two digits of the four-character headcode,
- * wrapping at 100, and leaves the ref unchanged when those digits are not a number.
- */
-export function repeatHeadcode(service: Service, repeat: number): string {
-	const headcode = service.ref.slice(-4);
-	const step = (service.repeat?.headcodeIncrement ?? 0) * repeat;
-	const tail = Number.parseInt(headcode.slice(-2), 10);
-	if (step === 0 || Number.isNaN(tail)) return headcode;
-	return headcode.slice(0, -2) + String((tail + step) % 100).padStart(2, "0");
 }
 
 export function placeName(node: GraphNode): string {

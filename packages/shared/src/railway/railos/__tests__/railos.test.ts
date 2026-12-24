@@ -67,7 +67,8 @@ describe("convertRailosTimetable", () => {
 				"1B08;FromShuttle,06:30;Sns-fsh;1B07,WFrh",
 			),
 		);
-		expect(warnings).toEqual(["1 comment was not imported."]);
+		expect(warnings).toEqual([]);
+		expect(timetable.comments).toEqual([{ text: " comment line", above: 0 }]);
 		expect(timetable.services).toHaveLength(6);
 		expect(timetable.services[0]?.train).toEqual({
 			startSpeedKmh: 40,
@@ -175,12 +176,38 @@ describe("convertRailosTimetable", () => {
 		},
 	);
 
-	it("says how many comments it left out", () => {
+	it("keeps each comment in its place, past an entry it skips", () => {
 		const { timetable, warnings } = convertRailosTimetable(
-			ttb("*Up trains", "1A01;Good,06:10;Snt;1-0 2-0,Frh", "* Down trains"),
+			ttb(
+				"*Up trains",
+				"1A01;Good,06:10;Snt;1-0 2-0,Frh",
+				"1A02;Bad,nonsense",
+				" * Down , trains; all\r\nday \r\n",
+				"*",
+				"1A03;Good,06:10;Snt;1-0 2-0,Frh",
+				"**Notes**",
+			),
 		);
-		expect(timetable.services.map((s) => s.ref)).toEqual(["1A01"]);
-		expect(warnings).toEqual(["2 comments were not imported."]);
+		expect(timetable.services.map((s) => s.ref)).toEqual(["1A01", "1A03"]);
+		expect(timetable.comments).toEqual([
+			{ text: "Up trains", above: 0 },
+			{ text: " Down , trains; all day", above: 1 },
+			{ text: "", above: 1 },
+			{ text: "*Notes**", above: 2 },
+		]);
+		expect(warnings).toEqual([expect.stringContaining("1A02;Bad")]);
+	});
+
+	it.each([
+		["nothing but blanks", ["", " "], ["", ",,", ""], []],
+		["text before the start", ["My day"], [""], ["before the start time"]],
+		["text after the end", [""], ["", "*Old"], ["after the end"]],
+	])("says when it drops text RailOS ignores: %s", (_, before, after, said) => {
+		const { timetable, warnings } = convertRailosTimetable(
+			[...before, "06:00", "*Kept", ...after].join("\0"),
+		);
+		expect(timetable.comments).toEqual([{ text: "Kept", above: 0 }]);
+		expect(warnings).toEqual(said.map((w) => expect.stringContaining(w)));
 	});
 
 	it("refuses text with no start time", () => {

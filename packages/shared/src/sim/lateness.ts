@@ -1,10 +1,11 @@
+import { repeatOffset } from "../railway/timetable/repeats";
 import type { SimTime } from "../railway/timetable/time";
 import {
 	actionTime,
 	isStartAction,
 	type Service,
 } from "../railway/timetable/types";
-import { type RunnerContext, repeatOffset } from "./timetable";
+import type { RunnerContext } from "./timetable";
 import type { LogLine, MaxLateness, ScoringBasis, WorkingRef } from "./types";
 
 export const NO_MAX_LATENESS: MaxLateness = { mins: 0, line: null };

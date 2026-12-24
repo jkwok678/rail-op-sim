@@ -1,11 +1,11 @@
 import { ArrowDown, ArrowUp, Plus, Trash } from "@phosphor-icons/react";
 import {
 	type Action,
+	actionEndTime,
 	actionTime,
 	applyPatch,
 	createDefaultTrainSpec,
 	createsTrain,
-	formatSimTime,
 	getLocationNames,
 	isOneOf,
 	isStartAction,
@@ -15,6 +15,7 @@ import {
 	type Repeat,
 	type Service,
 	type ServiceRef,
+	type SimTime,
 	type TimetableIssue,
 	type TrainSpec,
 } from "@rail-op-sim/shared";
@@ -36,6 +37,7 @@ import {
 	useTimetableStore,
 } from "#/store/timetable-store";
 import { ActionForm } from "./ActionForm";
+import { ActionKindField } from "./ActionKindField";
 import {
 	ACTION_KIND_GROUPS,
 	ACTION_KIND_OPTIONS,
@@ -44,29 +46,22 @@ import {
 	createAction,
 	describeAction,
 } from "./actionKinds";
+import { CommentDetail } from "./CommentDetail";
 import { HeadcodeField, NumberField, TextField, TimeField } from "./fields";
 import { HistoryButtons } from "./HistoryButtons";
 import { contentRowKeys, useStableRowKeys } from "./rowKeys";
+import { ServiceList } from "./ServiceList";
+import { ServiceTools } from "./ServiceTools";
+import { scrollNearest } from "./scrollNearest";
 
 /** why: the map is read from the placement controller so the store can re-validate without importing Pixi. */
 export function TimetableEditor() {
 	const timetable = useTimetableStore((s) => s.timetable);
 	const issues = useTimetableStore((s) => s.issues);
 	const selectedServiceRef = useTimetableStore((s) => s.selectedServiceRef);
-	const selectedActionIndex = useTimetableStore((s) => s.selectedActionIndex);
-	const pendingCellPick = useTimetableStore((s) => s.pendingCellPick);
 	const loadError = useTimetableStore((s) => s.loadError);
 	const store = useTimetableStore.getState;
 
-	const trackStatus = useEditorStore((s) => s.trackStatus);
-	const locations = useMemo(() => {
-		const map = placement.current?.map;
-		// why: trackStatus is republished after every map edit, including a rename, so this list follows a platform renamed under a booked service.
-		if (!map || !trackStatus) return [];
-		return getLocationNames(map);
-	}, [trackStatus]);
-
-	const map = placement.current?.map ?? null;
 	const selected = timetable.services.find((s) => s.ref === selectedServiceRef);
 
 	return (
@@ -94,41 +89,61 @@ export function TimetableEditor() {
 			) : null}
 
 			<div className="flex min-h-0 flex-1">
-				<ServiceList
-					services={timetable.services}
-					issues={issues}
-					selectedRef={selectedServiceRef}
-					onSelect={(ref) => store().selectService(ref)}
-					onAdd={() => store().addService(map)}
-					onRemove={(ref, at) => store().removeService(ref, map, at)}
-				/>
+				<ServiceList timetable={timetable} issues={issues} />
 
 				<div className="flex min-w-0 flex-1 flex-col">
-					{selected ? (
-						<ServiceDetail
-							service={selected}
-							locations={locations}
-							otherRefs={timetable.services
-								.map((s) => s.ref)
-								.filter((ref) => ref !== selected.ref)}
-							selectedActionIndex={selectedActionIndex}
-							pendingCellPick={pendingCellPick}
-						/>
-					) : (
-						<p className="p-3 text-muted-foreground">
-							{timetable.services.length === 0
-								? "No services yet. Add one to begin."
-								: "Choose a service on the left."}
-						</p>
-					)}
+					<EntryDetail service={selected} />
 
 					<IssuePanel
 						issues={selected ? issuesForService(issues, selected.ref) : issues}
-						onSelect={(index) => store().selectAction(index)}
+						onSelect={({ serviceRef, actionIndex }) => {
+							if (serviceRef === undefined) return;
+							store().selectService(serviceRef, actionIndex);
+						}}
 					/>
 				</div>
 			</div>
 		</aside>
+	);
+}
+
+function EntryDetail({ service }: { service: Service | undefined }) {
+	const timetable = useTimetableStore((s) => s.timetable);
+	const commentIndex = useTimetableStore((s) => s.selectedCommentIndex);
+	const selectedActionIndex = useTimetableStore((s) => s.selectedActionIndex);
+	const pendingCellPick = useTimetableStore((s) => s.pendingCellPick);
+	const trackStatus = useEditorStore((s) => s.trackStatus);
+	const locations = useMemo(() => {
+		const map = placement.current?.map;
+		// why: trackStatus is republished after every map edit, including a rename, so this list follows a platform renamed under a booked service.
+		if (!map || !trackStatus) return [];
+		return getLocationNames(map);
+	}, [trackStatus]);
+
+	if (service) {
+		return (
+			<ServiceDetail
+				service={service}
+				locations={locations}
+				otherRefs={timetable.services
+					.map((s) => s.ref)
+					.filter((ref) => ref !== service.ref)}
+				selectedActionIndex={selectedActionIndex}
+				pendingCellPick={pendingCellPick}
+			/>
+		);
+	}
+	const comment =
+		commentIndex === null ? undefined : timetable.comments?.[commentIndex];
+	if (comment && commentIndex !== null) {
+		return <CommentDetail at={commentIndex} text={comment.text} />;
+	}
+	return (
+		<p className="p-3 text-muted-foreground">
+			{timetable.services.length === 0
+				? "No services yet. Add one to begin."
+				: "Choose a service on the left."}
+		</p>
 	);
 }
 
@@ -158,97 +173,6 @@ function Header() {
 			<HistoryButtons />
 		</div>
 	);
-}
-
-function scrollNearest(node: HTMLElement | null): void {
-	node?.scrollIntoView?.({ block: "nearest" });
-}
-
-function ServiceList({
-	services,
-	issues,
-	selectedRef,
-	onSelect,
-	onAdd,
-	onRemove,
-}: {
-	services: Service[];
-	issues: TimetableIssue[];
-	selectedRef: ServiceRef | null;
-	onSelect: (ref: ServiceRef) => void;
-	onAdd: () => void;
-	onRemove: (ref: ServiceRef, at: number) => void;
-}) {
-	// why: the service `[` / `]` lands on must stay inside the column.
-
-	return (
-		<div className="flex w-48 shrink-0 flex-col border-r border-border">
-			<div className="flex-1 overflow-y-auto">
-				{services.map((service, at) => {
-					const errors = issuesForService(issues, service.ref).filter(
-						(i) => i.severity === "error",
-					).length;
-					const selected = service.ref === selectedRef;
-					return (
-						<div
-							key={service.ref}
-							ref={selected ? scrollNearest : undefined}
-							className={`group flex items-center gap-1 border-b border-border/50 px-2 py-1 ${
-								selected ? "bg-accent" : ""
-							}`}
-						>
-							<button
-								type="button"
-								className="min-w-0 flex-1 text-left"
-								onClick={() => onSelect(service.ref)}
-								aria-current={selected}
-							>
-								<span className="block truncate font-medium">
-									{service.ref || "(no headcode)"}
-								</span>
-								<span className="block truncate text-[10px] text-muted-foreground">
-									{summariseService(service)}
-								</span>
-							</button>
-							{errors > 0 ? (
-								<span
-									className="shrink-0 bg-destructive/15 px-1 text-[10px] text-destructive tabular-nums"
-									title={`${errors} ${errors === 1 ? "problem" : "problems"}`}
-								>
-									{errors}
-								</span>
-							) : null}
-							<Button
-								variant="ghost"
-								size="icon-xs"
-								className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-								aria-label={`Delete ${service.ref}`}
-								onClick={() => onRemove(service.ref, at)}
-							>
-								<Trash />
-							</Button>
-						</div>
-					);
-				})}
-			</div>
-			<Button variant="outline" size="xs" className="m-2" onClick={onAdd}>
-				<Plus /> Add a service
-			</Button>
-		</div>
-	);
-}
-
-function summariseService(service: Service): string {
-	const locations = service.actions
-		.map((a) => (a.kind === "stop" || a.kind === "pass" ? a.location : null))
-		.filter((name): name is string => Boolean(name));
-	const first = service.actions[0];
-	const time = first ? actionTime(first) : null;
-	const when = time === null ? "" : `${formatSimTime(time)} `;
-
-	if (locations.length === 0) return `${when}${service.description ?? "—"}`;
-	if (locations.length === 1) return `${when}${locations[0]}`;
-	return `${when}${locations[0]} → ${locations[locations.length - 1]}`;
 }
 
 function ServiceDetail({
@@ -311,6 +235,13 @@ function ServiceDetail({
 					}
 				/>
 			) : null}
+			{!needsTrain && service.train ? (
+				<UnusedTrain
+					onRemove={() =>
+						store().updateService(service.ref, { train: undefined }, map)
+					}
+				/>
+			) : null}
 
 			<RepeatFields
 				repeat={service.repeat}
@@ -318,6 +249,8 @@ function ServiceDetail({
 					store().updateService(service.ref, { repeat }, map)
 				}
 			/>
+
+			<ServiceTools service={service} />
 
 			<div className="mt-3 mb-1 flex items-center justify-between">
 				<span className="font-medium">Actions</span>
@@ -414,6 +347,20 @@ function TrainSpecFields({
 				/>
 			</div>
 		</fieldset>
+	);
+}
+
+/** why: kept until the author removes it, since a reversed service, or one given the wrong kind of start, may still need it. */
+function UnusedTrain({ onRemove }: { onRemove: () => void }) {
+	return (
+		<div className="mt-2 flex items-center justify-between border border-border px-2 py-1">
+			<span className="text-[10px] text-muted-foreground">
+				Train type, not used by this start
+			</span>
+			<Button variant="outline" size="xs" onClick={onRemove}>
+				Remove train type
+			</Button>
+		</div>
 	);
 }
 
@@ -517,6 +464,12 @@ function AddActionButton({ service }: { service: Service }) {
 	);
 }
 
+/** why: "Remain here" has no time, so a finish chosen in its place takes the one before it. */
+function timeBefore(service: Service, index: number): SimTime | null {
+	const previous = service.actions[index - 1];
+	return previous ? actionEndTime(previous) : null;
+}
+
 function ActionRow({
 	service,
 	action,
@@ -589,6 +542,13 @@ function ActionRow({
 
 			{expanded ? (
 				<div className="space-y-1.5 border-t border-border/50 p-1.5">
+					<ActionKindField
+						action={action}
+						timeBefore={timeBefore(service, index)}
+						onChange={(next) =>
+							store().updateAction(service.ref, index, next, map)
+						}
+					/>
 					<ActionForm
 						action={action}
 						locations={locations}
@@ -618,7 +578,7 @@ function IssuePanel({
 	onSelect,
 }: {
 	issues: TimetableIssue[];
-	onSelect: (index: number | null) => void;
+	onSelect: (issue: TimetableIssue) => void;
 }) {
 	if (issues.length === 0) {
 		return (
@@ -648,7 +608,7 @@ function IssuePanel({
 									? "text-destructive"
 									: "text-amber-600 dark:text-amber-400"
 							}`}
-							onClick={() => onSelect(issue.actionIndex ?? null)}
+							onClick={() => onSelect(issue)}
 						>
 							{issue.message}
 						</button>

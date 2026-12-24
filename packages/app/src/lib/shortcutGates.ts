@@ -20,6 +20,10 @@ export interface ShortcutGateState {
 	timetableCanMoveUp: boolean;
 	timetableCanMoveDown: boolean;
 	timetableCanNextIssue: boolean;
+	timetableCanCopyService: boolean;
+	timetableCanPasteService: boolean;
+	timetableCanMoveServiceUp: boolean;
+	timetableCanMoveServiceDown: boolean;
 	/** why: list keys stay out of a canvas cell-pick; Escape cancels that gesture. */
 	timetablePicking: boolean;
 	/** why: calling-on (§5.13) is offered only while some train can take it. */
@@ -48,13 +52,29 @@ function railwayExceptions(
 		toolLink: toolsLive,
 		toolSection: toolsLive,
 		toolDirection: toolsLive && state.railwayConnected,
-		cut: toolsLive && state.areaSelected,
-		copy: toolsLive && state.areaSelected,
-		paste: toolsLive,
 		deleteElement: canDelete,
 		deleteElementBackspace: canDelete,
 		setHome: toolsLive,
 		toggleEraseMode: toolsLive && state.tool === "direction",
+	};
+}
+
+/** why: one set of keys for the map and the timetable, so the mode decides which of them must have something to act on. */
+function clipboardExceptions(
+	state: ShortcutGateState,
+	overlayOpen: boolean,
+): Partial<Record<ShortcutId, boolean>> {
+	const inTimetable = state.mode === "timetable";
+	const live =
+		!overlayOpen &&
+		(inTimetable ? !state.timetablePicking : state.mode === "railway");
+	const canCopy = inTimetable
+		? state.timetableCanCopyService
+		: state.areaSelected;
+	return {
+		cut: live && canCopy,
+		copy: live && canCopy,
+		paste: live && (!inTimetable || state.timetableCanPasteService),
 	};
 }
 
@@ -92,6 +112,8 @@ function timetableExceptions(
 		nextIssue: timetableLive && state.timetableCanNextIssue,
 		moveActionUp: timetableLive && state.timetableCanMoveUp,
 		moveActionDown: timetableLive && state.timetableCanMoveDown,
+		moveServiceUp: timetableLive && state.timetableCanMoveServiceUp,
+		moveServiceDown: timetableLive && state.timetableCanMoveServiceDown,
 	};
 }
 
@@ -113,6 +135,7 @@ export function liveShortcuts(
 
 	const exceptions: Partial<Record<ShortcutId, boolean>> = {
 		...railwayExceptions(state, overlayOpen),
+		...clipboardExceptions(state, overlayOpen),
 		...operateExceptions(state, overlayOpen),
 		...timetableExceptions(state, overlayOpen),
 		// why: a gated mode's key stays live. `setMode` refuses it and raises the switcher's notice; a dead key would do nothing.

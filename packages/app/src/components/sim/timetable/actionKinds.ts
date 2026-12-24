@@ -1,5 +1,17 @@
-import type { Action, ActionOf, Cell, ServiceRef } from "@rail-op-sim/shared";
-import { formatSimTime, parseSimTime } from "@rail-op-sim/shared";
+import type {
+	Action,
+	ActionOf,
+	Cell,
+	ServiceRef,
+	SimTime,
+} from "@rail-op-sim/shared";
+import {
+	actionLocation,
+	actionTime,
+	allowsWarning,
+	formatSimTime,
+	parseSimTime,
+} from "@rail-op-sim/shared";
 
 export interface ActionKindOption {
 	kind: Action["kind"];
@@ -90,46 +102,48 @@ export function actionKindLabel(kind: Action["kind"]): string {
 interface ActionSeed {
 	time: number;
 	location: string;
-	ref: ServiceRef;
-	cell: Cell;
-	next: Cell;
+	fromRef: ServiceRef;
+	nextRef: ServiceRef;
+	otherRef: ServiceRef;
+	rear: Cell;
+	front: Cell;
 }
 
 /** why: a mapped type makes a kind added to the union a compile error here until it is given a seed. */
 const SEEDS: { [K in Action["kind"]]: (s: ActionSeed) => ActionOf<K> } = {
-	startNew: ({ time, cell, next }) => ({
+	startNew: ({ time, rear, front }) => ({
 		kind: "startNew",
 		time,
-		rear: cell,
-		front: next,
+		rear,
+		front,
 	}),
-	startNewService: ({ time, ref }) => ({
+	startNewService: ({ time, fromRef }) => ({
 		kind: "startNewService",
 		time,
-		fromRef: ref,
+		fromRef,
 	}),
-	startFromSplit: ({ time, ref }) => ({
+	startFromSplit: ({ time, fromRef }) => ({
 		kind: "startFromSplit",
 		time,
-		fromRef: ref,
+		fromRef,
 	}),
-	startShuttle: ({ time, ref }) => ({
+	startShuttle: ({ time, fromRef, otherRef }) => ({
 		kind: "startShuttle",
 		time,
-		fromRef: ref,
-		otherRef: ref,
+		fromRef,
+		otherRef,
 	}),
-	startFromShuttle: ({ time, ref }) => ({
+	startFromShuttle: ({ time, fromRef }) => ({
 		kind: "startFromShuttle",
 		time,
-		fromRef: ref,
+		fromRef,
 	}),
-	startNewShuttle: ({ time, cell, next, ref }) => ({
+	startNewShuttle: ({ time, rear, front, otherRef }) => ({
 		kind: "startNewShuttle",
 		time,
-		rear: cell,
-		front: next,
-		otherRef: ref,
+		rear,
+		front,
+		otherRef,
 	}),
 	stop: ({ time, location }) => ({
 		kind: "stop",
@@ -139,10 +153,18 @@ const SEEDS: { [K in Action["kind"]]: (s: ActionSeed) => ActionOf<K> } = {
 	}),
 	pass: ({ time, location }) => ({ kind: "pass", time, location }),
 	changeDirection: ({ time }) => ({ kind: "changeDirection", time }),
-	frontSplit: ({ time, ref }) => ({ kind: "frontSplit", time, newRef: ref }),
-	rearSplit: ({ time, ref }) => ({ kind: "rearSplit", time, newRef: ref }),
-	joinedBy: ({ time, ref }) => ({ kind: "joinedBy", time, otherRef: ref }),
-	finishJoin: ({ time, ref }) => ({ kind: "finishJoin", time, otherRef: ref }),
+	frontSplit: ({ time, nextRef }) => ({
+		kind: "frontSplit",
+		time,
+		newRef: nextRef,
+	}),
+	rearSplit: ({ time, nextRef }) => ({
+		kind: "rearSplit",
+		time,
+		newRef: nextRef,
+	}),
+	joinedBy: ({ time, otherRef }) => ({ kind: "joinedBy", time, otherRef }),
+	finishJoin: ({ time, otherRef }) => ({ kind: "finishJoin", time, otherRef }),
 	changeDescription: ({ time }) => ({
 		kind: "changeDescription",
 		time,
@@ -153,28 +175,28 @@ const SEEDS: { [K in Action["kind"]]: (s: ActionSeed) => ActionOf<K> } = {
 		time,
 		maxSpeedKmh: 120,
 	}),
-	finishNewService: ({ time, ref }) => ({
+	finishNewService: ({ time, nextRef }) => ({
 		kind: "finishNewService",
 		time,
-		nextRef: ref,
+		nextRef,
 	}),
-	finishToShuttle: ({ time, ref }) => ({
+	finishToShuttle: ({ time, nextRef }) => ({
 		kind: "finishToShuttle",
 		time,
-		nextRef: ref,
+		nextRef,
 	}),
 	finishExit: ({ time }) => ({ kind: "finishExit", time, exits: [] }),
 	finishRemainHere: () => ({ kind: "finishRemainHere" }),
-	finishShuttleRemainHere: ({ time, ref }) => ({
+	finishShuttleRemainHere: ({ time, otherRef }) => ({
 		kind: "finishShuttleRemainHere",
 		time,
-		otherRef: ref,
+		otherRef,
 	}),
-	finishShuttleNewService: ({ time, ref }) => ({
+	finishShuttleNewService: ({ time, nextRef, otherRef }) => ({
 		kind: "finishShuttleNewService",
 		time,
-		nextRef: ref,
-		otherRef: ref,
+		nextRef,
+		otherRef,
 	}),
 };
 
@@ -189,13 +211,46 @@ export function createAction(
 	} = {},
 ): Action {
 	const cell = options.cell ?? { gx: 0, gy: 0 };
+	const ref = options.otherRef ?? "";
 	return SEEDS[kind]({
 		time: options.time ?? parseSimTime("06:00"),
 		location: options.location ?? "",
-		ref: options.otherRef ?? "",
-		cell,
-		next: { gx: cell.gx + 1, gy: cell.gy },
+		fromRef: ref,
+		nextRef: ref,
+		otherRef: ref,
+		rear: cell,
+		front: { gx: cell.gx + 1, gy: cell.gy },
 	});
+}
+
+/** why: a join names the train it meets and a shuttle the service it takes turns with, so one is never right for the other. */
+const partnerFor = (action: Action, kind: Action["kind"]): ServiceRef =>
+	"otherRef" in action &&
+	(action.kind === "finishJoin") === (kind === "finishJoin")
+		? action.otherRef
+		: "";
+
+/** why: the author is correcting the kind, so whatever the new one also has a place for is kept. */
+export function changeActionKind(
+	action: Action,
+	kind: Action["kind"],
+	timeBefore: SimTime | null,
+): Action {
+	const cells =
+		"rear" in action
+			? { rear: action.rear, front: action.front }
+			: { rear: { gx: 0, gy: 0 }, front: { gx: 1, gy: 0 } };
+	const changed = SEEDS[kind]({
+		time: actionTime(action) ?? timeBefore ?? parseSimTime("06:00"),
+		location: actionLocation(action) ?? "",
+		fromRef: "fromRef" in action ? action.fromRef : "",
+		nextRef: "nextRef" in action ? action.nextRef : "",
+		otherRef: partnerFor(action, kind),
+		...cells,
+	});
+	return action.warning && allowsWarning(changed)
+		? { ...changed, warning: true }
+		: changed;
 }
 
 const timed = (time: number, text: string): string =>

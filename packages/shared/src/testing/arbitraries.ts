@@ -9,6 +9,7 @@ import {
 	type SerializedTrack,
 	serializeMap,
 } from "../railway/map/map-serialization";
+import { entriesOf, withEntries } from "../railway/timetable/entries";
 import type {
 	Action,
 	Cell,
@@ -461,12 +462,19 @@ const serviceArb: fc.Arbitrary<Service> = fc.record(
  * why: the shape a timetable file holds, not one that would validate against
  * a railway: saving and loading must keep a half-written timetable too.
  */
-export const timetableArb: fc.Arbitrary<Timetable> = fc.record(
-	{
-		version: fc.constant(1 as const),
-		title: text,
-		startTime: simTime,
-		services: fc.array(serviceArb, { maxLength: 4 }),
-	},
-	{ requiredKeys: ["version", "startTime", "services"] },
-);
+export const timetableArb: fc.Arbitrary<Timetable> = fc
+	.tuple(
+		fc.record(
+			{
+				version: fc.constant(1 as const),
+				title: text,
+				startTime: simTime,
+				services: fc.array(serviceArb, { maxLength: 4 }),
+			},
+			{ requiredKeys: ["version", "startTime", "services"] },
+		),
+		fc.array(fc.record({ text, above: fc.nat({ max: 4 }) }), { maxLength: 3 }),
+	)
+	.map(([timetable, comments]) =>
+		withEntries(timetable, entriesOf({ ...timetable, comments })),
+	);

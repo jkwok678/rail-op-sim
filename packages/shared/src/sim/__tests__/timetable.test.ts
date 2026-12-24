@@ -1,11 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { defined } from "../../railway/__tests__/test-helpers";
 import type { Action } from "../../railway/timetable/types";
-import {
-	repeatHeadcode,
-	timetableEntries,
-	timetableStepState,
-} from "../timetable";
+import { timetableEntries, timetableStepState } from "../timetable";
 import type { RouteKind } from "../types";
 import {
 	CELL,
@@ -430,18 +426,6 @@ describe("repeats and blocked entries", () => {
 			engine.advance(1);
 			expect(engine.state.trains).toHaveLength(1);
 		});
-	});
-
-	it("advances a headcode's last two digits", () => {
-		const svc = service("2C98", [], {
-			repeat: { intervalMinutes: 5, headcodeIncrement: 1, count: 3 },
-		});
-		expect([0, 1, 2, 3].map((r) => repeatHeadcode(svc, r))).toEqual([
-			"2C98",
-			"2C99",
-			"2C00",
-			"2C01",
-		]);
 	});
 });
 

@@ -34,16 +34,18 @@ describe("Lea Valley .ttb round trip", () => {
 		);
 	});
 
-	it("is the original byte for byte, but for its comments and the two references the import renamed", () => {
-		const entries = original.toString("latin1").split("\0");
-		const services = entries.filter((entry) => !entry.startsWith("*"));
-		expect(entries.length - services.length).toBe(20);
-
+	it("is the original byte for byte, its 20 comments included, but for the two references the import renamed", () => {
+		expect(imported.comments).toHaveLength(20);
+		// why: one comment ends with a line break, which RailOS strips when it reads the entry.
+		const entries = original
+			.toString("latin1")
+			.replace("~ECS~\r\n", "~ECS~")
+			.split("\0");
 		const written = Buffer.from(encodeRailosText(text))
 			.toString("latin1")
 			.split("\0");
-		expect(written).toHaveLength(services.length);
-		const changed = written.filter((entry, i) => entry !== services[i]);
+		expect(written).toHaveLength(entries.length);
+		const changed = written.filter((entry, i) => entry !== entries[i]);
 		expect(changed.map((entry) => entry.split(";")[0])).toEqual([
 			"2-5V60",
 			"2-2H56",
@@ -52,7 +54,7 @@ describe("Lea Valley .ttb round trip", () => {
 			written.map((entry) =>
 				changed.includes(entry) ? entry.slice("2-".length) : entry,
 			),
-		).toEqual(services);
+		).toEqual(entries);
 	});
 });
 

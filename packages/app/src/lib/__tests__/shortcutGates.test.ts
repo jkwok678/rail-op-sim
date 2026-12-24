@@ -18,6 +18,10 @@ const state = (
 	timetableCanMoveUp: false,
 	timetableCanMoveDown: false,
 	timetableCanNextIssue: false,
+	timetableCanCopyService: false,
+	timetableCanPasteService: false,
+	timetableCanMoveServiceUp: false,
+	timetableCanMoveServiceDown: false,
 	timetablePicking: false,
 	...overrides,
 });
@@ -193,6 +197,43 @@ describe("liveShortcuts", () => {
 		expect(timetable.nextIssue).toBe(true);
 		expect(timetable.moveActionUp).toBe(true);
 		expect(timetable.moveActionDown).toBe(true);
+	});
+
+	it("gives cut, copy, paste and move to the selected service in timetable mode", () => {
+		const keys = (overrides: Partial<ShortcutGateState>) => {
+			const live = liveShortcuts(state({ mode: "timetable", ...overrides }));
+			return [
+				live.cut,
+				live.copy,
+				live.paste,
+				live.moveServiceUp,
+				live.moveServiceDown,
+			];
+		};
+		const ready = {
+			timetableCanCopyService: true,
+			timetableCanPasteService: true,
+			timetableCanMoveServiceUp: true,
+			timetableCanMoveServiceDown: true,
+		};
+		const none = [false, false, false, false, false];
+		expect(keys({ areaSelected: true })).toEqual(none);
+		expect(keys(ready)).toEqual([true, true, true, true, true]);
+		expect(keys({ timetableCanPasteService: true })).toEqual([
+			false,
+			false,
+			true,
+			false,
+			false,
+		]);
+		for (const blocked of [
+			{ mode: "operate" },
+			{ timetablePicking: true },
+			{ shortcutsOpen: true },
+			{ documentsLocked: true },
+		] satisfies Partial<ShortcutGateState>[]) {
+			expect(keys({ ...ready, ...blocked })).toEqual(none);
+		}
 	});
 
 	it("follows each list key's own availability", () => {

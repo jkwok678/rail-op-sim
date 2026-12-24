@@ -1,5 +1,7 @@
+import { servicesInOrder } from "@rail-op-sim/shared";
 import { type UseHotkeyDefinition, useHotkeys } from "@tanstack/react-hotkeys";
 import { placement } from "#/editor/placement";
+import { useServiceToolbar } from "#/hooks/useServiceToolbar";
 import { loadDocument, saveDocument } from "#/lib/documentActions";
 import { type EscapeAction, resolveEscape } from "#/lib/escape";
 import {
@@ -62,7 +64,9 @@ function runEscape(): void {
 function stepSelectedService(direction: 1 | -1): void {
 	const timetable = useTimetableStore.getState();
 	const next = stepService(
-		timetable.timetable.services.map((service) => service.ref),
+		servicesInOrder(timetable.timetable.services, timetable.serviceOrder).map(
+			({ service }) => service.ref,
+		),
 		timetable.selectedServiceRef,
 		direction,
 	);
@@ -76,11 +80,8 @@ function jumpToNextIssue(): void {
 		timetable.selectedServiceRef,
 		timetable.selectedActionIndex,
 	);
-	if (!target) return;
-	if (target.serviceRef && target.serviceRef !== timetable.selectedServiceRef) {
-		timetable.selectService(target.serviceRef);
-	}
-	useTimetableStore.getState().selectAction(target.actionIndex);
+	if (target === null || target.serviceRef === null) return;
+	timetable.selectService(target.serviceRef, target.actionIndex);
 }
 
 function moveSelectedAction(direction: -1 | 1): void {
@@ -104,16 +105,42 @@ function moveSelectedAction(direction: -1 | 1): void {
 
 function stepHistory(direction: "undo" | "redo"): void {
 	const controller = placement.current;
-	if (useModeStore.getState().mode === "timetable") {
+	if (inTimetable()) {
 		useTimetableStore.getState()[direction](controller?.map ?? null);
 	} else {
 		controller?.[direction]();
 	}
 }
 
+const inTimetable = (): boolean => useModeStore.getState().mode === "timetable";
+
+const textSelected = (): boolean => Boolean(window.getSelection()?.toString());
+
+function cut(): void {
+	if (!inTimetable()) placement.current?.cutSelection();
+	// why: someone cutting selected text did not mean the whole service.
+	else if (!textSelected()) {
+		useTimetableStore.getState().cutEntry(placement.current?.map ?? null);
+	}
+}
+
 function copyUnlessTextSelected(): void {
-	if (window.getSelection()?.toString()) return;
-	placement.current?.copySelection();
+	if (textSelected()) return;
+	if (inTimetable()) useTimetableStore.getState().copyEntry();
+	else placement.current?.copySelection();
+}
+
+function paste(): void {
+	const controller = placement.current;
+	if (inTimetable()) {
+		useTimetableStore.getState().pasteEntry(controller?.map ?? null);
+	} else controller?.paste();
+}
+
+function moveSelectedService(direction: -1 | 1): void {
+	useTimetableStore
+		.getState()
+		.moveEntry(direction, placement.current?.map ?? null);
 }
 
 /** why: keys live in the registry, so badges and the overlay cannot disagree with what fires. */
@@ -158,6 +185,8 @@ const run: Record<ShortcutId, () => void> = {
 	nextIssue: jumpToNextIssue,
 	moveActionUp: () => moveSelectedAction(-1),
 	moveActionDown: () => moveSelectedAction(1),
+	moveServiceUp: () => moveSelectedService(-1),
+	moveServiceDown: () => moveSelectedService(1),
 
 	zoomIn: () => zoomIn(placement.current?.viewport),
 	zoomOut: () => zoomOut(placement.current?.viewport),
@@ -170,9 +199,9 @@ const run: Record<ShortcutId, () => void> = {
 
 	undo: () => stepHistory("undo"),
 	redo: () => stepHistory("redo"),
-	cut: () => placement.current?.cutSelection(),
+	cut,
 	copy: copyUnlessTextSelected,
-	paste: () => placement.current?.paste(),
+	paste,
 	deleteElement: () => placement.current?.deleteSelection(),
 	deleteElementBackspace: () => placement.current?.deleteSelection(),
 
@@ -189,6 +218,7 @@ function useTimetableGateState() {
 	const selectedActionIndex = useTimetableStore((s) => s.selectedActionIndex);
 	const issues = useTimetableStore((s) => s.issues);
 	const timetablePicking = useTimetableStore((s) => s.pendingCellPick !== null);
+	const serviceToolbar = useServiceToolbar();
 	const selectedActionCount =
 		services.find((service) => service.ref === selectedServiceRef)?.actions
 			.length ?? 0;
@@ -203,6 +233,10 @@ function useTimetableGateState() {
 			moveActionTo(selectedActionCount, selectedActionIndex, 1) !== null,
 		timetableCanNextIssue:
 			nextIssueTarget(issues, selectedServiceRef, selectedActionIndex) !== null,
+		timetableCanCopyService: serviceToolbar.canCopy,
+		timetableCanPasteService: serviceToolbar.canPaste,
+		timetableCanMoveServiceUp: serviceToolbar.canMoveUp,
+		timetableCanMoveServiceDown: serviceToolbar.canMoveDown,
 		timetablePicking,
 	};
 }
@@ -278,9 +312,11 @@ export function useEditorHotkeys(): void {
 				ignoreInputs: id !== "escape",
 				enabled: enabled[id],
 				// why: while disabled in operate mode, Mod+S / Mod+O would otherwise open the browser's save and open dialogs.
-				// why: the browser must still copy text selected on the page.
+				// why: the browser must still copy or cut text selected on the page.
 				preventDefault:
-					id === "save" || id === "load" ? "always" : id !== "copy",
+					id === "save" || id === "load"
+						? "always"
+						: id !== "copy" && id !== "cut",
 				meta: { name: shortcut.label, description: shortcut.label },
 			},
 		};

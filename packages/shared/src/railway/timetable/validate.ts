@@ -1,6 +1,7 @@
 import type { Map_ } from "../map/map";
 import { isRailwayComplete, linkIndexForOffset } from "../map/map-connectivity";
 import { getLocationNames, trackAtCell } from "./locations";
+import { repeatsAlike } from "./repeats";
 import { formatSimTime, type SimTime } from "./time";
 import {
 	type Action,
@@ -116,7 +117,6 @@ function validateService(
 	if (service.repeat) validateRepeat(service.ref, service.repeat, out);
 	if (!validateShape(service, out)) return;
 	validateTrainPresence(service, out);
-	if (service.train) validateTrainSpec(service, out);
 	validateTimes(tt, service, out);
 }
 
@@ -221,7 +221,9 @@ function validateTrainPresence(service: Service, out: IssueList): void {
 			{ serviceRef: ref },
 		);
 	}
-	if (!startCreatesTrain && service.train) {
+	// why: a train that is ignored cannot be wrong, so its figures are checked only where they are used.
+	if (startCreatesTrain) validateTrainSpec(service, out);
+	else if (service.train) {
 		// why: RailOS ignores a spec on a follow-on, because the train already exists; warn instead of dropping it.
 		out.warn(
 			"unused-train",
@@ -648,11 +650,7 @@ function validateShuttlePairTiming(
 	out: IssueList,
 ): void {
 	if (!service.repeat || !other.repeat) return;
-	const same =
-		service.repeat.intervalMinutes === other.repeat.intervalMinutes &&
-		service.repeat.headcodeIncrement === other.repeat.headcodeIncrement &&
-		service.repeat.count === other.repeat.count;
-	if (!same) {
+	if (!repeatsAlike(service, other)) {
 		out.error(
 			"shuttle-repeat-mismatch",
 			`"${service.ref}" and "${other.ref}" must repeat on the same interval, increment and count.`,
@@ -929,6 +927,41 @@ function shuttleFinish(
 	return null;
 }
 
+function groupByOwner(references: Reference[]): Map<ServiceRef, Reference[]> {
+	const byOwner = new Map<ServiceRef, Reference[]>();
+	for (const reference of references) {
+		const owned = byOwner.get(reference.serviceRef);
+		if (owned) owned.push(reference);
+		else byOwner.set(reference.serviceRef, [reference]);
+	}
+	return byOwner;
+}
+
+function checkPairAgrees(
+	out: IssueList,
+	byRef: Map<ServiceRef, Service>,
+	from: Reference,
+	to: Reference,
+): void {
+	const where = { serviceRef: from.serviceRef, actionIndex: from.actionIndex };
+	if (from.time !== null && to.time !== null && from.time !== to.time) {
+		out.error(
+			"reference-time-mismatch",
+			`"${from.serviceRef}" is booked at ${formatSimTime(from.time)} but "${to.serviceRef}" answers at ${formatSimTime(to.time)}.`,
+			where,
+		);
+	}
+	const owner = byRef.get(from.serviceRef);
+	const partner = byRef.get(to.serviceRef);
+	if (owner && partner && !repeatsAlike(owner, partner)) {
+		out.error(
+			"repeat-mismatch",
+			`"${from.serviceRef}" and "${to.serviceRef}" are linked, so they must repeat on the same interval, increment and count, or not at all.`,
+			where,
+		);
+	}
+}
+
 /** why: a leftover is reported on the end that named it, because that is the row the user can fix. */
 function pairUp(
 	out: IssueList,
@@ -938,11 +971,12 @@ function pairUp(
 	labels: { outName: string; inName: string },
 ): void {
 	const unmatchedIn = new Set(incoming);
+	const byOwner = groupByOwner(incoming);
 
 	for (const from of outgoing) {
 		if (!byRef.has(from.target)) continue; // why: already reported as an unknown service.
-		const matches = incoming.filter(
-			(to) => to.serviceRef === from.target && to.target === from.serviceRef,
+		const matches = (byOwner.get(from.target) ?? []).filter(
+			(to) => to.target === from.serviceRef,
 		);
 		const [to] = matches;
 		if (to === undefined) {
@@ -961,13 +995,7 @@ function pairUp(
 			);
 		}
 		unmatchedIn.delete(to);
-		if (from.time !== null && to.time !== null && from.time !== to.time) {
-			out.error(
-				"reference-time-mismatch",
-				`"${from.serviceRef}" is booked at ${formatSimTime(from.time)} but "${to.serviceRef}" answers at ${formatSimTime(to.time)}.`,
-				{ serviceRef: from.serviceRef, actionIndex: from.actionIndex },
-			);
-		}
+		checkPairAgrees(out, byRef, from, to);
 	}
 
 	for (const to of unmatchedIn) {

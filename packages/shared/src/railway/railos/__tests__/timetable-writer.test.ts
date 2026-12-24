@@ -1,6 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { timetableArb } from "../../../testing/arbitraries";
+import { entriesOf, withEntries } from "../../timetable/entries";
 import type { Action, Service, Timetable } from "../../timetable/types";
 import { convertRailosTimetable, writeRailosTimetable } from "..";
 import { fuzzParams } from "./fuzz-config";
@@ -520,6 +521,41 @@ describe("writeRailosTimetable", () => {
 			],
 		});
 	});
+
+	it("writes each comment in its place, past a service it leaves out", () => {
+		const { text, warnings } = writeRailosTimetable({
+			startTime: at(6),
+			services: [service(), service({ ref: "BAD!" }), service({ ref: "1A02" })],
+			comments: [
+				{ text: "Up; all, day", above: 0 },
+				{ text: "", above: 1 },
+				{ text: "To \u2192\nBarton", above: 2 },
+				{ text: "End", above: 3 },
+			],
+		});
+		expect(entries(text).map((entry) => entry.split(",06")[0])).toEqual([
+			"*Up; all, day",
+			"1A01",
+			"*",
+			"*To ? Barton",
+			"1A02",
+			"*End",
+		]);
+		expect(warnings).toEqual([
+			expect.stringContaining('"BAD!" was left out'),
+			'The comment "To \u2192\nBarton" was written as "To ? Barton".',
+		]);
+	});
+
+	it("cuts a comment that would make RailOS refuse the file", () => {
+		const { text, warnings } = writeRailosTimetable({
+			startTime: at(6),
+			services: [service()],
+			comments: [{ text: "x".repeat(20_000), above: 0 }],
+		});
+		expect(entries(text)[0]).toHaveLength(9999);
+		expect(warnings).toEqual([expect.stringContaining("was cut short")]);
+	});
 });
 
 const minute = fc.integer({ min: 0, max: 80 * 60 }).map((m) => m * 60);
@@ -644,39 +680,52 @@ function settleLoneTimes(actions: Action[], lone: boolean): Action[] {
 		return lone ? JSON.parse(JSON.stringify({ ...rest, ...only })) : action;
 	});
 }
-const holdable: fc.Arbitrary<Timetable> = fc.record({
-	version: fc.constant(1 as const),
-	startTime: minute,
-	services: fc.uniqueArray(
-		fc
-			.record({
-				ref,
-				lead: fc.oneof(
-					fc.tuple(train, place, flagged(creating)).map(([t, d, start]) => ({
-						head: { description: d, train: t },
-						start,
-					})),
-					flagged(continuing).map((start) => ({ head: {}, start })),
-				),
-				middle: fc.array(flagged(intermediate), { maxLength: 6 }),
-				lone: fc.boolean(),
-				end: flagged(finish).map(({ warning, ...end }) =>
-					// why: RailOS allows no warning on these two.
-					end.kind === "finishRemainHere" || end.kind === "finishJoin"
-						? end
-						: { ...end, ...(warning ? { warning } : {}) },
-				),
-				repeat,
-			})
-			.map(({ ref, lead, middle, lone, end, repeat }) => ({
-				ref,
-				...lead.head,
-				actions: settleLoneTimes([lead.start, ...middle, end], lone),
-				...repeat,
-			})),
-		{ minLength: 1, maxLength: 4, selector: (s) => s.ref },
-	),
+const comment = fc.record({
+	text: fc.constantFrom("", "LO to Chingford", " Caf\xe9; \u2013, *x*"),
+	above: fc.nat({ max: 4 }),
 });
+const holdable: fc.Arbitrary<Timetable> = fc
+	.tuple(
+		fc.record({
+			version: fc.constant(1 as const),
+			startTime: minute,
+			services: fc.uniqueArray(
+				fc
+					.record({
+						ref,
+						lead: fc.oneof(
+							fc
+								.tuple(train, place, flagged(creating))
+								.map(([t, d, start]) => ({
+									head: { description: d, train: t },
+									start,
+								})),
+							flagged(continuing).map((start) => ({ head: {}, start })),
+						),
+						middle: fc.array(flagged(intermediate), { maxLength: 6 }),
+						lone: fc.boolean(),
+						end: flagged(finish).map(({ warning, ...end }) =>
+							// why: RailOS allows no warning on these two.
+							end.kind === "finishRemainHere" || end.kind === "finishJoin"
+								? end
+								: { ...end, ...(warning ? { warning } : {}) },
+						),
+						repeat,
+					})
+					.map(({ ref, lead, middle, lone, end, repeat }) => ({
+						ref,
+						...lead.head,
+						actions: settleLoneTimes([lead.start, ...middle, end], lone),
+						...repeat,
+					})),
+				{ minLength: 1, maxLength: 4, selector: (s) => s.ref },
+			),
+		}),
+		fc.array(comment, { maxLength: 4 }),
+	)
+	.map(([timetable, comments]) =>
+		withEntries(timetable, entriesOf({ ...timetable, comments })),
+	);
 
 describe("writeRailosTimetable round trips", () => {
 	it("keeps every timetable a .ttb can hold, without a warning", () => {

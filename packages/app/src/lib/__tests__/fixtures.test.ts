@@ -9,6 +9,7 @@ import {
 	deleteArea,
 	deserializeMap,
 	endRecording,
+	expandRepeats,
 	Map as Map_,
 	parseTimetable,
 	placePiece,
@@ -106,6 +107,23 @@ describe("Lea Valley fixtures", () => {
 		);
 		expect(JSON.parse(JSON.stringify(timetable))).toEqual(
 			parse(read("Lea Valley Lines 2022.timetable.yaml")),
+		);
+	});
+
+	it("stays valid when every repeating service is expanded", () => {
+		const map = new Map_();
+		deserializeMap(parse(read("Lea Valley.railway.yaml")), map);
+		const before = parseTimetable(
+			parse(read("Lea Valley Lines 2022.timetable.yaml")),
+		);
+		const after = before.services
+			.filter((service) => service.repeat)
+			.reduce((tt, { ref }) => expandRepeats(tt, ref), before);
+
+		expect(after.services).toHaveLength(841);
+		expect(after.services.some((service) => service.repeat)).toBe(false);
+		expect(validateTimetable(after, map)).toEqual(
+			validateTimetable(before, map),
 		);
 	});
 });

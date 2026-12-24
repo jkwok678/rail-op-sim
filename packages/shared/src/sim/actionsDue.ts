@@ -5,6 +5,7 @@
  * state when a view is sent, and never stored.
  */
 
+import { repeatHeadcode } from "../railway/timetable/repeats";
 import type { SimTime } from "../railway/timetable/time";
 import type { ActionOf } from "../railway/timetable/types";
 import { occKeyOf, type Seg, segLength } from "./graph";
@@ -16,7 +17,6 @@ import {
 	expectedDeparture,
 	nextStop,
 	type RunnerContext,
-	repeatHeadcode,
 	startingUnderSignaller,
 	trainForRun,
 } from "./timetable";

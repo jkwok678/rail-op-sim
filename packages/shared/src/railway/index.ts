@@ -125,6 +125,17 @@ export {
 	writeRailosTimetable,
 } from "./railos";
 export {
+	entriesOf,
+	type PlacedEntry,
+	type TimetableEntry,
+	withEntries,
+} from "./timetable/entries";
+export {
+	expandRepeats,
+	type RepeatGroup,
+	repeatGroup,
+} from "./timetable/expandRepeats";
+export {
 	cellToLocation,
 	getExitCells,
 	getLocationNames,
@@ -132,12 +143,21 @@ export {
 	locationToCell,
 	trackAtCell,
 } from "./timetable/locations";
+export { reverseService } from "./timetable/reverseService";
 export {
 	createDefaultTrainSpec,
 	createEmptyTimetable,
 	SERIALIZED_TIMETABLE_VERSION,
 	type SerializedTimetable,
 } from "./timetable/serialization";
+export {
+	entriesInOrder,
+	insertEntryBelow,
+	moveEntry,
+	type ServiceOrder,
+	servicesInOrder,
+} from "./timetable/serviceOrder";
+export { shiftService } from "./timetable/shiftService";
 export {
 	dayOffset,
 	formatDuration,
@@ -168,6 +188,7 @@ export type {
 	TrainSpec,
 } from "./timetable/types";
 export {
+	actionEndTime,
 	actionLocation,
 	actionTime,
 	createsTrain,
