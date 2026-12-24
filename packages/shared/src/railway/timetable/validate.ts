@@ -937,6 +937,31 @@ function groupByOwner(references: Reference[]): Map<ServiceRef, Reference[]> {
 	return byOwner;
 }
 
+function checkPairAgrees(
+	out: IssueList,
+	byRef: Map<ServiceRef, Service>,
+	from: Reference,
+	to: Reference,
+): void {
+	const where = { serviceRef: from.serviceRef, actionIndex: from.actionIndex };
+	if (from.time !== null && to.time !== null && from.time !== to.time) {
+		out.error(
+			"reference-time-mismatch",
+			`"${from.serviceRef}" is booked at ${formatSimTime(from.time)} but "${to.serviceRef}" answers at ${formatSimTime(to.time)}.`,
+			where,
+		);
+	}
+	const owner = byRef.get(from.serviceRef);
+	const partner = byRef.get(to.serviceRef);
+	if (owner && partner && !repeatsAlike(owner, partner)) {
+		out.error(
+			"repeat-mismatch",
+			`"${from.serviceRef}" and "${to.serviceRef}" are linked, so they must repeat on the same interval, increment and count, or not at all.`,
+			where,
+		);
+	}
+}
+
 /** why: a leftover is reported on the end that named it, because that is the row the user can fix. */
 function pairUp(
 	out: IssueList,
@@ -970,22 +995,7 @@ function pairUp(
 			);
 		}
 		unmatchedIn.delete(to);
-		if (from.time !== null && to.time !== null && from.time !== to.time) {
-			out.error(
-				"reference-time-mismatch",
-				`"${from.serviceRef}" is booked at ${formatSimTime(from.time)} but "${to.serviceRef}" answers at ${formatSimTime(to.time)}.`,
-				{ serviceRef: from.serviceRef, actionIndex: from.actionIndex },
-			);
-		}
-		const owner = byRef.get(from.serviceRef);
-		const partner = byRef.get(to.serviceRef);
-		if (owner && partner && !repeatsAlike(owner, partner)) {
-			out.error(
-				"repeat-mismatch",
-				`"${from.serviceRef}" and "${to.serviceRef}" are linked, so they must repeat on the same interval, increment and count, or not at all.`,
-				{ serviceRef: from.serviceRef, actionIndex: from.actionIndex },
-			);
-		}
+		checkPairAgrees(out, byRef, from, to);
 	}
 
 	for (const to of unmatchedIn) {
