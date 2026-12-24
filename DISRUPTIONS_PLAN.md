@@ -111,11 +111,11 @@ Drawn once for each stop, when the train's departure time is first worked out. I
 
 | | Cutoff | Factor | Longest draw | Delayed, 30 s booked stop | Delayed, 2 min booked stop |
 |---|---|---|---|---|---|
-| Minor | 2,000 | 1.5 | 11 min | 7% | 3% |
-| Moderate | 3,000 | 3 | 24 min | 18% | 11% |
-| Major | 3,500 | 6 | 49 min | 27% | 21% |
+| Minor | 2,000 | 1.5 | 11 min | 5% | 0.7% |
+| Moderate | 3,000 | 3 | 24 min | 15% | 6% |
+| Major | 3,500 | 6 | 49 min | 25% | 15% |
 
-The percentages are worked out from the formula. The five-minute rule below makes them lower in play.
+The percentages are worked out from the formula, for a train that arrives on time. It takes the stand off twice: once from the draw, and again as the train would have waited that long anyway. The five-minute rule below makes them lower in play.
 
 ```
 r       = randomBelow(10000)
@@ -361,8 +361,12 @@ Setting all automatic routes at once does not roll, as in RailOS.
 | Splitting a failed train | The new one can never be repaired | Both can be repaired |
 | A failed train joining another on its timetable | A message says it can't, but the other train may go ahead with the join | Always waits for the repair |
 | Joining two trains without power | The failure is cleared, and it can never move | Stays failed, and can be repaired |
+| A refused `Fjo` in the log | Only the message box | The message, and a warning in the log and on screen |
 | Settings in the log at the start | Always logged | Logged when changed |
 | Booked times in a train's timetable | Move on by its delay | Stay as booked, with the delay shown on hover |
+| A new delay, on hover | Its own line, beside the total | Only the total. The message and the log give the new delay |
+| The first five minutes after midnight | No random delays, as the last one counts as 00:00 | Delays can happen |
+| Minutes of random delay in the score | Cut to whole minutes for each train | Cut once, for the total |
 
 ## Decided 2026-12-24
 
