@@ -47,7 +47,8 @@ const view = (over: Partial<SimView> = {}): SimView => ({
 	actionsDue: [],
 	counters: emptyCounters(),
 	scoring: emptyScoring(),
-	disruptions: { delays: "none", trainFailureHours: 0 },
+	disruptions: { delays: "none", trainFailureHours: 0, failures: "none" },
+	failures: [],
 	...over,
 });
 

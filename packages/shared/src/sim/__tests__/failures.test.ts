@@ -3,8 +3,9 @@ import { defined } from "../../railway/__tests__/test-helpers";
 import type { Map_ } from "../../railway/map/map";
 import type { Cell } from "../../railway/timetable/types";
 import { SIM_DT } from "../clock";
-import { DISRUPTION_LEVELS } from "../disruptions";
+import { DISRUPTION_LEVELS, type RepairBand } from "../disruptions";
 import { createEngine, type Engine } from "../engine";
+import { repairBand } from "../failures";
 import { nodeAt } from "../graph";
 import { parseEngineSnapshot } from "../snapshot";
 import {
@@ -241,6 +242,26 @@ describe("a repair", () => {
 		engine.advance(300);
 		expect(engine.state.time).toBeCloseTo(stopped + SIM_DT);
 		expect(engine.state.failures).toEqual([]);
+	});
+});
+
+describe("how long a repair will take", () => {
+	it.each<[string, number, number, RepairBand]>([
+		["at once", 0, 10, "unknown"],
+		["at 5 minutes", 5, 5, "unknown"],
+		["at 5 minutes, with hours left", 5, 170, "unknown"],
+		["just after 5 minutes", 5.1, 4.9, "underTenMinutes"],
+		["with 10 left", 6, 10, "underTenMinutes"],
+		["with over 10 left", 6, 10.1, "underHalfHour"],
+		["with 30 left", 6, 30, "underHalfHour"],
+		["with over 30 left", 6, 30.1, "underHour"],
+		["with 60 left", 6, 60, "underHour"],
+		["with over 60 left", 6, 60.1, "underTwoHours"],
+		["with 120 left", 6, 120, "underTwoHours"],
+		["with over 120 left", 6, 120.1, "overTwoHours"],
+	])("%s", (_when, since, left, band) => {
+		const failure = { node: 0, failedAt: 0, repairAt: (since + left) * 60 };
+		expect(repairBand(failure, since * 60)).toBe(band);
 	});
 });
 

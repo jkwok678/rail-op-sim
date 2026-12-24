@@ -6,6 +6,7 @@ import {
 	trainJustAhead,
 } from "./control";
 import { wholeMinutes } from "./delays";
+import { failureKind, repairBand } from "./failures";
 import { nodeOf, type RailGraph, type Seg } from "./graph";
 import { scoringBasis } from "./lateness";
 import {
@@ -147,7 +148,18 @@ function buildDisruptions({ state }: RunnerContext): SimView["disruptions"] {
 	return {
 		delays: state.delayMode,
 		trainFailureHours: state.trainFailureHours,
+		failures: state.failureMode,
 	};
+}
+
+function buildFailures({ graph, state }: RunnerContext): SimView["failures"] {
+	return state.failures.flatMap((failure) => {
+		const node = nodeOf(graph, failure.node);
+		const kind = failureKind(node);
+		return kind
+			? [{ ...node.cell, kind, repair: repairBand(failure, state.time) }]
+			: [];
+	});
 }
 
 function buildMoving(ctx: RunnerContext) {
@@ -179,6 +191,7 @@ export function buildView(
 		actionsDue: actionsDue(ctx, entrants),
 		scoring: scoringBasis(ctx, maxLateness()),
 		disruptions: buildDisruptions(ctx),
+		failures: buildFailures(ctx),
 	};
 }
 
@@ -197,6 +210,7 @@ export function trackViewChanges(
 	const actionsDueChanged = changeCheck();
 	const scoringChanged = changeCheck();
 	const disruptionsChanged = changeCheck();
+	const failuresChanged = changeCheck();
 
 	const drain = (): SimViewChanges => {
 		const { state } = ctx;
@@ -205,6 +219,7 @@ export function trackViewChanges(
 		const due = actionsDue(ctx, entrants);
 		const scoring = scoringBasis(ctx, maxLateness());
 		const disruptions = buildDisruptions(ctx);
+		const failures = buildFailures(ctx);
 		return {
 			...buildMoving(ctx),
 			...(signalsChanged([...state.aspects, ...state.callingOnSignals]) && {
@@ -257,6 +272,9 @@ export function trackViewChanges(
 				...scoring.crossingsDownSince,
 			]) && { scoring }),
 			...(disruptionsChanged(Object.values(disruptions)) && { disruptions }),
+			...(failuresChanged(failures.flatMap((f) => Object.values(f))) && {
+				failures,
+			}),
 		};
 	};
 	drain();

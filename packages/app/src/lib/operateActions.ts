@@ -52,6 +52,11 @@ export function setDelayMode(mode: DisruptionLevel): void {
 	void simCommand({ type: "setDelayMode", mode });
 }
 
+export function setFailureMode(mode: DisruptionLevel): void {
+	primeWarningSound();
+	void simCommand({ type: "setFailureMode", mode });
+}
+
 export function setTrainFailureHours(hours: number): void {
 	primeWarningSound();
 	void simCommand({ type: "setTrainFailureRate", hours });

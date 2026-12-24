@@ -10,6 +10,7 @@ import { AreaPanel } from "./AreaPanel";
 import { CanvasCrash } from "./CanvasCrash";
 import { ElementPanel } from "./ElementPanel";
 import { ExitInfoTooltip } from "./ExitInfoTooltip";
+import { FailureInfoTooltip } from "./FailureInfoTooltip";
 import { ImportWarningsNotice } from "./ImportWarningsNotice";
 import { ModeGateNotice } from "./ModeGateNotice";
 import { ModeSwitcher } from "./ModeSwitcher";
@@ -238,6 +239,7 @@ export function SimLayout() {
 						<TrackInfoTooltip />
 						<TrainInfoTooltip />
 						<ExitInfoTooltip />
+						<FailureInfoTooltip />
 					</ErrorBoundary>
 				</div>
 				<ModeSidePanel mode={mode} />

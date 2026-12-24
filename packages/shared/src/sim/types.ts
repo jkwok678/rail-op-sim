@@ -5,7 +5,7 @@
 
 import type { SimTime } from "../railway/timetable/time";
 import type { Cell, ServiceRef } from "../railway/timetable/types";
-import type { DisruptionLevel } from "./disruptions";
+import type { DisruptionLevel, FailureKind, RepairBand } from "./disruptions";
 import type { NodeId, Seg } from "./graph";
 import type { RandomState } from "./random";
 
@@ -474,6 +474,15 @@ export interface ActionDueView {
 export interface DisruptionsView {
 	delays: DisruptionLevel;
 	trainFailureHours: number;
+	failures: DisruptionLevel;
+}
+
+export interface FailureView {
+	gx: number;
+	gy: number;
+	kind: FailureKind;
+	/** why: a band and not a time, so it is only sent again when it reads differently. */
+	repair: RepairBand;
 }
 
 export interface SimView {
@@ -512,6 +521,7 @@ export interface SimView {
 	counters: Counters;
 	scoring: ScoringBasis;
 	disruptions: DisruptionsView;
+	failures: FailureView[];
 }
 
 /** why: these sit still for most of a session, while the clock, trains and counters move on nearly every step. */
@@ -525,7 +535,8 @@ type SteadySection =
 	| "arrivals"
 	| "actionsDue"
 	| "scoring"
-	| "disruptions";
+	| "disruptions"
+	| "failures";
 
 /** why: laid over the view it follows, this gives the next one. A steady section that is missing has not changed. */
 export type SimViewChanges = Omit<SimView, SteadySection> &

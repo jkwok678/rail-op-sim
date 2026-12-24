@@ -38,7 +38,12 @@ export function simView(overrides: Partial<SimView> = {}): SimView {
 			actionsDue: [],
 			counters: emptyCounters(),
 			scoring: emptyScoring(),
-			disruptions: { delays: "none" as const, trainFailureHours: 0 },
+			disruptions: {
+				delays: "none" as const,
+				trainFailureHours: 0,
+				failures: "none" as const,
+			},
+			failures: [],
 		},
 		overrides,
 	);

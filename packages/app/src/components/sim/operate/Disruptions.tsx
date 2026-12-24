@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { DelaySetting } from "#/components/sim/operate/DelaySetting";
+import { FailureSetting } from "#/components/sim/operate/FailureSetting";
 import { TrainFailureRate } from "#/components/sim/operate/TrainFailureRate";
 import { Button } from "#/components/ui/button";
 
@@ -27,6 +28,7 @@ export function Disruptions() {
 				>
 					<DelaySetting />
 					<TrainFailureRate />
+					<FailureSetting />
 				</section>
 			) : null}
 		</>

@@ -3,8 +3,9 @@
  * speeds stay as they are, so a repair has nothing to put back.
  */
 
+import type { SimTime } from "../railway/timetable/time";
 import type { Chances } from "./chances";
-import type { DisruptionLevel } from "./disruptions";
+import type { DisruptionLevel, FailureKind, RepairBand } from "./disruptions";
 import {
 	type GraphNode,
 	type NodeId,
@@ -15,13 +16,11 @@ import {
 import type { PerformanceLog } from "./log";
 import { announce } from "./messages";
 import { randomBelow } from "./random";
-import type { SimState } from "./types";
+import type { Failure, SimState } from "./types";
 
 const SHORTEST_REPAIR_MIN = 10;
 const REPAIR_SPREAD_MIN = 170;
 export const FAILED_LIMIT_KMH = 10;
-
-type FailureKind = "points";
 
 interface FailureContext {
 	graph: RailGraph;
@@ -49,6 +48,22 @@ function textsFor(node: GraphNode) {
 	const kind = failureKind(node);
 	if (!kind) throw new Error(`Nothing at ${placeName(node)} can fail.`);
 	return TEXTS[kind];
+}
+
+const DIAGNOSIS_S = 5 * 60;
+
+/** why: nobody knows how long a repair will take until the fault has been looked at, however short it turns out to be. */
+export function repairBand(
+	{ failedAt, repairAt }: Failure,
+	now: SimTime,
+): RepairBand {
+	if (now - failedAt <= DIAGNOSIS_S) return "unknown";
+	const minutesLeft = (repairAt - now) / 60;
+	if (minutesLeft <= 10) return "underTenMinutes";
+	if (minutesLeft <= 30) return "underHalfHour";
+	if (minutesLeft <= 60) return "underHour";
+	if (minutesLeft <= 120) return "underTwoHours";
+	return "overTwoHours";
 }
 
 export function hasFailed(state: SimState, node: NodeId): boolean {

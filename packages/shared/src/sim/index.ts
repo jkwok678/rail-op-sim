@@ -1,5 +1,10 @@
 export { SIM_DT, SPEEDS, stepSpeed } from "./clock";
-export { DISRUPTION_LEVELS, type DisruptionLevel } from "./disruptions";
+export {
+	DISRUPTION_LEVELS,
+	type DisruptionLevel,
+	type FailureKind,
+	type RepairBand,
+} from "./disruptions";
 export {
 	createEngine,
 	type Engine,
@@ -43,6 +48,7 @@ export type {
 	Counters,
 	DisruptionsView,
 	ExitArrivalView,
+	FailureView,
 	LogLevel,
 	LogLine,
 	MaxLateness,

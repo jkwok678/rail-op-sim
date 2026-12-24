@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import type { SimView } from "@rail-op-sim/shared";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Disruptions } from "#/components/sim/operate/Disruptions";
 import { expectInstance, simView } from "#/lib/__tests__/test-helpers";
@@ -15,7 +21,11 @@ vi.mock("#/store/sim-bridge", () => ({
 }));
 
 const HOURS = "Hours between failures of a train";
-const OFF: SimView["disruptions"] = { delays: "none", trainFailureHours: 0 };
+const OFF: SimView["disruptions"] = {
+	delays: "none",
+	trainFailureHours: 0,
+	failures: "none",
+};
 
 function open(
 	run: SimView["run"],
@@ -27,8 +37,14 @@ function open(
 	render(<Disruptions />);
 	fireEvent.click(screen.getByRole("button", { name: "Show disruptions" }));
 }
-const level = (name: string) =>
-	expectInstance(screen.getByRole("radio", { name }), HTMLButtonElement);
+const level = (name: string, setting = "Random delays") =>
+	expectInstance(
+		within(screen.getByRole("radiogroup", { name: setting })).getByRole(
+			"radio",
+			{ name },
+		),
+		HTMLButtonElement,
+	);
 
 beforeEach(() => {
 	sent.length = 0;
@@ -51,10 +67,20 @@ describe("Disruptions", () => {
 		expect(sent).toEqual([{ type: "setDelayMode", mode: "major" }]);
 	});
 
+	it("shows how often track fails, apart from the delays, and changes it", () => {
+		open("running", { failures: "moderate" });
+		const failures = "Random failures";
+		expect(level("Moderate", failures).ariaChecked).toBe("true");
+		expect(level("None").ariaChecked).toBe("true");
+		fireEvent.click(level("Minor", failures));
+		expect(sent).toEqual([{ type: "setFailureMode", mode: "minor" }]);
+	});
+
 	it("cannot be changed once the session has failed", () => {
 		useOperateStore.setState({ status: "error", error: "boom" });
 		open("paused", {});
 		expect(level("Major").disabled).toBe(true);
+		expect(level("Major", "Random failures").disabled).toBe(true);
 	});
 
 	it("takes the hours before the start, whole numbers only", () => {
