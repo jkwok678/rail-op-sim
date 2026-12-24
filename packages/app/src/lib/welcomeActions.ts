@@ -195,6 +195,7 @@ export async function startTimetableOn(
 export async function operateWith(
 	railway: LoadedRailway,
 	timetable: LoadedTimetable,
+	host: PromptHost = "welcome",
 ): Promise<WelcomeResult> {
 	const result = await replaceWork(
 		{
@@ -203,7 +204,7 @@ export async function operateWith(
 			railway: { data: railway.map, format: railway.format },
 			timetable: { data: timetable.timetable, format: timetable.format },
 		},
-		"welcome",
+		host,
 	);
 	if (!result.replaced) return CANCELLED;
 	showHome();

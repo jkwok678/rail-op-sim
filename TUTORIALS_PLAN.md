@@ -2,7 +2,7 @@
 
 Goal: teach a new user to build a railway, write its timetable and run it. The tutorial in PR #94 only teaches running a ready-made one.
 
-**Agreed 2026-12-23. Not started.** Checked against the code at `6b0aa07`, which is now on `master`.
+**Agreed 2026-12-23. PRs 18 to 20 are merged.** Checked against the code at `6b0aa07`, which is now on `master`.
 
 ## Status
 
@@ -13,6 +13,7 @@ Size is production code, without tests, as in [PARTIAL_MILESTONES_PLAN.md](PARTI
 | 18 | Let the tutorial card work in every mode | M | – | Merged |
 | 19 | Tutorial: build a railway | L | 18 | Merged |
 | 20 | Tutorial: write a timetable, then run it | M | 19 | Merged |
+| 21 | Tutorials: pass two trains, and take control of a train | L | 20 | Built, not yet played through by hand |
 
 ---
 
@@ -103,6 +104,13 @@ Uses the railway from PR 19 when the user comes straight from it. Otherwise it o
 **Look at:** below 1024px the timetable panel (34rem) covers most of the map, and the card would lie partly over it. Picking a square already hides the panel, but the card needs a place of its own there.
 **Tests:** one test writes the timetable through the store and runs it in the real engine, as the first tutorial's test does. Also started from both railways, each error, and going back a mode.
 
+## PR 21: Pass two trains, and take control of a train
+
+- **Pass two trains** runs on its own ready-made railway, `scenarios/passing-loop`: a single line with a loop at its one station. It teaches points, opposing trains, sending trains on and the performance summary.
+- **Take control of a train** runs on the first tutorial's railway. 1T01 is held at a red signal, taken past it by hand, stopped, and given back to its timetable. It needs no random failure, so it always plays the same way.
+- Each tutorial leads on to the next, and the welcome screen lists all five in that order.
+- `sessionLesson` holds what lessons that only watch the session have in common.
+
 ---
 
 ## Decisions
@@ -110,7 +118,7 @@ Uses the railway from PR 19 when the user comes straight from it. Otherwise it o
 Agreed:
 
 - **The user lays every piece**, rather than finishing a half-built line. It is 12 clicks, and the railway is then really theirs.
-- **Points, junctions, linked track and level crossings are left out.** A fourth tutorial could add a passing loop, which needs points and a second train.
+- **Points, junctions, linked track and level crossings are left out.** PR 21 teaches running a passing loop, but not building one.
 
 Assumed, and easy to change:
 

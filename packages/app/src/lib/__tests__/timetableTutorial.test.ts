@@ -807,11 +807,19 @@ describe("starting from both railways and finishing", () => {
 		expect(card().step).toBe(1);
 	});
 
-	it("opens WelcomeDialog on operate when finishing the lesson", async () => {
+	it("leads on to passing two trains", async () => {
 		expect(await startTimetableTutorial()).toEqual({ ok: true });
 		finishLesson();
 		expect(useTutorialStore.getState().lesson).toBeNull();
-		expect(useWelcomeStore.getState().open).toBe(true);
-		expect(useWelcomeStore.getState().step).toBe("operate");
+		await vi.waitFor(() =>
+			expect(useReplacePromptStore.getState().open).toBe(true),
+		);
+		useReplacePromptStore.getState().answer(true);
+		await vi.waitFor(() => expect(card().title).toBe("Two trains, one line"));
+		expect(useModeStore.getState().mode).toBe("operate");
+		expect(tt().timetable.services.map(({ ref }) => ref)).toEqual([
+			"1T01",
+			"1T02",
+		]);
 	});
 });

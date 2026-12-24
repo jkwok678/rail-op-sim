@@ -1,6 +1,7 @@
 import { placement } from "#/editor/placement";
 import { frameRailway } from "#/lib/frameRailway";
 import type { Lesson } from "#/lib/lesson";
+import { startPassTutorial } from "#/lib/passLesson";
 import {
 	type PracticeRailway,
 	practiceRailway,
@@ -24,19 +25,15 @@ import type { PromptHost } from "#/store/replace-prompt-store";
 import { restartSimSession } from "#/store/sim-bridge";
 import { useTimetableStore } from "#/store/timetable-store";
 import { beginLesson } from "#/store/tutorial-store";
-import { useWelcomeStore } from "#/store/welcome-store";
-
-function chooseRailway(): void {
-	const { show, setStep } = useWelcomeStore.getState();
-	show();
-	setStep("operate");
-}
 
 function createTimetableLesson(railway: PracticeRailway): Lesson {
 	return {
 		steps: TIMETABLE_STEPS,
 		modes: ["timetable", "operate"],
-		finish: { label: "Choose a railway", run: chooseRailway },
+		finish: {
+			label: "Pass two trains",
+			run: () => void startPassTutorial("dialog"),
+		},
 		restart: restartSimSession,
 		watch(report) {
 			let progress = NOTHING_RUN;

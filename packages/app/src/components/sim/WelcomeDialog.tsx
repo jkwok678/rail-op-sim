@@ -3,9 +3,11 @@ import {
 	Archive,
 	ArrowCounterClockwise,
 	ArrowLeft,
+	ArrowsLeftRight,
 	Clock,
 	FolderOpen,
 	GraduationCap,
+	HandPalm,
 	Path,
 	Play,
 	Train,
@@ -26,7 +28,9 @@ import {
 } from "#/components/ui/dialog";
 import { Spinner } from "#/components/ui/spinner";
 import { startBuildTutorial } from "#/lib/buildLesson";
+import { startControlTutorial } from "#/lib/controlLesson";
 import { pickFiles } from "#/lib/documentFile";
+import { startPassTutorial } from "#/lib/passLesson";
 import { showSaves } from "#/lib/savesActions";
 import type { RestoredSession } from "#/lib/sessionActions";
 import { startTimetableTutorial } from "#/lib/timetableLesson";
@@ -176,9 +180,7 @@ export function WelcomeDialog() {
 						<TutorialsStep
 							disabled={disabled}
 							onBack={() => go("home")}
-							onOperate={() => void run(startTutorial)}
-							onBuild={() => void run(startBuildTutorial)}
-							onTimetable={() => void run(startTimetableTutorial)}
+							onStart={(start) => void run(start)}
 						/>
 					) : null}
 					<DialogStatus error={error} booted={booted} />
@@ -386,48 +388,78 @@ function StepHeader({
 	);
 }
 
+interface Tutorial {
+	Icon: Icon;
+	title: string;
+	description: string;
+	start: () => Promise<WelcomeResult>;
+}
+
+/** why: in the order each one leads on to the next. */
+const TUTORIALS: readonly Tutorial[] = [
+	{
+		Icon: Train,
+		title: "Run a railway",
+		description:
+			"Set routes for one train on a small ready-made railway. Start here.",
+		start: startTutorial,
+	},
+	{
+		Icon: Path,
+		title: "Build a railway",
+		description:
+			"Lay a line with one station and two signals, from an empty map.",
+		start: () => startBuildTutorial(),
+	},
+	{
+		Icon: Clock,
+		title: "Write a timetable",
+		description: "Add one train to a railway, then open Operate and run it.",
+		start: () => startTimetableTutorial(),
+	},
+	{
+		Icon: ArrowsLeftRight,
+		title: "Pass two trains",
+		description:
+			"Bring trains from both ends of a single line past each other at a station.",
+		start: () => startPassTutorial(),
+	},
+	{
+		Icon: HandPalm,
+		title: "Take control of a train",
+		description:
+			"Drive a train past a red signal by hand, then give it back to its timetable.",
+		start: () => startControlTutorial(),
+	},
+];
+
 function TutorialsStep({
 	disabled,
 	onBack,
-	onOperate,
-	onBuild,
-	onTimetable,
+	onStart,
 }: {
 	disabled: boolean;
 	onBack: () => void;
-	onOperate: () => void;
-	onBuild: () => void;
-	onTimetable: () => void;
+	onStart: (start: () => Promise<WelcomeResult>) => void;
 }) {
 	return (
 		<>
 			<StepHeader
 				title="Tutorials"
-				description="A few minutes each. Every step waits until you have done it."
+				description="A few minutes each, best done in order. Every step waits until you have done it."
 				onBack={onBack}
 			/>
-			<div className="grid gap-2">
-				<ChoiceCard
-					Icon={Train}
-					title="Run a railway"
-					description="Set routes for one train on a small ready-made railway. Start here."
-					disabled={disabled}
-					onClick={onOperate}
-				/>
-				<ChoiceCard
-					Icon={Path}
-					title="Build a railway"
-					description="Lay a line with one station and two signals, from an empty map."
-					disabled={disabled}
-					onClick={onBuild}
-				/>
-				<ChoiceCard
-					Icon={Clock}
-					title="Write a timetable"
-					description="Add one train to a railway, then open Operate and run it."
-					disabled={disabled}
-					onClick={onTimetable}
-				/>
+			<div className="grid gap-2 sm:grid-cols-2">
+				{TUTORIALS.map(({ Icon, title, description, start }, index) => (
+					<ChoiceCard
+						key={title}
+						Icon={Icon}
+						title={`${index + 1}. ${title}`}
+						description={description}
+						disabled={disabled}
+						onClick={() => onStart(start)}
+					/>
+				))}
 			</div>
 		</>
 	);
