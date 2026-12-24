@@ -5,5 +5,5 @@ export {
 	serializedMapArb,
 	timetableArb,
 } from "./arbitraries";
-export { numRuns } from "./num-runs";
+export { numRuns, propertyTimeout } from "./num-runs";
 export { unorderedMap } from "./unordered-map";

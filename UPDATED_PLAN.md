@@ -1,10 +1,10 @@
 # Rail Ops Sim — Status and Next Steps
 
-> **Last checked against the code: 2026-12-23**, after Phase A (A1–A8).
+> **Last checked against the code: 2026-12-24**, after all four parity phases (A to D).
 >
 > This file says what is built, what is not, and what comes next. [PLAN.md](PLAN.md) keeps the architecture decisions and the detailed task list for each milestone. Where a checkbox there disagrees with this file, this file is newer.
 >
-> **[PARITY_PLAN.md](PARITY_PLAN.md) has the PRs that reach parity with RailOS.** [PARTIAL_MILESTONES_PLAN.md](PARTIAL_MILESTONES_PLAN.md) is finished. It says why some of what was sketched for earlier milestones is dropped.
+> **[PARITY_PLAN.md](PARITY_PLAN.md) has the PRs that reached parity with RailOS, and what still differs.** [PARTIAL_MILESTONES_PLAN.md](PARTIAL_MILESTONES_PLAN.md) is finished. It says why some of what was sketched for earlier milestones is dropped.
 >
 > It replaces the June 2026 version, which covered only the railway builder and deferred the simulation. The simulation has since been built.
 
@@ -16,9 +16,9 @@ The target is feature parity with the released RailOS (v2.23.4), single-player f
 
 | Area | State |
 |---|---|
-| Railway builder | Usable end to end. No area selection, copy/paste or transforms |
-| Timetable editor | All 21 action kinds, live validation, undo. No bulk editing tools |
-| Operate mode | Timetabled running with routes, signals, crossings, calling-on, splits, joins, shuttles, warnings, reminders, attention lights, score, log export and clock jump. No disruptions |
+| Railway builder | Usable end to end, with area editing, heatmaps, pictures and map images |
+| Timetable editor | All 21 action kinds, live validation, undo, tools for copying, retiming and expanding services, printed exports and conflict analysis |
+| Operate mode | Timetabled running with routes, signals, crossings, calling-on, splits, joins, shuttles, warnings, reminders, attention lights, score, log export, clock jump, random delays, failures and speed restrictions |
 | Files | JSON/YAML save and load, RailOS import, one autosave and any number of named saves. RailOS `.ttb` export, but no `.rly` |
 | Multiplayer | Transport interface only |
 
@@ -32,7 +32,7 @@ Numbers are PLAN.md's. M2–M19 were sketched for a vertex/edge graph; what was 
 | 2 | Track data model | ✅ Done | Grid of cells, not a graph. The engine derives its graph on entry (`sim/graph.ts`) |
 | 3 | Track rendering | ✅ Done | |
 | 4 | Track building tools | ✅ Done | |
-| 5 | Selection and properties | ✅ Done | One element at a time. Selecting several belongs to M30 |
+| 5 | Selection and properties | ✅ Done | One element at a time, or an area (M30) |
 | 6 | Save and load | ✅ Done | Files, one autosave and named saves |
 | 7 | Transport and worker | ✅ Done | |
 | 8 | Simulation loop | ✅ Done | |
@@ -50,12 +50,12 @@ Numbers are PLAN.md's. M2–M19 were sketched for a vertex/edge graph; what was 
 | 22 | Stops and dwell | ✅ Done | |
 | 23 | Splits, joins, shuttles, repeats | ✅ Done | |
 | 24 | Train graph | ❌ Not started | Not in RailOS |
-| 25 | Failures | ❌ Not started | PARITY_PLAN.md B1 to B4 |
-| 26 | Temporary speed restrictions | ❌ Not started | PARITY_PLAN.md B5 |
+| 25 | Failures | ✅ Done | As RailOS does it. The player cannot cause one |
+| 26 | Temporary speed restrictions | ✅ Done | As RailOS does it. The player cannot place one |
 | 27 | Unrouted operation | ✅ Done | As RailOS does it: under signaller control, a train that passes a red runs on without a route |
 | 28 | Direction management | ✅ Done | Unrestricted routes run against the preferred direction. Setting by area moved to M30 |
 | 29 | Undo/redo | ✅ Done | Railway and timetable, 100 steps each |
-| 30 | Copy/paste and area operations | ❌ Not started | PARITY_PLAN.md D1 to D4 |
+| 30 | Copy/paste and area operations | ✅ Done | |
 | 31 | Labels and text | ✅ Done | |
 | 32 | Recording and replay | ❌ Not started | Not in RailOS. The groundwork exists: a deterministic engine and snapshots |
 | 33 | Performance | ✅ Done | See [PERFORMANCE_PLAN.md](PERFORMANCE_PLAN.md), including why off-screen hiding and low-zoom detail were left out |
@@ -77,11 +77,23 @@ Numbers are PLAN.md's. M2–M19 were sketched for a vertex/edge graph; what was 
 - [x] Undo/redo
 - [x] Completeness checks: open ends, unpaired portals, unnamed or undirected track, broken directions
 - [x] Pan, zoom, grid, theme, track info on hover
+- [x] Selecting an area to delete, cut, copy, paste, mirror, flip or rotate, also between tabs (D1 to D3)
+- [x] Filling an area, and setting its speed, length and directions (D4)
+- [x] Fit to view, and a home view saved with the railway (D5)
+- [x] Speed and length heatmaps, with red at either end (D6)
+- [x] Saving the map as an image (D7)
+- [x] Pictures behind the track (D8)
+- [x] Right-hand signals, and long service references on the map (D9)
 
 ### Timetable editor
 - [x] All 21 RailOS action kinds, service repeats and shuttles
 - [x] Picking cells from the map
 - [x] Live validation, with stepping from problem to problem
+- [x] Cutting, copying, pasting and moving services, shifting their times, and viewing them by reference or time (C1 to C3)
+- [x] Reversing a service for its return working, and expanding repeats into separate services (C4)
+- [x] Comments (C5)
+- [x] Exporting a text list and a spreadsheet (C6)
+- [x] Analysis of platforms, trains close together and directions (C7, C8)
 - [x] JSON and YAML files
 
 ### Operate mode
@@ -103,10 +115,13 @@ Numbers are PLAN.md's. M2–M19 were sketched for a vertex/edge graph; what was 
 - [x] A free-text note on a train, and reminders tied to a particular timetable action (A4)
 - [x] Timetable `W` warnings in the editor and engine (A2), on-screen warning lines with sound (A3), and attention lights for trains and crossings (A5) (§12)
 - [x] Train list, train and exit tooltips, performance log with file export (A7), and summary with overall score and rating (A6) (§10.4)
+- [x] Random delays, from a seeded source that a saved session resumes exactly (B1) (§9.1)
+- [x] Train failures, repair and rescue (B2) (§9.2), and points and signal failures (B3, B4) (§9.3)
+- [x] Temporary speed restrictions (B5) (§9.4)
 - [x] Actions Due panel: the trains that will next need the signaller, soonest first (§11)
 
 ### Files, app and quality
-- [x] RailOS `.rly` and `.ttb` import, fuzz-tested ([RAILOS_FUZZING_PLAN.md](RAILOS_FUZZING_PLAN.md)). Label colours and styles, the track on top at a flyover and split shares are kept. The home view, pictures and timetable comments are left out with a warning
+- [x] RailOS `.rly` and `.ttb` import, fuzz-tested ([RAILOS_FUZZING_PLAN.md](RAILOS_FUZZING_PLAN.md)). Label colours and styles, the track on top at a flyover, split shares, the home view, pictures and timetable comments are kept
 - [x] RailOS `.ttb` export, for railways that came from RailOS, with a warning for anything the file cannot hold
 - [x] One autosave covering the railway, timetable and a session part way through, with Resume on the welcome screen
 - [x] Named saves in the browser: save as, open, rename and delete, from every mode and the welcome screen (§14)
@@ -125,45 +140,32 @@ Codes such as A2 are PRs in [PARITY_PLAN.md](PARITY_PLAN.md).
 
 ### Needed for parity
 
-**Disruptions**
-- [ ] A seeded random source held in the engine's state, and random delays (B1) (§9.1)
-- [ ] Train failures, repair and rescue (B2) (§9.2)
-- [ ] Points failures (B3) and signal failures (B4) (§9.3)
-- [ ] Temporary speed restrictions (B5) (§9.4)
+Every planned feature is in. What is left:
 
-**Timetable editor**
-- [ ] Copying, pasting, duplicating and reordering services (C1)
-- [ ] Shifting a service's times (C2)
-- [ ] Viewing services by headcode or time (C3)
-- [ ] Reversing a service for its return working, and expanding repeats into separate services (C4)
-- [ ] Keeping comments, which the RailOS import leaves out with a warning (C5)
-- [ ] Exporting a readable timetable (C6)
-- [ ] Conflict analysis (C7, C8)
+- [ ] Playing the same railway and timetable for two hours in RailOS and here, and fixing or writing down each difference
+- [ ] Playing two timetable hours with disruptions at major, on a busy railway
 
-**Railway builder**
-- [ ] Area selection, cut, copy, paste, mirror, flip and rotate (D1 to D3)
-- [ ] Filling an area, and setting its speed, length and directions (D4)
-- [ ] A saved home view, which the RailOS import leaves out with a warning. Fit to view should frame the railway, and uses a fixed area around the origin today (D5)
-- [ ] Speed and length heatmaps (D6)
-- [ ] Saving the map as an image (D7)
-- [ ] Background images, which the RailOS import leaves out with a warning (D8)
-- [ ] Right-hand signals, and long service references on the map (D9)
+Follow-ups. PARITY_PLAN.md says why:
+
+- [ ] Accelerating as RailOS does, without a cap (E1)
+- [ ] Clicking a problem in the status bar to go to it (E2)
+- [ ] Reporting a service that joins another with no stop first (E4)
 
 ### Beyond the released RailOS
 - [ ] Train graph (M24)
 - [ ] Recording and replay (M32)
 - [ ] A restart button. It only appears after the simulation fails; otherwise you leave Operate and come back, which starts over
+- [ ] `.rly` export (E3), left out for now
 - [ ] Keeping a session when switching modes. Leaving Operate discards it, after a confirmation
-- [ ] Clicking a problem in the status bar to go to it
-- [ ] `.rly` export
 - [ ] Multiplayer: a server host and a WebSocket transport behind the existing `SimTransport`. RailOS merged its own into its development branch in July 2026, with a separate map for each player
 
 ---
 
 ## 4. Suggested order
 
-1. **Disruptions** (B). The biggest gap in how the game plays.
-2. **Timetable and building tools** (C, D). Independent of B, so they can go alongside.
+1. **E1**, so that a side-by-side session doesn't only find the difference we know about.
+2. **The two long sessions**, side by side and at major.
+3. **E4**, then **E2**, which is proposed but not agreed.
 
 PARITY_PLAN.md has the detail.
 

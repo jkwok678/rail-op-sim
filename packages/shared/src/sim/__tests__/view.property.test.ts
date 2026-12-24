@@ -1,7 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { defined } from "../../railway/__tests__/test-helpers";
-import { numRuns } from "../../testing";
+import { numRuns, propertyTimeout } from "../../testing";
 import type { Engine } from "../engine";
 import type { RouteKind, SimCommand, SimView } from "../types";
 import { applyViewChanges } from "../view";
@@ -17,8 +17,7 @@ import {
 import { cell } from "./fixtures";
 
 const runs = numRuns(100);
-/** why: a soak run with a raised `FC_NUM_RUNS` outlasts vitest's default timeout. */
-const timeout = Math.max(10_000, runs * 60);
+const timeout = propertyTimeout(runs);
 
 const MOVING = ["counters", "message", "run", "speed", "time", "trains"];
 

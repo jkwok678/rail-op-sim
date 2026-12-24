@@ -2,7 +2,7 @@
 
 The detailed plan for phase B of [PARITY_PLAN.md](PARITY_PLAN.md): random delays, train failures, points failures, signal failures and temporary speed restrictions.
 
-**Proposed 2026-12-23, started 2026-12-24.** Checked against our code at `a96e45d`, the top of the phase A stack, and the RailOS source. RailOS line numbers are in brackets. The rules here replace the shorter notes in §9 of [OPERATE-MODE.md](docs/railos/OPERATE-MODE.md) where the two differ.
+**Merged 2026-12-24** in #119. Checked against our code at `a96e45d`, the top of the phase A stack, and the RailOS source. RailOS line numbers are in brackets. The rules here replace the shorter notes in §9 of [OPERATE-MODE.md](docs/railos/OPERATE-MODE.md) where the two differ.
 
 ## The PRs
 
@@ -10,14 +10,14 @@ The five PRs in the outline are too big for our limit of about 250 lines, so the
 
 | PR | What | Size | Depends on | Status |
 |---|---|---|---|---|
-| B1a | Seeded random numbers, and messages that stop the clock | M | phase A | In review |
-| B1b | Random delays | M | B1a | In review |
-| B2a | Train failures and repair | M | B1a | In review |
-| B2b | Rescue, and failures in the score | S | B1b, B2a | In review |
-| B3a | Points failures in the engine, with no way to turn them on yet | M | B1a | In review |
-| B3b | Points failures on the map, and the failure setting | M | B3a | In review |
-| B4 | Signal failures | M | B3b | In review |
-| B5 | Temporary speed restrictions | S | B3b | In review |
+| B1a | Seeded random numbers, and messages that stop the clock | M | phase A | Merged |
+| B1b | Random delays | M | B1a | Merged |
+| B2a | Train failures and repair | M | B1a | Merged |
+| B2b | Rescue, and failures in the score | S | B1b, B2a | Merged |
+| B3a | Points failures in the engine, with no way to turn them on yet | M | B1a | Merged |
+| B3b | Points failures on the map, and the failure setting | M | B3a | Merged |
+| B4 | Signal failures | M | B3b | Merged |
+| B5 | Temporary speed restrictions | S | B3b | Merged |
 
 **Order:** B1a, B1b, B2a, B2b, B3a, B3b, then B4 and B5 in either order.
 
@@ -374,6 +374,8 @@ Setting all automatic routes at once does not roll, as in RailOS.
 2. **The settings:** they go back to none in every new session, as in RailOS.
 
 ## When it is done
+
+The first two are done. The third is still to do.
 
 - Update the status here and in [PARITY_PLAN.md](PARITY_PLAN.md), and close M25 and M26 in [UPDATED_PLAN.md](UPDATED_PLAN.md).
 - Correct §9 of [OPERATE-MODE.md](docs/railos/OPERATE-MODE.md), which leaves out signals failing as a route is set.
