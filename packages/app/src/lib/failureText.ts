@@ -3,6 +3,7 @@ import type { FailureKind, FailureView, RepairBand } from "@rail-op-sim/shared";
 const FAILURE_TEXT: Record<FailureKind, string> = {
 	points: "Points failed. Repair time",
 	signal: "Signal failed. Repair time",
+	track: "Temporary Speed Restriction in place. Restoration time",
 };
 
 const REPAIR_TEXT: Record<RepairBand, string> = {

@@ -22,6 +22,9 @@ const SHORTEST_REPAIR_MIN = 10;
 const REPAIR_SPREAD_MIN = 170;
 export const FAILED_LIMIT_KMH = 10;
 
+/** why: plain track fails by the minute, not each time it is used, so its chance is worked out elsewhere. */
+type UsedKind = Exclude<FailureKind, "track">;
+
 interface FailureContext {
 	graph: RailGraph;
 	state: SimState;
@@ -41,12 +44,25 @@ const TEXTS: Record<
 		failed: (at) => `Signal failed at ${at}`,
 		restored: (at) => `Signal at ${at} restored to full working order`,
 	},
+	track: {
+		failed: (at) => `Temporary Speed Restriction at ${at}`,
+		restored: (at) =>
+			`Temporary Speed Restriction at ${at} lifted, track restored to full working order`,
+	},
 };
+
+/** why: RailOS's "simple" track. Signals fail in their own way, and it leaves out the rest. */
+const PLAIN_TRACK: ReadonlySet<GraphNode["kind"]> = new Set([
+	"straight",
+	"directed",
+	"curved",
+]);
 
 /** why: the node already says what failed, so the kind is not stored where the two could differ. Null is track that cannot fail. */
 export function failureKind(node: GraphNode): FailureKind | null {
 	if (node.kind === "switch") return "points";
-	return node.kind === "signal" ? "signal" : null;
+	if (node.kind === "signal") return "signal";
+	return PLAIN_TRACK.has(node.kind) ? "track" : null;
 }
 
 function textsFor(node: GraphNode) {
@@ -89,7 +105,7 @@ export function slowsTrains(
 /** why: draws nothing while failures are off, so such a session plays out as it did before there were any. */
 export function failsNow(
 	{ state, chances }: FailureContext,
-	kind: FailureKind,
+	kind: UsedKind,
 ): boolean {
 	const { failureMode, random } = state;
 	if (failureMode === "none") return false;

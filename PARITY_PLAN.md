@@ -40,7 +40,7 @@ Size is an estimate of production code, without tests. **S** is under 100 lines,
 | B3a | Points failures in the engine | M | B1a | In review |
 | B3b | Points failures on the map, and the failure setting | M | B3a | In review |
 | B4 | Signal failures | M | B3b | In review |
-| B5 | Temporary speed restrictions | S | B3b | Proposed |
+| B5 | Temporary speed restrictions | S | B3b | In review |
 | C1 | Cut, copy, paste and move services | M | – | In review |
 | C2 | Shift a service's times | S | – | In review |
 | C3 | Sort the list by reference or by time | S | C1 | In review |

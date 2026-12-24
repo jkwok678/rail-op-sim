@@ -274,6 +274,8 @@ const simState = z.object({
 	// why: sessions saved before anything could fail have failures off and none waiting for repair.
 	failureMode: z.enum(DISRUPTION_LEVELS).default("none"),
 	failures: z.array(failure).default([]),
+	// why: sessions saved before speed restrictions were never checked, so the first check is due at once.
+	trackCheckedAt: time.default(0),
 }) satisfies z.ZodType<SimState>;
 
 const logLine = z.object({

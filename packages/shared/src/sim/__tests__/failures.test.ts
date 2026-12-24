@@ -337,7 +337,7 @@ describe("the failure setting", () => {
 });
 
 describe("a saved session", () => {
-	it("keeps its failures, and is refused when one is not at points", () => {
+	it("keeps its failures, and is refused when one is on track that cannot fail", () => {
 		const engine = failing(passingLoop());
 		toggle(engine, cell(2));
 		const saved = parseEngineSnapshot(
@@ -354,7 +354,7 @@ describe("a saved session", () => {
 			failures: engine.state.failures,
 		});
 		const failure = defined(saved.state.failures[0], "failure");
-		for (const node of [nodeOn(engine, cell(1)), 999]) {
+		for (const node of [nodeOn(engine, cell(0)), 999]) {
 			failure.node = node;
 			expect(open).toThrow("different railway");
 		}

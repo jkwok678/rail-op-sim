@@ -143,6 +143,7 @@ const CHANCES: Chances = {
 	trainFailureStepsPerHour: 100,
 	points: { minor: 4, moderate: 2, major: 1 },
 	signal: { minor: 6, moderate: 4, major: 3 },
+	trackDays: { minor: 0.02, moderate: 0.01, major: 0 },
 };
 
 export const SCENARIOS: Scenario[] = [

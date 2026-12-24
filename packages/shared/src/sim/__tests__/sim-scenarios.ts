@@ -827,10 +827,11 @@ function placeTrains(
 	}
 }
 
-/** why: one in a few, so points and signals fail in a short run and also work in it. */
+/** why: one in a few, so points and signals fail in a short run and also work in it. Restrictions come every other minute, the most the rules allow. */
 const FAILING_CHANCES = {
 	points: { minor: 3, moderate: 3, major: 3 },
 	signal: { minor: 4, moderate: 4, major: 4 },
+	trackDays: { minor: 0, moderate: 0, major: 0 },
 };
 
 /** why: with a `failingSeed`, points and signals fail often, and that seed says when. */

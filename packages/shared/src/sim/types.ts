@@ -332,6 +332,8 @@ export interface SimState {
 	/** why: how often points, signals and track fail. Trains have a setting of their own. */
 	failureMode: DisruptionLevel;
 	failures: Failure[];
+	/** why: a restriction is rolled for once a minute, so a save must say when it last was. */
+	trackCheckedAt: SimTime;
 }
 
 export type SimCommand =

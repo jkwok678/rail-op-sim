@@ -21,6 +21,7 @@ import type { Chances } from "./chances";
 import { countDelay, delayDeparture } from "./delays";
 import {
 	cellKey,
+	type NodeId,
 	nodeAt,
 	nodeOf,
 	occKeyOf,
@@ -72,6 +73,8 @@ export interface RunnerContext {
 	services: ServiceIndex;
 	log: PerformanceLog;
 	chances: Chances;
+	/** why: the railway never changes, so what a speed restriction can fall on is found once. */
+	plainTrack: readonly NodeId[];
 }
 
 export function expandRuns(tt: Timetable): ServiceRun[] {

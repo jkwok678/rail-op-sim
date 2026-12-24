@@ -55,6 +55,7 @@ import {
 	type EngineSnapshot,
 	takeSnapshot,
 } from "./snapshot";
+import { plainTrackOf, restrictTrack } from "./speedRestrictions";
 import {
 	dispatchDue,
 	expandRuns,
@@ -194,6 +195,7 @@ function initialState(
 		trainFailureHours: 0,
 		failureMode: "none",
 		failures: [],
+		trackCheckedAt: timetable.startTime,
 	};
 }
 
@@ -339,6 +341,7 @@ function stepEngine(ctx: RunnerContext): void {
 	const { graph, state, services, log } = ctx;
 	state.time += SIM_DT;
 	repairDue(ctx);
+	restrictTrack(ctx);
 	releaseLocks(state);
 	commitPendingRoute(graph, state);
 	dropSingleCells(graph, state);
@@ -492,6 +495,7 @@ export function createEngine({
 		services: indexServices(timetable),
 		log,
 		chances: { ...RAILOS_CHANCES, ...chances },
+		plainTrack: plainTrackOf(graph),
 	};
 	const logCutBefore = snapshot?.logCut ?? false;
 	const maxLateness = trackMaxLateness(log.lines, snapshot?.maxLateness);

@@ -10,10 +10,13 @@ export interface Chances {
 	points: ByLevel;
 	/** why: rolled for each signal along a route as it is set, and as a train passes one. */
 	signal: ByLevel;
+	/** why: the mean days between restrictions on one piece of plain track, as RailOS counts them. */
+	trackDays: ByLevel;
 }
 
 export const RAILOS_CHANCES: Chances = {
 	trainFailureStepsPerHour: 36_000,
 	points: { minor: 1000, moderate: 400, major: 200 },
 	signal: { minor: 2000, moderate: 1000, major: 500 },
+	trackDays: { minor: 200, moderate: 100, major: 50 },
 };
