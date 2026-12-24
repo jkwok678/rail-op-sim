@@ -196,6 +196,13 @@ export interface SimMessage {
 	text: string;
 }
 
+/** why: what failed follows from the node, so it is not said here. */
+export interface Failure {
+	node: NodeId;
+	failedAt: SimTime;
+	repairAt: SimTime;
+}
+
 /** why: RailOS performance counters. Minutes are whole minutes, matching the operate display. */
 export interface Counters {
 	onTimeArrivals: number;
@@ -322,6 +329,9 @@ export interface SimState {
 	lastDelayAt: SimTime | null;
 	/** why: the mean hours between failures of one train, or 0 for never. */
 	trainFailureHours: number;
+	/** why: how often points, signals and track fail. Trains have a setting of their own. */
+	failureMode: DisruptionLevel;
+	failures: Failure[];
 }
 
 export type SimCommand =
@@ -331,6 +341,7 @@ export type SimCommand =
 	| { type: "jumpClock"; minutes: number }
 	| { type: "acknowledge"; id: number }
 	| { type: "setDelayMode"; mode: DisruptionLevel }
+	| { type: "setFailureMode"; mode: DisruptionLevel }
 	| { type: "checkRouteStart"; at: Cell; kind: RouteKind }
 	| {
 			type: "setRoute";
@@ -375,10 +386,11 @@ export type SimCommand =
 /**
  * why: a refusal always carries a message; a success only does when there is something to say.
  * `canLock` is set on the one refusal that sending the same cancel again with `lock: true` would turn into a lock, so a client need not read the message to know.
+ * `announced` is set when a message box and the warnings already say the same, so a client need not say it again.
  */
 export type CommandResult =
 	| { ok: true; message?: string }
-	| { ok: false; message: string; canLock?: true };
+	| { ok: false; message: string; canLock?: true; announced?: true };
 
 export interface ViewSeg {
 	gx: number;

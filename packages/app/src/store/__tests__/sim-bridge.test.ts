@@ -229,12 +229,12 @@ describe("the notice a command leaves", () => {
 	afterEach(() => closeSimSession());
 
 	/** Opens a session on an engine that refuses everything with "no". */
-	const refusingSession = () => {
+	const refusingSession = (announced?: { announced: true }) => {
 		const [host, engine] = memoryTransports<HostToEngine, EngineToHost>();
 		openSimSession(lineMap(), emptyTimetable, host);
 		engine.onMessage((m) => {
 			if (m.type !== "command") return;
-			const result = { ok: false as const, message: "no" };
+			const result = { ok: false as const, message: "no", ...announced };
 			engine.send({ type: "command_result", id: m.id, result });
 		});
 	};
@@ -244,6 +244,15 @@ describe("the notice a command leaves", () => {
 		refusingSession();
 		await simCommand({ type: "run" });
 		expect(notice()).toBe("no");
+	});
+
+	it("is cleared by a refusal that a message box has already told", async () => {
+		refusingSession({ announced: true });
+		useOperateStore.getState().setNotice("before");
+		await expect(simCommand({ type: "run" })).resolves.toMatchObject({
+			message: "no",
+		});
+		expect(notice()).toBeNull();
 	});
 
 	it("is left as it was by a quiet command, which still gets its answer", async () => {

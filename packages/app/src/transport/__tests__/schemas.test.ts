@@ -17,6 +17,7 @@ describe("parseHostMessage", () => {
 			{ type: "jumpClock", minutes: 10 },
 			{ type: "acknowledge", id: 1 },
 			{ type: "setDelayMode", mode: "major" },
+			{ type: "setFailureMode", mode: "major" },
 			{ type: "checkRouteStart", at: { gx: 1, gy: 2 }, kind: "auto" },
 			{
 				type: "setRoute",
@@ -66,13 +67,17 @@ describe("parseHostMessage", () => {
 		);
 	});
 
-	it("keeps the lock flag on a refusal and rejects one that is not true", () => {
+	it("keeps the flags on a refusal and rejects a lock flag that is not true", () => {
 		const parse = (result: unknown) =>
 			engineToHostSchema.safeParse({ type: "command_result", id: 1, result });
 		const refused = { ok: false, message: "A train is too close." };
 		expect(parse({ ...refused, canLock: true })).toMatchObject({
 			success: true,
 			data: { result: { canLock: true } },
+		});
+		expect(parse({ ...refused, announced: true })).toMatchObject({
+			success: true,
+			data: { result: { announced: true } },
 		});
 		expect(parse(refused).success).toBe(true);
 		expect(parse({ ...refused, canLock: false }).success).toBe(false);

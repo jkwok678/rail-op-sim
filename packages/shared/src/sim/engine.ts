@@ -20,7 +20,14 @@ import {
 import { handleTrainCommand } from "./control";
 import { initialCrossings, toggleCrossing, workCrossings } from "./crossings";
 import { setDelayMode } from "./delays";
-import { buildGraph, nodeOf, type RailGraph, type Seg } from "./graph";
+import { repairDue, setFailureMode } from "./failures";
+import {
+	buildGraph,
+	nodeOf,
+	placeName,
+	type RailGraph,
+	type Seg,
+} from "./graph";
 import { trackMaxLateness } from "./lateness";
 import { PerformanceLog } from "./log";
 import { acknowledge, isHeld } from "./messages";
@@ -53,7 +60,6 @@ import {
 	onEnterLocation,
 	onLeftRailway,
 	onStopped,
-	placeName,
 	type RunnerContext,
 	stopTarget,
 	trainTimetableRows,
@@ -81,6 +87,7 @@ export interface EngineOptions {
 	snapshot?: EngineSnapshot | undefined;
 	/** why: for a new session's random events. A resumed one carries on with the generator it was saved with. */
 	seed?: number;
+	/** why: only tests change these, as RailOS's own are too rare to meet. */
 	chances?: Partial<Chances>;
 }
 
@@ -184,6 +191,8 @@ function initialState(
 		delayMode: "none",
 		lastDelayAt: null,
 		trainFailureHours: 0,
+		failureMode: "none",
+		failures: [],
 	};
 }
 
@@ -324,6 +333,7 @@ function handleMoveEvent(ctx: RunnerContext, event: MoveEvent): void {
 function stepEngine(ctx: RunnerContext): void {
 	const { graph, state, services, log } = ctx;
 	state.time += SIM_DT;
+	repairDue(ctx);
 	releaseLocks(state);
 	commitPendingRoute(graph, state);
 	dropSingleCells(graph, state);
@@ -353,7 +363,7 @@ function routeSimCommand(ctx: RunnerContext, cmd: SimCommand): CommandResult {
 		case "checkRouteStart":
 			return checkRouteStart(graph, state, cmd.at, cmd.kind);
 		case "setRoute":
-			return setRoute(graph, state, cmd.from, cmd.to, cmd.kind, cmd.via);
+			return setRoute(ctx, cmd.from, cmd.to, cmd.kind, cmd.via);
 		case "setAllAutoRoutes":
 			return setAllAutoRoutes(graph, state);
 		case "callOn":
@@ -361,7 +371,7 @@ function routeSimCommand(ctx: RunnerContext, cmd: SimCommand): CommandResult {
 		case "cancelRoute":
 			return cancelRoute(ctx, cmd.at, cmd.lock);
 		case "togglePoints":
-			return togglePoints(graph, state, cmd.at);
+			return togglePoints(ctx, cmd.at);
 		case "toggleCrossing":
 			return toggleCrossing(graph, state, cmd.at);
 		case "setDelayMode":
@@ -397,6 +407,9 @@ function handleEngineCommand(
 				state.speed = cmd.speed;
 				log.info(state.time, clockSpeedLogText(cmd.speed));
 			}
+			return ok;
+		case "setFailureMode":
+			setFailureMode(ctx, cmd.mode);
 			return ok;
 		case "jumpClock": {
 			if (!isJumpMinutes(cmd.minutes)) return fail("That is not a clock jump.");

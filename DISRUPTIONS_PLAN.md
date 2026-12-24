@@ -14,7 +14,7 @@ The five PRs in the outline are too big for our limit of about 250 lines, so the
 | B1b | Random delays | M | B1a | In review |
 | B2a | Train failures and repair | M | B1a | In review |
 | B2b | Rescue, and failures in the score | S | B1b, B2a | In review |
-| B3a | Points failures in the engine, with no way to turn them on yet | M | B1a | Proposed |
+| B3a | Points failures in the engine, with no way to turn them on yet | M | B1a | In review |
 | B3b | Points failures on the map, and the failure setting | M | B3a | Proposed |
 | B4 | Signal failures | M | B3b | Proposed |
 | B5 | Temporary speed restrictions | S | B3b | Proposed |

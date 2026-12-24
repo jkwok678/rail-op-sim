@@ -21,10 +21,10 @@ import type { Chances } from "./chances";
 import { countDelay, delayDeparture } from "./delays";
 import {
 	cellKey,
-	type GraphNode,
 	nodeAt,
 	nodeOf,
 	occKeyOf,
+	placeName,
 	type RailGraph,
 	type Seg,
 } from "./graph";
@@ -91,10 +91,6 @@ export function expandRuns(tt: Timetable): ServiceRun[] {
 			trainId: null,
 		}));
 	});
-}
-
-export function placeName(node: GraphNode): string {
-	return node.location ?? `(${node.cell.gx}, ${node.cell.gy})`;
 }
 
 export const actionsOf = (ctx: RunnerContext, w: TrainWorking): Action[] =>

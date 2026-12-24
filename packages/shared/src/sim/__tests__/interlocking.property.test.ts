@@ -50,6 +50,36 @@ describe("interlocking and safety invariants", () => {
 	);
 });
 
+describe("with failures on", () => {
+	const failing = (safe: boolean) =>
+		fc.tuple(scenarioArb(safe, true), fc.nat({ max: 0xffff }));
+	const runs = Math.ceil(RUNS / 2);
+
+	it.each([true, false])(
+		"every invariant still holds, safe play %s",
+		(safe) => {
+			fc.assert(
+				fc.property(failing(safe), ([scenario, seed]) => {
+					runScenario(scenario, safe, seed);
+				}),
+				{ numRuns: runs },
+			);
+		},
+		TIMEOUT_MS,
+	);
+
+	it("play reaches failures and goes on after them", () => {
+		const played = fc
+			.sample(failing(false), { numRuns: 30, seed: 1 })
+			.map(([scenario, seed]) => runScenario(scenario, false, seed));
+		const reached = played.filter((p) => p.failures > 0);
+		expect(reached.length).toBeGreaterThan(5);
+		expect(
+			reached.filter((p) => p.stepsAfterFailure > 100).length,
+		).toBeGreaterThan(5);
+	}, 30_000);
+});
+
 describe("random play", () => {
 	it("reaches crossings lowered by hand", () => {
 		const scenarios = fc.sample(scenarioArb(false), { numRuns: 200, seed: 1 });

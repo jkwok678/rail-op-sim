@@ -185,7 +185,7 @@ function runToRed(outlook: Outlook, train: Train): RunToRed | null {
 	// why: a train can circle a loop with no red signal in it for ever.
 	for (let cells = 1; seg && cells <= graph.nodes.length * 2; cells++) {
 		distanceM += segLength(graph, seg);
-		limits += speedLimit(graph, seg);
+		limits += speedLimit(graph, state, seg);
 		const next = nextSeg(graph, state.lies, seg);
 		const due = callDue(ctx, { control: train.control, working }, seg, next);
 		if (due) {

@@ -1,11 +1,13 @@
 import { z } from "zod";
 import { DISRUPTION_LEVELS } from "./disruptions";
+import { failureKind } from "./failures";
 import type { RailGraph } from "./graph";
 import { type RandomState, seedRandom } from "./random";
 import type {
 	Counters,
 	CrossingState,
 	Departure,
+	Failure,
 	LockedRoute,
 	LogLine,
 	MaxLateness,
@@ -230,6 +232,12 @@ const simMessage = z.object({
 	text: z.string(),
 }) satisfies z.ZodType<SimMessage>;
 
+const failure = z.object({
+	node: nodeId,
+	failedAt: time,
+	repairAt: time,
+}) satisfies z.ZodType<Failure>;
+
 const simState = z.object({
 	time,
 	// why: sessions saved before the carry was kept have none, and lose at most one partial step.
@@ -263,6 +271,9 @@ const simState = z.object({
 	lastDelayAt: time.nullable().default(null),
 	// why: sessions saved before trains could fail go on without failures.
 	trainFailureHours: int.nonnegative().default(0),
+	// why: sessions saved before anything could fail have failures off and none waiting for repair.
+	failureMode: z.enum(DISRUPTION_LEVELS).default("none"),
+	failures: z.array(failure).default([]),
 }) satisfies z.ZodType<SimState>;
 
 const logLine = z.object({
@@ -315,7 +326,11 @@ export function checkSnapshotFits(
 		state.aspects.length === nodes &&
 		state.crossings.length === graph.crossings.length &&
 		segsOf(state).every((s) => s.node < nodes) &&
-		state.departures.every((d) => d.exit < nodes);
+		state.departures.every((d) => d.exit < nodes) &&
+		state.failures.every(({ node: id }) => {
+			const node = graph.nodes[id];
+			return node !== undefined && failureKind(node) !== null;
+		});
 	if (!fits) {
 		throw new InvalidSnapshotError(
 			"The saved session belongs to a different railway.",

@@ -65,6 +65,9 @@ export const FIXTURES: Fixture[] = [
 	{ name: "flyover", make: () => crossingLines({ flyover: true }) },
 ];
 
+const WITH_POINTS = FIXTURES.filter((f) =>
+	["passing loop", "signalled loop", "crossover points"].includes(f.name),
+);
 const SIGNAL_ROWS = FIXTURES.filter((f) => f.name.startsWith("signals"));
 
 interface Entry {
@@ -452,6 +455,9 @@ export class Harness {
 	private readonly signalled = new Set<number>();
 	/** why: once an excused train has passed a red signal, or two have met off any route, a train is where no route expects it, so later trouble proves nothing. */
 	disrupted = false;
+	/** why: lets a test confirm that play with failures on really has some, and goes on after them. */
+	failures = 0;
+	stepsAfterFailure = 0;
 
 	constructor(engine: Engine, safe: boolean) {
 		this.engine = engine;
@@ -467,11 +473,7 @@ export class Harness {
 		}
 		if (op.op === "advance") {
 			for (let i = 0; i < op.steps; i++) {
-				const prev = structuredClone(this.engine.state);
-				this.engine.advance(SIM_DT);
-				this.assertClean(prev, null, `advance step ${i + 1}`, {
-					afterCommand: false,
-				});
+				this.step(`advance step ${i + 1}`, { afterCommand: false });
 				if (this.engine.state.run !== "running") return;
 			}
 			return;
@@ -498,6 +500,24 @@ export class Harness {
 			afterCommand: true,
 			routeCancelled: ok && cmd.type === "cancelRoute",
 		});
+		this.failures += this.engine.state.failures.length - prev.failures.length;
+		this.closeMessages();
+	}
+
+	private step(during: string, extra: { afterCommand?: boolean } = {}): void {
+		const prev = structuredClone(this.engine.state);
+		this.engine.advance(SIM_DT);
+		if (this.failures > 0) this.stepsAfterFailure++;
+		this.assertClean(prev, null, during, extra);
+		this.closeMessages();
+	}
+
+	/** why: an open message holds the clock and refuses every command, so play would prove nothing after the first. */
+	private closeMessages(): void {
+		const { state } = this.engine;
+		for (const { id } of [...state.messages]) {
+			this.engine.handle({ type: "acknowledge", id });
+		}
 	}
 
 	/** why: sets a route ahead of a train, waits until cancelling it needs a lock, then cancels it with one. */
@@ -516,9 +536,7 @@ export class Harness {
 				);
 				return;
 			}
-			const prev = structuredClone(state);
-			this.engine.advance(SIM_DT);
-			this.assertClean(prev, null, `lockAhead waits, step ${i + 1}`);
+			this.step(`lockAhead waits, step ${i + 1}`);
 		}
 	}
 
@@ -668,12 +686,17 @@ export interface Scenario {
 }
 
 /** why: the map comes first so every generated cell, entry and exit belongs to it. */
-export function scenarioArb(safe: boolean): fc.Arbitrary<Scenario> {
+export function scenarioArb(
+	safe: boolean,
+	onlyPoints = false,
+): fc.Arbitrary<Scenario> {
 	// why: a third of the runs are on lines with several signals, where a route has signals along it to be cut at.
-	const fixtures = fc.oneof(
-		{ weight: 2, arbitrary: fc.constantFrom(...FIXTURES) },
-		{ weight: 1, arbitrary: fc.constantFrom(...SIGNAL_ROWS) },
-	);
+	const fixtures = onlyPoints
+		? fc.constantFrom(...WITH_POINTS)
+		: fc.oneof(
+				{ weight: 2, arbitrary: fc.constantFrom(...FIXTURES) },
+				{ weight: 1, arbitrary: fc.constantFrom(...SIGNAL_ROWS) },
+			);
 	return fixtures.chain((fixture) => {
 		const map = fixture.make();
 		const info = mapInfo(map);
@@ -778,16 +801,26 @@ function placeTrains(
 	}
 }
 
+/** why: one in three, so points fail in a short run and also move in it. */
+const FAILING_CHANCES = { points: { minor: 3, moderate: 3, major: 3 } };
+
+/** why: with a `failingSeed`, points fail often, and that seed says when. */
 export function runScenario(
 	scenario: Scenario,
 	safe: boolean,
-): { engine: Engine; handLowered: boolean; disrupted: boolean } {
+	failingSeed?: number,
+) {
 	const fixture = FIXTURES.find((f) => f.name === scenario.fixture);
 	if (!fixture) throw new Error(`no fixture ${scenario.fixture}`);
 	const engine = createEngine({
 		map: fixture.make(),
 		timetable: timetable([...scenario.services]),
+		seed: failingSeed ?? 0,
+		chances: FAILING_CHANCES,
 	});
+	if (failingSeed !== undefined) {
+		engine.handle({ type: "setFailureMode", mode: "major" });
+	}
 	placeTrains(engine, scenario.placed, safe);
 	engine.handle({ type: "setSpeed", speed: 1 });
 	if (scenario.running) engine.handle({ type: "run" });
@@ -797,5 +830,7 @@ export function runScenario(
 		engine,
 		handLowered: harness.handLowered,
 		disrupted: harness.disrupted,
+		failures: harness.failures,
+		stepsAfterFailure: harness.stepsAfterFailure,
 	};
 }

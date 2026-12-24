@@ -1,8 +1,8 @@
 import { endCallingOn } from "./callingOn";
-import { nodeOf, type RailGraph } from "./graph";
+import { nodeOf, placeName, type RailGraph } from "./graph";
 import { announce } from "./messages";
 import { randomBelow } from "./random";
-import { placeName, type RunnerContext } from "./timetable";
+import type { RunnerContext } from "./timetable";
 import { hasPower, isWrecked } from "./trains";
 import type { CommandResult, Train } from "./types";
 

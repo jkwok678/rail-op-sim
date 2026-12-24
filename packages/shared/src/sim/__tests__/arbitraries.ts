@@ -4,7 +4,7 @@ import type { Cell, Timetable } from "../../railway/timetable/types";
 import type { Chances } from "../chances";
 import { SPEEDS } from "../clock";
 import { DISRUPTION_LEVELS } from "../disruptions";
-import { createEngine, type Engine } from "../engine";
+import { createEngine, type Engine, type EngineOptions } from "../engine";
 import type { CommandResult, RouteKind, SimCommand } from "../types";
 import {
 	cell,
@@ -32,6 +32,8 @@ export interface Scenario {
 	trainIds: number[];
 	/** why: random commands rarely cancel a route with a train too close to it, so these bring that about from the start: a route set ahead of the first train, then locked. */
 	lockPrelude: Step[];
+	/** why: random commands almost never move points with failures on, so these break one set. Empty where there are none. */
+	failurePrelude: Step[];
 }
 
 /** why: the two scenarios' first train comes in at cell 0 and meets its first signal at cell 1. */
@@ -137,7 +139,10 @@ function loop(): { map: Map_; timetable: Timetable } {
 }
 
 /** why: at RailOS's own chances no short session would ever see a failure. */
-export const CHANCES: Partial<Chances> = { trainFailureStepsPerHour: 100 };
+const CHANCES: Chances = {
+	trainFailureStepsPerHour: 100,
+	points: { minor: 4, moderate: 2, major: 1 },
+};
 
 export const SCENARIOS: Scenario[] = [
 	{
@@ -148,6 +153,7 @@ export const SCENARIOS: Scenario[] = [
 		crossings: [cell(7)],
 		trainIds: [1, 2, 3, 4],
 		lockPrelude: lockPrelude(5),
+		failurePrelude: [],
 	},
 	{
 		name: "signalled loop",
@@ -157,6 +163,11 @@ export const SCENARIOS: Scenario[] = [
 		crossings: [],
 		trainIds: [1, 2, 3],
 		lockPrelude: lockPrelude(3),
+		failurePrelude: [
+			{ kind: "command", cmd: { type: "setFailureMode", mode: "major" } },
+			{ kind: "command", cmd: { type: "togglePoints", at: cell(6) } },
+			{ kind: "command", cmd: { type: "acknowledge", id: 1 } },
+		],
 	},
 ];
 
@@ -208,6 +219,19 @@ function commandArb(scenario: Scenario): fc.Arbitrary<SimCommand> {
 			arbitrary: fc
 				.constantFrom(1, 10, 60)
 				.map((minutes): SimCommand => ({ type: "jumpClock", minutes })),
+		},
+		{
+			weight: 2,
+			arbitrary: fc
+				.constantFrom(...DISRUPTION_LEVELS)
+				.map((mode): SimCommand => ({ type: "setFailureMode", mode })),
+		},
+		// why: a message holds the clock and refuses all else, so without these a session ends at the first.
+		{
+			weight: 8,
+			arbitrary: fc
+				.integer({ min: 1, max: 5 })
+				.map((id): SimCommand => ({ type: "acknowledge", id })),
 		},
 		{
 			weight: 2,
@@ -276,12 +300,6 @@ function commandArb(scenario: Scenario): fc.Arbitrary<SimCommand> {
 				.map((mode): SimCommand => ({ type: "setDelayMode", mode })),
 		},
 		{
-			weight: 3,
-			arbitrary: fc
-				.integer({ min: 1, max: 5 })
-				.map((id): SimCommand => ({ type: "acknowledge", id })),
-		},
-		{
 			weight: 1,
 			arbitrary: fc
 				.record({ trainId, toIndex: fc.integer({ min: 0, max: 5 }) })
@@ -292,12 +310,6 @@ function commandArb(scenario: Scenario): fc.Arbitrary<SimCommand> {
 			arbitrary: fc
 				.record({ trainId, reminder: fc.option(fc.string({ maxLength: 8 })) })
 				.map((c): SimCommand => ({ type: "setReminder", ...c })),
-		},
-		{
-			weight: 3,
-			arbitrary: fc
-				.integer({ min: 1, max: 5 })
-				.map((id): SimCommand => ({ type: "acknowledge", id })),
 		},
 		{
 			weight: 1,
@@ -342,6 +354,8 @@ function stepArb(
 	);
 }
 
+const command = (cmd: SimCommand): Step => ({ kind: "command", cmd });
+
 /** why: most logs start the clock, or the session never leaves prestart and the trains never appear. */
 export function commandLogArb(
 	scenario: Scenario,
@@ -351,24 +365,27 @@ export function commandLogArb(
 		.tuple(
 			fc.oneof({ weight: 9, arbitrary: fc.constant(true) }, fc.constant(false)),
 			fc.oneof({ weight: 3, arbitrary: fc.constant(false) }, fc.constant(true)),
+			fc.oneof({ weight: 3, arbitrary: fc.constant(false) }, fc.constant(true)),
 			fc.array(stepArb(scenario, secondsArb), { maxLength: 30 }),
 			// why: it can only be set before the clock starts, which is nearly always the first step.
 			fc.oneof({ weight: 2, arbitrary: fc.constant(0) }, fc.constant(1)),
 		)
-		.map(([start, locked, steps, hours]) => {
-			const setUp: Step[] =
-				hours > 0
-					? [{ kind: "command", cmd: { type: "setTrainFailureRate", hours } }]
-					: [];
-			if (locked) return [...setUp, ...scenario.lockPrelude, ...steps];
-			const run: Step = { kind: "command", cmd: { type: "run" } };
-			return start ? [...setUp, run, ...steps] : [...setUp, ...steps];
+		.map(([start, locked, failing, steps, hours]) => {
+			const opening: Step[] = [
+				...(hours > 0 ? [command({ type: "setTrainFailureRate", hours })] : []),
+				...(failing ? scenario.failurePrelude : []),
+			];
+			if (locked) return [...opening, ...scenario.lockPrelude, ...steps];
+			const run = command({ type: "run" });
+			return start ? [...opening, run, ...steps] : [...opening, ...steps];
 		});
 }
 
-export function newEngine(scenario: Scenario): Engine {
-	const { map, timetable: tt } = scenario.build();
-	return createEngine({ map, timetable: tt, chances: CHANCES });
+export function newEngine(
+	scenario: Scenario,
+	snapshot?: EngineOptions["snapshot"],
+): Engine {
+	return createEngine({ ...scenario.build(), snapshot, chances: CHANCES });
 }
 
 /** why: returns each command's result, so two runs can be compared on what the signaller was told as well as on the state. */

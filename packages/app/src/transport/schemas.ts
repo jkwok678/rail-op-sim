@@ -41,6 +41,10 @@ const simCommand = z.discriminatedUnion("type", [
 		type: z.literal("setDelayMode"),
 		mode: z.enum(DISRUPTION_LEVELS),
 	}),
+	z.object({
+		type: z.literal("setFailureMode"),
+		mode: z.enum(DISRUPTION_LEVELS),
+	}),
 	z.object({ type: z.literal("checkRouteStart"), at: cell, kind: routeKind }),
 	z.object({
 		type: z.literal("setRoute"),
@@ -152,6 +156,7 @@ const commandResult = z.union([
 		ok: z.literal(false),
 		message: z.string(),
 		canLock: z.exactOptional(z.literal(true)),
+		announced: z.exactOptional(z.literal(true)),
 	}),
 ]) satisfies z.ZodType<CommandResult>;
 

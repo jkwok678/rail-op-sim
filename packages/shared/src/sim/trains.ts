@@ -14,6 +14,7 @@ import {
 	clearedCallOnNode,
 } from "./callingOn";
 import { hitsRoadTraffic } from "./crossings";
+import { FAILED_LIMIT_KMH, hasFailed } from "./failures";
 import {
 	isFacingSignal,
 	leavesMap,
@@ -185,8 +186,17 @@ function front(train: Train): Seg {
 	return seg;
 }
 
-export function speedLimit(graph: RailGraph, seg: Seg): number {
-	return (pathOf(graph, seg)?.speedKmh ?? 0) / 3.6;
+export function speedLimit(
+	graph: RailGraph,
+	state: SimState,
+	seg: Seg,
+): number {
+	const booked = pathOf(graph, seg)?.speedKmh ?? 0;
+	// why: track already slower keeps its own limit, where RailOS would raise it.
+	const limit = hasFailed(state, seg.node)
+		? Math.min(booked, FAILED_LIMIT_KMH)
+		: booked;
+	return limit / 3.6;
 }
 
 /** why: the look-ahead has to cover the braking distance from the train's current speed. */
@@ -293,7 +303,7 @@ function lookAhead(outlook: Outlook): Ahead {
 	let dist = segLength(graph, seg) - train.frontM;
 	let limit = Math.min(
 		effectiveMaxSpeed(train),
-		...train.segs.map((s) => speedLimit(graph, s)),
+		...train.segs.map((s) => speedLimit(graph, state, s)),
 	);
 	const bp = planningBrake(train);
 	const reach = horizon(train);
@@ -305,7 +315,7 @@ function lookAhead(outlook: Outlook): Ahead {
 		const reason = stopReason(outlook, seg, next);
 		if (reason) return { authority: Math.max(0, dist), reason, limit };
 		if (!next) break;
-		const lim = speedLimit(graph, next);
+		const lim = speedLimit(graph, state, next);
 		limit = Math.min(limit, Math.sqrt(lim * lim + 2 * bp * dist));
 		dist += segLength(graph, next);
 		seg = next;
