@@ -1,5 +1,6 @@
 import type { TrainTimetableEntry } from "@rail-op-sim/shared";
 import { contentRowKeys } from "#/components/sim/timetable/rowKeys";
+import { formatWholeMinutes } from "#/lib/performanceSummary";
 import { useEditorStore } from "#/store/editor-store";
 
 const TIMETABLE_ROW_CLASS: Record<TrainTimetableEntry["state"], string> = {
@@ -39,6 +40,9 @@ export function TrainInfoTooltip() {
 			) : null}
 			{info.signallerControl ? (
 				<div className="text-amber-300">Signaller control</div>
+			) : null}
+			{info.randomDelayMins !== undefined ? (
+				<div>Total random delay {formatWholeMinutes(info.randomDelayMins)}</div>
 			) : null}
 			{info.reminder ? (
 				<div className="text-sky-300">Note: {info.reminder}</div>

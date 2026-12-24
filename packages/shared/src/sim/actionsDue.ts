@@ -8,6 +8,7 @@
 import { repeatHeadcode } from "../railway/timetable/repeats";
 import type { SimTime } from "../railway/timetable/time";
 import type { ActionOf } from "../railway/timetable/types";
+import { wholeMinutes } from "./delays";
 import { occKeyOf, type Seg, segLength } from "./graph";
 import { nextSeg, sameSeg, trainKeys } from "./occupancy";
 import {
@@ -56,6 +57,7 @@ export function actionsDue(
 			seconds: secondsToAct(outlook, train),
 			headcode: train.headcode,
 			where: { trainId: train.id },
+			...(wholeMinutes(train.delayS) > 0 && { delayed: true as const }),
 		})),
 		...entrants.map((entrant) => ({
 			seconds: secondsToEnterAndAct(outlook, entrant),

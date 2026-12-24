@@ -66,7 +66,13 @@ function ActionList() {
 								className="flex w-full justify-between px-3 py-0.5 text-left outline-none hover:bg-muted/50 focus-visible:bg-muted"
 								onClick={() => showAction(action)}
 							>
-								<span className="font-mono">{action.headcode}</span>{" "}
+								<span
+									className="font-mono"
+									title={action.delayed ? "Randomly delayed" : undefined}
+								>
+									{action.headcode}
+									{action.delayed ? "+" : ""}
+								</span>{" "}
 								<span
 									className={
 										action.due === "now"

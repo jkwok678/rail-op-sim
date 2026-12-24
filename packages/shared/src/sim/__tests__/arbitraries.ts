@@ -2,6 +2,7 @@ import fc from "fast-check";
 import type { Map_ } from "../../railway/map/map";
 import type { Cell, Timetable } from "../../railway/timetable/types";
 import { SPEEDS } from "../clock";
+import { DISRUPTION_LEVELS } from "../disruptions";
 import { createEngine, type Engine } from "../engine";
 import type { CommandResult, RouteKind, SimCommand } from "../types";
 import {
@@ -262,6 +263,18 @@ function commandArb(scenario: Scenario): fc.Arbitrary<SimCommand> {
 			),
 		},
 		{ weight: 1, arbitrary: onTrain("removeTrain") },
+		{
+			weight: 2,
+			arbitrary: fc
+				.constantFrom(...DISRUPTION_LEVELS)
+				.map((mode): SimCommand => ({ type: "setDelayMode", mode })),
+		},
+		{
+			weight: 3,
+			arbitrary: fc
+				.integer({ min: 1, max: 5 })
+				.map((id): SimCommand => ({ type: "acknowledge", id })),
+		},
 		{
 			weight: 1,
 			arbitrary: fc

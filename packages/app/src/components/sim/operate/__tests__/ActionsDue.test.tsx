@@ -57,6 +57,11 @@ describe("ActionsDue", () => {
 		).toEqual(["1A01 Now", "2B02 <1 min", "3C03 12 min"]);
 	});
 
+	it("marks a randomly delayed train as RailOS does", () => {
+		show([{ headcode: "1A01", due: 4, where: { trainId: 7 }, delayed: true }]);
+		expect(screen.getByRole("button", { name: "1A01+ 4 min" })).toBeTruthy();
+	});
+
 	it("centres the map on the front of a train", () => {
 		const centreOn = show(ACTIONS);
 		fireEvent.click(screen.getByRole("button", { name: "1A01 Now" }));

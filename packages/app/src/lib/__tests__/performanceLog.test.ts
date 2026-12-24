@@ -141,6 +141,18 @@ describe("performanceLogText", () => {
 		);
 	});
 
+	it("gives the whole minutes lost to random delays when there are some", () => {
+		const text = (randomDelayMins: number) =>
+			performanceLogText({
+				...base,
+				view: simView({ counters: { ...emptyCounters(), randomDelayMins } }),
+			});
+		expect(text(4.9)).toContain(
+			"\n4 minutes lost due to random delays when stopped at locations\n0 missed stops",
+		);
+		expect(text(0.9)).not.toContain("random delays");
+	});
+
 	it("says there is no score when nothing was timed", () => {
 		const text = performanceLogText({ ...base, view: simView() });
 		expect(text).toContain(

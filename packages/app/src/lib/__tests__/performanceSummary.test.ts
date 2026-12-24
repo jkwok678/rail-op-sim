@@ -240,13 +240,32 @@ describe("performanceSummary", () => {
 				text: "Score 27%",
 				severity: null,
 			});
-			expect(summary.incidents.at(-1)).toEqual({
+			expect(summary.incidents).toContainEqual({
 				label: "Skipped timetable events",
 				value: 1,
 				severity: "warning",
 				unit: "count",
 			});
 			expect(summary.incidentCount).toBe(0);
+		});
+
+		it("shows the whole minutes of random delay, which the score leaves out", () => {
+			const summary = at({
+				...base,
+				counters: {
+					...emptyCounters(),
+					lateDeps: 1,
+					totLateDepMins: 4,
+					randomDelayMins: 4.5,
+				},
+			});
+			expect(summary.score).toMatchObject({ percent: 100 });
+			expect(summary.incidents).toContainEqual({
+				label: "Random delays",
+				value: 4,
+				severity: "warning",
+				unit: "minutes",
+			});
 		});
 
 		it("reports unreached locations with their average lateness", () => {
@@ -271,7 +290,7 @@ describe("performanceSummary", () => {
 					crossingsDownSince: [base.time - 300],
 				},
 			});
-			expect(summary.incidents.at(-2)).toEqual({
+			expect(summary.incidents).toContainEqual({
 				label: "Excess crossing-down time",
 				value: 2,
 				severity: "warning",

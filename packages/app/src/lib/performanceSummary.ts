@@ -88,6 +88,12 @@ export function summarisePerformance(
 				severity: "warning",
 				unit: "count",
 			},
+			{
+				label: "Random delays",
+				value: Math.trunc(view.counters.randomDelayMins),
+				severity: "warning",
+				unit: "minutes",
+			},
 		],
 		score: performance.score,
 		unreached: count > 0 ? { count, averageLateMins: lateMins / count } : null,

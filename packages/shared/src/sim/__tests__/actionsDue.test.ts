@@ -76,6 +76,14 @@ describe("how long until a train needs the signaller", () => {
 		]);
 	});
 
+	it("marks a train once it has a whole minute of random delay", () => {
+		const { engine, train } = trainBefore(100);
+		train.delayS = 59;
+		expect(engine.drainChanges().actionsDue?.[0]).not.toHaveProperty("delayed");
+		train.delayS = 60;
+		expect(engine.drainChanges().actionsDue?.[0]?.delayed).toBe(true);
+	});
+
 	it.each([
 		{ limited: "the train", max: 60, limits: 400, due: 10 },
 		{ limited: "the track", max: 400, limits: 60, due: 10 },

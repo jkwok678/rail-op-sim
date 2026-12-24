@@ -15,7 +15,7 @@ import {
  * why: RailOS writes its performance log to a file as it goes, then its
  * summary, overall score and rating when operation stops (`SendPerformanceSummary`,
  * `TrainUnit.cpp:21999`). This builds the same text from what the engine holds.
- * Lines for random delays and train failures are left out, as neither exists yet.
+ * Lines for train failures are left out, as they do not exist yet.
  */
 
 const STARS = "***************************************";
@@ -65,6 +65,7 @@ function summaryLines(view: PerformanceLogInput["view"]): string[] {
 	const summary = summarisePerformance(view);
 	const { counters } = view;
 	const { excessLcDownMins } = performanceAt(view);
+	const randomDelayMins = Math.trunc(counters.randomDelayMins);
 	const [arrivals, passes, departures, exits] = summary.events;
 	if (!arrivals || !passes || !departures || !exits) {
 		throw new Error("The summary is missing a group of events.");
@@ -78,6 +79,11 @@ function summaryLines(view: PerformanceLogInput["view"]): string[] {
 		...(excessLcDownMins > 0
 			? [
 					`${oneDecimal(excessLcDownMins)} excess minutes of level crossing barrier down time`,
+				]
+			: []),
+		...(randomDelayMins > 0
+			? [
+					`${randomDelayMins} minutes lost due to random delays when stopped at locations`,
 				]
 			: []),
 		countOf(counters.missedStops, "missed stop", "missed stops"),

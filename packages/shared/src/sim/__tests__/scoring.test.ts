@@ -81,6 +81,20 @@ describe("overall score", () => {
 		);
 	});
 
+	it("takes random delays off arrival and departure lateness, down to none, and off nothing else", () => {
+		const c = counters({
+			lateArrivals: 1,
+			totLateArrMins: 2,
+			lateDeps: 1,
+			totLateDepMins: 8,
+		});
+		// 2 events, 10 - 6 = 4 minutes: 100 * exp(-0.1732 * 4 / 2) = 70.7
+		expect(percentOf({ ...c, randomDelayMins: 6.9 })).toBe(70);
+		expect(percentOf({ ...c, randomDelayMins: 30 })).toBe(100);
+		const exits = counters({ lateExits: 1, totLateExitMins: 15 });
+		expect(percentOf({ ...exits, randomDelayMins: 30 })).toBe(7);
+	});
+
 	it("scores missed stops, SPAD risks and incorrect exits as a share of events", () => {
 		// 20 events, one missed stop: 100 * exp(-17.33 / 20) = 42.0
 		const c = counters({

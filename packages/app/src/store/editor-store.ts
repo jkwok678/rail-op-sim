@@ -101,6 +101,7 @@ export type HoveredTrainInfo = {
 	next: string | null;
 	signallerControl: boolean;
 	reminder: string | null;
+	randomDelayMins?: number;
 	timetable: TrainTimetableEntry[] | null;
 	screenX: number;
 	screenY: number;

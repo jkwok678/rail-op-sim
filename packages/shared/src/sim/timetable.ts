@@ -17,6 +17,7 @@ import {
 } from "../railway/timetable/types";
 import { applyPatch } from "../util/patch";
 import { clearCallingOnSignal } from "./callingOn";
+import { countDelay, delayDeparture } from "./delays";
 import {
 	cellKey,
 	type GraphNode,
@@ -681,6 +682,23 @@ export function expectedDeparture(
 	return { time: w.releaseAt ?? unbookedRelease(w), index };
 }
 
+function delayedRelease(
+	ctx: RunnerContext,
+	train: Train,
+	a: ActionOf<"stop">,
+): SimTime {
+	const w = train.working;
+	const releaseAt = stopRelease(ctx, w, a);
+	if (a.depart === undefined) return releaseAt;
+	return delayDeparture(ctx, train, {
+		location: a.location,
+		arrivedAt: w.arrivedAt,
+		booked: bookedDeparture(ctx, w, a),
+		dwell: minDwell(a) + w.extraDwell,
+		releaseAt,
+	});
+}
+
 function departFromStop(
 	ctx: RunnerContext,
 	train: Train,
@@ -688,7 +706,7 @@ function departFromStop(
 ): void {
 	const w = train.working;
 	const booked = bookedDeparture(ctx, w, a);
-	w.releaseAt ??= stopRelease(ctx, w, a);
+	w.releaseAt ??= delayedRelease(ctx, train, a);
 	if (!isClearToLeave(ctx, train, w.releaseAt)) return;
 	ctx.log.timed(
 		ctx.state.time,
@@ -703,6 +721,7 @@ function departFromStop(
 			true,
 		),
 	);
+	countDelay(ctx, train);
 	w.index++;
 	setOff(ctx, train);
 }

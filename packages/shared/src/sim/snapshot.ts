@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DISRUPTION_LEVELS } from "./disruptions";
 import type { RailGraph } from "./graph";
 import { type RandomState, seedRandom } from "./random";
 import type {
@@ -156,6 +157,8 @@ const train = z.object({
 	callingOnAllowed: z.boolean(),
 	callingOn: z.boolean(),
 	allowedCallOnNode: nodeId.nullable(),
+	// why: sessions saved before random delays have none.
+	delayS: z.number().default(0),
 	working,
 }) satisfies z.ZodType<Train>;
 
@@ -205,6 +208,8 @@ const counters = z.object({
 	derailments: count.default(0),
 	crashedTrains: count,
 	excessLcDownMins: count,
+	// why: sessions saved before random delays have none.
+	randomDelayMins: count.default(0),
 }) satisfies z.ZodType<Counters>;
 
 const word = int.nonnegative();
@@ -248,6 +253,9 @@ const simState = z.object({
 	// why: sessions saved before messages stopped the clock have none waiting.
 	messages: z.array(simMessage).default([]),
 	nextMessageId: int.default(1),
+	// why: sessions saved before random delays play on without them.
+	delayMode: z.enum(DISRUPTION_LEVELS).default("none"),
+	lastDelayAt: time.nullable().default(null),
 }) satisfies z.ZodType<SimState>;
 
 const logLine = z.object({

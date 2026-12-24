@@ -1,4 +1,9 @@
-import { type Cell, type RouteKind, stepSpeed } from "@rail-op-sim/shared";
+import {
+	type Cell,
+	type DisruptionLevel,
+	type RouteKind,
+	stepSpeed,
+} from "@rail-op-sim/shared";
 import { downloadBlob, saveProblem } from "#/lib/documentFile";
 import type { OperateIntent } from "#/lib/operateInput";
 import {
@@ -40,6 +45,11 @@ export function changeSpeed(direction: 1 | -1): void {
 export function jumpClock(minutes: number): void {
 	primeWarningSound();
 	void simCommand({ type: "jumpClock", minutes });
+}
+
+export function setDelayMode(mode: DisruptionLevel): void {
+	primeWarningSound();
+	void simCommand({ type: "setDelayMode", mode });
 }
 
 export function chooseRouteKind(kind: RouteKind): void {

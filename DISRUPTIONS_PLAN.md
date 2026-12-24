@@ -11,7 +11,7 @@ The five PRs in the outline are too big for our limit of about 250 lines, so the
 | PR | What | Size | Depends on | Status |
 |---|---|---|---|---|
 | B1a | Seeded random numbers, and messages that stop the clock | M | phase A | In review |
-| B1b | Random delays | M | B1a | Proposed |
+| B1b | Random delays | M | B1a | In review |
 | B2a | Train failures and repair | M | B1a | Proposed |
 | B2b | Rescue, and failures in the score | S | B1b, B2a | Proposed |
 | B3a | Points failures in the engine, with no way to turn them on yet | M | B1a | Proposed |

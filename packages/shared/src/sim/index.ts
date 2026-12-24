@@ -1,4 +1,5 @@
 export { SIM_DT, SPEEDS, stepSpeed } from "./clock";
+export { DISRUPTION_LEVELS, type DisruptionLevel } from "./disruptions";
 export {
 	createEngine,
 	type Engine,

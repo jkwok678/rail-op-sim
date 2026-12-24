@@ -18,6 +18,7 @@ import {
 } from "./clock";
 import { handleTrainCommand } from "./control";
 import { initialCrossings, toggleCrossing, workCrossings } from "./crossings";
+import { setDelayMode } from "./delays";
 import { buildGraph, nodeOf, type RailGraph, type Seg } from "./graph";
 import { trackMaxLateness } from "./lateness";
 import { PerformanceLog } from "./log";
@@ -145,6 +146,7 @@ export function emptyCounters(): Counters {
 		derailments: 0,
 		crashedTrains: 0,
 		excessLcDownMins: 0,
+		randomDelayMins: 0,
 	};
 }
 
@@ -175,6 +177,8 @@ function initialState(
 		random: seedRandom(seed),
 		messages: [],
 		nextMessageId: 1,
+		delayMode: "none",
+		lastDelayAt: null,
 	};
 }
 
@@ -354,6 +358,8 @@ function routeSimCommand(ctx: RunnerContext, cmd: SimCommand): CommandResult {
 			return togglePoints(graph, state, cmd.at);
 		case "toggleCrossing":
 			return toggleCrossing(graph, state, cmd.at);
+		case "setDelayMode":
+			return setDelayMode(ctx, cmd.mode);
 		default:
 			return fail("Unknown command.");
 	}

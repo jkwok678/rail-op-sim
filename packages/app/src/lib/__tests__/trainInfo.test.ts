@@ -65,6 +65,14 @@ describe("buildHoveredTrainInfo", () => {
 		});
 	});
 
+	it("carries the random delay, unless basic info is off", () => {
+		const train = makeTrain({ randomDelayMins: 4 });
+		expect(buildHoveredTrainInfo(train, 0, 0).randomDelayMins).toBe(4);
+		expect(
+			buildHoveredTrainInfo(train, 0, 0, { showBasic: false }),
+		).not.toHaveProperty("randomDelayMins");
+	});
+
 	it("maps empty description and next to null", () => {
 		const info = buildHoveredTrainInfo(
 			makeTrain({ description: "", next: "" }),

@@ -1,6 +1,7 @@
 import { changeCheck } from "../util/change-check";
 import { actionsDue } from "./actionsDue";
 import { availableFollowOnService, canRestoreTimetable } from "./control";
+import { wholeMinutes } from "./delays";
 import { nodeOf, type RailGraph, type Seg } from "./graph";
 import { scoringBasis } from "./lateness";
 import {
@@ -33,6 +34,7 @@ function longServiceRef(t: Train): string | null {
 function buildTrain(ctx: RunnerContext, t: Train): SimView["trains"][number] {
 	const { graph } = ctx;
 	const longRef = longServiceRef(t);
+	const randomDelayMins = wholeMinutes(t.delayS);
 	return {
 		id: t.id,
 		headcode: t.headcode,
@@ -55,6 +57,7 @@ function buildTrain(ctx: RunnerContext, t: Train): SimView["trains"][number] {
 		followOnServiceRef: availableFollowOnService(ctx, t)?.nextRef ?? null,
 		reminder: t.reminder,
 		callingOnAllowed: t.callingOnAllowed,
+		...(randomDelayMins > 0 && { randomDelayMins }),
 	};
 }
 
@@ -130,6 +133,10 @@ function buildPendingRoute({
 		: null;
 }
 
+function buildDisruptions({ state }: RunnerContext): SimView["disruptions"] {
+	return { delays: state.delayMode };
+}
+
 function buildMoving(ctx: RunnerContext) {
 	const { state } = ctx;
 	return {
@@ -158,6 +165,7 @@ export function buildView(
 		arrivals: nextExitArrivals(ctx, entrants),
 		actionsDue: actionsDue(ctx, entrants),
 		scoring: scoringBasis(ctx, maxLateness()),
+		disruptions: buildDisruptions(ctx),
 	};
 }
 
@@ -175,6 +183,7 @@ export function trackViewChanges(
 	const arrivalsChanged = changeCheck();
 	const actionsDueChanged = changeCheck();
 	const scoringChanged = changeCheck();
+	const disruptionsChanged = changeCheck();
 
 	const drain = (): SimViewChanges => {
 		const { state } = ctx;
@@ -219,7 +228,12 @@ export function trackViewChanges(
 				arrivals,
 			}),
 			...(actionsDueChanged(
-				due.flatMap((a) => [a.headcode, a.due, ...Object.values(a.where)]),
+				due.flatMap((a) => [
+					a.headcode,
+					a.due,
+					a.delayed,
+					...Object.values(a.where),
+				]),
 			) && { actionsDue: due }),
 			...(scoringChanged([
 				scoring.unreached.count,
@@ -228,6 +242,9 @@ export function trackViewChanges(
 				scoring.maxLateness.line,
 				...scoring.crossingsDownSince,
 			]) && { scoring }),
+			...(disruptionsChanged(Object.values(buildDisruptions(ctx))) && {
+				disruptions: buildDisruptions(ctx),
+			}),
 		};
 	};
 	drain();

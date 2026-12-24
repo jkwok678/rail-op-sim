@@ -6,6 +6,7 @@ import {
 } from "@rail-op-sim/shared";
 import { Fragment, useCallback, useMemo, useState } from "react";
 import { ActionsDue } from "#/components/sim/operate/ActionsDue";
+import { Disruptions } from "#/components/sim/operate/Disruptions";
 import { Button } from "#/components/ui/button";
 import { Spinner } from "#/components/ui/spinner";
 import {
@@ -73,6 +74,7 @@ export function OperatePanel() {
 			) : null}
 			<TrainList />
 			<ActionsDue />
+			<Disruptions />
 			<PerformanceSummary />
 			<div className="flex items-center justify-between border-t border-border px-3 py-1">
 				<span className="font-medium">Performance log</span>

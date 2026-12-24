@@ -86,9 +86,11 @@ export function overallScore(
 	// why: a crash overrides a SPAD or derailment, which override the formula.
 	let percent = crashed ? 0 : spadOrDerailed ? 5 : 100;
 	if (percent === 100 && events > 0) {
-		// why: C++ keeps this as an `int`, so the fraction of a minute is dropped. Random-delay minutes (PR B1) come off here, down to zero.
-		const arrivalAndDepartureLateMins = Math.trunc(
-			c.totLateArrMins + c.totLateDepMins,
+		// why: C++ keeps this as an `int`, so the fraction of a minute is dropped.
+		const arrivalAndDepartureLateMins = Math.max(
+			0,
+			Math.trunc(c.totLateArrMins + c.totLateDepMins) -
+				Math.trunc(c.randomDelayMins),
 		);
 		const lateMins =
 			arrivalAndDepartureLateMins +

@@ -1,5 +1,6 @@
 import {
 	type CommandResult,
+	DISRUPTION_LEVELS,
 	type EngineSnapshot,
 	type LogLine,
 	parseEngineSnapshot,
@@ -36,6 +37,10 @@ const simCommand = z.discriminatedUnion("type", [
 	z.object({ type: z.literal("setSpeed"), speed: z.number() }),
 	z.object({ type: z.literal("jumpClock"), minutes: z.number() }),
 	z.object({ type: z.literal("acknowledge"), id: z.number() }),
+	z.object({
+		type: z.literal("setDelayMode"),
+		mode: z.enum(DISRUPTION_LEVELS),
+	}),
 	z.object({ type: z.literal("checkRouteStart"), at: cell, kind: routeKind }),
 	z.object({
 		type: z.literal("setRoute"),

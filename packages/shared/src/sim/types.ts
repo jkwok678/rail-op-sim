@@ -5,6 +5,7 @@
 
 import type { SimTime } from "../railway/timetable/time";
 import type { Cell, ServiceRef } from "../railway/timetable/types";
+import type { DisruptionLevel } from "./disruptions";
 import type { NodeId, Seg } from "./graph";
 import type { RandomState } from "./random";
 
@@ -170,6 +171,8 @@ export interface Train {
 	callingOn: boolean;
 	/** why: the red signal this train was called on past. Cleared once the train has entered past it. */
 	allowedCallOnNode: NodeId | null;
+	/** why: seconds of random delay the train still has. It goes with it to later stops, and into its next service. */
+	delayS: number;
 	working: TrainWorking;
 }
 
@@ -226,6 +229,8 @@ export interface Counters {
 	 * past the allowance.
 	 */
 	excessLcDownMins: number;
+	/** why: the random delay each train had as it departed. The score takes it off the lateness, as it is not the player's fault. */
+	randomDelayMins: number;
 }
 
 /**
@@ -307,6 +312,9 @@ export interface SimState {
 	/** why: oldest first. While there is one, the engine takes no steps. */
 	messages: SimMessage[];
 	nextMessageId: number;
+	delayMode: DisruptionLevel;
+	/** why: a delay to any train rules out another for five minutes. */
+	lastDelayAt: SimTime | null;
 }
 
 export type SimCommand =
@@ -315,6 +323,7 @@ export type SimCommand =
 	| { type: "setSpeed"; speed: number }
 	| { type: "jumpClock"; minutes: number }
 	| { type: "acknowledge"; id: number }
+	| { type: "setDelayMode"; mode: DisruptionLevel }
 	| { type: "checkRouteStart"; at: Cell; kind: RouteKind }
 	| {
 			type: "setRoute";
@@ -413,6 +422,8 @@ export interface TrainView {
 	followOnServiceRef: string | null;
 	reminder: string | null;
 	callingOnAllowed: boolean;
+	/** why: whole minutes, and left out under one, as most trains have none. */
+	randomDelayMins?: number;
 }
 
 /** why: one per exit, the earliest run still to enter there, so the view stays small however long the timetable is. */
@@ -431,6 +442,8 @@ export interface ActionDueView {
 	due: "now" | number;
 	/** why: a train's cell would change as it runs, so it is found by its id. One still to enter has only its exit. */
 	where: { trainId: number } | Cell;
+	/** why: marks a train with a random delay. Left out otherwise. */
+	delayed?: true;
 }
 
 export interface SimView {
@@ -468,6 +481,7 @@ export interface SimView {
 	actionsDue: ActionDueView[];
 	counters: Counters;
 	scoring: ScoringBasis;
+	disruptions: { delays: DisruptionLevel };
 }
 
 /** why: these sit still for most of a session, while the clock, trains and counters move on nearly every step. */
@@ -480,7 +494,8 @@ type SteadySection =
 	| "pendingRoute"
 	| "arrivals"
 	| "actionsDue"
-	| "scoring";
+	| "scoring"
+	| "disruptions";
 
 /** why: laid over the view it follows, this gives the next one. A steady section that is missing has not changed. */
 export type SimViewChanges = Omit<SimView, SteadySection> &

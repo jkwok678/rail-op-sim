@@ -128,6 +128,7 @@ export function trainFromSpec(
 		callingOnAllowed: false,
 		callingOn: false,
 		allowedCallOnNode: null,
+		delayS: 0,
 		working,
 	};
 }
