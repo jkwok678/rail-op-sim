@@ -150,6 +150,7 @@ describe("signaller train control", () => {
 		runFor(engine, 35);
 		expect(train.speed).toBe(0);
 		expect(frontCell(engine, train).gx).toBe(5);
+		expect(train.segs).toHaveLength(2);
 		expect(engine.view().trains[0]?.canRestoreTimetable).toBe(false);
 		expect(
 			engine.handle({ type: "restoreTimetable", trainId: train.id }),

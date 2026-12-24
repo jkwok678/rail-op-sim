@@ -317,8 +317,15 @@ describe("power", () => {
 	it("reaches the rail at 80% of what the timetable gives", () => {
 		const { engine, train } = start({ startSpeedKmh: 72 });
 		engine.advance(0.1);
-		// 0.8 × 2,000 kW over 200 t at 20 m/s.
-		expect((train.speed - 20) / 0.1).toBeCloseTo(0.4, 6);
+		// why: 0.8 × 2,000 kW over 200 t gives each kilogram 8 J a second.
+		expect((train.speed ** 2 - 20 ** 2) / 2 / 0.1).toBeCloseTo(8, 6);
+	});
+
+	it("is all used from rest, with no limit for grip, as in RailOS", () => {
+		const { engine, train } = start({ startSpeedKmh: 0 });
+		engine.advance(10);
+		// why: RailOS's V² = 2PT ÷ m, which is 12.6 m/s. A limit of 1 m/s² would give under 10.
+		expect(train.speed).toBeCloseTo(Math.sqrt(2 * 8 * 10), 6);
 	});
 
 	it("lets a train without any coast to a stand", () => {

@@ -36,7 +36,7 @@ Numbers are PLAN.md's. M2–M19 were sketched for a vertex/edge graph; what was 
 | 6 | Save and load | ✅ Done | Files, one autosave and named saves |
 | 7 | Transport and worker | ✅ Done | |
 | 8 | Simulation loop | ✅ Done | |
-| 9 | Train physics | ✅ Done | Acceleration is capped at 1 m/s², which RailOS does not do |
+| 9 | Train physics | ✅ Done | |
 | 10 | Trains on the map | ✅ Done | |
 | 11 | Train control | ✅ Done | Context menu and tooltip instead of a HUD |
 | 12 | Occupancy | ✅ Done | Per rail in each cell, not per block |
@@ -147,7 +147,6 @@ Every planned feature is in. What is left:
 
 Follow-ups. PARITY_PLAN.md says why:
 
-- [ ] Accelerating as RailOS does, without a cap (E1)
 - [ ] Clicking a problem in the status bar to go to it (E2)
 - [ ] Reporting a service that joins another with no stop first (E4)
 
@@ -163,9 +162,8 @@ Follow-ups. PARITY_PLAN.md says why:
 
 ## 4. Suggested order
 
-1. **E1**, so that a side-by-side session doesn't only find the difference we know about.
-2. **The two long sessions**, side by side and at major.
-3. **E4**, then **E2**, which is proposed but not agreed.
+1. **The two long sessions**, side by side and at major.
+2. **E4**, then **E2**, which is proposed but not agreed.
 
 PARITY_PLAN.md has the detail.
 
