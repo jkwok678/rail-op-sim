@@ -1,11 +1,13 @@
 import { Archive, House, Keyboard, Moon, Sun } from "@phosphor-icons/react";
-import { formatSimTime } from "@rail-op-sim/shared";
-import { useMemo } from "react";
+import { type Cell, formatSimTime } from "@rail-op-sim/shared";
+import { useState } from "react";
 import { Button } from "#/components/ui/button";
 import { useTheme } from "#/hooks/useTheme";
 import { describeConnectivity } from "#/lib/connectivity";
 import { runLabel, speedLabel } from "#/lib/operateText";
 import { showSaves } from "#/lib/savesActions";
+import { showCellCloseUp } from "#/lib/showOnMap";
+import { nextIssue } from "#/lib/trackProblems";
 import { useEditorStore } from "#/store/editor-store";
 import { useModeStore } from "#/store/mode-store";
 import { useOperateStore } from "#/store/operate-store";
@@ -25,7 +27,6 @@ const THEME_SWITCH = {
 
 export function StatusBar() {
 	const { theme, toggle } = useTheme();
-	const trackStatus = useEditorStore((s) => s.trackStatus);
 	const tool = useEditorStore((s) => s.tool);
 	const directionHint = useEditorStore((s) => s.directionHint);
 	const toggleShortcuts = useEditorStore((s) => s.toggleShortcuts);
@@ -33,18 +34,12 @@ export function StatusBar() {
 	const operating = useModeStore((s) => s.mode === "operate");
 	const showWelcome = useWelcomeStore((s) => s.show);
 
-	// why: the footer reads the store's plain summary, not Pixi, so it can render on the server.
-	const connectivity = useMemo(
-		() => describeConnectivity(trackStatus),
-		[trackStatus],
-	);
 	const themeSwitch = THEME_SWITCH[theme];
 
 	return (
 		<footer className="h-7 border-t border-border bg-muted/30 flex items-center justify-between px-3 text-[11px] text-muted-foreground select-none">
 			<span className="inline-flex items-center gap-1.5">
-				<span className={`size-1.5 rounded-full ${connectivity.color}`} />
-				{connectivity.label}
+				<TrackState />
 				{tool === "direction" && directionHint ? (
 					<span className="text-amber-600 dark:text-amber-400">
 						· {directionHint}
@@ -98,6 +93,34 @@ export function StatusBar() {
 				</Button>
 			</div>
 		</footer>
+	);
+}
+
+/** why: the footer reads the store's plain summary, not Pixi, so it can render on the server. */
+function TrackState() {
+	const trackStatus = useEditorStore((s) => s.trackStatus);
+	const [shown, setShown] = useState<Cell | null>(null);
+	const { label, color } = describeConnectivity(trackStatus, shown);
+	const next = nextIssue(trackStatus?.issues ?? [], shown);
+	const pill = (
+		<>
+			<span className={`size-1.5 rounded-full ${color}`} />
+			{label}
+		</>
+	);
+	if (!next) return pill;
+	return (
+		<button
+			type="button"
+			title="Show the next problem on the map"
+			className="inline-flex items-center gap-1.5 rounded-sm outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+			onClick={() => {
+				showCellCloseUp(next);
+				setShown(next);
+			}}
+		>
+			{pill}
+		</button>
 	);
 }
 

@@ -96,7 +96,7 @@ const complete: TrackStatus = {
 	unnamed: 0,
 	undirected: 0,
 	brokenRoutes: 0,
-	firstIssue: null,
+	issues: [],
 };
 
 describe("loadDocument in railway mode", () => {

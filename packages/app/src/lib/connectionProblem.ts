@@ -5,7 +5,8 @@ import type { TrackStatus } from "#/store/editor-store";
 export function connectionProblem(status: TrackStatus | null): string | null {
 	if (!status || status.total === 0) return "place some track first";
 	if (status.connected) return null;
-	const { dangling, unpairedLinked, firstIssue } = status;
+	const { dangling, unpairedLinked, issues } = status;
+	const [firstIssue] = issues;
 	const where = firstIssue
 		? ` (first at ${firstIssue.gx}, ${firstIssue.gy})`
 		: "";

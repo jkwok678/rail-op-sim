@@ -47,7 +47,7 @@ const status = (complete: boolean): TrackStatus => ({
 	unnamed: 0,
 	undirected: complete ? 0 : 1,
 	brokenRoutes: 0,
-	firstIssue: null,
+	issues: [],
 });
 
 const timetableWithService: Timetable = {

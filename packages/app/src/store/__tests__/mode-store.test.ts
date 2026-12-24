@@ -21,7 +21,7 @@ const status = (over: Partial<TrackStatus>): TrackStatus => ({
 	unnamed: 0,
 	undirected: 0,
 	brokenRoutes: 0,
-	firstIssue: null,
+	issues: [],
 	...over,
 });
 

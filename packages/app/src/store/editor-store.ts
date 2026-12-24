@@ -1,4 +1,5 @@
 import {
+	type Cell,
 	type MapArea,
 	type PictureImage,
 	SignalAspect,
@@ -153,7 +154,8 @@ export interface TrackStatus {
 	unnamed: number;
 	undirected: number;
 	brokenRoutes: number;
-	firstIssue: { gx: number; gy: number } | null;
+	/** why: in the order the status bar counts them, so it can take the user from one to the next. */
+	issues: Cell[];
 }
 
 export interface EditorState extends DisplaySettings {

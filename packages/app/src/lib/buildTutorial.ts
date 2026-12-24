@@ -178,7 +178,7 @@ function speedText({ editor }: BuildSession): string {
 }
 
 const somethingElse = ({ editor }: BuildSession): string => {
-	const at = editor.trackStatus?.firstIssue;
+	const at = editor.trackStatus?.issues[0];
 	const where = at ? ` at (${at.gx}, ${at.gy})` : "";
 	return `Your line is right, but something else on the map${where} is not finished. The status bar says what. If you do not need it: ${removeHint(editor)}`;
 };

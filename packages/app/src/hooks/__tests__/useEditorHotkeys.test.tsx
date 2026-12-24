@@ -59,7 +59,7 @@ const completeRailway: TrackStatus = {
 	unnamed: 0,
 	undirected: 0,
 	brokenRoutes: 0,
-	firstIssue: null,
+	issues: [],
 };
 
 const concourse: SelectedElement = {
@@ -162,7 +162,7 @@ describe("useEditorHotkeys", () => {
 				unnamed: 0,
 				undirected: 4,
 				brokenRoutes: 0,
-				firstIssue: null,
+				issues: [],
 			},
 		});
 		rerender(<Harness />);

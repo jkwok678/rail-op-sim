@@ -433,7 +433,7 @@ describe("PlacementController dispatch", () => {
 					unnamed: 0,
 					undirected: 0,
 					brokenRoutes: 0,
-					firstIssue: null,
+					issues: [],
 				},
 			});
 			expect(useModeStore.getState().setMode("timetable")).toBe(true);
