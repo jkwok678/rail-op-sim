@@ -171,6 +171,33 @@ describe("validateTimetableAgainstMap — start positions", () => {
 	});
 });
 
+describe("validateTimetableAgainstMap — joins", () => {
+	const joinFrom = (rear: number, front: number) =>
+		codes(
+			validateTimetableAgainstMap(
+				oneService([
+					startAt(rear, front),
+					{
+						kind: "finishJoin",
+						time: parseSimTime("06:10"),
+						otherRef: "1B01",
+					},
+				]),
+				completeRailwayFixture(),
+			),
+		);
+
+	it("lets a train that starts at a platform join there", () => {
+		expect(joinFrom(0, 1)).toEqual([]);
+		expect(joinFrom(3, 4)).toEqual([]);
+	});
+
+	it("join-needs-stop: a train that starts anywhere else, or on its way in", () => {
+		expect(joinFrom(4, 5)).toContain("join-needs-stop");
+		expect(joinFrom(-1, 0)).toEqual(["join-needs-stop"]);
+	});
+});
+
 describe("validateTimetableAgainstMap — exits", () => {
 	it("accepts a finish at an exit cell", () => {
 		const tt = oneService([

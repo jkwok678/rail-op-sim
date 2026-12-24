@@ -148,7 +148,6 @@ Every planned feature is in. What is left:
 Follow-ups. PARITY_PLAN.md says why:
 
 - [ ] Clicking a problem in the status bar to go to it (E2)
-- [ ] Reporting a service that joins another with no stop first (E4)
 
 ### Beyond the released RailOS
 - [ ] Train graph (M24)
@@ -163,7 +162,7 @@ Follow-ups. PARITY_PLAN.md says why:
 ## 4. Suggested order
 
 1. **The two long sessions**, side by side and at major.
-2. **E4**, then **E2**, which is proposed but not agreed.
+2. **E2**, which is proposed but not agreed.
 
 PARITY_PLAN.md has the detail.
 

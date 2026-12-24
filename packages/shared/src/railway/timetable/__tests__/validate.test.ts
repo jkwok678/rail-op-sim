@@ -601,6 +601,58 @@ describe("validateTimetableStructure — times", () => {
 		expect(splitting({ massPercent: Number.NaN, powerPercent: 101 })).toBe(2);
 	});
 
+	describe("join-needs-stop", () => {
+		const join: Action = {
+			kind: "finishJoin",
+			time: parseSimTime("06:10"),
+			otherRef: "1B01",
+		};
+		const pass: Action = {
+			kind: "pass",
+			time: parseSimTime("06:05"),
+			location: "Ashfield",
+		};
+		const arrive: Action = {
+			kind: "stop",
+			location: "Barton",
+			arrive: parseSimTime("06:08"),
+		};
+		const turn: Action = {
+			kind: "changeDirection",
+			time: parseSimTime("06:09"),
+		};
+		const moving = { ...TRAIN, startSpeedKmh: 40 };
+		const joins = (actions: Action[], train = { ...TRAIN }) =>
+			structureCodes(timetable([{ ref: "1A01", train, actions }])).includes(
+				"join-needs-stop",
+			);
+
+		it("refuses a join by a train that is still running", () => {
+			expect(joins([startNew, pass, join])).toBe(true);
+			expect(joins([startNew, join], moving)).toBe(true);
+		});
+
+		it("allows one after an arrival, whatever the train did there", () => {
+			expect(joins([startNew, pass, arrive, join])).toBe(false);
+			expect(joins([startNew, arrive, turn, join], moving)).toBe(false);
+		});
+
+		it("leaves a train that starts at rest to the check against the map", () => {
+			expect(joins([startNew, join])).toBe(false);
+		});
+
+		it("points at the join", () => {
+			const issue = validateTimetableStructure(
+				oneService([startNew, pass, join]),
+			).find((i) => i.code === "join-needs-stop");
+			expect(issue).toMatchObject({
+				severity: "error",
+				serviceRef: "1A01",
+				actionIndex: 2,
+			});
+		});
+	});
+
 	it("warning-not-allowed: a warning on a finish RailOS refuses one on", () => {
 		const warned = (last: Action) =>
 			structureCodes(oneService([startNew, last]));

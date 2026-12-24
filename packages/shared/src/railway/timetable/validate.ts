@@ -1,6 +1,6 @@
 import type { Map_ } from "../map/map";
 import { isRailwayComplete, linkIndexForOffset } from "../map/map-connectivity";
-import { getLocationNames, trackAtCell } from "./locations";
+import { getLocationNames, trackAtCell, trackLocation } from "./locations";
 import { repeatsAlike } from "./repeats";
 import { formatSimTime, type SimTime } from "./time";
 import {
@@ -118,6 +118,7 @@ function validateService(
 	if (!validateShape(service, out)) return;
 	validateTrainPresence(service, out);
 	validateTimes(tt, service, out);
+	checkJoinIsReached(service, out);
 }
 
 function validateRef(ref: ServiceRef, out: IssueList): void {
@@ -341,6 +342,53 @@ function validateTimes(
 		}
 		previous = checkOrder(out, ref, i, previous, time);
 	});
+}
+
+/**
+ * why: RailOS joins trains only at a named place, which it takes from the last
+ * arrival or start, so whatever happens on the spot in between is passed over.
+ */
+function reachesJoinBy({ actions }: Service): Action | null {
+	if (actions.at(-1)?.kind !== "finishJoin") return null;
+	const places = actions.filter(
+		(a) => a.kind === "stop" || a.kind === "pass" || isStartAction(a),
+	);
+	return places.at(-1) ?? null;
+}
+
+function reportJoinNeedsStop(service: Service, out: IssueList): void {
+	out.error(
+		"join-needs-stop",
+		`"${service.ref}" must stop at a named place, or start at rest there, before it can join another train.`,
+		{ serviceRef: service.ref, actionIndex: service.actions.length - 1 },
+	);
+}
+
+/** why: where a train starts needs the map, so that half is checked against it. */
+function checkJoinIsReached(service: Service, out: IssueList): void {
+	const by = reachesJoinBy(service);
+	const startsMoving =
+		by?.kind === "startNew" && (service.train?.startSpeedKmh ?? 0) > 0;
+	if (by?.kind === "pass" || startsMoving) reportJoinNeedsStop(service, out);
+}
+
+/** why: as in RailOS, a train with its rear on an exit is still coming in, so it is not standing anywhere. */
+function checkJoinStartsAtPlace(
+	map: Map_,
+	service: Service,
+	out: IssueList,
+): void {
+	const by = reachesJoinBy(service);
+	if (by?.kind !== "startNew" || (service.train?.startSpeedKmh ?? 0) > 0) {
+		return;
+	}
+	const rear = trackAtCell(map, by.rear);
+	const front = trackAtCell(map, by.front);
+	if (!rear || !front) return; // why: already reported as a start with no track.
+	const named = trackLocation(rear) ?? trackLocation(front);
+	if (named === null || rear.data.kind === "exit") {
+		reportJoinNeedsStop(service, out);
+	}
 }
 
 /** why: RailOS refuses a `W` on `Frh` and `Fjo`; a join warns on the `jbo` end. */
@@ -1073,6 +1121,7 @@ export function validateTimetableAgainstMap(
 
 	const known = new Set(getLocationNames(map));
 	for (const service of tt.services) {
+		checkJoinStartsAtPlace(map, service, out);
 		service.actions.forEach((action, i) => {
 			validateActionAgainstMap(
 				map,

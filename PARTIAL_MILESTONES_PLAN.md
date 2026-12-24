@@ -242,7 +242,7 @@ Derailments are counted, and shown in the performance summary. A wrecked train s
 - Acceleration is still capped at 1 m/s². RailOS has no cap. **Removed 2026-12-24** as E1 in [PARITY_PLAN.md](PARITY_PLAN.md).
 - RailOS gives every train at least 8 kW. Ours can have none.
 - A service is also held while a train is on the diagonal that crosses its first cell.
-- A service told to join another, with no stop booked first, runs into it. RailOS cannot express that timetable.
+- A service told to join another, with no stop booked first, runs into it. RailOS cannot express that timetable. **An error since 2026-12-24**, as E4 in [PARITY_PLAN.md](PARITY_PLAN.md).
 - In a session saved before this, a train waiting at points set against it runs on and derails.
 
 **Look at:** `stopReason` and `isHeldBehindTrain` in `trains.ts`, which decide when a train still stops for another.
