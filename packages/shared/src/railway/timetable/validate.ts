@@ -1,6 +1,7 @@
 import type { Map_ } from "../map/map";
 import { isRailwayComplete, linkIndexForOffset } from "../map/map-connectivity";
 import { getLocationNames, trackAtCell } from "./locations";
+import { repeatsAlike } from "./repeats";
 import { formatSimTime, type SimTime } from "./time";
 import {
 	type Action,
@@ -649,11 +650,7 @@ function validateShuttlePairTiming(
 	out: IssueList,
 ): void {
 	if (!service.repeat || !other.repeat) return;
-	const same =
-		service.repeat.intervalMinutes === other.repeat.intervalMinutes &&
-		service.repeat.headcodeIncrement === other.repeat.headcodeIncrement &&
-		service.repeat.count === other.repeat.count;
-	if (!same) {
+	if (!repeatsAlike(service, other)) {
 		out.error(
 			"shuttle-repeat-mismatch",
 			`"${service.ref}" and "${other.ref}" must repeat on the same interval, increment and count.`,
@@ -977,6 +974,15 @@ function pairUp(
 			out.error(
 				"reference-time-mismatch",
 				`"${from.serviceRef}" is booked at ${formatSimTime(from.time)} but "${to.serviceRef}" answers at ${formatSimTime(to.time)}.`,
+				{ serviceRef: from.serviceRef, actionIndex: from.actionIndex },
+			);
+		}
+		const owner = byRef.get(from.serviceRef);
+		const partner = byRef.get(to.serviceRef);
+		if (owner && partner && !repeatsAlike(owner, partner)) {
+			out.error(
+				"repeat-mismatch",
+				`"${from.serviceRef}" and "${to.serviceRef}" are linked, so they must repeat on the same interval, increment and count, or not at all.`,
 				{ serviceRef: from.serviceRef, actionIndex: from.actionIndex },
 			);
 		}

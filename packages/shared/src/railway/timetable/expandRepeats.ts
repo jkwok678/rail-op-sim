@@ -1,6 +1,6 @@
 import { applyPatch } from "../../util/patch";
 import { entriesOf, type TimetableEntry, withEntries } from "./entries";
-import { repeatHeadcode, repeatOffset } from "./repeats";
+import { repeatHeadcode, repeatOffset, repeatsAlike } from "./repeats";
 import { uniqueRef } from "./serviceRefs";
 import { shiftAction } from "./shiftService";
 import type { SimTime } from "./time";
@@ -53,11 +53,6 @@ function linksOf(action: Action): Link[] {
 			return [];
 	}
 }
-
-const repeatsAlike = (a: Service, b: Service): boolean =>
-	a.repeat?.intervalMinutes === b.repeat?.intervalMinutes &&
-	a.repeat?.headcodeIncrement === b.repeat?.headcodeIncrement &&
-	a.repeat?.count === b.repeat?.count;
 
 /** why: in a valid timetable both ends of a link name each other, so following each service's own links goes both ways. Null when the service does not repeat. */
 export function repeatGroup(
