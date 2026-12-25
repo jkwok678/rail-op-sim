@@ -69,6 +69,7 @@ export type {
 	TrainTimetableRow,
 	TrainTimetableState,
 	TrainView,
+	UpcomingTrainView,
 	ViewSeg,
 	WaitReason,
 } from "./types";

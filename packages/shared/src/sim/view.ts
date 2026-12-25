@@ -15,6 +15,7 @@ import {
 	nextEntrants,
 	nextExitArrivals,
 	type RunnerContext,
+	upcomingTrains,
 } from "./timetable";
 import { trainSpans } from "./trains";
 import type {
@@ -189,6 +190,7 @@ export function buildView(
 		lockedRoutes: buildLockedRoutes(ctx),
 		pendingRoute: buildPendingRoute(ctx),
 		arrivals: nextExitArrivals(ctx, entrants),
+		upcoming: upcomingTrains(ctx),
 		actionsDue: actionsDue(ctx, entrants),
 		scoring: scoringBasis(ctx, maxLateness()),
 		disruptions: buildDisruptions(ctx),
@@ -208,6 +210,7 @@ export function trackViewChanges(
 	const lockedRoutesChanged = changeCheck();
 	const pendingRouteChanged = changeCheck();
 	const arrivalsChanged = changeCheck();
+	const upcomingChanged = changeCheck();
 	const actionsDueChanged = changeCheck();
 	const scoringChanged = changeCheck();
 	const disruptionsChanged = changeCheck();
@@ -221,6 +224,11 @@ export function trackViewChanges(
 		const scoring = scoringBasis(ctx, maxLateness());
 		const disruptions = buildDisruptions(ctx);
 		const failures = buildFailures(ctx);
+		// why: a run never goes back to pending, so the count alone says whether the list has changed.
+		let pendingRuns = 0;
+		for (const run of state.runs) {
+			if (run.status === "pending") pendingRuns++;
+		}
 		return {
 			...buildMoving(ctx),
 			// why: a signal can fail while it is red, which moves no aspect.
@@ -261,6 +269,9 @@ export function trackViewChanges(
 			}),
 			...(arrivalsChanged(arrivals.flatMap((a) => Object.values(a))) && {
 				arrivals,
+			}),
+			...(upcomingChanged([pendingRuns]) && {
+				upcoming: upcomingTrains(ctx),
 			}),
 			...(actionsDueChanged(
 				due.flatMap((a) => [

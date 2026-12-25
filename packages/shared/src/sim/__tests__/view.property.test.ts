@@ -215,6 +215,7 @@ describe("drainChanges", () => {
 				"routes",
 				"scoring",
 				"signals",
+				"upcoming",
 			].sort(),
 		);
 	});

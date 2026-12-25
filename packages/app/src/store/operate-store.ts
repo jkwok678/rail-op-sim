@@ -84,6 +84,7 @@ export interface OperateState {
 	showSummary: boolean;
 	showLog: boolean;
 	showActionsDue: boolean;
+	showNextIn: boolean;
 	/** why: the latest state the engine sent, which autosave stores so a reload can resume the session. */
 	snapshot: EngineSnapshot | null;
 
@@ -112,6 +113,7 @@ export interface OperateState {
 	toggleSummary: () => void;
 	toggleLog: () => void;
 	toggleActionsDue: () => void;
+	toggleNextIn: () => void;
 	reset: () => void;
 }
 
@@ -144,6 +146,7 @@ const initial: OperateData = {
 	showSummary: false,
 	showLog: true,
 	showActionsDue: true,
+	showNextIn: true,
 	snapshot: null,
 };
 
@@ -249,6 +252,7 @@ export const useOperateStore = create<OperateState>((set) => ({
 	toggleSummary: () => set((s) => ({ showSummary: !s.showSummary })),
 	toggleLog: () => set((s) => ({ showLog: !s.showLog })),
 	toggleActionsDue: () => set((s) => ({ showActionsDue: !s.showActionsDue })),
+	toggleNextIn: () => set((s) => ({ showNextIn: !s.showNextIn })),
 	reset: () => set({ ...initial }),
 }));
 

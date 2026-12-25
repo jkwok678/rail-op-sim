@@ -126,6 +126,10 @@ export function toggleActionsDue(): void {
 	useOperateStore.getState().toggleActionsDue();
 }
 
+export function toggleNextIn(): void {
+	useOperateStore.getState().toggleNextIn();
+}
+
 export async function applyOperateIntent(intent: OperateIntent): Promise<void> {
 	if (intent.type !== "none") primeWarningSound();
 	const store = useOperateStore.getState();

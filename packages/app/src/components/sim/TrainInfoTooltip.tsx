@@ -1,27 +1,10 @@
-import type { TrainTimetableEntry } from "@rail-op-sim/shared";
-import { contentRowKeys } from "#/components/sim/timetable/rowKeys";
+import { TrainTimetable } from "#/components/sim/operate/TrainTimetable";
 import { formatWholeMinutes } from "#/lib/performanceSummary";
 import { useEditorStore } from "#/store/editor-store";
-
-const TIMETABLE_ROW_CLASS: Record<TrainTimetableEntry["state"], string> = {
-	done: "opacity-50 line-through",
-	next: "font-semibold",
-	upcoming: "opacity-80",
-};
 
 export function TrainInfoTooltip() {
 	const info = useEditorStore((s) => s.hoveredTrainInfo);
 	if (!info) return null;
-	const timetable = info.timetable;
-	const timetableKeys =
-		timetable === null
-			? []
-			: contentRowKeys(
-					timetable.map(
-						(row) => `${row.time ?? ""}\0${row.label}\0${row.state}`,
-					),
-				);
-
 	return (
 		<div
 			data-testid="train-info-tooltip"
@@ -47,24 +30,11 @@ export function TrainInfoTooltip() {
 			{info.reminder ? (
 				<div className="text-sky-300">Note: {info.reminder}</div>
 			) : null}
-			{timetable !== null && timetable.length > 0 ? (
-				<ul className="mt-1 space-y-0.5 border-t border-background/20 pt-1 font-mono text-[10px]">
-					{timetable.map((entry, index) => {
-						const key = timetableKeys.at(index);
-						if (key === undefined) throw new Error("timetable row key missing");
-						return (
-							<li
-								key={key}
-								className={`flex gap-2 ${TIMETABLE_ROW_CLASS[entry.state]}`}
-							>
-								<span className="shrink-0 tabular-nums">
-									{entry.time ?? "—"}
-								</span>
-								<span>{entry.label}</span>
-							</li>
-						);
-					})}
-				</ul>
+			{info.timetable !== null ? (
+				<TrainTimetable
+					entries={info.timetable}
+					className="mt-1 border-t border-background/20 pt-1"
+				/>
 			) : null}
 		</div>
 	);
