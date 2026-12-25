@@ -15,6 +15,7 @@ import {
 	ZOOM_FACTOR,
 } from "#/lib/zoomConstants";
 import { PAN_KEY_SPEED } from "./panConstants";
+import { TouchGesture, type TouchMotion } from "./TouchGesture";
 
 type ViewportSurface = Pick<Application, "canvas" | "screen" | "ticker">;
 
@@ -24,6 +25,8 @@ export interface ViewportControllerOptions {
 	onChange?: () => void;
 	minZoom?: number;
 	maxZoom?: number;
+	/** why: false where a one-finger drag belongs to the tool instead of the map. */
+	oneFingerPans?: () => boolean;
 }
 
 export class ViewportController implements PlacementViewport, FramingViewport {
@@ -33,6 +36,8 @@ export class ViewportController implements PlacementViewport, FramingViewport {
 	private onChange: (() => void) | undefined;
 	private minZoom: number;
 	private maxZoom: number;
+	private oneFingerPans: () => boolean;
+	private readonly touch = new TouchGesture();
 
 	private panning = false;
 	private spaceHeld = false;
@@ -59,6 +64,7 @@ export class ViewportController implements PlacementViewport, FramingViewport {
 		this.onChange = opts.onChange;
 		this.minZoom = opts.minZoom ?? DEFAULT_MIN_ZOOM;
 		this.maxZoom = opts.maxZoom ?? DEFAULT_MAX_ZOOM;
+		this.oneFingerPans = opts.oneFingerPans ?? (() => true);
 
 		this.onPointerDown = this.handlePointerDown.bind(this);
 		this.onPointerMove = this.handlePointerMove.bind(this);
@@ -82,6 +88,10 @@ export class ViewportController implements PlacementViewport, FramingViewport {
 
 	get isPanning(): boolean {
 		return this.panning;
+	}
+
+	get isTouchGesture(): boolean {
+		return this.touch.taken;
 	}
 
 	attach(): void {
@@ -109,6 +119,7 @@ export class ViewportController implements PlacementViewport, FramingViewport {
 		window.removeEventListener("blur", this.onBlur);
 		this.app.ticker.remove(this.onTick);
 		this.heldKeys.clear();
+		this.touch.reset();
 	}
 
 	fitToView(extent = 5000, padding = 40): void {
@@ -201,6 +212,12 @@ export class ViewportController implements PlacementViewport, FramingViewport {
 	}
 
 	private handlePointerDown(e: PointerEvent): void {
+		if (e.pointerType === "touch") {
+			this.touch.down(e);
+			return;
+		}
+		this.touch.endIfLifted();
+
 		const shouldPan = e.button === 1 || (e.button === 0 && this.spaceHeld);
 
 		if (shouldPan) {
@@ -213,6 +230,12 @@ export class ViewportController implements PlacementViewport, FramingViewport {
 	}
 
 	private handlePointerMove(e: PointerEvent): void {
+		if (e.pointerType === "touch") {
+			const motion = this.touch.move(e, this.oneFingerPans);
+			if (motion) this.applyTouch(motion);
+			return;
+		}
+		this.touch.endIfLifted();
 		if (!this.panning) return;
 
 		const dx = e.clientX - this.lastX;
@@ -225,7 +248,23 @@ export class ViewportController implements PlacementViewport, FramingViewport {
 		this.notify();
 	}
 
+	private applyTouch({ about, scale, dx, dy }: TouchMotion): void {
+		if (scale !== 1) {
+			const rect = this.canvas.getBoundingClientRect();
+			const zoom = Math.max(
+				this.minZoom,
+				Math.min(this.maxZoom, this.world.scale.x * scale),
+			);
+			this.applyZoom(zoom, about.clientX - rect.left, about.clientY - rect.top);
+		}
+		this.panBy(dx, dy);
+	}
+
 	private handlePointerUp(e: PointerEvent): void {
+		if (e.pointerType === "touch") {
+			this.touch.lift(e.pointerId);
+			return;
+		}
 		if (!this.panning) return;
 
 		this.panning = false;

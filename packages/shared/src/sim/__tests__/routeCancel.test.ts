@@ -185,7 +185,7 @@ describe("cutting a route with Cancel armed", () => {
 			from: 1,
 			to: 15,
 			click: 2,
-			left: "That would cancel the whole route. Right-click its start to do that.",
+			left: "That would cancel the whole route. Click its start to do that.",
 		},
 		{
 			name: "the cell just before a signal wins over being a signal itself",
@@ -202,7 +202,7 @@ describe("cutting a route with Cancel armed", () => {
 			from: 1,
 			to: 13,
 			click: 12,
-			left: "That would cancel the whole route. Right-click its start to do that.",
+			left: "That would cancel the whole route. Click its start to do that.",
 		},
 		{
 			name: "an unrestricted route is refused if that would leave one cell at its start",

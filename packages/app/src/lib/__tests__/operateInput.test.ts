@@ -64,7 +64,7 @@ describe("resolveOperateClick", () => {
 			{ ...idle, cancelArmed: true },
 			"left",
 			false,
-			{ type: "none" },
+			{ type: "cancelRoute", at },
 		],
 	] as const)("%s", (_, state, button, onPoints, expected) => {
 		expect(
@@ -96,16 +96,18 @@ describe("resolveOperateClick", () => {
 		it.each([
 			["a route being started", { ...idle, routeStart: start }, "addVia"],
 			["calling on", { ...idle, callOnArmed: true }, "callOn"],
-			["cancelling", { ...idle, cancelArmed: true }, "none"],
+			["cancelling", { ...idle, cancelArmed: true }, "cancelRoute"],
 		] as const)("leaves the click to %s", (_, state, type) => {
 			expect(onCrossing(state, "left").type).toBe(type);
 		});
 
-		it("leaves a right-click to cancelling", () => {
-			expect(onCrossing({ ...idle, cancelArmed: true }, "right")).toEqual({
-				type: "cancelRoute",
-				at,
-			});
+		it("leaves a click of either button to cancelling", () => {
+			for (const button of ["left", "right"] as const) {
+				expect(onCrossing({ ...idle, cancelArmed: true }, button)).toEqual({
+					type: "cancelRoute",
+					at,
+				});
+			}
 			expect(onCrossing(idle, "right")).toEqual({ type: "none" });
 		});
 	});

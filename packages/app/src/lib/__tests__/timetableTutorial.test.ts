@@ -224,6 +224,7 @@ beforeEach(() => {
 		textures: stubTextures(),
 		viewport: {
 			isPanning: false,
+			isTouchGesture: false,
 			state: { zoom: 1 },
 			zoomTo() {},
 			fitToView() {},

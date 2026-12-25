@@ -214,7 +214,7 @@ describe("OperatePanel", () => {
 		expect(useOperateStore.getState().cancelArmed).toBe(true);
 		expect(
 			screen.getByText(
-				"Right-click a route's start to cancel it, or a signal on it to cut it there.",
+				"Click a route's start to cancel it, or a signal on it to cut it there.",
 			),
 		).toBeTruthy();
 	});

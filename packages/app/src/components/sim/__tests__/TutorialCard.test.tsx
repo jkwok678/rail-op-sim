@@ -114,7 +114,7 @@ describe("TutorialCard", () => {
 				routes: [{ id: "R1", kind: "preferred", segs }],
 			}),
 		);
-		expect(status().textContent).toMatch(/right-click the start of the route/);
+		expect(status().textContent).toMatch(/then click the start of the route/);
 		show(simView({ run: "running", counters }));
 		press("Build a railway");
 		expect(useTutorialStore.getState().lesson).toBeNull();

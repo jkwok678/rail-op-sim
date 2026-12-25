@@ -161,11 +161,9 @@ describe("doing what the tutorial says", () => {
 
 		await setRoute(SIGNAL_1, SIGNAL_2);
 		runUntil(hasRoute);
-		expect(card().text).toMatch(
-			/press Cancel \(C\), then right-click Signal 1/,
-		);
+		expect(card().text).toMatch(/press Cancel \(C\), then click Signal 1/);
 		toggleRouteCancel();
-		expect(card().text).toMatch(/^Now right-click Signal 1/);
+		expect(card().text).toMatch(/^Now click Signal 1/);
 		await cancelAt(SIGNAL_1);
 		reached();
 
@@ -223,7 +221,7 @@ describe("doing things early or in another order", () => {
 		await setAllAutoRoutes();
 		runOrPause();
 		runUntil(() => step() === 6, 240);
-		expect(card().text).toMatch(/right-click/);
+		expect(card().text).toMatch(/then click/);
 		await cancelAt(SIGNAL_1);
 		expect(step()).toBe(TUTORIAL_STEPS);
 	});

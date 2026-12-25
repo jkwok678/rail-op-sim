@@ -239,7 +239,7 @@ export const SHORTCUTS: Record<ShortcutId, Shortcut> = {
 	routeCancel: {
 		id: "routeCancel",
 		hotkey: "C",
-		label: "Cancel or cut routes (right-click one)",
+		label: "Cancel or cut routes (click one)",
 		group: "Operate",
 	},
 	operateLog: {

@@ -69,6 +69,7 @@ describe("PlacementController dispatch", () => {
 	let layers: ReturnType<typeof stubLayers>;
 	let viewport: {
 		isPanning: boolean;
+		isTouchGesture: boolean;
 		state: { zoom: number };
 		zoomTo(): void;
 		fitToView(): void;
@@ -107,6 +108,7 @@ describe("PlacementController dispatch", () => {
 		world = new Container();
 		viewport = {
 			isPanning: false,
+			isTouchGesture: false,
 			state: { zoom: 1 },
 			zoomTo() {},
 			fitToView() {},

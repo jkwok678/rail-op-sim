@@ -155,7 +155,7 @@ function missedStop({ seen }: PassProgress, view: SimView | null): boolean {
 
 const key = shortcutDisplay;
 
-const cancelAdvice = `Turn on Cancel (${key("routeCancel")}), right-click where the route starts, then turn Cancel off and try again.`;
+const cancelAdvice = `Turn on Cancel (${key("routeCancel")}), click where the route starts, then turn Cancel off and try again.`;
 
 /** why: while the clock runs a route takes a few seconds to set, and the engine refuses another until then. */
 const BEING_SET =

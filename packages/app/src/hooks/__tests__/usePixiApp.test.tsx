@@ -16,9 +16,12 @@ import {
 	simView,
 } from "../../lib/__tests__/test-helpers";
 
-const stage = vi.hoisted((): { current: Container | null } => ({
-	current: null,
-}));
+const stage = vi.hoisted(
+	(): {
+		current: Container | null;
+		canvas: HTMLCanvasElement | null;
+	} => ({ current: null, canvas: null }),
+);
 
 // jsdom has no 2D context, so each canvas carries the markup it would have drawn.
 vi.mock("#/lib/svgToCanvas", () => ({
@@ -31,8 +34,9 @@ vi.mock("#/lib/svgToCanvas", () => ({
 vi.mock("#/editor/PixiApp", () => ({
 	createPixiApp: async () => {
 		stage.current = new Container();
+		stage.canvas = document.createElement("canvas");
 		return {
-			canvas: document.createElement("canvas"),
+			canvas: stage.canvas,
 			stage: stage.current,
 			screen: { width: 800, height: 600 },
 			renderer: { resize() {} },
@@ -134,4 +138,36 @@ it("redraws the Add tool's ghost", () => {
 	expect(showsAboveTrack(ghost.children[0])).toBe(false);
 	toggle();
 	expect(showsAboveTrack(ghost.children[0])).toBe(true);
+});
+
+/** Where a finger dragged across the canvas leaves the map, from where it was. */
+function fingerDrag(): number {
+	const canvas = defined(stage.canvas, "canvas");
+	const world = defined(stage.current?.getChildByLabel("world"), "world");
+	const from = world.position.x;
+	const touch = { pointerType: "touch", pointerId: 1, isPrimary: true };
+	for (const [type, clientX] of [
+		["pointerdown", 100],
+		["pointermove", 200],
+		["pointerup", 200],
+	] as const) {
+		canvas.dispatchEvent(new PointerEvent(type, { ...touch, clientX }));
+	}
+	return world.position.x - from;
+}
+
+it("keeps a finger on the canvas from scrolling the page", () => {
+	expect(stage.canvas?.style.touchAction).toBe("none");
+});
+
+it("moves the map with one finger, except where Select draws with it", () => {
+	act(() => useEditorStore.setState({ tool: "select" }));
+	expect(fingerDrag()).toBe(0);
+	act(() => useEditorStore.setState({ tool: "add" }));
+	expect(fingerDrag()).toBe(100);
+	act(() => {
+		useEditorStore.setState({ tool: "select" });
+		useModeStore.setState({ mode: "operate" });
+	});
+	expect(fingerDrag()).toBe(100);
 });

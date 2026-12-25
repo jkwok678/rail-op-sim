@@ -153,7 +153,7 @@ function chooseCut(
 	const i = route.segs.findIndex((s) => s.node === id);
 	const cut = cutAt(graph, state, route, i);
 	if (i > 0 && cut.from === 0 && cut.to === route.segs.length) {
-		return "That would cancel the whole route. Right-click its start to do that.";
+		return "That would cancel the whole route. Click its start to do that.";
 	}
 	return leftoverProblem(graph, route, cut.from) ?? cut;
 }

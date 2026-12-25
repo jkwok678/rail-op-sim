@@ -200,6 +200,8 @@ function assembleScene(
 			display: "block",
 			width: "100%",
 			height: "100%",
+			// why: without this the browser takes a finger drag or pinch for scrolling or zooming the page.
+			touchAction: "none",
 		});
 		container.appendChild(app.canvas);
 
@@ -207,6 +209,10 @@ function assembleScene(
 			world,
 			app,
 			onChange: redrawGrid,
+			// why: in railway mode a finger with Select draws an area, as the mouse does.
+			oneFingerPans: () =>
+				useModeStore.getState().mode !== "railway" ||
+				useEditorStore.getState().tool !== "select",
 		});
 		viewport.attach();
 		cleanups.push(() => viewport.detach());
