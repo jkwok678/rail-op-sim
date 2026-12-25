@@ -59,7 +59,9 @@ import type {
 	TrainTimetableState,
 	TrainView,
 	TrainWorking,
+	UpcomingTrainView,
 	WaitReason,
+	WorkingRef,
 } from "./types";
 
 /** why: RailOS refuses a second timetabled action within 30 seconds of the last. */
@@ -96,10 +98,10 @@ export function expandRuns(tt: Timetable): ServiceRun[] {
 	});
 }
 
-export const actionsOf = (ctx: RunnerContext, w: TrainWorking): Action[] =>
+export const actionsOf = (ctx: RunnerContext, w: WorkingRef): Action[] =>
 	ctx.services.get(w.ref)?.actions ?? [];
 
-const offsetOf = (ctx: RunnerContext, w: TrainWorking): number => {
+const offsetOf = (ctx: RunnerContext, w: WorkingRef): number => {
 	const service = ctx.services.get(w.ref);
 	return service ? repeatOffset(service, w.repeat) : 0;
 };
@@ -128,28 +130,63 @@ export interface Entrant {
 	due: SimTime;
 }
 
+/** why: null once a run has started, and for one whose service creates no train. */
+function pendingEntrant(ctx: RunnerContext, run: ServiceRun): Entrant | null {
+	if (run.status !== "pending") return null;
+	const service = ctx.services.get(run.ref);
+	const start = service?.actions[0];
+	if (
+		!service ||
+		(start?.kind !== "startNew" && start?.kind !== "startNewShuttle")
+	) {
+		return null;
+	}
+	const due = start.time + repeatOffset(service, run.repeat);
+	return { run, service, start, due };
+}
+
 /** why: a run that is due but still pending is held because its entry is occupied, and stays the next one in. */
 export function nextEntrants(ctx: RunnerContext): Entrant[] {
 	const next = new Map<string, Entrant>();
 	for (const run of ctx.state.runs) {
-		if (run.status !== "pending") continue;
-		const service = ctx.services.get(run.ref);
-		const start = service?.actions[0];
-		if (
-			!service ||
-			(start?.kind !== "startNew" && start?.kind !== "startNewShuttle")
-		) {
-			continue;
-		}
-		const rearId = nodeAt(ctx.graph, start.rear);
+		const entrant = pendingEntrant(ctx, run);
+		if (!entrant) continue;
+		const { rear } = entrant.start;
+		const rearId = nodeAt(ctx.graph, rear);
 		if (rearId === null || nodeOf(ctx.graph, rearId).kind !== "exit") continue;
-		const due = start.time + repeatOffset(service, run.repeat);
-		const key = cellKey(start.rear);
+		const key = cellKey(rear);
 		const current = next.get(key);
-		if (current && current.due <= due) continue;
-		next.set(key, { run, service, start, due });
+		if (current && current.due <= entrant.due) continue;
+		next.set(key, entrant);
 	}
 	return [...next.values()];
+}
+
+/** why: as many as the operate panel has room for without a scroll bar of their own. */
+const UPCOMING_LIMIT = 8;
+
+export function upcomingTrains(ctx: RunnerContext): UpcomingTrainView[] {
+	return ctx.state.runs
+		.flatMap((run) => pendingEntrant(ctx, run) ?? [])
+		.sort((a, b) => a.due - b.due)
+		.flatMap((entrant) => {
+			const rearId = nodeAt(ctx.graph, entrant.start.rear);
+			return rearId === null
+				? []
+				: [{ ...entrant, rear: nodeOf(ctx.graph, rearId) }];
+		})
+		.slice(0, UPCOMING_LIMIT)
+		.map(({ run, service, start, due, rear }) => ({
+			ref: run.ref,
+			repeat: run.repeat,
+			headcode: repeatHeadcode(service, run.repeat),
+			description: service.description ?? "",
+			due,
+			gx: start.rear.gx,
+			gy: start.rear.gy,
+			from: placeName(rear),
+			rows: workingTimetableRows(ctx, run),
+		}));
 }
 
 export function nextExitArrivals(
@@ -552,14 +589,18 @@ function formatTimetableAction<K extends Action["kind"]>(
 }
 
 /** why: formatted once, with the repeat offset already applied, because a working's booked rows do not change. */
-export function trainTimetableRows(
+function workingTimetableRows(
 	ctx: RunnerContext,
-	train: Train,
+	w: WorkingRef,
 ): TrainTimetableRow[] {
-	const w = train.working;
 	const offset = offsetOf(ctx, w);
 	return actionsOf(ctx, w).map((a) => formatTimetableAction(a, offset));
 }
+
+export const trainTimetableRows = (
+	ctx: RunnerContext,
+	train: Train,
+): TrainTimetableRow[] => workingTimetableRows(ctx, train.working);
 
 /**
  * why: a finished working marks every remaining step done. A live train's

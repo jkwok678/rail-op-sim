@@ -1,4 +1,4 @@
-import { formatSimTime, type SimView } from "@rail-op-sim/shared";
+import { formatSimTime, type SimTime, type SimView } from "@rail-op-sim/shared";
 import type { HoveredExitInfo } from "#/store/editor-store";
 
 /** why: a train held outside the exit has entered the timetable already, so it comes before any run still due. */
@@ -11,6 +11,14 @@ function trainWaitingOutside(view: SimView, gx: number, gy: number) {
 				train.segs.some((seg) => seg.gx === gx && seg.gy === gy),
 		) ?? null
 	);
+}
+
+/** why: the engine only leaves a due run pending while something occupies its way in. */
+export function isEntryOccupied(
+	{ run, time }: Pick<SimView, "run" | "time">,
+	due: SimTime,
+): boolean {
+	return run !== "prestart" && due <= time;
 }
 
 /** why: kept out of PlacementController so the tooltip text is testable without pixi. */
@@ -40,11 +48,9 @@ export function buildHoveredExitInfo(
 		next: {
 			headcode: arrival.headcode,
 			description: arrival.description || null,
-			// why: the engine only leaves a due run pending while something occupies its way in.
-			statusLabel:
-				view.run !== "prestart" && arrival.due <= view.time
-					? `${due} · entry occupied`
-					: due,
+			statusLabel: isEntryOccupied(view, arrival.due)
+				? `${due} · entry occupied`
+				: due,
 		},
 		screenX,
 		screenY,

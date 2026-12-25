@@ -10,7 +10,12 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OperatePanel } from "#/components/sim/operate/OperatePanel";
-import { expectInstance } from "#/lib/__tests__/test-helpers";
+import {
+	defined,
+	expectInstance,
+	simView,
+	trainView,
+} from "#/lib/__tests__/test-helpers";
 import { useModeStore } from "#/store/mode-store";
 import { useOperateStore } from "#/store/operate-store";
 
@@ -44,6 +49,7 @@ const view = (over: Partial<SimView> = {}): SimView => ({
 	pendingRoute: null,
 	trains: [],
 	arrivals: [],
+	upcoming: [],
 	actionsDue: [],
 	counters: emptyCounters(),
 	scoring: emptyScoring(),
@@ -71,6 +77,7 @@ describe("OperatePanel", () => {
 		useOperateStore.setState({ status: "ready", view: view() });
 		render(<OperatePanel />);
 		for (const name of [
+			"Next in",
 			"Actions due",
 			"Disruptions",
 			"Performance summary",
@@ -290,6 +297,110 @@ describe("OperatePanel", () => {
 		});
 	});
 
+	it("opens one train's timetable at a time, and closes it again", () => {
+		useOperateStore.setState({
+			status: "ready",
+			view: simView({
+				trains: [
+					trainView({ id: 1, headcode: "1A01", timetableIndex: 1 }),
+					trainView({ id: 2, headcode: "2B02", timetableIndex: 1 }),
+				],
+			}),
+			timetables: {
+				1: [
+					{ time: "06:00", label: "start" },
+					{ time: "06:05", label: "arr Ashfield" },
+				],
+				2: [{ time: "06:10", label: "arr Barton" }],
+			},
+		});
+		render(<OperatePanel />);
+		const headcode = (name: string) => screen.getByRole("button", { name });
+		const expanded = (name: string) =>
+			headcode(name).getAttribute("aria-expanded");
+
+		fireEvent.click(headcode("1A01"));
+		expect(expanded("1A01")).toBe("true");
+		expect(
+			defined(screen.getByText("start").closest("li")).className,
+		).toContain("line-through");
+		expect(
+			defined(screen.getByText("arr Ashfield").closest("li")).className,
+		).toContain("font-semibold");
+
+		fireEvent.click(headcode("2B02"));
+		expect(expanded("1A01")).toBe("false");
+		expect(screen.queryByText("arr Ashfield")).toBeNull();
+		expect(screen.getByText("arr Barton")).toBeTruthy();
+
+		// why: anywhere on the row does what the headcode does.
+		fireEvent.click(defined(headcode("2B02").closest("tr")));
+		expect(expanded("2B02")).toBe("false");
+		expect(screen.queryByText("arr Barton")).toBeNull();
+	});
+
+	it("opens a long timetable at the train's next step", () => {
+		const offset = vi
+			.spyOn(HTMLElement.prototype, "offsetTop", "get")
+			.mockImplementation(function (this: HTMLElement) {
+				return this.getAttribute("aria-current") === "step" ? 340 : 40;
+			});
+		useOperateStore.setState({
+			status: "ready",
+			view: simView({
+				trains: [trainView({ id: 1, headcode: "1A01", timetableIndex: 1 })],
+			}),
+			timetables: {
+				1: [
+					{ time: "06:00", label: "start" },
+					{ time: "06:05", label: "arr Ashfield" },
+				],
+			},
+		});
+		render(<OperatePanel />);
+		fireEvent.click(screen.getByRole("button", { name: "1A01" }));
+		const next = defined(screen.getByText("arr Ashfield").closest("li"));
+		expect(defined(next.closest("ul")).scrollTop).toBe(300);
+		offset.mockRestore();
+	});
+
+	it("drops the timetable of a train that leaves while it is open", () => {
+		useOperateStore.setState({
+			status: "ready",
+			view: simView({ trains: [trainView({ id: 1, headcode: "1A01" })] }),
+			timetables: { 1: [{ time: "06:00", label: "start" }] },
+		});
+		render(<OperatePanel />);
+		fireEvent.click(screen.getByRole("button", { name: "1A01" }));
+		expect(screen.getByText("start")).toBeTruthy();
+		act(() => useOperateStore.getState().setView(simView()));
+		expect(screen.queryByText("start")).toBeNull();
+		expect(screen.queryByRole("button", { name: "1A01" })).toBeNull();
+	});
+
+	it("opens the train menu from the row's button without opening the timetable", () => {
+		useOperateStore.setState({
+			status: "ready",
+			view: simView({ trains: [trainView({ id: 1, headcode: "1A01" })] }),
+		});
+		render(<OperatePanel />);
+		const button = screen.getByRole("button", { name: "Controls for 1A01" });
+		vi.spyOn(button, "getBoundingClientRect").mockReturnValue(
+			new DOMRect(30, 40, 20, 10),
+		);
+		fireEvent.click(button);
+		expect(useOperateStore.getState().trainMenu).toEqual({
+			trainId: 1,
+			screenX: 30,
+			screenY: 50,
+		});
+		expect(
+			screen
+				.getByRole("button", { name: "1A01" })
+				.getAttribute("aria-expanded"),
+		).toBe("false");
+	});
+
 	it("shows the log and the last refusal", () => {
 		useOperateStore.setState({
 			view: view(),
@@ -457,24 +568,30 @@ describe("OperatePanel", () => {
 		expect(within(region).getByText("· Dire")).toBeTruthy();
 	});
 
-	it("scrolls the performance log when a line is added", () => {
+	it("scrolls only the performance log's own box when a line is added", () => {
 		const scroll = vi.fn();
 		Element.prototype.scrollIntoView = scroll;
+		const height = vi
+			.spyOn(Element.prototype, "scrollHeight", "get")
+			.mockReturnValue(500);
 		useOperateStore.setState({
 			status: "ready",
 			view: view(),
 			log: [{ seq: 1, time: 0, level: "info", text: "06:00 started" }],
 		});
 		render(<OperatePanel />);
-		expect(scroll).toHaveBeenCalledWith({ block: "end" });
+		const log = screen.getByRole("log");
+		expect(log.scrollTop).toBe(500);
 
-		scroll.mockClear();
+		height.mockReturnValue(520);
 		act(() => {
 			useOperateStore
 				.getState()
 				.appendLog([{ time: 1, level: "info", text: "06:00 next" }]);
 		});
-		expect(scroll).toHaveBeenCalledWith({ block: "end" });
+		expect(log.scrollTop).toBe(520);
+		expect(scroll).not.toHaveBeenCalled();
+		height.mockRestore();
 	});
 
 	it("renders nothing for the performance summary while loading with no view", () => {

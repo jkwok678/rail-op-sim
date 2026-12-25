@@ -461,6 +461,18 @@ export interface ExitArrivalView {
 	due: SimTime;
 }
 
+/** why: a run still to start, from anywhere on the railway, so more than one can share an entry. */
+export interface UpcomingTrainView extends WorkingRef {
+	headcode: string;
+	description: string;
+	due: SimTime;
+	/** why: where the rear starts, to show on the map. */
+	gx: number;
+	gy: number;
+	from: string;
+	rows: TrainTimetableRow[];
+}
+
 /** why: kept to what is displayed, so the list is only sent again when it reads differently. */
 export interface ActionDueView {
 	headcode: string;
@@ -520,6 +532,8 @@ export interface SimView {
 	trains: TrainView[];
 	arrivals: ExitArrivalView[];
 	/** why: soonest first. */
+	upcoming: UpcomingTrainView[];
+	/** why: soonest first. */
 	actionsDue: ActionDueView[];
 	counters: Counters;
 	scoring: ScoringBasis;
@@ -536,6 +550,7 @@ type SteadySection =
 	| "lockedRoutes"
 	| "pendingRoute"
 	| "arrivals"
+	| "upcoming"
 	| "actionsDue"
 	| "scoring"
 	| "disruptions"

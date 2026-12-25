@@ -1,12 +1,22 @@
-import { Minus, Pause, Play, Plus, Prohibit } from "@phosphor-icons/react";
+import {
+	DotsThreeVertical,
+	Minus,
+	Pause,
+	Play,
+	Plus,
+	Prohibit,
+} from "@phosphor-icons/react";
 import {
 	formatSimTime,
 	type RouteKind,
 	type TrainView,
+	timetableEntries,
 } from "@rail-op-sim/shared";
 import { Fragment, useCallback, useMemo, useState } from "react";
 import { ActionsDue } from "#/components/sim/operate/ActionsDue";
 import { Disruptions } from "#/components/sim/operate/Disruptions";
+import { NextIn } from "#/components/sim/operate/NextIn";
+import { TrainTimetable } from "#/components/sim/operate/TrainTimetable";
 import { Button } from "#/components/ui/button";
 import { Spinner } from "#/components/ui/spinner";
 import {
@@ -59,7 +69,7 @@ export function OperatePanel() {
 	return (
 		<aside
 			aria-label="Operate panel"
-			className="flex min-h-0 flex-1 flex-col text-xs"
+			className="flex min-h-0 flex-1 flex-col overflow-y-auto text-xs *:shrink-0"
 		>
 			<ClockControls />
 			<ClockJump />
@@ -73,6 +83,7 @@ export function OperatePanel() {
 				</p>
 			) : null}
 			<TrainList />
+			<NextIn />
 			<ActionsDue />
 			<Disruptions />
 			<PerformanceSummary />
@@ -346,24 +357,24 @@ function TrainList() {
 	const status = useOperateStore((s) => s.status);
 	const trains = useOperateStore((s) => s.view?.trains ?? NO_TRAINS);
 	const prestart = useOperateStore((s) => s.view?.run === "prestart");
-	const openTrainMenu = useOperateStore((s) => s.openTrainMenu);
+	const [openId, setOpenId] = useState<number | null>(null);
 	if (status === "error") {
 		return (
-			<div className="min-h-0 flex-1 overflow-y-auto">
+			<div className="min-h-40 flex-1 overflow-y-auto">
 				<SessionError />
 			</div>
 		);
 	}
 	if (status === "idle" || status === "loading") {
 		return (
-			<div className="flex min-h-0 flex-1 items-center justify-center gap-2 text-muted-foreground">
+			<div className="flex min-h-40 flex-1 items-center justify-center gap-2 text-muted-foreground">
 				<Spinner label="Starting the simulation" />
 				<span>Starting the simulation…</span>
 			</div>
 		);
 	}
 	return (
-		<div className="min-h-0 flex-1 overflow-y-auto">
+		<div className="min-h-40 flex-1 overflow-y-auto">
 			{trains.length === 0 ? (
 				<p className="p-3 text-muted-foreground">
 					{prestart
@@ -376,62 +387,127 @@ function TrainList() {
 						<tr>
 							<th className="px-3 py-1 font-normal">Train</th>
 							<th className="py-1 font-normal">Status</th>
-							<th className="py-1 pr-3 font-normal">Next</th>
+							<th className="py-1 font-normal">Next</th>
+							<th className="py-1 pr-1 font-normal">
+								<span className="sr-only">Controls</span>
+							</th>
 						</tr>
 					</thead>
 					<tbody>
 						{trains.map((train) => (
-							<tr
+							<TrainRow
 								key={train.id}
-								className="cursor-pointer hover:bg-muted/50"
-								onClick={() => showTrain(train)}
-								onContextMenu={(e) => {
-									e.preventDefault();
-									openTrainMenu(train.id, e.clientX, e.clientY);
-								}}
-								title={
-									[train.description, train.reminder]
-										.filter(Boolean)
-										.join(" · ") || undefined
+								train={train}
+								open={train.id === openId}
+								onToggle={() =>
+									setOpenId(train.id === openId ? null : train.id)
 								}
-							>
-								<td className="px-3 py-0.5 font-mono">
-									<span>{train.headcode}</span>
-									{train.signallerControl ? (
-										<span
-											title="Signaller control"
-											className="ml-1 inline-block rounded bg-amber-500/15 px-1 text-[9px] font-sans font-medium text-amber-700 dark:text-amber-300"
-										>
-											SC
-										</span>
-									) : null}
-									{train.reminder ? (
-										<span
-											title={`Note: ${train.reminder}`}
-											className="ml-1 inline-block rounded bg-sky-500/15 px-1 text-[9px] font-sans font-medium text-sky-700 dark:text-sky-300"
-										>
-											Note
-										</span>
-									) : null}
-								</td>
-								<td
-									className={
-										needsAttention(train)
-											? "py-0.5 text-amber-700 dark:text-amber-300"
-											: "py-0.5"
-									}
-								>
-									{trainStatusLabel(train)}
-								</td>
-								<td className="py-0.5 pr-3 text-muted-foreground">
-									{train.next}
-								</td>
-							</tr>
+							/>
 						))}
 					</tbody>
 				</table>
 			)}
 		</div>
+	);
+}
+
+function TrainRow({
+	train,
+	open,
+	onToggle,
+}: {
+	train: TrainView;
+	open: boolean;
+	onToggle: () => void;
+}) {
+	const openTrainMenu = useOperateStore((s) => s.openTrainMenu);
+	return (
+		<>
+			<tr
+				className="cursor-pointer hover:bg-muted/50"
+				onClick={() => {
+					showTrain(train);
+					onToggle();
+				}}
+				onContextMenu={(e) => {
+					e.preventDefault();
+					openTrainMenu(train.id, e.clientX, e.clientY);
+				}}
+				title={
+					[train.description, train.reminder].filter(Boolean).join(" · ") ||
+					undefined
+				}
+			>
+				<td className="px-3 py-0.5 font-mono">
+					{/* why: its click reaches the row, which does the work, so a keyboard and a pointer toggle once each. */}
+					<button
+						type="button"
+						aria-expanded={open}
+						className="cursor-pointer outline-none focus-visible:bg-muted"
+					>
+						{train.headcode}
+					</button>
+					{train.signallerControl ? (
+						<span
+							title="Signaller control"
+							className="ml-1 inline-block rounded bg-amber-500/15 px-1 text-[9px] font-sans font-medium text-amber-700 dark:text-amber-300"
+						>
+							SC
+						</span>
+					) : null}
+					{train.reminder ? (
+						<span
+							title={`Note: ${train.reminder}`}
+							className="ml-1 inline-block rounded bg-sky-500/15 px-1 text-[9px] font-sans font-medium text-sky-700 dark:text-sky-300"
+						>
+							Note
+						</span>
+					) : null}
+				</td>
+				<td
+					className={
+						needsAttention(train)
+							? "py-0.5 text-amber-700 dark:text-amber-300"
+							: "py-0.5"
+					}
+				>
+					{trainStatusLabel(train)}
+				</td>
+				<td className="py-0.5 text-muted-foreground">{train.next}</td>
+				<td className="py-0.5 pr-1 text-right">
+					<Button
+						variant="ghost"
+						size="icon-xs"
+						aria-label={`Controls for ${train.headcode}`}
+						aria-haspopup="menu"
+						onClick={(e) => {
+							e.stopPropagation();
+							const box = e.currentTarget.getBoundingClientRect();
+							openTrainMenu(train.id, box.left, box.bottom);
+						}}
+					>
+						<DotsThreeVertical />
+					</Button>
+				</td>
+			</tr>
+			{open ? (
+				<tr>
+					<td colSpan={4} className="px-3">
+						<OpenTimetable train={train} />
+					</td>
+				</tr>
+			) : null}
+		</>
+	);
+}
+
+function OpenTimetable({ train }: { train: TrainView }) {
+	const rows = useOperateStore((s) => s.timetables[train.id]);
+	return (
+		<TrainTimetable
+			entries={timetableEntries(rows ?? [], train)}
+			className="max-h-40 overflow-y-auto py-1"
+		/>
 	);
 }
 
@@ -624,16 +700,17 @@ const LEVEL_CLASS = {
 
 function PerformanceLog() {
 	const log = useOperateStore((s) => s.log);
-	// why: the ref runs again when the log grows, which keeps the newest line in view.
+	// why: the ref runs again when the log grows, which keeps the newest line in view. Only this box is scrolled, as `scrollIntoView` would scroll the panel as well.
 	const lines = log.length;
-	const scrollEnd = useCallback(
+	const scrollToEnd = useCallback(
 		(node: HTMLDivElement | null) => {
-			if (lines > 0) node?.scrollIntoView?.({ block: "end" });
+			if (node && lines > 0) node.scrollTop = node.scrollHeight;
 		},
 		[lines],
 	);
 	return (
 		<div
+			ref={scrollToEnd}
 			role="log"
 			aria-label="Performance log"
 			className="h-48 overflow-y-auto border-t border-border px-3 py-1 font-mono text-[10px]"
@@ -643,7 +720,6 @@ function PerformanceLog() {
 					{line.text}
 				</div>
 			))}
-			<div ref={scrollEnd} />
 		</div>
 	);
 }

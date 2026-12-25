@@ -1219,6 +1219,101 @@ describe("next arrivals at exits", () => {
 	});
 });
 
+describe("upcoming trains", () => {
+	const exit = (time: string): Action => ({
+		kind: "finishExit",
+		time: t(time),
+		exits: [cell(6)],
+	});
+
+	it("lists every run still to start, soonest first, with where it comes from", () => {
+		const engine = engineFor(
+			twoStations(),
+			timetable([
+				service("2B10", [enter("06:20"), exit("06:30")]),
+				service("1A01", [enter("06:05")], { description: "Stopper" }),
+				// why: a second train at the same entry is listed too.
+				service("1A09", [enter("06:10")]),
+				// why: a start inside the railway is listed, under its place's name.
+				service("5D01", [enter("06:01", 2, 3)]),
+			]),
+		);
+		const { upcoming } = engine.view();
+		expect(upcoming.map((u) => [u.headcode, u.from])).toEqual([
+			["5D01", "Ashfield"],
+			["1A01", "(0, 0)"],
+			["1A09", "(0, 0)"],
+			["2B10", "(0, 0)"],
+		]);
+		expect(upcoming[1]).toEqual({
+			ref: "1A01",
+			repeat: 0,
+			headcode: "1A01",
+			description: "Stopper",
+			due: t("06:05"),
+			gx: 0,
+			gy: 0,
+			from: "(0, 0)",
+			rows: [{ time: "06:05", label: "start" }],
+		});
+	});
+
+	it("lists each repeat with its own headcode and times", () => {
+		const engine = engineFor(
+			twoStations(),
+			timetable([
+				service("1A01", [enter("06:05"), exit("06:09")], {
+					repeat: { intervalMinutes: 10, headcodeIncrement: 2, count: 1 },
+				}),
+			]),
+		);
+		const second = defined(engine.view().upcoming[1], "upcoming[1]");
+		expect(second).toMatchObject({
+			repeat: 1,
+			headcode: "1A03",
+			due: t("06:15"),
+		});
+		expect(second.rows).toEqual([
+			{ time: "06:15", label: "start" },
+			{ time: "06:19", label: "exit" },
+		]);
+	});
+
+	it("keeps only the soonest 8", () => {
+		const engine = engineFor(
+			twoStations(),
+			timetable([
+				service("1A01", [enter("06:05")], {
+					repeat: { intervalMinutes: 1, headcodeIncrement: 1, count: 30 },
+				}),
+			]),
+		);
+		const { upcoming } = engine.view();
+		expect(upcoming.map((u) => u.repeat)).toEqual(
+			Array.from({ length: 8 }, (_, i) => i),
+		);
+	});
+
+	it("is sent when a run starts and not on other steps", () => {
+		const engine = engineFor(
+			twoStations(),
+			timetable([
+				service("1A01", [enter("06:05")]),
+				service("1A09", [enter("06:20")]),
+			]),
+		);
+		engine.handle({ type: "run" });
+		engine.advance(60);
+		expect(engine.drainChanges()).not.toHaveProperty("upcoming");
+		engine.advance(5 * 60);
+		expect(engine.drainChanges().upcoming?.map((u) => u.headcode)).toEqual([
+			"1A09",
+		]);
+		engine.advance(1);
+		expect(engine.drainChanges()).not.toHaveProperty("upcoming");
+	});
+});
+
 describe("a new description or top speed", () => {
 	it("takes effect where the train stands and is logged", () => {
 		const { engine, log } = runLog(
