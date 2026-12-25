@@ -112,7 +112,7 @@ interface Step {
 
 const key = shortcutDisplay;
 
-/** why: signals do not answer a left click while Cancel is on. */
+/** why: while Cancel is on, a click on a signal cancels instead of setting a route. */
 export const cancelOffFirst = (cancelArmed: boolean): string =>
 	cancelArmed ? `Turn off Cancel (${key("routeCancel")}) first. ` : "";
 
@@ -121,7 +121,7 @@ function routeInText({ view, cancelArmed }: TutorialSession): string {
 		(gx) => gx >= SIGNAL_1 && gx < SIGNAL_2,
 	);
 	if (inTheWay) {
-		return `That route does not go from Signal 1 to Signal 2. Turn on Cancel (${key("routeCancel")}), right-click where the route starts, then turn Cancel off and try again.`;
+		return `That route does not go from Signal 1 to Signal 2. Turn on Cancel (${key("routeCancel")}), click where the route starts, then turn Cancel off and try again.`;
 	}
 	return `${cancelOffFirst(cancelArmed)}Click Signal 1 on the line, then Signal 2. This keeps the track between them for one train and clears Signal 1 to let it in.`;
 }
@@ -148,8 +148,8 @@ function cancelText({ view, cancelArmed }: TutorialSession): string {
 				? "Signal 2"
 				: "the start of the route";
 	return cancelArmed
-		? `Now right-click ${at}. The route goes, and the signal turns red.`
-		: `Now take a route away: press Cancel (${key("routeCancel")}), then right-click ${at}.`;
+		? `Now click ${at}. The route goes, and the signal turns red.`
+		: `Now take a route away: press Cancel (${key("routeCancel")}), then click ${at}.`;
 }
 
 const STEPS: readonly Step[] = [

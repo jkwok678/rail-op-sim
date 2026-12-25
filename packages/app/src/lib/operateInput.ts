@@ -55,8 +55,8 @@ export function resolveOperateClick(
 	state: OperateInputState,
 	click: OperateClick,
 ): OperateIntent {
+	if (state.cancelArmed) return { type: "cancelRoute", at: click.cell };
 	if (click.button === "right") {
-		if (state.cancelArmed) return { type: "cancelRoute", at: click.cell };
 		if (state.routeStart) return { type: "abandonRoute" };
 		if (click.trainId != null) {
 			return {
@@ -68,7 +68,6 @@ export function resolveOperateClick(
 		}
 		return { type: "none" };
 	}
-	if (state.cancelArmed) return { type: "none" };
 	if (state.callOnArmed) return { type: "callOn", at: click.cell };
 	if (state.routeStart) return routeClick(state, state.routeStart, click);
 	if (click.onPoints) return { type: "togglePoints", at: click.cell };

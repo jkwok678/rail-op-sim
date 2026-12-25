@@ -33,6 +33,8 @@ export interface ToolPointer {
 	button: number;
 	clientX: number;
 	clientY: number;
+	/** why: a finger wobbles more than a mouse, so it needs longer travel to count as a drag. */
+	touch?: boolean;
 	cell: GridCell;
 	/** why: unsnapped world position, which text placement needs. */
 	world: { x: number; y: number };
@@ -47,13 +49,15 @@ export type ReleaseKind = "cancelled" | "drag" | "click";
 
 // why: CSS pixels; travel below this is still a click.
 const DRAG_THRESHOLD = 3;
+const TOUCH_DRAG_THRESHOLD = 10;
 
-type ScreenPoint = Pick<ToolPointer, "clientX" | "clientY">;
+type ScreenPoint = Pick<ToolPointer, "clientX" | "clientY" | "touch">;
 
 export function isDrag(from: ScreenPoint, to: ScreenPoint): boolean {
+	const threshold = from.touch ? TOUCH_DRAG_THRESHOLD : DRAG_THRESHOLD;
 	return (
-		Math.abs(to.clientX - from.clientX) > DRAG_THRESHOLD ||
-		Math.abs(to.clientY - from.clientY) > DRAG_THRESHOLD
+		Math.abs(to.clientX - from.clientX) > threshold ||
+		Math.abs(to.clientY - from.clientY) > threshold
 	);
 }
 

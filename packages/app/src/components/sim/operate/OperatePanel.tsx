@@ -220,7 +220,7 @@ function routeControlsHint(
 ): string {
 	if (callOnArmed) return "Click the stop signal to call the waiting train on.";
 	if (cancelArmed)
-		return "Right-click a route's start to cancel it, or a signal on it to cut it there.";
+		return "Click a route's start to cancel it, or a signal on it to cut it there.";
 	if (hasRouteStart) {
 		return "Click a signal, buffers or exit to end the route, or track to route it through — right-click to abandon.";
 	}

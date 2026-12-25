@@ -74,7 +74,7 @@ const menu = (item: string) => `Right-click the train and choose ${item}.`;
 
 function holdText({ view }: TutorialSession): string {
 	if (view?.routes.length) {
-		return `Signal 1 must stay red for this one. Turn on Cancel (${key("routeCancel")}), right-click where the route starts, then turn Cancel off.`;
+		return `Signal 1 must stay red for this one. Turn on Cancel (${key("routeCancel")}), click where the route starts, then turn Cancel off.`;
 	}
 	if (view?.run === "prestart") {
 		return `Do not set a route. Press Faster (${key("operateFaster")}) once for 2× speed, then press Run (${key("operateRunPause")}).`;

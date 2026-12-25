@@ -58,6 +58,7 @@ describe("the heatmap on the map", () => {
 			textures: stubTextures(() => null),
 			viewport: {
 				isPanning: false,
+				isTouchGesture: false,
 				state: { zoom: 1 },
 				zoomTo() {},
 				fitToView() {},

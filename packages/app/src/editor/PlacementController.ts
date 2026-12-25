@@ -90,6 +90,7 @@ export interface PlacementSurface {
 /** why: presses are classified against the pan, and the rest of the UI moves this same view. */
 export interface PlacementViewport extends ZoomableViewport, FramingViewport {
 	readonly isPanning: boolean;
+	readonly isTouchGesture: boolean;
 	centreOn(wx: number, wy: number): void;
 	/** why: what `frame` would fit to the present view, or null when the window is too small to hold any. */
 	visibleRect(padding: number): WorldRect | null;
@@ -171,7 +172,8 @@ export class PlacementController {
 	/** why: operate mode hands over every click, because nothing there edits the map. */
 	private readonly operateTool: OperateTool;
 
-	private downPos: { clientX: number; clientY: number } | null = null;
+	private downPos: Pick<ToolPointer, "clientX" | "clientY" | "touch"> | null =
+		null;
 	private downWasPanning = false;
 	/** why: cached from pointerdown so pointermove does not force a layout. */
 	private downRect: DOMRect | null = null;
@@ -521,7 +523,11 @@ export class PlacementController {
 	// why: an arrow keeps `this` when the canvas calls the field as a listener.
 	private onPointerDown = (e: PointerEvent): void => {
 		if (e.button !== PRIMARY_BUTTON && e.button !== SECONDARY_BUTTON) return;
-		this.downPos = { clientX: e.clientX, clientY: e.clientY };
+		if (this.viewport.isTouchGesture) {
+			this.yieldToTouch(e);
+			return;
+		}
+		this.downPos = this.toPointer(e);
 		this.downRect = this.app.canvas.getBoundingClientRect();
 		this.downWasPanning = this.viewport.isPanning;
 		// why: a drag armed here would edit a read-only map, or take a press a cell pick has borrowed.
@@ -540,7 +546,12 @@ export class PlacementController {
 		this.downRect = null;
 		const tool = this.activeTool();
 
-		if (this.downWasPanning || this.viewport.isPanning || !down) {
+		if (
+			this.downWasPanning ||
+			this.viewport.isPanning ||
+			this.viewport.isTouchGesture ||
+			!down
+		) {
 			debugLog(
 				"placement",
 				down
@@ -589,6 +600,10 @@ export class PlacementController {
 	}
 
 	private onPointerMove = (e: PointerEvent): void => {
+		if (this.viewport.isTouchGesture) {
+			this.yieldToTouch(e);
+			return;
+		}
 		if (this.downPos && e.buttons === 0) this.abandonPress(e);
 		this.lastPointer = { clientX: e.clientX, clientY: e.clientY };
 		const p = this.toPointer(e);
@@ -613,14 +628,24 @@ export class PlacementController {
 		this.downRect = null;
 	}
 
+	/** why: a touch that became a pan or pinch belongs to the map, so nothing under the fingers may click, preview or show a tooltip. */
+	private yieldToTouch(e: PointerEvent): void {
+		if (this.downPos) this.abandonPress(e);
+		this.lastPointer = null;
+		this.activeTool().clear();
+		this.clearHoverTooltips();
+	}
+
 	private onPointerLeave = (): void => {
 		this.lastPointer = null;
 		this.activeTool().clear();
 		this.clearHoverTooltips();
 	};
 
-	private onPointerCancel = (): void => {
+	private onPointerCancel = (e: PointerEvent): void => {
 		debugLog("placement", "pointercancel — clearing state");
+		// why: an area drag survives clear(), and a finger that was taken away will never release it.
+		if (e.pointerType === "touch") this.abandonPress(e);
 		this.lastPointer = null;
 		this.activeTool().clear();
 		this.downPos = null;
@@ -892,6 +917,7 @@ export class PlacementController {
 			button: e.button,
 			clientX: e.clientX,
 			clientY: e.clientY,
+			touch: e.pointerType === "touch",
 			world,
 			cell: worldToGrid(world.x, world.y),
 		};
