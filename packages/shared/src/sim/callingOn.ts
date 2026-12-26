@@ -1,4 +1,5 @@
 import type { Cell } from "../railway/timetable/types";
+import { groupBy } from "../util/group-by";
 import { crossingOpen, lowerCrossingsOn } from "./crossings";
 import {
 	endsAtBuffers,
@@ -44,6 +45,27 @@ interface CallingOnMatch {
 	signalNode: NodeId;
 	routeSegs: Seg[];
 }
+
+interface HeldAtRed {
+	train: Train;
+	firstAhead: Seg;
+	stops: ReadonlySet<string>;
+}
+
+/** why: gathered once for every train held at a red, because a busy railway has many of both. */
+interface RoutedTrack {
+	held: ReadonlyMap<number, Route>;
+	/** why: the segments of set routes, by the key they hold. */
+	segs: ReadonlyMap<number, readonly Seg[]>;
+}
+
+const routedTrack = (graph: RailGraph, state: SimState): RoutedTrack => ({
+	held: routeKeys(graph, state),
+	segs: groupBy(
+		state.routes.flatMap((route) => route.segs),
+		(seg) => occKeyOf(graph, seg),
+	),
+});
 
 function upcomingStopsBeforeReversal(
 	services: ServiceIndex,
@@ -94,17 +116,15 @@ function canAcceptBlockingTrain(
 	return action !== undefined && ALLOWED_FACING_ACTIONS.has(action.kind);
 }
 
-function routeConflicts(state: SimState, graph: RailGraph, seg: Seg): boolean {
+function routeConflicts(
+	state: SimState,
+	graph: RailGraph,
+	routed: RoutedTrack,
+	seg: Seg,
+): boolean {
 	if (lockedHolder(graph, state, seg)) return true;
-	const key = occKeyOf(graph, seg);
-	for (const route of state.routes) {
-		for (const rSeg of route.segs) {
-			if (occKeyOf(graph, rSeg) === key && !sameSeg(rSeg, seg)) {
-				return true;
-			}
-		}
-	}
-	return false;
+	const onSameTrack = routed.segs.get(occKeyOf(graph, seg)) ?? [];
+	return onSameTrack.some((other) => !sameSeg(other, seg));
 }
 
 const segKey = (seg: Seg): number =>
@@ -155,6 +175,7 @@ function isTargetPlatformCell(
 function isStepBlocked(
 	graph: RailGraph,
 	state: SimState,
+	routed: RoutedTrack,
 	cur: Seg,
 	stepNum: number,
 	platformIndex: number,
@@ -164,7 +185,7 @@ function isStepBlocked(
 	if (stepNum <= 1) return false;
 	if (leavesMap(graph, cur) || endsAtBuffers(graph, cur)) return true;
 	if (isFacingSignal(graph, cur)) return true;
-	return platformIndex < 0 && routeConflicts(state, graph, cur);
+	return platformIndex < 0 && routeConflicts(state, graph, routed, cur);
 }
 
 function matchBlockingPlatform(
@@ -188,17 +209,17 @@ function walkCallingOnRoute(
 	graph: RailGraph,
 	state: SimState,
 	services: ServiceIndex,
-	train: Train,
-	firstAhead: Seg,
-	stops: ReadonlySet<string>,
+	routed: RoutedTrack,
+	{ train, firstAhead, stops }: HeldAtRed,
 ): Seg[] | null {
 	const lead = train.segs.at(-1);
 	if (!lead) return null;
 	const leadStation = nodeOf(graph, lead.node).location;
 	const others = trainOccupancyMap(graph, state.trains, train);
-	const routes = routeKeys(graph, state);
 	const isFouled = (seg: Seg): boolean =>
-		[others, routes].some((held) => fouledKey(graph, held, seg) !== undefined);
+		[others, routed.held].some(
+			(held) => fouledKey(graph, held, seg) !== undefined,
+		);
 	const seen = new Set<number>();
 	const path: Seg[] = [];
 
@@ -224,8 +245,11 @@ function walkCallingOnRoute(
 			);
 		}
 		const fouled = isFouled(cur);
-		if (isStepBlocked(graph, state, cur, stepNum, platformIndex, fouled))
+		if (
+			isStepBlocked(graph, state, routed, cur, stepNum, platformIndex, fouled)
+		) {
 			return null;
+		}
 		if (
 			platformIndex < 0 &&
 			isTargetPlatformCell(graph, cur, leadStation, stops)
@@ -241,30 +265,18 @@ function walkCallingOnRoute(
 	return null;
 }
 
-function callingOnCheck(
+function heldAtRed(
 	graph: RailGraph,
 	state: SimState,
 	services: ServiceIndex,
 	train: Train,
-): CallingOnMatch | null {
+): HeldAtRed | null {
 	if (!isEligibleForCallingOn(state, train)) return null;
-
 	const stops = upcomingStopsBeforeReversal(services, train);
 	if (stops.size === 0) return null;
-
 	const front = train.segs.at(-1);
 	const firstAhead = front && protectingRedSignal(graph, state, front);
-	if (!firstAhead) return null;
-
-	const routeSegs = walkCallingOnRoute(
-		graph,
-		state,
-		services,
-		train,
-		firstAhead,
-		stops,
-	);
-	return routeSegs ? { signalNode: firstAhead.node, routeSegs } : null;
+	return firstAhead ? { train, firstAhead, stops } : null;
 }
 
 /** why: unbroken stretches of `segs` that `held` does not claim, in path order. */
@@ -283,15 +295,28 @@ function freeRuns(segs: readonly Seg[], held: (seg: Seg) => boolean): Seg[][] {
 	return runs;
 }
 
-export function refreshCallingOnFlags(
+/**
+ * why: which trains may be called on, and where to. Nothing in a step goes by
+ * it, so it is worked out when a view or the signaller asks, and never stored.
+ */
+export function callingOnMatches(
 	graph: RailGraph,
 	state: SimState,
 	services: ServiceIndex,
-): void {
-	for (const train of state.trains) {
-		train.callingOnAllowed =
-			callingOnCheck(graph, state, services, train) !== null;
+): ReadonlyMap<Train, CallingOnMatch> {
+	const matches = new Map<Train, CallingOnMatch>();
+	const held = state.trains.flatMap(
+		(train) => heldAtRed(graph, state, services, train) ?? [],
+	);
+	if (held.length === 0) return matches;
+	const routed = routedTrack(graph, state);
+	for (const at of held) {
+		const routeSegs = walkCallingOnRoute(graph, state, services, routed, at);
+		if (routeSegs) {
+			matches.set(at.train, { signalNode: at.firstAhead.node, routeSegs });
+		}
 	}
+	return matches;
 }
 
 export function clearCallingOnSignal(state: SimState, nodeId: NodeId): void {
@@ -302,7 +327,6 @@ export function clearCallingOnSignal(state: SimState, nodeId: NodeId): void {
 /** why: the signal must go back to a plain red, or it would still let the train past. */
 export function endCallingOn(state: SimState, train: Train): void {
 	train.callingOn = false;
-	train.callingOnAllowed = false;
 	if (train.allowedCallOnNode === null) return;
 	clearCallingOnSignal(state, train.allowedCallOnNode);
 	train.allowedCallOnNode = null;
@@ -346,15 +370,13 @@ export function callOn(
 	if (signalNode === null || nodeOf(graph, signalNode).signalExit === null) {
 		return { ok: false, message: "There is no signal there." };
 	}
-	for (const train of state.trains) {
-		const match = callingOnCheck(graph, state, services, train);
-		if (!match || match.signalNode !== signalNode) continue;
+	for (const [train, match] of callingOnMatches(graph, state, services)) {
+		if (match.signalNode !== signalNode) continue;
 
 		if (!state.callingOnSignals.includes(signalNode)) {
 			state.callingOnSignals.push(signalNode);
 		}
 		train.callingOn = true;
-		train.callingOnAllowed = false;
 		train.allowedCallOnNode = signalNode;
 
 		// why: a route already holding part of the path keeps it; each free stretch left over gets its own route, so every cell to the platform is locked.

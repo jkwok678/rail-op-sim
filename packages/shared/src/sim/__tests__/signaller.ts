@@ -1,6 +1,7 @@
 import { repeatOffset } from "../../railway/timetable/repeats";
 import type { Action, Cell, Service } from "../../railway/timetable/types";
 import { MinHeap } from "../../util/min-heap";
+import { callingOnMatches } from "../callingOn";
 import type { Engine } from "../engine";
 import { hasFailed } from "../failures";
 import {
@@ -261,12 +262,17 @@ export class Signaller {
 		const signal = this.nextRedSignal(train);
 		const plan = signal && this.planFrom(signal, train);
 		if (!plan) return;
-		if (train.callingOnAllowed && this.itinerary(train).joins) {
+		if (this.itinerary(train).joins && this.mayCallOn(train)) {
 			const { cell } = nodeOf(this.engine.graph, plan.segs[0]?.node ?? -1);
 			if (this.command({ type: "callOn", at: cell })) this.tally.calledOn++;
 			return;
 		}
 		this.setRouteAlong(plan);
+	}
+
+	private mayCallOn(train: Train): boolean {
+		const { graph, state } = this.engine;
+		return callingOnMatches(graph, state, this.services).has(train);
 	}
 
 	private leavesSoon(train: Train): boolean {

@@ -5,7 +5,7 @@
 
 import type { Map_ } from "../railway/map/map";
 import type { Timetable } from "../railway/timetable/types";
-import { callOn, refreshCallingOnFlags } from "./callingOn";
+import { callOn } from "./callingOn";
 import { type Chances, RAILOS_CHANCES } from "./chances";
 import {
 	afterPause,
@@ -338,7 +338,7 @@ function handleMoveEvent(ctx: RunnerContext, event: MoveEvent): void {
 }
 
 function stepEngine(ctx: RunnerContext): void {
-	const { graph, state, services, log } = ctx;
+	const { graph, state, log } = ctx;
 	state.time += SIM_DT;
 	repairDue(ctx);
 	restrictTrack(ctx);
@@ -360,7 +360,6 @@ function stepEngine(ctx: RunnerContext): void {
 	}
 	for (const event of events) handleMoveEvent(ctx, event);
 	refreshEngineAspects(graph, state);
-	refreshCallingOnFlags(graph, state, services);
 }
 
 function routeSimCommand(ctx: RunnerContext, cmd: SimCommand): CommandResult {
@@ -395,7 +394,7 @@ function handleEngineCommand(
 	ctx: RunnerContext,
 	cmd: SimCommand,
 ): CommandResult {
-	const { graph, state, services, log } = ctx;
+	const { graph, state, log } = ctx;
 	switch (cmd.type) {
 		case "run": {
 			const next = afterRun(state.run);
@@ -438,7 +437,6 @@ function handleEngineCommand(
 			// why: before the clock starts, barriers move at once, so a cancelled route's crossings go straight back up.
 			if (state.run === "prestart") workCrossings(graph, state, log);
 			refreshEngineAspects(graph, state);
-			refreshCallingOnFlags(graph, state, services);
 			return result;
 		}
 	}

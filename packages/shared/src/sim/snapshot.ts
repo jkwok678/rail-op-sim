@@ -159,7 +159,6 @@ const train = z.object({
 	actionReminders: z
 		.array(z.object({ ref: z.string(), index: int, departure: z.boolean() }))
 		.default([]),
-	callingOnAllowed: z.boolean(),
 	callingOn: z.boolean(),
 	allowedCallOnNode: nodeId.nullable(),
 	// why: sessions saved before random delays have none.

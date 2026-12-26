@@ -1568,7 +1568,6 @@ export function mergeTrainInto(
 	}
 
 	absorbed.callingOn = false;
-	absorbed.callingOnAllowed = false;
 	if (absorbed.allowedCallOnNode !== null) {
 		clearCallingOnSignal(ctx.state, absorbed.allowedCallOnNode);
 		absorbed.allowedCallOnNode = null;

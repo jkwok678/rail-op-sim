@@ -369,15 +369,17 @@ describe("calling on", () => {
 		);
 		engine.advance(60);
 		const train = trainOf(engine, "2B02");
-		expect(train.callingOnAllowed).toBe(true);
+		expect(mayCallOn(engine)).toBe(true);
 		return { engine, train };
 	}
+	const mayCallOn = (engine: Engine) =>
+		engine.view().trains.some((train) => train.callingOnAllowed);
 	const callOn = { type: "callOn", at: cell(2) } as const;
 
 	it("is refused to a failed train until it is repaired", () => {
 		const { engine, train } = waitingOutside();
 		failNow(engine);
-		expect(train.callingOnAllowed).toBe(false);
+		expect(mayCallOn(engine)).toBe(false);
 		expect(engine.handle(callOn).ok).toBe(false);
 
 		const trainId = train.id;
