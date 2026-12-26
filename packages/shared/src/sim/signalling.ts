@@ -1,6 +1,7 @@
 /**
- * why: every aspect is recomputed each step. RailOS updates them incrementally;
- * recomputing is correct by construction and cheap on a hand-built railway.
+ * why: aspects are always worked out from scratch, and only when something they
+ * go by has changed. RailOS updates them signal by signal, which is easier to
+ * get wrong.
  * A signal clears only along a set route, one step better than the next signal
  * ahead, and stays red while a train or a crossing that is not down stands between,
  * or until it is repaired if it has failed.
@@ -21,7 +22,7 @@ import {
 } from "./graph";
 import { sameSeg } from "./occupancy";
 import { beyondRoute } from "./routes";
-import type { Route, SimState } from "./types";
+import type { Departure, Route, SimState } from "./types";
 
 const RED = 0;
 const GREEN = 3;
@@ -106,9 +107,11 @@ export function recordDeparture(
 function beyondExit(state: SimState, route: Route, exit: NodeId): number {
 	const departure = state.departures.find((d) => d.exit === exit);
 	if (route.kind !== "auto" || !departure) return GREEN;
-	const stages = departure.clearsAt.filter((at) => state.time >= at).length;
-	return BLOCKED + stages;
+	return BLOCKED + stagesCleared(state, departure);
 }
+
+const stagesCleared = (state: SimState, { clearsAt }: Departure): number =>
+	clearsAt.filter((at) => state.time >= at).length;
 
 interface RouteSignal {
 	node: NodeId;
@@ -185,6 +188,30 @@ function stepUp(
 		moved = true;
 	}
 	return moved;
+}
+
+/**
+ * why: everything `computeAspects` goes by, so the aspects stand while this list
+ * is the same. Whatever a new signalling rule reads must be added here.
+ * Points are left out, because a signal has one way through and a route ends
+ * short of any other cell at red. A route only ever loses cells from its ends
+ * while it keeps its id, so its two ends say which are left.
+ */
+export function aspectInputs(state: SimState): unknown[] {
+	return [
+		...state.trains.flatMap((train) => train.segs),
+		...state.routes.flatMap(({ id, kind, segs }) => [
+			id,
+			kind,
+			segs[0],
+			segs.at(-1),
+		]),
+		...state.crossings.map(({ barriers }) => barriers === "down"),
+		// why: failures and departures are both numbers, so the count keeps one from passing for the other.
+		state.failures.length,
+		...state.failures.map(({ node }) => node),
+		...state.departures.flatMap((d) => [d.exit, stagesCleared(state, d)]),
+	];
 }
 
 export function computeAspects(
