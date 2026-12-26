@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { build } from "vite";
-import { beforeAll, it } from "vitest";
+import { beforeAll, it, vi } from "vitest";
 import { parse } from "yaml";
 
 type Shared = typeof import("@rail-op-sim/shared");
@@ -17,16 +17,33 @@ const RAILWAYS = [
 		name: "Llandudno Junction",
 		railway: `${SCENARIO}/railway.yaml`,
 		timetable: `${SCENARIO}/timetables/0600.yaml`,
+		warmUpMins: 30,
 	},
 	{
 		name: "Lea Valley",
 		railway: "test-data/Lea Valley.railway.yaml",
 		timetable: "test-data/Lea Valley Lines 2022.timetable.yaml",
+		warmUpMins: 30,
+	},
+	{
+		// Nobody sets routes by hand, so by now most trains are held at red signals.
+		name: "Lea Valley, trains queueing",
+		railway: "test-data/Lea Valley.railway.yaml",
+		timetable: "test-data/Lea Valley Lines 2022.timetable.yaml",
+		warmUpMins: 100,
 	},
 ];
 
-/** Long enough for trains to be out on the railway. */
-const WARM_UP_S = 30 * 60;
+// The longest warm-up takes over a minute by itself.
+vi.setConfig({ testTimeout: 5 * 60 * 1000 });
+
+/** Enough to be steady. The usual 64 would take minutes, as one sample can last over a second. */
+const SAMPLING = {
+	iterations: 20,
+	time: 0,
+	warmupIterations: 3,
+	warmupTime: 0,
+};
 
 const pathOf = (file: string) => fileURLToPath(new URL(file, ROOT));
 const read = (file: string): unknown =>
@@ -52,7 +69,8 @@ beforeAll(async () => {
 	shared = await import(/* @vite-ignore */ `${outDir}/shared.mjs`);
 });
 
-it.for(RAILWAYS)("$name", async ({ railway, timetable: tt }, { bench }) => {
+it.for(RAILWAYS)("$name", async (scenario, { bench }) => {
+	const { railway, timetable: tt, warmUpMins } = scenario;
 	const { createEngine } = shared;
 	const map = new shared.Map();
 	shared.deserializeMap(shared.parseSerializedMap(read(railway)), map);
@@ -61,7 +79,7 @@ it.for(RAILWAYS)("$name", async ({ railway, timetable: tt }, { bench }) => {
 	const warm = createEngine({ map, timetable });
 	warm.handle({ type: "setAllAutoRoutes" });
 	warm.handle({ type: "run" });
-	warm.advance(WARM_UP_S);
+	warm.advance(warmUpMins * 60);
 	const snapshot = warm.snapshot();
 
 	let engine = warm;
@@ -75,5 +93,5 @@ it.for(RAILWAYS)("$name", async ({ railway, timetable: tt }, { bench }) => {
 			},
 		},
 		() => engine.advance(60),
-	).run();
+	).run(SAMPLING);
 });

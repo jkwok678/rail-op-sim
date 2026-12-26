@@ -180,3 +180,42 @@ describe("the train view", () => {
 		expect(frontCell(engine, train).gx).toBeGreaterThan(4);
 	});
 });
+
+describe("a train right behind another", () => {
+	/** Both under signaller control, the one behind waiting for the one ahead to move off. */
+	function lineJustCleared({ movesFirst }: { movesFirst: "ahead" | "behind" }) {
+		const engine = running(line("X----------X"));
+		const ahead = addTrain(engine, cell(4), cell(5));
+		const behind = addTrain(engine, cell(1), cell(2));
+		if (movesFirst === "behind") engine.state.trains.reverse();
+		for (const { id: trainId } of [ahead, behind]) {
+			engine.handle({ type: "takeControl", trainId });
+		}
+		engine.handle({ type: "moveForwards", trainId: behind.id });
+		engine.advance(60);
+		expect(behind).toMatchObject({ speed: 0, wait: "train" });
+		expect(frontCell(engine, behind)).toEqual(cell(3));
+
+		engine.handle({ type: "moveForwards", trainId: ahead.id });
+		const rear = ahead.segs[0];
+		for (let i = 0; i < 600 && ahead.segs[0] === rear; i++) {
+			expect(behind.speed).toBe(0);
+			engine.advance(0.1);
+		}
+		expect(ahead.segs[0]).not.toBe(rear);
+		return { engine, behind };
+	}
+
+	// Trains move one after another, so what one step has already done counts for the trains still to move in it.
+	it("sets off in the same step the line clears, if it moves second", () => {
+		const { behind } = lineJustCleared({ movesFirst: "ahead" });
+		expect(behind.speed).toBeGreaterThan(0);
+	});
+
+	it("sets off a step later if it moves first", () => {
+		const { engine, behind } = lineJustCleared({ movesFirst: "behind" });
+		expect(behind.speed).toBe(0);
+		engine.advance(0.1);
+		expect(behind.speed).toBeGreaterThan(0);
+	});
+});
