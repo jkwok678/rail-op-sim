@@ -291,7 +291,7 @@ describe("calling on over a crossed corner", () => {
 	it("is offered only while nothing holds the other diagonal", () => {
 		const engine = waiting();
 		const allowed = () =>
-			engine.state.trains.some((train) => train.callingOnAllowed);
+			engine.view().trains.some((train) => train.callingOnAllowed);
 		expect(allowed()).toBe(true);
 
 		set(engine, FALLING);

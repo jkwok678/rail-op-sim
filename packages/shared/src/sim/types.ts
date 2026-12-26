@@ -169,8 +169,6 @@ export interface Train {
 	reminder: string | null;
 	/** why: RailOS `Reminder` on an action. Each is dropped when it fires, so it is not raised again on a repeat. */
 	actionReminders: ActionReminder[];
-	/** why: the train may be called on past the protecting red signal. */
-	callingOnAllowed: boolean;
 	/** why: advancing under calling-on authority, which caps speed. */
 	callingOn: boolean;
 	/** why: the red signal this train was called on past. Cleared once the train has entered past it. */
@@ -444,6 +442,7 @@ export interface TrainView {
 	/** why: the follow-on the train can become early, while it is still here. Null when it cannot. */
 	followOnServiceRef: string | null;
 	reminder: string | null;
+	/** why: the train may be called on past the protecting red signal. */
 	callingOnAllowed: boolean;
 	/** why: whole minutes, and left out under one, as most trains have none. */
 	randomDelayMins?: number;
