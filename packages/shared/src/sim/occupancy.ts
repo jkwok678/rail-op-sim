@@ -23,14 +23,34 @@ export function hold<T>(
 	for (const key of diagonalKeysOf(graph, seg)) held.set(key, holder);
 }
 
-/** why: what one route or train holds, by the segment that holds it. */
-export function heldBy(
+/**
+ * why: for a few segments against many, where gathering all the keys first
+ * costs far more than looking. The nodes are compared first because that rules
+ * out nearly every segment.
+ */
+export function sharesRail(
 	graph: RailGraph,
-	segs: readonly Seg[],
-): Map<number, Seg> {
-	const held = new Map<number, Seg>();
-	for (const seg of segs) hold(graph, held, seg, seg);
-	return held;
+	held: readonly Seg[],
+	seg: Seg,
+): boolean {
+	return held.some(
+		(other) =>
+			other.node === seg.node &&
+			occKeyOf(graph, other) === occKeyOf(graph, seg),
+	);
+}
+
+/** why: a diagonal never crosses itself, so one train may follow another over the corner. */
+export function crossesDiagonal(
+	graph: RailGraph,
+	held: readonly Seg[],
+	seg: Seg,
+): boolean {
+	return diagonalKeysOf(graph, seg).some((key) =>
+		held.some((other) =>
+			diagonalKeysOf(graph, other).includes(crossingDiagonal(key)),
+		),
+	);
 }
 
 /**

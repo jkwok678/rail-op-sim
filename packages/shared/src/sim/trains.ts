@@ -28,10 +28,11 @@ import {
 	stepFrom,
 } from "./graph";
 import {
+	crossesDiagonal,
 	followSeg,
-	holderOf,
 	liesAgainst,
 	nextSeg,
+	sharesRail,
 	trainKeys,
 } from "./occupancy";
 import type { SimState, Train, TrainWorking, WaitReason } from "./types";
@@ -177,11 +178,15 @@ export function segsOccupied(
 	segs: readonly Seg[],
 	except?: Train,
 ): boolean {
-	const keys = trainKeys(
-		graph,
-		trains.filter((t) => t !== except),
+	return trains.some(
+		(train) =>
+			train !== except &&
+			segs.some(
+				(seg) =>
+					sharesRail(graph, train.segs, seg) ||
+					crossesDiagonal(graph, train.segs, seg),
+			),
 	);
-	return segs.some((seg) => holderOf(graph, keys, seg) !== undefined);
 }
 
 function front(train: Train): Seg {

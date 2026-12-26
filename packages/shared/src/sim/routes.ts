@@ -29,15 +29,16 @@ import {
 	stepFrom,
 } from "./graph";
 import {
+	crossesDiagonal,
 	followSeg,
 	fouledKey,
-	heldBy,
 	holderOf,
 	liesAgainst,
 	nextSeg,
 	pathsFrom,
 	routeKeys,
 	sameSeg,
+	sharesRail,
 	trainKeys,
 } from "./occupancy";
 import { heldMessage, isLocked, LOCKED_MESSAGE, routeInto } from "./routeLock";
@@ -879,11 +880,10 @@ export function cancelFouledRoutes(
 	seg: Seg,
 ): boolean {
 	if (diagonalKeysOf(graph, seg).length === 0) return false;
-	const key = occKeyOf(graph, seg);
-	const fouled = heldRoutes(state).filter((route) => {
-		const held = heldBy(graph, route.segs);
-		return !held.has(key) && fouledKey(graph, held, seg) !== undefined;
-	});
+	const fouled = heldRoutes(state).filter(
+		({ segs }) =>
+			crossesDiagonal(graph, segs, seg) && !sharesRail(graph, segs, seg),
+	);
 	dropRoutes(state, fouled);
 	return fouled.length > 0;
 }
