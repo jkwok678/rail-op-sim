@@ -126,6 +126,8 @@ export function workCrossings(
 	log: PerformanceLog,
 ): void {
 	finishChanges(state);
+	// why: only lowered barriers need to know what holds the track, and gathering that on every step is slow.
+	if (!state.crossings.some(({ barriers }) => barriers === "down")) return;
 	const trains = trainKeys(graph, state.trains);
 	const routes = routeKeys(graph, state);
 	graph.crossings.forEach((lc, i) => {
