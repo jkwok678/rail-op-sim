@@ -1,5 +1,6 @@
 import { changeCheck } from "../util/change-check";
 import { actionsDue } from "./actionsDue";
+import { callingOnMatches } from "./callingOn";
 import {
 	availableFollowOnService,
 	canRestoreTimetable,
@@ -40,7 +41,11 @@ function longServiceRef(t: Train): string | null {
 const canLookToJoin = (t: Train): boolean =>
 	t.speed <= 0 && t.control.mode === "signaller";
 
-function buildTrain(ctx: RunnerContext, t: Train): SimView["trains"][number] {
+function buildTrain(
+	ctx: RunnerContext,
+	t: Train,
+	callingOnAllowed: boolean,
+): SimView["trains"][number] {
 	const { graph } = ctx;
 	const longRef = longServiceRef(t);
 	const randomDelayMins = wholeMinutes(t.delayS);
@@ -65,7 +70,7 @@ function buildTrain(ctx: RunnerContext, t: Train): SimView["trains"][number] {
 		canRestoreTimetable: canRestoreTimetable(graph, t).ok,
 		followOnServiceRef: availableFollowOnService(ctx, t)?.nextRef ?? null,
 		reminder: t.reminder,
-		callingOnAllowed: t.callingOnAllowed,
+		callingOnAllowed,
 		...(randomDelayMins > 0 && { randomDelayMins }),
 		failed: t.failed,
 		...(canLookToJoin(t) &&
@@ -165,13 +170,14 @@ function buildFailures({ graph, state }: RunnerContext): SimView["failures"] {
 }
 
 function buildMoving(ctx: RunnerContext) {
-	const { state } = ctx;
+	const { graph, state, services } = ctx;
+	const callable = callingOnMatches(graph, state, services);
 	return {
 		time: state.time,
 		run: state.run,
 		speed: state.speed,
 		message: state.messages[0] ?? null,
-		trains: state.trains.map((t) => buildTrain(ctx, t)),
+		trains: state.trains.map((t) => buildTrain(ctx, t, callable.has(t))),
 		counters: { ...state.counters },
 	};
 }

@@ -51,6 +51,13 @@ it("gives each saved train no reminders on actions", () => {
 	);
 });
 
+it("drops what a saved train no longer keeps", () => {
+	const [saved] = savedSession.state.trains;
+	expect(saved).toHaveProperty("callingOnAllowed");
+	const [train] = parseEngineSnapshot(savedSession).state.trains;
+	expect(train).not.toHaveProperty("callingOnAllowed");
+});
+
 it("opens a session saved by an older build and plays it to the end", () => {
 	const engine = createEngine({
 		...railway(),

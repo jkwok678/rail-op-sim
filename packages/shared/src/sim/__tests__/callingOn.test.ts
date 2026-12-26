@@ -219,6 +219,27 @@ describe("calling on (§5.13)", () => {
 		expect(second?.callingOnAllowed).toBe(false);
 	});
 
+	it.each([
+		{ way: "the same way", from: 3, to: 4, allowed: true },
+		{ way: "the other way", from: 4, to: 3, allowed: false },
+	])("is allowed: $allowed, over a route set $way", ({ from, to, allowed }) => {
+		const engine = waitingAtPointsAhead();
+		expect(
+			engine.handle({
+				type: "setRoute",
+				via: [],
+				from: cell(from),
+				to: cell(to),
+				kind: "unrestricted",
+			}),
+		).toEqual({ ok: true });
+		engine.advance(10);
+
+		const second = engine.view().trains.find((tr) => tr.headcode === "2B02");
+		expect(second?.callingOnAllowed).toBe(allowed);
+		expect(engine.handle({ type: "callOn", at: cell(2) }).ok).toBe(allowed);
+	});
+
 	it("locks the free track ahead even when an unrestricted route already covers part of it", () => {
 		const engine = waitingAtPointsAhead();
 		expect(

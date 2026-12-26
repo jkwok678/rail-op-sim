@@ -135,7 +135,6 @@ export function trainFromSpec(
 		control: { mode: "timetable" },
 		reminder: null,
 		actionReminders: [],
-		callingOnAllowed: false,
 		callingOn: false,
 		allowedCallOnNode: null,
 		delayS: 0,
