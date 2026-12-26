@@ -24,14 +24,19 @@ import {
 	type NodeId,
 	nodeAt,
 	nodeOf,
-	occKeyOf,
 	placeName,
 	type RailGraph,
 	type Seg,
 } from "./graph";
 import type { PerformanceLog } from "./log";
 import { announce } from "./messages";
-import { fouledKey, heldBy, liesAgainst, nextSeg, sameSeg } from "./occupancy";
+import {
+	crossesDiagonal,
+	liesAgainst,
+	nextSeg,
+	sameSeg,
+	sharesRail,
+} from "./occupancy";
 import { markOf } from "./reminders";
 import { lockedHolder } from "./routeLock";
 import { releaseOnReversal, releaseUnder } from "./routes";
@@ -216,11 +221,8 @@ function routeAdmits(
 	route: Route,
 	segs: readonly Seg[],
 ): boolean {
-	const held = heldBy(graph, route.segs);
-	if (segs.some((seg) => fouledKey(graph, held, seg) !== undefined)) {
-		return false;
-	}
-	const shared = segs.filter((seg) => held.has(occKeyOf(graph, seg)));
+	if (segs.some((seg) => crossesDiagonal(graph, route.segs, seg))) return false;
+	const shared = segs.filter((seg) => sharesRail(graph, route.segs, seg));
 	return shared.every((seg, i) => {
 		const own = route.segs[i];
 		return own !== undefined && sameSeg(own, seg);
