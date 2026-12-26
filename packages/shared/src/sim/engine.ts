@@ -5,6 +5,7 @@
 
 import type { Map_ } from "../railway/map/map";
 import type { Timetable } from "../railway/timetable/types";
+import { changeCheck } from "../util/change-check";
 import { callOn } from "./callingOn";
 import { type Chances, RAILOS_CHANCES } from "./chances";
 import {
@@ -49,7 +50,7 @@ import {
 	togglePoints,
 } from "./routes";
 import { indexServices } from "./serviceIndex";
-import { computeAspects, recordDeparture } from "./signalling";
+import { aspectInputs, computeAspects, recordDeparture } from "./signalling";
 import {
 	checkSnapshotFits,
 	type EngineSnapshot,
@@ -202,7 +203,9 @@ function initialState(
 const ok: CommandResult = { ok: true };
 const fail = (message: string): CommandResult => ({ ok: false, message });
 
-function refreshEngineAspects(graph: RailGraph, state: SimState): void {
+function refreshEngineAspects(ctx: RunnerContext): void {
+	const { graph, state } = ctx;
+	if (!ctx.aspectInputsChanged(aspectInputs(state))) return;
 	const occupied = trainKeys(graph, state.trains);
 	state.aspects = computeAspects(graph, state, (route, i) => {
 		const seg = route.segs[i];
@@ -353,13 +356,13 @@ function stepEngine(ctx: RunnerContext): void {
 			workDwelling(ctx, train);
 		}
 	}
-	refreshEngineAspects(graph, state);
+	refreshEngineAspects(ctx);
 	const events: MoveEvent[] = [];
 	for (const train of [...state.trains]) {
 		moveTrain(graph, state, train, stopTarget(ctx, train), SIM_DT, events);
 	}
 	for (const event of events) handleMoveEvent(ctx, event);
-	refreshEngineAspects(graph, state);
+	refreshEngineAspects(ctx);
 }
 
 function routeSimCommand(ctx: RunnerContext, cmd: SimCommand): CommandResult {
@@ -436,7 +439,7 @@ function handleEngineCommand(
 			const result = routeSimCommand(ctx, cmd);
 			// why: before the clock starts, barriers move at once, so a cancelled route's crossings go straight back up.
 			if (state.run === "prestart") workCrossings(graph, state, log);
-			refreshEngineAspects(graph, state);
+			refreshEngineAspects(ctx);
 			return result;
 		}
 	}
@@ -494,6 +497,7 @@ export function createEngine({
 		log,
 		chances: { ...RAILOS_CHANCES, ...chances },
 		plainTrack: plainTrackOf(graph),
+		aspectInputsChanged: changeCheck(),
 	};
 	const logCutBefore = snapshot?.logCut ?? false;
 	const maxLateness = trackMaxLateness(log.lines, snapshot?.maxLateness);

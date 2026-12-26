@@ -77,6 +77,8 @@ export interface RunnerContext {
 	chances: Chances;
 	/** why: the railway never changes, so what a speed restriction can fall on is found once. */
 	plainTrack: readonly NodeId[];
+	/** why: kept off the state, so a session resumed works its aspects out afresh. */
+	aspectInputsChanged: (inputs: readonly unknown[]) => boolean;
 }
 
 export function expandRuns(tt: Timetable): ServiceRun[] {

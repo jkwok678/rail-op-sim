@@ -168,7 +168,7 @@ PARITY_PLAN.md has the detail.
 - **Grid, not graph.** Track sits on integer cells and joins by link masks to its eight neighbours (+Y is up). PLAN.md's early milestones assumed a vertex/edge graph; that was not built.
 - **Three modes over one document.** Railway and Timetable edit; Operate runs a copy in a worker. Operate needs a complete railway and a timetable with no errors.
 - **The engine is plain TypeScript** in `packages/shared/src/sim`, with no DOM, React or Pixi. It takes commands and publishes views through `SimTransport`.
-- **Signals are recomputed every step** from routes, trains and crossings, rather than updated piece by piece as RailOS does.
+- **Signals are recomputed from scratch** from routes, trains and crossings whenever one of those changes, rather than updated piece by piece as RailOS does.
 - **Outside data is parsed with Zod** where it enters.
 
 ## 6. Keeping this current

@@ -206,4 +206,3 @@ If time is short, do 1 to 4. They hold most of the gain and none of them changes
 | Loading Dexie on demand | Every start needs it to look for an autosave |
 | Faster validation after an edit | Under 3 ms on the largest map |
 | Binary worker messages | PR 5 leaves about 4.5 KB to send |
-| Skipping aspect updates when nothing moved | Gives up "correct by construction" for a step that is already cheap after PR 4 |
