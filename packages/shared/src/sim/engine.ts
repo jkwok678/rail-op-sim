@@ -68,6 +68,7 @@ import {
 	trainTimetableRows,
 	workDwelling,
 } from "./timetable";
+import { emitIncident, reportIncident, type TrainEvent } from "./trainEvents";
 import { failTrains, setTrainFailureRate } from "./trainFailures";
 import { isWrecked, type MoveEvent, moveTrain } from "./trains";
 import type {
@@ -92,6 +93,8 @@ export interface EngineOptions {
 	seed?: number;
 	/** why: only tests change these, as RailOS's own are too rare to meet. */
 	chances?: Partial<Chances>;
+	/** why: called as each thing happens and kept nowhere, so a session nobody listens to pays nothing for it. */
+	onEvent?: ((event: TrainEvent) => void) | undefined;
 }
 
 export interface FullLog {
@@ -264,12 +267,22 @@ function handleMishap(ctx: RunnerContext, event: MishapEvent): void {
 	// why: another train may have run into this one earlier in the same step, and nothing after that matters to it.
 	if (isWrecked(train) && event.type !== "crash") return;
 	if (event.type === "crash") {
-		for (const t of [train, ...event.others]) wreck(t, "crashed");
-		state.counters.crashedTrains += 1 + event.others.length;
+		const involved = [train, ...event.others];
+		for (const t of involved) wreck(t, "crashed");
+		state.counters.crashedTrains += involved.length;
 		for (const other of event.others) {
 			log.error(
 				state.time,
 				`CRASH: ${train.headcode} collided with ${other.headcode}`,
+			);
+		}
+		const others = event.others.map((other) => other.headcode).join(", ");
+		for (const t of involved) {
+			emitIncident(
+				ctx,
+				t,
+				"crash",
+				`CRASH: ${train.headcode} collided with ${others}`,
 			);
 		}
 		return;
@@ -281,32 +294,40 @@ function handleMishap(ctx: RunnerContext, event: MishapEvent): void {
 			train.status = "spad";
 			train.speed = 0;
 			state.counters.spads++;
-			log.error(
-				state.time,
+			reportIncident(
+				ctx,
+				train,
+				"spad",
 				`SPAD: ${train.headcode} PASSED SIGNAL AT DANGER at ${where}`,
 			);
 			return;
 		case "derailed":
 			wreck(train, "derailed");
 			state.counters.derailments++;
-			log.error(
-				state.time,
+			reportIncident(
+				ctx,
+				train,
+				"derailment",
 				`DERAILMENT: ${train.headcode} DERAILED at ${where}`,
 			);
 			return;
 		case "bufferCrash":
 			wreck(train, "crashed");
 			state.counters.crashedTrains++;
-			log.error(
-				state.time,
+			reportIncident(
+				ctx,
+				train,
+				"crash",
 				`CRASH: ${train.headcode} CRASHED INTO BUFFERS at ${where}`,
 			);
 			return;
 		case "crossingCrash":
 			wreck(train, "crashed");
 			state.counters.crashedTrains++;
-			log.error(
-				state.time,
+			reportIncident(
+				ctx,
+				train,
+				"crash",
 				`CRASH: ${train.headcode} CRASHED INTO ROAD TRAFFIC AT A LEVEL CROSSING at ${where}`,
 			);
 			return;
@@ -483,6 +504,7 @@ export function createEngine({
 	snapshot,
 	seed = 0,
 	chances,
+	onEvent,
 }: EngineOptions): Engine {
 	const graph = buildGraph(map);
 	const state = snapshot
@@ -498,6 +520,7 @@ export function createEngine({
 		chances: { ...RAILOS_CHANCES, ...chances },
 		plainTrack: plainTrackOf(graph),
 		aspectInputsChanged: changeCheck(),
+		onEvent,
 	};
 	const logCutBefore = snapshot?.logCut ?? false;
 	const maxLateness = trackMaxLateness(log.lines, snapshot?.maxLateness);

@@ -105,33 +105,48 @@ function takeoverStart(
 	return { time: first.time, from: first.kind === "startNewShuttle" ? 1 : 0 };
 }
 
-function addServiceTakeoverUnreached(
-	total: ScoringBasis["unreached"],
+type RunState = Pick<RunnerContext, "state" | "services">;
+
+export interface ServiceRepeat {
+	service: Service;
+	repeat: number;
+}
+
+function takeoversDue(
 	service: Service,
 	taken: ReadonlySet<string>,
 	now: SimTime,
-): void {
+): ServiceRepeat[] {
 	const start = takeoverStart(service);
-	if (!start) return;
+	if (!start) return [];
+	const due: ServiceRepeat[] = [];
 	const repeats = 1 + (service.repeat?.count ?? 0);
 	for (let repeat = start.from; repeat < repeats; repeat++) {
 		// why: later repeats start later still, so RailOS stops at the first one not yet due.
 		if (start.time + repeatOffset(service, repeat) > now) break;
-		if (!taken.has(`${service.ref}#${repeat}`)) {
-			addBookedBefore(total, service, repeat, now);
-		}
+		if (!taken.has(`${service.ref}#${repeat}`)) due.push({ service, repeat });
 	}
+	return due;
+}
+
+/** why: a service that takes over a train has no run, so RailOS's not-started check is made from what was taken over. A session saved before that was kept cannot say, so it counts none of them. */
+export function overdueTakeovers({
+	state,
+	services,
+}: RunState): ServiceRepeat[] {
+	const taken = state.takenOver && takenKeys(state.takenOver);
+	if (!taken) return [];
+	return [...services.values()].flatMap((service) =>
+		takeoversDue(service, taken, state.time),
+	);
 }
 
 function addTakeoverUnreached(
 	total: ScoringBasis["unreached"],
-	{ state, services }: RunnerContext,
+	ctx: RunState,
 ): void {
-	// why: a service that takes over a train has no run, so RailOS's not-started check is made from what was taken over. A session saved before that was kept cannot say, so it counts none of them.
-	const taken = state.takenOver && takenKeys(state.takenOver);
-	if (!taken) return;
-	for (const service of services.values()) {
-		addServiceTakeoverUnreached(total, service, taken, state.time);
+	for (const { service, repeat } of overdueTakeovers(ctx)) {
+		addBookedBefore(total, service, repeat, ctx.state.time);
 	}
 }
 

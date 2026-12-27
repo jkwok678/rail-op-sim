@@ -25,6 +25,7 @@ import {
 	segLengthOf,
 	trainTimetableRows,
 } from "./timetable";
+import { emitIncident } from "./trainEvents";
 import { failurePlace } from "./trainFailures";
 import { hasPower, isWrecked } from "./trains";
 import type {
@@ -503,10 +504,9 @@ function removeTrain(ctx: RunnerContext, trainId: number): CommandResult {
 
 	ctx.state.trains = ctx.state.trains.filter((t) => t !== train);
 	markRunDone(ctx, train.id);
-	ctx.log.info(
-		ctx.state.time,
-		`${train.headcode} removed from railway by signaller`,
-	);
+	const text = `${train.headcode} removed from railway by signaller`;
+	ctx.log.info(ctx.state.time, text);
+	emitIncident(ctx, train, "removed", text);
 	return ok();
 }
 

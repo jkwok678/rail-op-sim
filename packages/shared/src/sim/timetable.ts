@@ -41,6 +41,7 @@ import { markOf } from "./reminders";
 import { lockedHolder } from "./routeLock";
 import { releaseOnReversal, releaseUnder } from "./routes";
 import type { ServiceIndex } from "./serviceIndex";
+import { reportIncident, reportTimed, type TrainEvent } from "./trainEvents";
 import {
 	cellsInto,
 	hasPower,
@@ -84,6 +85,7 @@ export interface RunnerContext {
 	plainTrack: readonly NodeId[];
 	/** why: kept off the state, so a session resumed works its aspects out afresh. */
 	aspectInputsChanged: (inputs: readonly unknown[]) => boolean;
+	onEvent?: ((event: TrainEvent) => void) | undefined;
 }
 
 export function expandRuns(tt: Timetable): ServiceRun[] {
@@ -755,11 +757,12 @@ function departFromStop(
 	const booked = bookedDeparture(ctx, w, a);
 	w.releaseAt ??= delayedRelease(ctx, train, a);
 	if (!isClearToLeave(ctx, train, w.releaseAt)) return;
-	ctx.log.timed(
-		ctx.state.time,
-		booked,
-		`${train.headcode} departed from ${a.location}`,
+	reportTimed(
+		ctx,
+		train,
 		"departure",
+		a.location,
+		booked,
 		// why: RailOS warns on a single-time departure only; a stop with both times warns on its arrival.
 		markOf(
 			train,
@@ -1637,8 +1640,10 @@ function missBetween(
 		const where = missedWhere(ctx, train, a);
 		if (a.kind === "stop") {
 			ctx.state.counters.missedStops++;
-			ctx.log.error(
-				ctx.state.time,
+			reportIncident(
+				ctx,
+				train,
+				"missedStop",
 				`${train.headcode} missed its stop at ${a.location}`,
 			);
 			continue;
@@ -1646,7 +1651,7 @@ function missBetween(
 		const missed = missedEvent(train.headcode, a, where);
 		if (!missed) continue;
 		ctx.state.counters.otherMissedEvents++;
-		ctx.log.error(ctx.state.time, missed);
+		reportIncident(ctx, train, "missedEvent", missed);
 	}
 }
 
@@ -1718,11 +1723,12 @@ export function onEnterLocation(
 	w.index = j;
 	const a = actions[j];
 	if (a?.kind !== "pass") return;
-	ctx.log.timed(
-		ctx.state.time,
-		a.time + offsetOf(ctx, w),
-		`${train.headcode} passed ${location}`,
+	reportTimed(
+		ctx,
+		train,
 		"pass",
+		location,
+		a.time + offsetOf(ctx, w),
 		markOf(train, a.warning),
 	);
 	w.index++;
@@ -1738,11 +1744,12 @@ function onStationStop(
 	const a = actionsOf(ctx, w)[w.index];
 	if (a?.kind !== "stop" || a.location !== location) return;
 	const booked = (a.arrive ?? a.depart ?? 0) + offsetOf(ctx, w);
-	ctx.log.timed(
-		ctx.state.time,
-		booked,
-		`${train.headcode} arrived at ${location}`,
+	reportTimed(
+		ctx,
+		train,
 		"arrival",
+		location,
+		booked,
 		markOf(train, a.warning),
 	);
 	arriveAt(w, a, ctx.state.time);
@@ -1767,7 +1774,7 @@ export function onLeftRailway(
 	train: Train,
 	seg: Seg,
 ): void {
-	const { graph, state, log } = ctx;
+	const { graph, state } = ctx;
 	const w = train.working;
 	const node = nodeOf(graph, seg.node);
 	const actions = actionsOf(ctx, w);
@@ -1781,8 +1788,10 @@ export function onLeftRailway(
 		if (!w.done) {
 			missBetween(ctx, train, w.index, actions.length);
 			state.counters.unexpectedExits++;
-			log.error(
-				state.time,
+			reportIncident(
+				ctx,
+				train,
+				"unexpectedExit",
 				`${train.headcode} left the railway unexpectedly at ${placeName(node)}`,
 			);
 		}
@@ -1792,17 +1801,20 @@ export function onLeftRailway(
 	const here = cellKey(node.cell);
 	if (!finish.exits.some((c) => cellKey(c) === here)) {
 		state.counters.incorrectExits++;
-		log.error(
-			state.time,
+		reportIncident(
+			ctx,
+			train,
+			"wrongExit",
 			`${train.headcode} left the railway at the wrong exit, ${placeName(node)}`,
 		);
 		return;
 	}
-	log.timed(
-		state.time,
-		finish.time + offsetOf(ctx, w),
-		`${train.headcode} left railway at ${placeName(node)}`,
+	reportTimed(
+		ctx,
+		train,
 		"exit",
+		placeName(node),
+		finish.time + offsetOf(ctx, w),
 		markOf(train, finish.warning, j),
 	);
 }
