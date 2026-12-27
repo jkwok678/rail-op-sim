@@ -14,7 +14,7 @@ import { z } from "zod";
 import type { EngineToHost, HostToEngine } from "./types";
 
 /** why: the map and timetable already have parsers with readable errors; wrapping them keeps one door, not two. */
-function parsedBy<T>(parse: (input: unknown) => T) {
+export function parsedBy<T>(parse: (input: unknown) => T) {
 	return z.unknown().transform((input, ctx): T => {
 		try {
 			return parse(input);

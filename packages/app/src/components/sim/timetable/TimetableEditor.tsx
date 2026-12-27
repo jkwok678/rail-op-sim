@@ -20,6 +20,10 @@ import {
 	type TrainSpec,
 } from "@rail-op-sim/shared";
 import { type ReactNode, type Ref, useCallback, useMemo } from "react";
+import {
+	PlaytestCard,
+	TestTimetableButton,
+} from "#/components/sim/ai/PlaytestCard";
 import { Button } from "#/components/ui/button";
 import {
 	Select,
@@ -32,6 +36,7 @@ import {
 } from "#/components/ui/select";
 import { placement } from "#/editor/placement";
 import { useTimetableAnalysis } from "#/hooks/useTimetableAnalysis";
+import { useTimetablePlaytest } from "#/hooks/useTimetablePlaytest";
 import { useEditorStore } from "#/store/editor-store";
 import {
 	type PendingCellPick,
@@ -64,6 +69,7 @@ export function TimetableEditor() {
 	const loadError = useTimetableStore((s) => s.loadError);
 	const store = useTimetableStore.getState;
 	const analysis = useTimetableAnalysis();
+	const playtest = useTimetablePlaytest();
 
 	const selected = timetable.services.find((s) => s.ref === selectedServiceRef);
 
@@ -75,6 +81,7 @@ export function TimetableEditor() {
 		>
 			<Header>
 				<AnalyseButton {...analysis} />
+				<TestTimetableButton {...playtest} />
 			</Header>
 
 			{loadError ? (
@@ -110,6 +117,7 @@ export function TimetableEditor() {
 			</div>
 
 			<AnalysisPanel {...analysis} />
+			<PlaytestCard {...playtest} />
 		</aside>
 	);
 }
