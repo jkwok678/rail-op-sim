@@ -22,12 +22,30 @@ export {
 } from "./graph";
 export { emptyScoring } from "./lateness";
 export {
+	createPlaytestRunner,
+	estimateTimetableDurationMinutes,
+	type Incident,
+	type LateEvent,
+	PLAYTEST_CAVEAT,
+	type PlaytestCounts,
+	type PlaytestOptions,
+	type PlaytestProgress,
+	type PlaytestReport,
+	type PlaytestRunner,
+	type PlaytestWindow,
+	playtest,
+	type RefusalSummary,
+	type StuckTrain,
+	type UnreachedEntry,
+} from "./playtest";
+export {
 	NO_SCORE_MESSAGE,
 	overallScore,
 	type Performance,
 	performanceAt,
 	type Score,
 } from "./score";
+export { Signaller } from "./signaller";
 export {
 	checkSnapshotFits,
 	type EngineSnapshot,
@@ -40,6 +58,7 @@ export {
 	timetableEntries,
 	timetableStepState,
 } from "./timetable";
+export { INCIDENT_KINDS, type IncidentKind } from "./trainEvents";
 export { isWrecked } from "./trains";
 export type {
 	ActionDueView,
