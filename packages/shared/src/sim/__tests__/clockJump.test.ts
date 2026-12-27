@@ -123,6 +123,62 @@ describe("jumping the clock", () => {
 		).toBe(true);
 	});
 
+	it("dispatches multiple skipped runs in state.runs order on the next step", () => {
+		const map = line("X-------X");
+		const startAt = (time: string, rear: number): Action => ({
+			kind: "startNew",
+			time: t(time),
+			rear: cell(rear),
+			front: cell(rear + 1),
+		});
+		const engine = engineFor(
+			map,
+			timetable([
+				service("1B01", [startAt("06:08", 1), { kind: "finishRemainHere" }]),
+				service("1A01", [startAt("06:02", 4), { kind: "finishRemainHere" }]),
+				service("1C01", [startAt("06:05", 6), { kind: "finishRemainHere" }]),
+			]),
+		);
+		jump(engine, 10);
+		engine.handle({ type: "run" });
+		engine.advance(SIM_DT);
+		expect(engine.state.trains.map((tr) => tr.headcode)).toEqual([
+			"1B01",
+			"1A01",
+			"1C01",
+		]);
+		expect(engine.state.runs.map((r) => r.status)).toEqual([
+			"running",
+			"running",
+			"running",
+		]);
+	});
+
+	it("gives a contended start to the earliest run in state.runs after a jump", () => {
+		const map = line("X---X");
+		const engine = engineFor(
+			map,
+			timetable([
+				service("1B01", [
+					{ kind: "startNew", time: t("06:08"), rear: cell(1), front: cell(2) },
+					{ kind: "finishRemainHere" },
+				]),
+				service("1A01", [
+					{ kind: "startNew", time: t("06:02"), rear: cell(1), front: cell(2) },
+					{ kind: "finishRemainHere" },
+				]),
+			]),
+		);
+		jump(engine, 10);
+		engine.handle({ type: "run" });
+		engine.advance(SIM_DT);
+		expect(engine.state.trains.map((tr) => tr.headcode)).toEqual(["1B01"]);
+		expect(engine.state.runs.map((r) => r.status)).toEqual([
+			"running",
+			"pending",
+		]);
+	});
+
 	it("lets a dwelling train leave on the next step", () => {
 		const map = line("X-P-P-X");
 		nameCells(map, [2], "Ashfield");

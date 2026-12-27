@@ -79,6 +79,8 @@ export interface RunnerContext {
 	graph: RailGraph;
 	state: SimState;
 	services: ServiceIndex;
+	/** why: kept off the state, so due times are worked out once for a new or resumed session. */
+	runDue: readonly number[];
 	log: PerformanceLog;
 	chances: Chances;
 	/** why: the railway never changes, so what a speed restriction can fall on is found once. */
@@ -86,6 +88,29 @@ export interface RunnerContext {
 	/** why: kept off the state, so a session resumed works its aspects out afresh. */
 	aspectInputsChanged: (inputs: readonly unknown[]) => boolean;
 	onEvent?: ((event: TrainEvent) => void) | undefined;
+}
+
+function startOf(
+	service: Service | undefined,
+): ActionOf<"startNew" | "startNewShuttle"> | null {
+	const start = service?.actions[0];
+	return start?.kind === "startNew" || start?.kind === "startNewShuttle"
+		? start
+		: null;
+}
+
+/** why: works out each run's due time once so dispatchDue skips future runs without a service lookup. */
+export function runDue(
+	runs: readonly ServiceRun[],
+	services: ServiceIndex,
+): readonly number[] {
+	return runs.map((run) => {
+		const service = services.get(run.ref);
+		const start = startOf(service);
+		return service && start
+			? start.time + repeatOffset(service, run.repeat)
+			: Number.POSITIVE_INFINITY;
+	});
 }
 
 export function expandRuns(tt: Timetable): ServiceRun[] {
@@ -116,18 +141,14 @@ const offsetOf = (ctx: RunnerContext, w: WorkingRef): number => {
 };
 
 export function dispatchDue(ctx: RunnerContext): void {
-	for (const run of ctx.state.runs) {
-		if (run.status !== "pending") continue;
+	const { runs, time } = ctx.state;
+	for (let i = 0; i < runs.length; i++) {
+		if (time < (ctx.runDue[i] ?? Number.POSITIVE_INFINITY)) continue;
+		const run = runs[i];
+		if (run?.status !== "pending") continue;
 		const service = ctx.services.get(run.ref);
-		const start = service?.actions[0];
-		if (
-			!service ||
-			(start?.kind !== "startNew" && start?.kind !== "startNewShuttle")
-		) {
-			continue;
-		}
-		if (ctx.state.time < start.time + repeatOffset(service, run.repeat))
-			continue;
+		const start = startOf(service);
+		if (!service || !start) continue;
 		dispatch(ctx, run, service, start);
 	}
 }

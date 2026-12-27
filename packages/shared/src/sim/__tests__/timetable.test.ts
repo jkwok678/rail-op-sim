@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { defined } from "../../railway/__tests__/test-helpers";
 import type { Action } from "../../railway/timetable/types";
-import { timetableEntries, timetableStepState } from "../timetable";
+import { indexServices } from "../serviceIndex";
+import {
+	expandRuns,
+	runDue,
+	timetableEntries,
+	timetableStepState,
+} from "../timetable";
 import type { RouteKind } from "../types";
 import {
 	CELL,
@@ -359,6 +365,135 @@ describe("repeats and blocked entries", () => {
 		);
 		expect(log.filter((l) => l.includes("unable to start"))).toHaveLength(1);
 		expect(engine.state.trains).toHaveLength(1);
+	});
+
+	it("precomputes due times with repeats and Infinity for missing starts", () => {
+		const tt = timetable([
+			service(
+				"1A01",
+				[
+					enter("06:00"),
+					{ kind: "finishExit", time: t("06:05"), exits: [cell(6)] },
+				],
+				{ repeat: { intervalMinutes: 10, headcodeIncrement: 2, count: 1 } },
+			),
+			service("2B01", [
+				{
+					kind: "startNewShuttle",
+					time: t("06:15"),
+					rear: cell(0),
+					front: cell(1),
+					otherRef: "2B02",
+				},
+				{ kind: "finishRemainHere" },
+			]),
+		]);
+		const runs = [
+			...expandRuns(tt),
+			{
+				ref: "MISSING",
+				repeat: 0,
+				status: "pending" as const,
+				blockedReported: false,
+				trainId: null,
+			},
+			{
+				ref: "NO_START",
+				repeat: 0,
+				status: "pending" as const,
+				blockedReported: false,
+				trainId: null,
+			},
+		];
+		const services = indexServices(
+			timetable([
+				...tt.services,
+				service("NO_START", [
+					{ kind: "startNewService", time: t("06:20"), fromRef: "1A01" },
+					{ kind: "finishRemainHere" },
+				]),
+			]),
+		);
+		expect(runDue(runs, services)).toEqual([
+			t("06:00"),
+			t("06:10"),
+			t("06:15"),
+			Number.POSITIVE_INFINITY,
+			Number.POSITIVE_INFINITY,
+		]);
+	});
+
+	it("keeps a blocked run pending and dispatches it once the start clears", () => {
+		const engine = engineFor(
+			twoStations(),
+			timetable([
+				service("1A01", [enter("06:00", 1, 2), { kind: "finishRemainHere" }]),
+				service("1B01", [enter("06:01", 1, 2), { kind: "finishRemainHere" }]),
+			]),
+		);
+		engine.handle({ type: "run" });
+		engine.advance(120);
+		expect(engine.state.runs.map((r) => r.status)).toEqual([
+			"running",
+			"pending",
+		]);
+		const blocker = defined(engine.state.trains[0], "blocker");
+		expect(blocker.headcode).toBe("1A01");
+		expect(engine.handle({ type: "takeControl", trainId: blocker.id })).toEqual(
+			{ ok: true },
+		);
+		expect(engine.handle({ type: "removeTrain", trainId: blocker.id })).toEqual(
+			{ ok: true },
+		);
+		engine.advance(1);
+		expect(engine.state.runs.map((r) => r.status)).toEqual(["done", "running"]);
+		expect(engine.state.trains.map((tr) => tr.headcode)).toEqual(["1B01"]);
+	});
+
+	it("dispatches cleared blocked runs in state.runs order even when an earlier entry was due later", () => {
+		const engine = engineFor(
+			twoStations(),
+			timetable([
+				service("1A01", [enter("06:00", 1, 2), { kind: "finishRemainHere" }]),
+				service("1B01", [enter("06:02", 1, 2), { kind: "finishRemainHere" }]),
+				service("1C01", [enter("06:01", 1, 2), { kind: "finishRemainHere" }]),
+			]),
+		);
+		engine.handle({ type: "run" });
+		engine.advance(180);
+		expect(engine.state.runs.map((r) => r.status)).toEqual([
+			"running",
+			"pending",
+			"pending",
+		]);
+		const blocker = defined(engine.state.trains[0], "blocker");
+		expect(engine.handle({ type: "takeControl", trainId: blocker.id })).toEqual(
+			{ ok: true },
+		);
+		expect(engine.handle({ type: "removeTrain", trainId: blocker.id })).toEqual(
+			{ ok: true },
+		);
+		engine.advance(1);
+		expect(engine.state.runs.map((r) => r.status)).toEqual([
+			"done",
+			"running",
+			"pending",
+		]);
+		expect(engine.state.trains.map((tr) => tr.headcode)).toEqual(["1B01"]);
+		const second = defined(engine.state.trains[0], "second");
+		expect(engine.handle({ type: "takeControl", trainId: second.id })).toEqual({
+			ok: true,
+		});
+		expect(engine.handle({ type: "removeTrain", trainId: second.id })).toEqual({
+			ok: true,
+		});
+		engine.advance(1);
+		expect(engine.state.runs.map((r) => r.status)).toEqual([
+			"done",
+			"done",
+			"running",
+		]);
+		expect(engine.state.trains.map((tr) => tr.headcode)).toEqual(["1C01"]);
 	});
 
 	describe("a route at the entry", () => {

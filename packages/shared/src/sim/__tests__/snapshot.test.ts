@@ -65,6 +65,43 @@ describe("engine snapshots", () => {
 		expect(resumed.drainLog()).toEqual(straight.drainLog());
 	});
 
+	it("dispatches pending runs and repeats after resuming identically to an uninterrupted engine", () => {
+		const map = line("X-----X");
+		const tt = timetable([
+			service(
+				"1A01",
+				[
+					{ kind: "startNew", time: t("06:00"), rear: cell(0), front: cell(1) },
+					{ kind: "finishExit", time: t("06:05"), exits: [cell(6)] },
+				],
+				{ repeat: { intervalMinutes: 2, headcodeIncrement: 2, count: 2 } },
+			),
+			service("1B01", [
+				{ kind: "startNew", time: t("06:01"), rear: cell(2), front: cell(3) },
+				{ kind: "finishRemainHere" },
+			]),
+			service("1C01", [
+				{ kind: "startNew", time: t("06:02"), rear: cell(2), front: cell(3) },
+				{ kind: "finishRemainHere" },
+			]),
+		]);
+		const straight = createEngine({ map, timetable: tt });
+		straight.handle({ type: "run" });
+		straight.advance(90);
+		const snap = parseEngineSnapshot(
+			JSON.parse(JSON.stringify(straight.snapshot())),
+		);
+		straight.advance(300);
+
+		const resumed = createEngine({ map, timetable: tt, snapshot: snap });
+		resumed.handle({ type: "run" });
+		resumed.advance(300);
+		expect(resumed.state.trains).toEqual(straight.state.trains);
+		expect(resumed.state.runs).toEqual(straight.state.runs);
+		expect(resumed.state.counters).toEqual(straight.state.counters);
+		expect(resumed.drainLog()).toEqual(straight.drainLog());
+	});
+
 	it("keeps a part-step of time, so a resumed engine steps on the same tick", () => {
 		const { map, tt } = scenario();
 		const straight = createEngine({ map, timetable: tt });

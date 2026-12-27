@@ -64,6 +64,7 @@ import {
 	onLeftRailway,
 	onStopped,
 	type RunnerContext,
+	runDue,
 	stopTarget,
 	trainTimetableRows,
 	workDwelling,
@@ -512,10 +513,12 @@ export function createEngine({
 		: initialState(graph, timetable, seed);
 	const log = new PerformanceLog(state.counters);
 	if (snapshot) log.lines.push(...snapshot.log);
+	const services = indexServices(timetable);
 	const ctx: RunnerContext = {
 		graph,
 		state,
-		services: indexServices(timetable),
+		services,
+		runDue: runDue(state.runs, services),
 		log,
 		chances: { ...RAILOS_CHANCES, ...chances },
 		plainTrack: plainTrackOf(graph),
