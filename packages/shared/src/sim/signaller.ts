@@ -1,9 +1,9 @@
-import { repeatOffset } from "../../railway/timetable/repeats";
-import type { Action, Cell, Service } from "../../railway/timetable/types";
-import { MinHeap } from "../../util/min-heap";
-import { callingOnMatches } from "../callingOn";
-import type { Engine } from "../engine";
-import { hasFailed } from "../failures";
+import { repeatOffset } from "../railway/timetable/repeats";
+import type { Action, Cell, Service } from "../railway/timetable/types";
+import { MinHeap } from "../util/min-heap";
+import { callingOnMatches } from "./callingOn";
+import type { Engine } from "./engine";
+import { hasFailed } from "./failures";
 import {
 	endsAtBuffers,
 	isFacingSignal,
@@ -16,7 +16,7 @@ import {
 	type Seg,
 	segLength,
 	stepFrom,
-} from "../graph";
+} from "./graph";
 import {
 	holderOf,
 	liesAgainst,
@@ -24,12 +24,12 @@ import {
 	pathsFrom,
 	sameSeg,
 	trainKeys,
-} from "../occupancy";
-import { isJunction } from "../routes";
-import { indexServices, type ServiceIndex } from "../serviceIndex";
-import { isCommand } from "../timetable";
-import { isWrecked } from "../trains";
-import type { SimCommand, Train } from "../types";
+} from "./occupancy";
+import { isJunction } from "./routes";
+import { indexServices, type ServiceIndex } from "./serviceIndex";
+import { isCommand } from "./timetable";
+import { isWrecked } from "./trains";
+import type { SimCommand, Train } from "./types";
 
 /** why: far enough ahead that a train seldom brakes for a route it could have had. */
 const LOOK_AHEAD_M = 3000;
@@ -51,12 +51,14 @@ interface Itinerary {
 	places: Place[];
 	/** why: where it goes once it has turned round, so it is not sent to a platform it cannot get out of. */
 	after: Place | null;
-	joins: boolean;
+	/** why: standing where the two are to join, so its platform is the only one of use. */
+	partner: Train | null;
 }
 
 interface Plan {
 	/** why: from the red signal to where the train next stops for good. */
 	segs: Seg[];
+	partner: Train | null;
 }
 
 const turned = (seg: Seg): Seg => ({
@@ -98,6 +100,7 @@ const followOnRef = (action: Action): string | null =>
 export class Signaller {
 	private readonly services: ServiceIndex;
 	private readonly reachable = new Map<string, boolean>();
+	private readonly routesSetFor = new Map<string, number>();
 	readonly refusals = new Map<string, number>();
 	readonly tally = {
 		messages: 0,
@@ -137,6 +140,23 @@ export class Signaller {
 			this.readMessages();
 		}
 		this.clearEntrances();
+		this.cancelOrphanedRoutes();
+	}
+
+	/** why: a route left set for a train that has gone would lead the next one along it, wherever that one is booked. */
+	private cancelOrphanedRoutes(): void {
+		const { graph, state } = this.engine;
+		const live = new Set(state.trains.map((train) => train.id));
+		for (const [routeId, trainId] of this.routesSetFor) {
+			if (state.pending?.route.id === routeId) continue;
+			const start = state.routes.find(({ id }) => id === routeId)?.segs[0];
+			if (!start) this.routesSetFor.delete(routeId);
+			else if (!live.has(trainId)) {
+				const { cell } = nodeOf(graph, start.node);
+				// why: past `command`, as it is tried again until the track allows it, and those refusals say nothing about the timetable.
+				this.engine.handle({ type: "cancelRoute", at: cell });
+			}
+		}
 	}
 
 	/**
@@ -153,7 +173,7 @@ export class Signaller {
 				.find((holder) => holder !== undefined);
 			const trapped = state.trains.find((train) => train.id === id);
 			if (!trapped || trapped.speed > 0) continue;
-			if (trapped.control.mode === "timetable") {
+			if (trapped.control.mode === "timetable" && !isWrecked(trapped)) {
 				this.command({ type: "takeControl", trainId: trapped.id });
 			}
 			if (this.command({ type: "removeTrain", trainId: trapped.id })) {
@@ -261,13 +281,79 @@ export class Signaller {
 		if (this.engine.state.pending || !this.leavesSoon(train)) return;
 		const signal = this.nextRedSignal(train);
 		const plan = signal && this.planFrom(signal, train);
-		if (!plan) return;
-		if (this.itinerary(train).joins && this.mayCallOn(train)) {
-			const { cell } = nodeOf(this.engine.graph, plan.segs[0]?.node ?? -1);
-			if (this.command({ type: "callOn", at: cell })) this.tally.calledOn++;
+		if (!plan || this.partnerOnItsWay(train)) return;
+		if (plan.partner) this.callOnTo(plan, train);
+		else this.setRouteAlong(plan, train);
+	}
+
+	/**
+	 * why: no route can be set onto an occupied platform, and calling on goes
+	 * wherever the points lie, so they have to be thrown towards the partner first.
+	 */
+	private callOnTo(plan: Plan, train: Train): void {
+		const { graph, state } = this.engine;
+		const { segs } = plan;
+		const next = segs.findIndex(
+			(seg, i) => i > 0 && isFacingSignal(graph, seg),
+		);
+		if (next > 0) {
+			this.setRouteAlong({ ...plan, segs: segs.slice(0, next + 1) }, train);
 			return;
 		}
-		this.setRouteAlong(plan);
+		const [first] = segs;
+		if (!first || train.speed > 0 || train.wait !== "signal") return;
+		for (const seg of segs) {
+			if (!liesAgainst(graph, state.lies, seg)) continue;
+			// why: past `command`, as another train's route may hold the points for a while, which says nothing about the timetable.
+			this.engine.handle({
+				type: "togglePoints",
+				at: nodeOf(graph, seg.node).cell,
+			});
+			if (liesAgainst(graph, state.lies, seg)) return;
+		}
+		if (!this.mayCallOn(train)) return;
+		const at = nodeOf(graph, first.node).cell;
+		if (this.command({ type: "callOn", at })) this.tally.calledOn++;
+	}
+
+	/** why: null until one of the two is there, so the first to arrive has its choice of platform. */
+	private partnerAt(place: Place | undefined, partner: Train): Train | null {
+		if (!place || !("location" in place)) return null;
+		return partner.speed === 0 && partner.working.at === place.location
+			? partner
+			: null;
+	}
+
+	/** why: sent on before the partner has stopped, this train would be given some other platform. */
+	private partnerOnItsWay(train: Train): boolean {
+		const partner = this.joinPartner(train);
+		const place = this.itinerary(train).places.at(-1);
+		if (!partner || !place || this.partnerAt(place, partner)) return false;
+		// why: a route goes from under a train as it runs in, so the last of the way is its own cells.
+		const way = this.engine.state.routes
+			.filter(({ id }) => this.routesSetFor.get(id) === partner.id)
+			.flatMap(({ segs }) => segs)
+			.concat(partner.segs);
+		return way.some((seg) => isAt(this.engine.graph, seg, place));
+	}
+
+	private joinPartner(train: Train): Train | undefined {
+		const { repeat } = train.working;
+		const join = this.actionsOf(train)
+			.slice(train.working.index)
+			.find(
+				({ kind }) =>
+					kind === "finishJoin" ||
+					kind === "joinedBy" ||
+					kind === "changeDirection",
+			);
+		if (join?.kind !== "finishJoin" && join?.kind !== "joinedBy") {
+			return undefined;
+		}
+		return this.engine.state.trains.find(
+			({ working }) =>
+				working.ref === join.otherRef && working.repeat === repeat,
+		);
 	}
 
 	private mayCallOn(train: Train): boolean {
@@ -320,20 +406,28 @@ export class Signaller {
 	}
 
 	private itinerary(train: Train): Itinerary {
+		const { places, after } = this.placesAhead(train);
+		const partner = this.joinPartner(train);
+		return {
+			places,
+			after,
+			partner: partner ? this.partnerAt(places.at(-1), partner) : null,
+		};
+	}
+
+	private placesAhead(train: Train): Pick<Itinerary, "places" | "after"> {
 		const places: Place[] = [];
 		let turnedRound = false;
 		for (const action of this.actionsAhead(train)) {
-			if (action.kind === "finishJoin") {
-				return { places, after: null, joins: true };
-			}
+			if (action.kind === "finishJoin") break;
 			if (action.kind === "changeDirection") turnedRound = !turnedRound;
 			const place = this.placeOf(action);
 			if (!place) continue;
-			if (turnedRound) return { places, after: place, joins: false };
+			if (turnedRound) return { places, after: place };
 			const isHere = "location" in place && place.location === train.working.at;
 			if (!isHere) places.push(place);
 		}
-		return { places, after: null, joins: false };
+		return { places, after: null };
 	}
 
 	/** why: through into the service the train becomes, as that decides which platform is any use to it. */
@@ -346,15 +440,19 @@ export class Signaller {
 	}
 
 	private planFrom(signal: Seg, train: Train): Plan | null {
-		const { places, after, joins } = this.itinerary(train);
-		if (places.length === 0) return null;
-		const segs = this.search(signal, { places, after, joins });
-		return segs && { segs };
+		const itinerary = this.itinerary(train);
+		if (itinerary.places.length === 0) return null;
+		const { partner } = itinerary;
+		const toPartner = partner && this.search(signal, itinerary);
+		if (toPartner) return { segs: toPartner, partner };
+		// why: a partner it cannot get to is no reason to stand in everyone's way.
+		const segs = this.search(signal, { ...itinerary, partner: null });
+		return segs && { segs, partner: null };
 	}
 
 	private search(
 		start: Seg,
-		{ places, after, joins }: Itinerary,
+		{ places, after, partner }: Itinerary,
 	): Seg[] | null {
 		const { graph, state } = this.engine;
 		interface Step {
@@ -379,7 +477,8 @@ export class Signaller {
 			let reached = parent?.reached ?? 0;
 			const place = places[reached];
 			if (place && isAt(graph, seg, place)) reached++;
-			const inTheWay = holderOf(graph, held, seg) !== undefined && !joins;
+			const holder = holderOf(graph, held, seg);
+			const inTheWay = holder !== undefined && holder !== partner?.id;
 			const metres =
 				(parent?.metres ?? 0) +
 				Math.max(1, segLength(graph, seg)) +
@@ -387,6 +486,11 @@ export class Signaller {
 				((pathOf(graph, seg)?.rail ?? 0) > 0 ? 1 : 0);
 			queue.push({ seg, reached, metres, parent });
 		};
+		const isGoal = (seg: Seg): boolean =>
+			partner
+				? holderOf(graph, held, seg) === partner.id
+				: this.isEndOfSection(seg) &&
+					(!after || this.canReach(turned(seg), after));
 		offer(start, null);
 		for (let step = queue.pop(); step; step = queue.pop()) {
 			const { seg, reached } = step;
@@ -396,11 +500,7 @@ export class Signaller {
 				reached;
 			if (settled.has(key)) continue;
 			settled.add(key);
-			if (
-				reached === places.length &&
-				this.isEndOfSection(seg) &&
-				(!after || this.canReach(turned(seg), after))
-			) {
+			if (reached === places.length && isGoal(seg)) {
 				const segs: Seg[] = [];
 				for (let at: Step | null = step; at; at = at.parent) segs.push(at.seg);
 				return segs.reverse();
@@ -445,8 +545,8 @@ export class Signaller {
 	 * why: a train waiting on a single line meets the next one coming the other
 	 * way and neither can move, so the route goes on to where it can be passed.
 	 */
-	private setRouteAlong({ segs }: Plan): void {
-		const { graph } = this.engine;
+	private setRouteAlong({ segs }: Plan, train: Train): void {
+		const { graph, state } = this.engine;
 		const end = segs.findIndex((seg, i) => {
 			const next = segs[i + 1];
 			if (!next) return true;
@@ -472,7 +572,10 @@ export class Signaller {
 				.filter(({ node }) => !seen.has(node) && seen.add(node))
 				.map(({ node }) => nodeOf(graph, node).cell),
 		});
-		if (set) this.tally.routes++;
+		if (!set) return;
+		this.tally.routes++;
+		const route = state.pending?.route ?? state.routes.at(-1);
+		if (route) this.routesSetFor.set(route.id, train.id);
 	}
 
 	private signalAfter(seg: Seg | undefined): Seg | null {

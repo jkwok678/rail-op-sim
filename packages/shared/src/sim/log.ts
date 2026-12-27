@@ -20,7 +20,7 @@ function latenessText(mins: number): string {
 /** why: how RailOS flags a line it also shows on screen. `true` is a `W` action, and `"reminder"` one the player chose. */
 export type LineMark = boolean | "reminder";
 
-type TimedKind = "arrival" | "pass" | "departure" | "exit";
+export type TimedKind = "arrival" | "pass" | "departure" | "exit";
 
 const COUNTED: Record<
 	TimedKind,
@@ -133,10 +133,11 @@ export class PerformanceLog {
 		text: string,
 		kind: TimedKind,
 		mark: LineMark = false,
-	): void {
+	): number {
 		const mins = minutesLate(time, booked);
 		this.count(kind, mins);
 		this.addMarked(time, `${text}${latenessText(mins)}`, mark);
+		return mins;
 	}
 
 	private count(kind: TimedKind, mins: number): void {

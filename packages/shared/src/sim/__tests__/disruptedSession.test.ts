@@ -12,9 +12,9 @@ import type { FailureKind } from "../disruptions";
 import { createEngine, type Engine } from "../engine";
 import { failureKind } from "../failures";
 import { nodeOf } from "../graph";
+import { Signaller } from "../signaller";
 import { t } from "./fixtures";
 import { checkInvariants } from "./invariants";
-import { Signaller } from "./signaller";
 
 /**
  * why: short in CI, at the peak and with failures made common. The whole
