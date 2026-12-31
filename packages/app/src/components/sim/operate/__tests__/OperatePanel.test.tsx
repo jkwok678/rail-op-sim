@@ -594,6 +594,78 @@ describe("OperatePanel", () => {
 		height.mockRestore();
 	});
 
+	describe("performance log scrolling", () => {
+		const LOG_LIMIT = 2000;
+		const BOX_HEIGHT = 192;
+		let contentHeight = 0;
+
+		beforeEach(() => {
+			contentHeight = 1000;
+			vi.spyOn(Element.prototype, "scrollHeight", "get").mockImplementation(
+				() => contentHeight,
+			);
+			vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(
+				BOX_HEIGHT,
+			);
+		});
+		afterEach(() => {
+			vi.restoreAllMocks();
+		});
+
+		const addLines = (count: number) =>
+			act(() => {
+				useOperateStore.getState().appendLog(
+					Array.from({ length: count }, (_, i) => ({
+						time: i,
+						level: "info" as const,
+						text: `line ${i}`,
+					})),
+				);
+			});
+		const openLog = (lines: number) => {
+			useOperateStore.setState({ status: "ready", view: view() });
+			addLines(lines);
+			render(<OperatePanel />);
+			return screen.getByRole("log");
+		};
+		const scrollTo = (log: HTMLElement, top: number) => {
+			log.scrollTop = top;
+			fireEvent.scroll(log);
+		};
+
+		it("stays where the reader scrolled to when a line is added", () => {
+			const log = openLog(50);
+			scrollTo(log, 100);
+			addLines(1);
+			expect(log.scrollTop).toBe(100);
+		});
+
+		it("follows again once the reader is back at the end", () => {
+			const log = openLog(50);
+			scrollTo(log, 100);
+			scrollTo(log, contentHeight - BOX_HEIGHT);
+			contentHeight = 1015;
+			addLines(1);
+			expect(log.scrollTop).toBe(1015);
+		});
+
+		it("still follows when the oldest lines are dropped to make room", () => {
+			const log = openLog(LOG_LIMIT);
+			scrollTo(log, contentHeight - BOX_HEIGHT);
+			addLines(1);
+			expect(useOperateStore.getState().log).toHaveLength(LOG_LIMIT);
+			expect(log.scrollTop).toBe(contentHeight);
+		});
+
+		it("follows a restarted session, even if the last one was scrolled up", () => {
+			const log = openLog(50);
+			scrollTo(log, 100);
+			act(() => useOperateStore.getState().reset());
+			addLines(1);
+			expect(log.scrollTop).toBe(contentHeight);
+		});
+	});
+
 	it("renders nothing for the performance summary while loading with no view", () => {
 		useOperateStore.setState({ status: "loading", view: null });
 		render(<OperatePanel />);

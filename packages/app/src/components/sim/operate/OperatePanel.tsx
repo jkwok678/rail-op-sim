@@ -698,19 +698,34 @@ const LEVEL_CLASS = {
 	error: "text-destructive",
 };
 
+/** why: one line of the log, so a stop just short of the end still counts as the end. */
+const LOG_END_SLACK_PX = 16;
+
+function isScrolledToEnd(box: HTMLElement): boolean {
+	return (
+		box.scrollHeight - box.scrollTop - box.clientHeight <= LOG_END_SLACK_PX
+	);
+}
+
 function PerformanceLog() {
 	const log = useOperateStore((s) => s.log);
-	// why: the ref runs again when the log grows, which keeps the newest line in view. Only this box is scrolled, as `scrollIntoView` would scroll the panel as well.
-	const lines = log.length;
+	const [following, setFollowing] = useState(true);
+	const newestSeq = log.at(-1)?.seq;
+	// why: a restarted session empties the log in place, which need not scroll the box.
+	if (newestSeq === undefined && !following) setFollowing(true);
+	// why: the ref runs again for each new line, which keeps the newest in view. The number of lines would not do, as it stops at the store's limit. Only this box is scrolled, as `scrollIntoView` would scroll the panel as well.
 	const scrollToEnd = useCallback(
 		(node: HTMLDivElement | null) => {
-			if (node && lines > 0) node.scrollTop = node.scrollHeight;
+			if (node && following && newestSeq !== undefined) {
+				node.scrollTop = node.scrollHeight;
+			}
 		},
-		[lines],
+		[following, newestSeq],
 	);
 	return (
 		<div
 			ref={scrollToEnd}
+			onScroll={(e) => setFollowing(isScrolledToEnd(e.currentTarget))}
 			role="log"
 			aria-label="Performance log"
 			className="h-48 overflow-y-auto border-t border-border px-3 py-1 font-mono text-[10px]"
