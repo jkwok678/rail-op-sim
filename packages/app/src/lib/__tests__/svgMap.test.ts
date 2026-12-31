@@ -19,7 +19,6 @@ import { describe, expect, it } from "vitest";
 import { art } from "#/assets/art";
 import {
 	ASPECT_SVG_MAP,
-	loadRawSvg,
 	SHUNT_SVG_MAP,
 	SVG_MAP,
 	trackArtFile,
@@ -143,8 +142,8 @@ describe("flyover art", () => {
 
 	it.each(Object.values(FlyoverType))(
 		"draws the top track of %s unbroken, and only that one",
-		async (subtype) => {
-			const svg = await loadRawSvg(subtype);
+		(subtype) => {
+			const svg = defined(art.get(trackArtFile(subtype) ?? ""), subtype);
 			const top = getRails("flyover", subtype)
 				.filter(({ a, b }) => drawnUnbroken(svg, a, b))
 				.map(({ a, b }) => [a, b]);
@@ -176,15 +175,5 @@ describe("trackArtFile", () => {
 
 	it("is null for a subtype with no art", () => {
 		expect(trackArtFile("NOPE")).toBeNull();
-	});
-});
-
-describe("loadRawSvg", () => {
-	it("reads the subtype's markup", async () => {
-		expect(await loadRawSvg("STRAIGHTH")).toContain("<svg");
-	});
-
-	it("rejects a subtype with no art", async () => {
-		await expect(loadRawSvg("NOPE")).rejects.toThrow("NOPE");
 	});
 });

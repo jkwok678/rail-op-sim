@@ -45,3 +45,13 @@ export function flipSignal(svg: string, lie: TrackLie): string {
 		return `x="${fx}" y="${fy}" width="${fw}" height="${fh}"`;
 	});
 }
+
+/** why: any art but a signal's has no side, and stays as it is. */
+export function signalOnSide(
+	svg: string,
+	filename: string,
+	signalsOnRight: boolean,
+): string {
+	const lie = signalsOnRight ? signalTrackLie(filename) : null;
+	return lie ? flipSignal(svg, lie) : svg;
+}

@@ -7,7 +7,7 @@ Goal: fix the two problems a player can see in the React UI, and tidy the needle
 | PR | What | Size | Status |
 |---|---|---|---|
 | 1 | Performance log keeps your place, and keeps following | S | Done |
-| 2 | Palette tiles without the blank flash | S | Not started |
+| 2 | Palette tiles without the blank flash | S | Done |
 | 3 | Re-render tidy-up | S | Not started |
 
 The PRs are independent and can land in any order.
@@ -59,14 +59,14 @@ The compiler is on (`vite.config.ts`). Both of these were tried and failed:
 **Problem.** `useRecoloredSvg` starts each tile empty and fills it from an async effect, so every tile is blank for a moment each time a category opens, although the art is already in memory.
 
 **Design.**
-- `svgMap.ts` holds the art once it has loaded, `ReadonlyMap | null`, with a way to subscribe. It starts the same dynamic import when the module loads in the browser, as `usePixiApp.ts` does for the canvas.
+- `lib/trackArt.ts` holds the art once it has loaded, `ReadonlyMap | null`, with a way to subscribe. It starts the same dynamic import when the module loads in the browser, as `usePixiApp.ts` does for the canvas. After a failed load, the next tile shown tries again.
 - `useRecoloredSvg` reads it with `useSyncExternalStore` and works out the markup during render. `InlineSvg` already inserts the SVG in a ref callback, before the browser paints.
 - Keep the import dynamic. PERFORMANCE_PLAN.md PR 1 left the art out of the page's own code on purpose.
-- `loadRawSvg` and `loadRawSvgByFilename` become plain lookups. While the art is loading, or if it fails to load, a tile is blank, as now.
+- `loadRawSvg` and `loadRawSvgByFilename` go away: a tile looks its file up in the art. While the art is loading, or if it fails to load, a tile is blank, as now.
 
 **Why not `use()` and Suspense?** It would need a boundary around the tiles, an error boundary for a failed load, and could still show the fallback on first use.
 
-**Tests.** With the art loaded, the first render already contains the `<svg>`. Art that arrives later fills the tiles, and a failed load leaves them blank. Changing the signal side redraws them. `svgMap.test.ts` covers the lookups.
+**Tests.** With the art loaded, the first render already contains the `<svg>`. Art that arrives later fills the tiles, and a failed load leaves them blank. Changing the signal side redraws them. `trackArt.test.ts` covers loading, and trying again.
 
 **Done when** no tile is blank on opening a category in a production build, the art is still in its own file, and the `useEffect` ceiling in `baseline.json` is down from 5 to 4.
 

@@ -1,31 +1,22 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useSyncExternalStore } from "react";
+import { signalOnSide } from "#/lib/signalHand";
 import { buildDomColorMap, recolorSvg } from "#/lib/svgColors";
+import { trackArt } from "#/lib/trackArt";
 import { useEditorStore } from "#/store/editor-store";
 
 const DOM_COLOR_MAP = buildDomColorMap();
 
-export function useRecoloredSvg(
-	key: string,
-	load: (key: string, signalsOnRight: boolean) => Promise<string>,
-): string | null {
+/** why: read while rendering, so a tile already has its art when it first appears. Null while the art is loading, or for a file it does not have. */
+export function useRecoloredSvg(filename: string | null): string | null {
 	const signalsOnRight = useEditorStore((s) => s.signalsOnRight);
-	const [markup, setMarkup] = useState<string | null>(null);
-
-	useEffect(() => {
-		let active = true;
-		load(key, signalsOnRight)
-			.then((svg) => {
-				if (active) setMarkup(recolorSvg(svg, DOM_COLOR_MAP));
-			})
-			.catch(() => {
-				if (active) setMarkup(null);
-			});
-		return () => {
-			active = false;
-		};
-	}, [key, load, signalsOnRight]);
-
-	return markup;
+	const art = useSyncExternalStore(
+		trackArt.subscribe,
+		trackArt.current,
+		() => null,
+	);
+	const svg = filename === null ? undefined : art?.get(filename);
+	if (filename === null || svg === undefined) return null;
+	return recolorSvg(signalOnSide(svg, filename, signalsOnRight), DOM_COLOR_MAP);
 }
 
 /** why: preview art is a static file, so scripts are stripped and the SVG is imported instead of assigned as innerHTML. */
