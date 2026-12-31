@@ -649,6 +649,16 @@ describe("OperatePanel", () => {
 			expect(log.scrollTop).toBe(1015);
 		});
 
+		it("does not jump the last few pixels when the reader nears the end", () => {
+			const log = openLog(50);
+			const nearEnd = contentHeight - BOX_HEIGHT - 10;
+			scrollTo(log, 100);
+			scrollTo(log, nearEnd);
+			expect(log.scrollTop).toBe(nearEnd);
+			addLines(1);
+			expect(log.scrollTop).toBe(contentHeight);
+		});
+
 		it("still follows when the oldest lines are dropped to make room", () => {
 			const log = openLog(LOG_LIMIT);
 			scrollTo(log, contentHeight - BOX_HEIGHT);
