@@ -1,20 +1,26 @@
 // @vitest-environment jsdom
 import { act, cleanup, render } from "@testing-library/react";
-import { Suspense } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { InlineSvg, useRecoloredSvg } from "#/components/sim/InlineSvg";
+import { trackArt } from "#/lib/trackArt";
 
-function Loaded({ token }: { token: string }) {
-	const markup = useRecoloredSvg(token, async (key) => {
-		if (key === "bad") throw new Error("missing");
-		return `<svg data-token="${key}"></svg>`;
-	});
+function Loaded({
+	filename,
+	onRender,
+}: {
+	filename: string | null;
+	onRender?: (markup: string | null) => void;
+}) {
+	const markup = useRecoloredSvg(filename);
+	onRender?.(markup);
 	if (!markup) return <span>empty</span>;
 	return <InlineSvg markup={markup} />;
 }
 
-afterEach(cleanup);
+afterEach(() => {
+	cleanup();
+	vi.restoreAllMocks();
+});
 
 describe("InlineSvg", () => {
 	it("inserts the svg and drops scripts", () => {
@@ -43,33 +49,35 @@ describe("InlineSvg", () => {
 });
 
 describe("useRecoloredSvg", () => {
-	it("renders the loaded svg", async () => {
-		const host = document.createElement("div");
-		document.body.appendChild(host);
-		const root = createRoot(host);
-		await act(async () => {
-			root.render(
-				<Suspense fallback={<span>loading</span>}>
-					<Loaded token="tile" />
-				</Suspense>,
-			);
-		});
-		expect(host.querySelector("svg")?.getAttribute("data-token")).toBe("tile");
-		root.unmount();
+	const showArt = (art: ReadonlyMap<string, string> | null) =>
+		vi.spyOn(trackArt, "current").mockReturnValue(art);
+
+	it("has the svg on the first render once the art is loaded", () => {
+		showArt(new Map([["tile.svg", '<svg data-token="tile"></svg>']]));
+		const seen: (string | null)[] = [];
+		render(<Loaded filename="tile.svg" onRender={(m) => seen.push(m)} />);
+		expect(seen).toEqual(['<svg data-token="tile"></svg>']);
 	});
 
-	it("renders nothing when the load fails", async () => {
-		const host = document.createElement("div");
-		document.body.appendChild(host);
-		const root = createRoot(host);
-		await act(async () => {
-			root.render(
-				<Suspense fallback={<span>loading</span>}>
-					<Loaded token="bad" />
-				</Suspense>,
-			);
+	it("fills in when the art arrives later", () => {
+		let arrive = () => {};
+		vi.spyOn(trackArt, "subscribe").mockImplementation((onLoaded) => {
+			arrive = onLoaded;
+			return () => {};
 		});
-		expect(host.textContent).toBe("empty");
-		root.unmount();
+		showArt(null);
+		const { container } = render(<Loaded filename="tile.svg" />);
+		expect(container.textContent).toBe("empty");
+		showArt(new Map([["tile.svg", '<svg data-token="tile"></svg>']]));
+		act(() => arrive());
+		expect(container.querySelector("svg")?.getAttribute("data-token")).toBe(
+			"tile",
+		);
+	});
+
+	it.each(["gone.svg", null])("renders nothing for %s", (filename) => {
+		showArt(new Map());
+		const { container } = render(<Loaded filename={filename} />);
+		expect(container.textContent).toBe("empty");
 	});
 });

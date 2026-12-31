@@ -1,8 +1,7 @@
 import { InlineSvg, useRecoloredSvg } from "#/components/sim/InlineSvg";
-import { loadRawSvgByFilename } from "#/lib/svgMap";
 
 export function AspectPreview({ filename }: { filename: string }) {
-	const markup = useRecoloredSvg(filename, loadRawSvgByFilename);
+	const markup = useRecoloredSvg(filename);
 
 	if (!markup) return <span className="block size-6" aria-hidden="true" />;
 

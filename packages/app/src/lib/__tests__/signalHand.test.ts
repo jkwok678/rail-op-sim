@@ -2,13 +2,8 @@ import { SignalAspect, SignalType } from "@rail-op-sim/shared";
 import { describe, expect, it } from "vitest";
 import { art } from "#/assets/art";
 import { signalArt } from "#/lib/operateArt";
-import { flipSignal, signalTrackLie } from "#/lib/signalHand";
-import {
-	ASPECT_SVG_MAP,
-	loadRawSvg,
-	loadRawSvgByFilename,
-	trackArtFile,
-} from "#/lib/svgMap";
+import { flipSignal, signalOnSide, signalTrackLie } from "#/lib/signalHand";
+import { ASPECT_SVG_MAP, trackArtFile } from "#/lib/svgMap";
 import { defined } from "./test-helpers";
 
 const svgOf = (file: string): string => defined(art.get(file), file);
@@ -117,23 +112,26 @@ describe("signal art on the right", () => {
 	);
 });
 
-describe("loading a preview's art", () => {
-	it("flips a signal only when signals are on the right", async () => {
-		const svg = svgOf("signalLeft.svg");
-		expect(await loadRawSvg("SIGNALLEFT")).toBe(svg);
-		expect(await loadRawSvg("SIGNALLEFT", true)).toBe(flipSignal(svg, "level"));
-		expect(await loadRawSvgByFilename("shuntUpRed.svg", true)).toBe(
-			flipSignal(svgOf("shuntUpRed.svg"), "upright"),
+describe("signalOnSide", () => {
+	it("flips a signal only when signals are on the right", () => {
+		const main = svgOf("signalLeft.svg");
+		expect(signalOnSide(main, "signalLeft.svg", false)).toBe(main);
+		expect(signalOnSide(main, "signalLeft.svg", true)).toBe(
+			flipSignal(main, "level"),
+		);
+		const shunt = svgOf("shuntUpRed.svg");
+		expect(signalOnSide(shunt, "shuntUpRed.svg", true)).toBe(
+			flipSignal(shunt, "upright"),
 		);
 	});
 
-	it("leaves all other art as it is", async () => {
+	it("leaves all other art as it is", () => {
 		const others = [...art.keys()].filter((f) => !SIGNAL_FILES.includes(f));
 		expect(others).toEqual(
 			expect.arrayContaining(Object.values(ASPECT_SVG_MAP)),
 		);
 		for (const file of others) {
-			expect(await loadRawSvgByFilename(file, true), file).toBe(svgOf(file));
+			expect(signalOnSide(svgOf(file), file, true), file).toBe(svgOf(file));
 		}
 	});
 });

@@ -29,7 +29,7 @@
 	},
 	"ceilings": {
 		"unmarked comments": 0,
-		"useEffect": 5,
+		"useEffect": 4,
 		"useLayoutEffect": 0,
 		"timers": 0
 	}
