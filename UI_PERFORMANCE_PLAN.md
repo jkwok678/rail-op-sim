@@ -59,14 +59,14 @@ The compiler is on (`vite.config.ts`). Both of these were tried and failed:
 **Problem.** `useRecoloredSvg` starts each tile empty and fills it from an async effect, so every tile is blank for a moment each time a category opens, although the art is already in memory.
 
 **Design.**
-- `lib/trackArt.ts` holds the art once it has loaded, `ReadonlyMap | null`, with a way to subscribe. It starts the same dynamic import when the module loads in the browser, as `usePixiApp.ts` does for the canvas. After a failed load, the next tile shown tries again.
+- `lib/trackArt.ts` holds the art once it has loaded, `ReadonlyMap | null`, with a way to subscribe. It starts the same dynamic import when the module loads in the browser, as `usePixiApp.ts` does for the canvas. It does not try again after a failed load: the canvas needs the same file, so it would not have started either.
 - `useRecoloredSvg` reads it with `useSyncExternalStore` and works out the markup during render. `InlineSvg` already inserts the SVG in a ref callback, before the browser paints.
 - Keep the import dynamic. PERFORMANCE_PLAN.md PR 1 left the art out of the page's own code on purpose.
 - `loadRawSvg` and `loadRawSvgByFilename` go away: a tile looks its file up in the art. While the art is loading, or if it fails to load, a tile is blank, as now.
 
 **Why not `use()` and Suspense?** It would need a boundary around the tiles, an error boundary for a failed load, and could still show the fallback on first use.
 
-**Tests.** With the art loaded, the first render already contains the `<svg>`. Art that arrives later fills the tiles, and a failed load leaves them blank. Changing the signal side redraws them. `trackArt.test.ts` covers loading, and trying again.
+**Tests.** With the art loaded, the first render already contains the `<svg>`. Art that arrives later fills the tiles, and a failed load leaves them blank. Changing the signal side redraws them. `trackArt.test.ts` covers loading, and a failed load.
 
 **Done when** no tile is blank on opening a category in a production build, the art is still in its own file, and the `useEffect` ceiling in `baseline.json` is down from 5 to 4.
 

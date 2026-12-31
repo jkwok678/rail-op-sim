@@ -1,42 +1,35 @@
-import { expect, it, vi } from "vitest";
-import { createArtStore } from "#/lib/trackArt";
+// @vitest-environment jsdom
+import { beforeEach, expect, it, vi } from "vitest";
 
 const ART = new Map([["a.svg", "<svg></svg>"]]);
 
-it("has no art until it loads, then tells everyone waiting", async () => {
-	const store = createArtStore(async () => ART);
-	const first = vi.fn();
-	const second = vi.fn();
+beforeEach(() => {
+	vi.resetModules();
+});
+
+it("has no art until it loads, then tells everyone still waiting", async () => {
+	let arrive = () => {};
+	const file = new Promise<{ art: typeof ART }>((resolve) => {
+		arrive = () => resolve({ art: ART });
+	});
+	vi.doMock("#/assets/art", () => file);
+	const { trackArt } = await import("#/lib/trackArt");
+	const waiting = vi.fn();
 	const left = vi.fn();
-	store.subscribe(first);
-	store.subscribe(second);
-	store.subscribe(left)();
-	expect(store.current()).toBeNull();
-	await vi.waitFor(() => expect(store.current()).toBe(ART));
-	expect(first).toHaveBeenCalledOnce();
-	expect(second).toHaveBeenCalledOnce();
+	trackArt.subscribe(waiting);
+	trackArt.subscribe(left)();
+	expect(trackArt.current()).toBeNull();
+
+	arrive();
+	await vi.waitFor(() => expect(waiting).toHaveBeenCalledOnce());
+	expect(trackArt.current()).toBe(ART);
 	expect(left).not.toHaveBeenCalled();
 });
 
-it("loads once, however many are waiting", async () => {
-	const load = vi.fn(async () => ART);
-	const store = createArtStore(load);
-	store.subscribe(() => {});
-	store.subscribe(() => {});
-	await vi.waitFor(() => expect(store.current()).toBe(ART));
-	store.subscribe(() => {});
-	expect(load).toHaveBeenCalledOnce();
-});
-
-it("tries again for the next one shown after a failed load", async () => {
-	const load = vi
-		.fn(async () => ART)
-		.mockRejectedValueOnce(new Error("offline"));
-	const store = createArtStore(load);
-	store.subscribe(() => {});
-	await vi.waitFor(() => {
-		store.subscribe(() => {});
-		expect(load).toHaveBeenCalledTimes(2);
-	});
-	await vi.waitFor(() => expect(store.current()).toBe(ART));
+it("stays without art when the file does not load", async () => {
+	const load = vi.fn(() => Promise.reject(new Error("offline")));
+	vi.doMock("#/assets/art", load);
+	const { trackArt } = await import("#/lib/trackArt");
+	await vi.waitFor(() => expect(load).toHaveBeenCalled());
+	expect(trackArt.current()).toBeNull();
 });
