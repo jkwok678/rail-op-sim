@@ -45,7 +45,7 @@ The compiler is on (`vite.config.ts`). Both of these were tried and failed:
 - At 2,000 lines (`LOG_LIMIT`) the length stops changing, so the log stops following for the rest of the session.
 
 **Design.**
-- Keep a `following` state, true at first. `onScroll` sets it to whether the box is within one line of its end.
+- Keep `following` in a ref, true at first, as nothing on screen shows it. As state, reaching the last line would scroll the rest of the way by itself. `onScroll` sets it to whether the box is within one line of its end.
 - The ref callback depends on the last line's `seq` instead of the length, and scrolls only while `following`. Read `seq` inside the callback, as `lines` is today, so the compiler and Biome both keep the dependency.
 - Scrolling back to the end starts following again. No effect is needed.
 - Restarting a session empties the log without closing the panel, so an empty log also starts following again.
