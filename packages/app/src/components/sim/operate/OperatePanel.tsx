@@ -12,7 +12,7 @@ import {
 	type TrainView,
 	timetableEntries,
 } from "@rail-op-sim/shared";
-import { Fragment, useCallback, useMemo, useState } from "react";
+import { Fragment, useCallback, useMemo, useRef, useState } from "react";
 import { ActionsDue } from "#/components/sim/operate/ActionsDue";
 import { Disruptions } from "#/components/sim/operate/Disruptions";
 import { NextIn } from "#/components/sim/operate/NextIn";
@@ -709,23 +709,24 @@ function isScrolledToEnd(box: HTMLElement): boolean {
 
 function PerformanceLog() {
 	const log = useOperateStore((s) => s.log);
-	const [following, setFollowing] = useState(true);
+	const following = useRef(true);
 	const newestSeq = log.at(-1)?.seq;
-	// why: a restarted session empties the log in place, which need not scroll the box.
-	if (newestSeq === undefined && !following) setFollowing(true);
 	// why: the ref runs again for each new line, which keeps the newest in view. The number of lines would not do, as it stops at the store's limit. Only this box is scrolled, as `scrollIntoView` would scroll the panel as well.
 	const scrollToEnd = useCallback(
 		(node: HTMLDivElement | null) => {
-			if (node && following && newestSeq !== undefined) {
-				node.scrollTop = node.scrollHeight;
-			}
+			if (!node) return;
+			// why: a restarted session empties the log in place, which need not scroll the box.
+			if (newestSeq === undefined) following.current = true;
+			else if (following.current) node.scrollTop = node.scrollHeight;
 		},
-		[following, newestSeq],
+		[newestSeq],
 	);
 	return (
 		<div
 			ref={scrollToEnd}
-			onScroll={(e) => setFollowing(isScrolledToEnd(e.currentTarget))}
+			onScroll={(e) => {
+				following.current = isScrolledToEnd(e.currentTarget);
+			}}
 			role="log"
 			aria-label="Performance log"
 			className="h-48 overflow-y-auto border-t border-border px-3 py-1 font-mono text-[10px]"
