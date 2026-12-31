@@ -6,7 +6,11 @@ import {
 } from "@rail-op-sim/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Separator } from "#/components/ui/separator";
-import { type TrainDialogKind, useOperateStore } from "#/store/operate-store";
+import {
+	type TrainDialogKind,
+	type TrainMenuState,
+	useOperateStore,
+} from "#/store/operate-store";
 import { simCommand } from "#/store/sim-bridge";
 
 const TRAIN_MENU_ITEM_IDS = [
@@ -291,25 +295,29 @@ function dispatchTrainMenuItem(
 
 export function TrainContextMenu() {
 	const menu = useOperateStore((s) => s.trainMenu);
+	if (!menu) return null;
+	// why: a menu opened elsewhere without closing the last one is measured and focused afresh.
+	const { trainId, screenX, screenY } = menu;
+	return <OpenTrainMenu key={`${trainId} ${screenX} ${screenY}`} menu={menu} />;
+}
+
+/** why: apart, so that only an open menu follows the trains, which change ten times a second. */
+function OpenTrainMenu({ menu }: { menu: TrainMenuState }) {
 	const trains = useOperateStore((s) => s.view?.trains);
 	const timetables = useOperateStore((s) => s.timetables);
 	const closeTrainMenu = useOperateStore((s) => s.closeTrainMenu);
 	const openTrainDialog = useOperateStore((s) => s.openTrainDialog);
 	const ref = useRef<HTMLDivElement>(null);
 	const [menuHeight, setMenuHeight] = useState(DEFAULT_MENU_HEIGHT);
-	const positionMenu = useCallback(
-		(node: HTMLDivElement | null) => {
-			ref.current = node;
-			if (!node || !menu) return;
-			const measured = node.offsetHeight;
-			if (measured > 0) setMenuHeight(measured);
-			node.focus();
-		},
-		[menu],
-	);
+	const positionMenu = useCallback((node: HTMLDivElement | null) => {
+		ref.current = node;
+		if (!node) return;
+		const measured = node.offsetHeight;
+		if (measured > 0) setMenuHeight(measured);
+		node.focus();
+	}, []);
 
 	useEffect(() => {
-		if (!menu) return;
 		const onPointerDown = (e: PointerEvent) => {
 			const target = e.target;
 			if (
@@ -321,9 +329,8 @@ export function TrainContextMenu() {
 		};
 		window.addEventListener("pointerdown", onPointerDown, true);
 		return () => window.removeEventListener("pointerdown", onPointerDown, true);
-	}, [menu, closeTrainMenu]);
+	}, [closeTrainMenu]);
 
-	if (!menu) return null;
 	const train = trains?.find((t) => t.id === menu.trainId);
 	if (!train) return null;
 

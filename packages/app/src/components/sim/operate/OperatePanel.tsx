@@ -19,6 +19,7 @@ import { NextIn } from "#/components/sim/operate/NextIn";
 import { TrainTimetable } from "#/components/sim/operate/TrainTimetable";
 import { Button } from "#/components/ui/button";
 import { Spinner } from "#/components/ui/spinner";
+import { useOperateClock } from "#/hooks/useOperateClock";
 import {
 	changeSpeed,
 	chooseRouteKind,
@@ -113,10 +114,10 @@ function useErrored(): boolean {
 }
 
 function ClockControls() {
-	const view = useOperateStore((s) => s.view);
+	const { time, run, speed } = useOperateClock();
 	const errored = useErrored();
-	const running = view?.run === "running";
-	const live = view !== null && !errored;
+	const running = run === "running";
+	const live = time !== null && !errored;
 	return (
 		<div className="flex items-center gap-2 border-b border-border px-3 py-2">
 			<div className="flex flex-1 flex-col">
@@ -125,10 +126,10 @@ function ClockControls() {
 					className="font-mono text-lg tabular-nums"
 					aria-label="Timetable clock"
 				>
-					{view ? formatSimTime(view.time, true) : "--:--:--"}
+					{time ?? "--:--:--"}
 				</span>
 				<span className="text-[10px] text-muted-foreground">
-					{runLabel(view?.run)}
+					{runLabel(run)}
 				</span>
 			</div>
 			<Button
@@ -145,7 +146,7 @@ function ClockControls() {
 				className="w-10 text-center tabular-nums"
 				aria-label="Clock speed"
 			>
-				{speedLabel(view?.speed ?? 1)}
+				{speedLabel(speed)}
 			</span>
 			<Button
 				variant="ghost"

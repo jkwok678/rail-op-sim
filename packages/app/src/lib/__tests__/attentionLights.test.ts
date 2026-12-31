@@ -59,11 +59,11 @@ describe("trainAttention", () => {
 
 describe("attentionLights", () => {
 	it("is empty without a view or without trouble", () => {
-		expect(attentionLights(null).size).toBe(0);
-		expect(attentionLights(simView({ trains: [trainView()] })).size).toBe(0);
+		expect(attentionLights(null)).toEqual([]);
+		expect(attentionLights(simView({ trains: [trainView()] }))).toEqual([]);
 	});
 
-	it("lights each state once however many trains are in it", () => {
+	it("lights each state once however many trains are in it, in RailOS order", () => {
 		const view = simView({
 			trains: [
 				trainView({ id: 1, status: "waiting", wait: "signal" }),
@@ -71,7 +71,7 @@ describe("attentionLights", () => {
 				trainView({ id: 3, status: "crashed" }),
 			],
 		});
-		expect([...attentionLights(view)].sort()).toEqual(["crash", "signalStop"]);
+		expect(attentionLights(view)).toEqual(["crash", "signalStop"]);
 	});
 
 	it("lights the crossing while a hand-lowered one is forgotten", () => {
@@ -87,7 +87,7 @@ describe("attentionLights", () => {
 		const tended = simView({
 			levelCrossings: [{ ...crossing, forgotten: false }],
 		});
-		expect(attentionLights(forgotten).has("crossing")).toBe(true);
-		expect(attentionLights(tended).has("crossing")).toBe(false);
+		expect(attentionLights(forgotten)).toEqual(["crossing"]);
+		expect(attentionLights(tended)).toEqual([]);
 	});
 });

@@ -715,11 +715,11 @@ export class PlacementController {
 		const failure = operating
 			? failures.find((f) => f.gx === gx && f.gy === gy)
 			: undefined;
-		const editor = this.stores.editor.getState();
-		if (!failure && !editor.hoveredFailureInfo) return;
-		editor.setHoveredFailureInfo(
-			failure ? { text: failureText(failure), screenX, screenY } : null,
-		);
+		this.stores.editor
+			.getState()
+			.setHoveredFailureInfo(
+				failure ? { text: failureText(failure), screenX, screenY } : null,
+			);
 	}
 
 	private updateTrackHoverTooltip(

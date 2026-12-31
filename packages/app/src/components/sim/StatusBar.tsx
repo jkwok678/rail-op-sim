@@ -1,7 +1,8 @@
 import { Archive, House, Keyboard, Moon, Sun } from "@phosphor-icons/react";
-import { type Cell, formatSimTime } from "@rail-op-sim/shared";
+import type { Cell } from "@rail-op-sim/shared";
 import { useState } from "react";
 import { Button } from "#/components/ui/button";
+import { useOperateClock } from "#/hooks/useOperateClock";
 import { useTheme } from "#/hooks/useTheme";
 import { describeConnectivity } from "#/lib/connectivity";
 import { runLabel, speedLabel } from "#/lib/operateText";
@@ -10,7 +11,6 @@ import { showCellCloseUp } from "#/lib/showOnMap";
 import { nextIssue } from "#/lib/trackProblems";
 import { useEditorStore } from "#/store/editor-store";
 import { useModeStore } from "#/store/mode-store";
-import { useOperateStore } from "#/store/operate-store";
 import { useWelcomeStore } from "#/store/welcome-store";
 import { NewDocumentControl } from "./NewDocumentControl";
 import { RailosExportControl } from "./RailosExportControl";
@@ -125,12 +125,11 @@ function TrackState() {
 }
 
 function OperateClock() {
-	const view = useOperateStore((s) => s.view);
-	if (!view) return null;
+	const { time, run, speed } = useOperateClock();
+	if (time === null) return null;
 	return (
 		<span role="timer" aria-label="Operating clock" className="tabular-nums">
-			· {formatSimTime(view.time, true)} {speedLabel(view.speed)} —{" "}
-			{runLabel(view.run)}
+			· {time} {speedLabel(speed)} — {runLabel(run)}
 		</span>
 	);
 }

@@ -11,13 +11,9 @@ import {
 	Warning,
 	Wrench,
 } from "@phosphor-icons/react";
-import { useMemo } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { Button } from "#/components/ui/button";
-import {
-	ATTENTION_LIGHTS,
-	type AttentionLight,
-	attentionLights,
-} from "#/lib/attentionLights";
+import { type AttentionLight, attentionLights } from "#/lib/attentionLights";
 import { cn } from "#/lib/utils";
 import { useEditorStore } from "#/store/editor-store";
 import { useOperateStore } from "#/store/operate-store";
@@ -87,15 +83,15 @@ const LIGHTS: Record<AttentionLight, LightInfo> = {
  * RailOS. Flashing is CSS, so reduced motion keeps them steady.
  */
 export function AttentionLights() {
-	const view = useOperateStore((s) => s.view);
+	const lit = useOperateStore(useShallow((s) => attentionLights(s.view)));
+	const running = useOperateStore((s) => s.view?.run === "running");
 	const flash = useEditorStore((s) => s.flashWarnings);
 	const toggleFlash = useEditorStore((s) => s.toggleFlashWarnings);
-	const lit = useMemo(() => attentionLights(view), [view]);
-	if (lit.size === 0) return null;
-	const pulsing = flash && view?.run === "running";
+	if (lit.length === 0) return null;
+	const pulsing = flash && running;
 	return (
 		<div className="pointer-events-auto absolute left-4 top-16 z-10 flex flex-col items-center gap-1 rounded-xl border bg-background/90 p-1 shadow-sm backdrop-blur-sm">
-			{ATTENTION_LIGHTS.filter((id) => lit.has(id)).map((id) => {
+			{lit.map((id) => {
 				const { label, hint, icon: LightIcon, colour } = LIGHTS[id];
 				return (
 					<span

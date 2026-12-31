@@ -1,7 +1,7 @@
 import type { SimView, TrainView } from "@rail-op-sim/shared";
 
 /** why: RailOS `InterfaceUnit.cpp` order, top to bottom. */
-export const ATTENTION_LIGHTS = [
+const ATTENTION_LIGHTS = [
 	"crash",
 	"derail",
 	"spad",
@@ -38,13 +38,13 @@ export function trainAttention(train: TrainView): TrainLight | null {
 }
 
 /** why: a light shows while anything is in its state, so only presence matters. */
-export function attentionLights(view: SimView | null): Set<AttentionLight> {
+export function attentionLights(view: SimView | null): AttentionLight[] {
+	if (!view) return [];
 	const lit = new Set<AttentionLight>();
-	if (!view) return lit;
 	for (const train of view.trains) {
 		const light = trainAttention(train);
 		if (light) lit.add(light);
 	}
 	if (view.levelCrossings.some((lc) => lc.forgotten)) lit.add("crossing");
-	return lit;
+	return ATTENTION_LIGHTS.filter((light) => lit.has(light));
 }
