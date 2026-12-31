@@ -11,20 +11,22 @@ import {
 } from "#/components/ui/dialog";
 import { Input } from "#/components/ui/input";
 import { useChanged } from "#/hooks/useChanged";
-import { useOperateStore } from "#/store/operate-store";
+import { type TrainDialogState, useOperateStore } from "#/store/operate-store";
 import { simCommand } from "#/store/sim-bridge";
 
 export function TrainDialogs() {
 	const dialog = useOperateStore((s) => s.trainDialog);
+	return dialog ? <OpenTrainDialog dialog={dialog} /> : null;
+}
+
+/** why: apart, so that only an open dialog follows the trains, which change ten times a second. */
+function OpenTrainDialog({ dialog }: { dialog: TrainDialogState }) {
 	const closeTrainDialog = useOperateStore((s) => s.closeTrainDialog);
 	const trains = useOperateStore((s) => s.view?.trains);
 	const timetables = useOperateStore((s) => s.timetables);
 
-	const train = dialog
-		? (trains?.find((t) => t.id === dialog.trainId) ?? null)
-		: null;
-
-	if (!dialog || !train) return null;
+	const train = trains?.find((t) => t.id === dialog.trainId);
+	if (!train) return null;
 
 	switch (dialog.kind) {
 		case "skipActions":

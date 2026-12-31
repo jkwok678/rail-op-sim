@@ -225,6 +225,38 @@ describe("TrainContextMenu", () => {
 		else Reflect.deleteProperty(HTMLElement.prototype, "offsetHeight");
 	});
 
+	it("moves and takes focus when opened for another train while still open", () => {
+		useOperateStore.setState({
+			view: simView({
+				trains: [train(), train({ id: 2, headcode: "2B02" })],
+			}),
+		});
+		render(<TrainContextMenu />);
+		const { openTrainMenu } = useOperateStore.getState();
+		act(() => openTrainMenu(1, 100, 50));
+		act(() => {
+			if (document.activeElement instanceof HTMLElement) {
+				document.activeElement.blur();
+			}
+		});
+		act(() => openTrainMenu(2, 200, 60));
+		const menu = screen.getByRole("menu", { name: "Controls for 2B02" });
+		expect(menu.style.left).toBe("200px");
+		expect(document.activeElement).toBe(menu);
+	});
+
+	it("closes on a press outside it, but not inside", () => {
+		useOperateStore.setState({
+			view: simView({ trains: [train()] }),
+			trainMenu: { trainId: 1, screenX: 100, screenY: 50 },
+		});
+		render(<TrainContextMenu />);
+		fireEvent.pointerDown(screen.getByRole("menu"));
+		expect(screen.queryByRole("menu")).not.toBeNull();
+		fireEvent.pointerDown(document.body);
+		expect(screen.queryByRole("menu")).toBeNull();
+	});
+
 	it("renders all 13 items, dispatches commands/dialogs, and supports arrow-key navigation", () => {
 		const t = train({
 			signallerControl: true,

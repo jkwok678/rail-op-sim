@@ -139,8 +139,18 @@ describe("TimetableEditor service list", () => {
 
 	it("counts each service's errors beside it", () => {
 		render(<TimetableEditor />);
+		const errorsOf = (ref: string) =>
+			store().issues.filter(
+				(i) => i.serviceRef === ref && i.severity === "error",
+			).length;
+		const badgeOf = (name: RegExp) =>
+			screen
+				.getByRole("button", { name })
+				.parentElement?.querySelector('[title*="problem"]')?.textContent;
 		// 2B01 takes over from a service that does not exist.
-		expect(screen.getAllByTitle(/problems?$/).length).toBeGreaterThan(0);
+		expect(errorsOf("2B01")).toBeGreaterThan(0);
+		expect(badgeOf(/^2B01/)).toBe(String(errorsOf("2B01")));
+		expect(badgeOf(/^1A01/) ?? "0").toBe(String(errorsOf("1A01")));
 	});
 
 	it("selects, adds and deletes services through the store", () => {

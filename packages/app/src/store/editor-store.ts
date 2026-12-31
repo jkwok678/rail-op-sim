@@ -470,10 +470,17 @@ export const useEditorStore = create<EditorState>((set) => ({
 	setAutosave: (autosave) => set({ autosave }),
 	toggleShortcuts: () => set((s) => ({ showShortcuts: !s.showShortcuts })),
 	setShortcuts: (open) => set({ showShortcuts: open }),
-	setHoveredTrackInfo: (info) => set({ hoveredTrackInfo: info }),
-	setHoveredTrainInfo: (info) => set({ hoveredTrainInfo: info }),
-	setHoveredExitInfo: (info) => set({ hoveredExitInfo: info }),
-	setHoveredFailureInfo: (info) => set({ hoveredFailureInfo: info }),
+	// why: every pointer move clears what it is not over, and setting the same value again would still wake each subscriber.
+	setHoveredTrackInfo: (info) =>
+		set((s) => (s.hoveredTrackInfo === info ? s : { hoveredTrackInfo: info })),
+	setHoveredTrainInfo: (info) =>
+		set((s) => (s.hoveredTrainInfo === info ? s : { hoveredTrainInfo: info })),
+	setHoveredExitInfo: (info) =>
+		set((s) => (s.hoveredExitInfo === info ? s : { hoveredExitInfo: info })),
+	setHoveredFailureInfo: (info) =>
+		set((s) =>
+			s.hoveredFailureInfo === info ? s : { hoveredFailureInfo: info },
+		),
 	setTrackStatus: (status) => set({ trackStatus: status }),
 	setHistoryState: (state) =>
 		set((s) => ({ ...state, historyRevision: s.historyRevision + 1 })),

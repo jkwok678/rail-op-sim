@@ -8,7 +8,7 @@ Goal: fix the two problems a player can see in the React UI, and tidy the needle
 |---|---|---|---|
 | 1 | Performance log keeps your place, and keeps following | S | Done |
 | 2 | Palette tiles without the blank flash | S | Done |
-| 3 | Re-render tidy-up | S | Not started |
+| 3 | Re-render tidy-up | S | Done |
 
 The PRs are independent and can land in any order.
 

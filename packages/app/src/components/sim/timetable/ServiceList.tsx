@@ -3,8 +3,8 @@ import {
 	actionTime,
 	entriesInOrder,
 	formatSimTime,
-	issuesForService,
 	type Service,
+	type ServiceRef,
 	type Timetable,
 	type TimetableIssue,
 } from "@rail-op-sim/shared";
@@ -17,6 +17,17 @@ import { contentRowKeys } from "./rowKeys";
 import { ServiceOrderChoice } from "./ServiceOrderChoice";
 import { ServiceToolbar } from "./ServiceToolbar";
 import { scrollNearest } from "./scrollNearest";
+
+function countErrors(
+	issues: readonly TimetableIssue[],
+): ReadonlyMap<ServiceRef, number> {
+	const counts = new Map<ServiceRef, number>();
+	for (const { serviceRef, severity } of issues) {
+		if (severity !== "error" || serviceRef === undefined) continue;
+		counts.set(serviceRef, (counts.get(serviceRef) ?? 0) + 1);
+	}
+	return counts;
+}
 
 export function ServiceList({
 	timetable,
@@ -34,6 +45,7 @@ export function ServiceList({
 		() => entriesInOrder(timetable, order),
 		[timetable, order],
 	);
+	const errorCounts = useMemo(() => countErrors(issues), [issues]);
 	// why: a loaded timetable can hold two services with one headcode.
 	const rowKeys = contentRowKeys(
 		shown.map((entry) =>
@@ -86,7 +98,7 @@ export function ServiceList({
 							deleteLabel={`Delete ${service.ref}`}
 							onSelect={() => store().selectService(service.ref)}
 							onRemove={() => store().removeService(service.ref, map, at)}
-							badge={<ErrorCount service={service} issues={issues} />}
+							badge={<ErrorCount errors={errorCounts.get(service.ref) ?? 0} />}
 						>
 							<span className="block truncate font-medium">
 								{service.ref || "(no headcode)"}
@@ -166,16 +178,7 @@ function EntryRow({
 	);
 }
 
-function ErrorCount({
-	service,
-	issues,
-}: {
-	service: Service;
-	issues: TimetableIssue[];
-}) {
-	const errors = issuesForService(issues, service.ref).filter(
-		(i) => i.severity === "error",
-	).length;
+function ErrorCount({ errors }: { errors: number }) {
 	if (errors === 0) return null;
 	return (
 		<span

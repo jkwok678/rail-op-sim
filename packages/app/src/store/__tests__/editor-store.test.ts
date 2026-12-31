@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useEditorStore } from "#/store/editor-store";
 
 /** Fresh store between cases — zustand keeps one instance per module. */
@@ -223,6 +223,25 @@ describe("showTrainInfo and showTrainTimetable", () => {
 		});
 		useEditorStore.getState().toggleShowTrainInfo();
 		expect(useEditorStore.getState().hoveredExitInfo).toBeNull();
+	});
+});
+
+describe("hover tooltips", () => {
+	beforeEach(reset);
+
+	it("tell nobody when there was nothing to clear", () => {
+		const woken = vi.fn();
+		const stop = useEditorStore.subscribe(woken);
+		const store = useEditorStore.getState();
+		store.setHoveredTrackInfo(null);
+		store.setHoveredTrainInfo(null);
+		store.setHoveredExitInfo(null);
+		store.setHoveredFailureInfo(null);
+		expect(woken).not.toHaveBeenCalled();
+		store.setHoveredFailureInfo({ text: "Failed", screenX: 1, screenY: 2 });
+		store.setHoveredFailureInfo(null);
+		expect(woken).toHaveBeenCalledTimes(2);
+		stop();
 	});
 });
 
